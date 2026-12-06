@@ -114,6 +114,10 @@ try {
   await page.waitForFunction(() => window.__remnant.world.player.barakMove === 'palm' && window.__remnant.world.player.arcReleased);
   // One more foe just behind where he will land.
   await page.evaluate(() => { window.barakHits.length = 0; window.barakFoes.push(window.barakFoe('behind', window.__remnant.world.player.x - 40)); });
+  // On a slow runner the palm's lift can run out before the next press arrives: lift him again, so Down + Strike
+  // finds him in the air (what is checked is the Drop, not how long he hangs).
+  await page.evaluate(() => { const p = window.__remnant.world.player; p.body.setVelocityY(-260); });
+  await page.waitForFunction(() => !window.__remnant.world.player.onGround);
   await page.keyboard.down('KeyS'); await page.keyboard.press('KeyJ'); await page.keyboard.up('KeyS');
   await page.waitForFunction(() => window.__remnant.world.player.barakMove === 'drop');
   await page.waitForFunction(() => window.barakHits.length > 0);
