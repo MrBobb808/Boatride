@@ -254,7 +254,8 @@ function broodChamber() {
     id: 'brood_chamber', name: 'The Brood Chamber', region: HIVE, biome: 'hive', music: '',
     dark: 0.5, weather: 'drips', map: { x: 26, y: 4.6 }, seed: 457, interior: true,
     spawns: { left: { x: 5, y: 22, face: 1 }, center: { x: 26, y: 22, face: 1 } },
-    exits: [{ x: 0, y: 6, w: 1, h: 8, to: 'hive_depths', spawn: 'right' }],
+    // The way back is the passage under the wall (rows 14–21), where the gate stands.
+    exits: [{ x: 0, y: 14, w: 1, h: 8, to: 'hive_depths', spawn: 'right' }],
     ents,
   });
 }
