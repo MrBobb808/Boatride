@@ -1,7 +1,7 @@
 // A walk through the whole game by machine (NEXT_PLAN A5): for every room of every chapter, Elior steps through each of
 // its doors the way a player does (the world's own exit check), and the walk fails on any page error, any door that
 // does not lead anywhere, any arrival inside the ground or in free fall, and any room that cannot be left. It finds
-// the softlocks no single-feature test looks for. Long: run nightly (.github/workflows/walk-nightly.yml), not on every
+// the softlocks no single-feature test looks for. Long: run monthly (.github/workflows/walk-monthly.yml), not on every
 // push. WALK_ONLY=<prefix> limits it to rooms whose id starts with it; WALK_MAX caps the rooms (for a quick look).
 // Run after `npm run build`.
 import { chromium } from '@playwright/test';
