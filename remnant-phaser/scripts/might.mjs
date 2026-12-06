@@ -55,9 +55,15 @@ try {
   await E(page, () => { window.__remnant.world.player.armorLight = 0; });
   assert.equal(waves, 0, 'no light wave rides a strike under the Armor of Light');
   // However fast his stats grow, his run is capped so the fight stays readable.
+  // Measured from a standstill, once the strike string above has ended (on a slow runner it can still be going), and
+  // over the whole run: he must reach a real run, and no frame of it may pass the cap.
   await E(page, () => { const w = window.__remnant.world; w.d.speed = 3; w.d.aspd = 3; w.player.mantleT = 10; });
-  await page.keyboard.down('KeyD'); await page.waitForTimeout(900);
-  const run = await E(page, () => Math.abs(window.__remnant.world.player.body.velocity.x));
+  await until(page, () => { const pl = window.__remnant.world.player; return pl.state === 'free' && pl.onGround; });
+  await E(page, () => { const pl = window.__remnant.world.player; window.__run = 0; window.__runOn = true; const f = () => { window.__run = Math.max(window.__run, Math.abs(pl.body.velocity.x)); if (window.__runOn) requestAnimationFrame(f); }; requestAnimationFrame(f); });
+  await page.keyboard.down('KeyD');
+  await until(page, () => window.__run > 100).catch(() => {});
+  await page.waitForTimeout(300);
+  const run = await E(page, () => { window.__runOn = false; return window.__run; });
   await page.keyboard.up('KeyD');
   await E(page, () => { const w = window.__remnant.world; w.player.mantleT = 0; w.refreshStats(); });
   assert.ok(run > 100 && run <= 142 * 1.35 + 1, `his run is capped (${run.toFixed(0)} px/s with triple speed in the Mantle)`);
