@@ -41,6 +41,8 @@ export interface Settings {
   smartButtons?: boolean;
   /** The camera leads in the direction the hero faces. */
   lookAhead?: boolean;
+  /** The Phaser build's lens (lensFx.ts): off, only in moments (a blow, a wound, a form), or always at the top tier. */
+  postFx?: 'off' | 'moments' | 'cinematic';
   /** Game status drawn around the Dynamic Island. */
   island: boolean;
   /** The island's length: auto, the iPhone 18 Pro's smaller island, the iPhone 14-17 Pro's, or a measured length. */

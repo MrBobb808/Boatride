@@ -357,7 +357,7 @@ export class Visuals {
     const v = w.cameras.main.worldView;
     for (const e of this.weather) e.setPosition(v.centerX, v.y);
     this.atmosphere.step(dt, v);
-    this.screen.step(dt, v, this.tier, { letterbox: w.hud.letterbox ?? 0, intro: this.bossCamera.mode === 'intro', submerged: !!p.water?.submerged, form: !p.dead && (p.mantleT > 0 || p.state === 'transform') });
+    this.screen.step(dt, v, this.tier, { letterbox: w.hud.letterbox ?? 0, intro: this.bossCamera.mode === 'intro', submerged: !!p.water?.submerged, form: !p.dead && (p.mantleT > 0 || p.formT > 0 || p.state === 'transform'), formKind: p.formT > 0 ? 'unshorn' : p.hero === 'tirzah' ? 'wings' : p.hero === 'uri' ? 'fusion' : p.hero === 'barak' ? 'beast' : 'mantle', hp: p.hp, maxHp: p.maxHp, dead: p.dead });
     this.element = weaponElement();
     const mantle = !p.dead && (p.mantleT > 0 || p.state === 'transform');
     // Tirzah's Wings of the Morning, Uri's Crown of Flame and Barak's Tempest Beast share the Mantle's timer, in their

@@ -380,7 +380,13 @@ Never ship files from `art/incoming/` directly.
   storms with lightning, fog, ash and ember gusts, and light shafts with motes
   by biome over the original's particle weather. Presentation only; see PORTING.md.
   `screenFx.ts` adds bloom, a colour grade per place, an underwater cast and
-  cinematic grain under the letterbox (camera filters, WebGL only).
+  cinematic grain under the letterbox (camera filters, WebGL only). Last of the passes is the lens
+  (`src/game/lensFx.ts`, the game's own Phaser 4 filter: a `Controller` and a `BaseFilterShader` render node): a film
+  S-curve, light sharpening, chromatic aberration at the frame's edges and a punch on every finisher
+  (`World.finale` → `ScreenFx.punch`), a tint for each hero's form, and the wound (low health drains the colour and
+  reddens the edges with a heartbeat; a hard blow flashes it). Settings → Display → Post-processing
+  (`settings.postFx`: Cinematic, always at High quality; Moments, only for those events; Off). Verified by
+  `scripts/lens-fx.mjs`.
 - **Phone (Phaser build):** Smart buttons (`settings.smartButtons`) show touch
   buttons only when they apply; Camera look-ahead (`settings.lookAhead`) leads
   the way the hero faces. See POLISH_PLAN §12 for the design review's plan
