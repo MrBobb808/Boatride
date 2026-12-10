@@ -3,7 +3,7 @@
 This folder is where **ChatGPT generates and stores images**. **Claude Code**
 then turns them into the game's sprites, effects and backgrounds.
 `ART_DIRECTION.md` says what the art must look like, `REQUESTS.md` lists what
-to make, and `manifest.json` records what has been made.
+to make (`GEMINI_PROMPTS.md` has ready-to-paste prompts for Gemini), and `manifest.json` records what has been made.
 
 ```
 remnant-phaser/art/

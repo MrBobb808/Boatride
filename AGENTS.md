@@ -41,7 +41,8 @@ That plan covers combat, sound, abilities, the archer's kit and
 transformation, and selling, salvage, the store and crafting. ChatGPT
 generates art into `remnant-phaser/art/`. `art/ART_DIRECTION.md` says what it must look
 like (made in families, each from an approved seed), `art/REQUESTS.md` what to make, and `art/README.md` how to store
-it and record it in `art/manifest.json`; `art/tools/review.py` checks it before use.
+it and record it in `art/manifest.json`; `art/tools/review.py` checks it before use. `art/GEMINI_PROMPTS.md` is the same list as ready-to-paste prompts for Gemini's image
+model (sprites on flat magenta, effects on black, keyed out by Claude).
 Never ship files from `art/incoming/` directly.
 
 ## What is in the repository
