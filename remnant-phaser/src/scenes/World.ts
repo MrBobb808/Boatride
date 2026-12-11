@@ -1328,6 +1328,7 @@ export class World extends Phaser.Scene implements WorldApi {
    * and a push in on the blow. Ordinary hits stay steady (shake() below).
    */
   finale(x: number, y: number, power = 1) {
+    this.visuals?.screen.punch(power);
     this.flashLight(x, y, 200, '#fff1c4', 0.5);
     if (this.time.now < this.nextFinaleAt) return;
     this.nextFinaleAt = this.time.now + 700;

@@ -75,3 +75,4 @@ item-crash.mjs
 hero-kits.mjs
 auto-battle.mjs
 phys.mjs
+lens-fx.mjs

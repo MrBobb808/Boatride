@@ -735,3 +735,24 @@ there; `node scripts/build-phys.mjs` writes `src/game/physWasm.ts`).
 
 Verified by `scripts/phys.mjs`.
 
+## Post-processing: the lens
+
+`src/game/lensFx.ts` is the game's own camera filter, a Phaser 4 `Filters.Controller` (`LensController`) and its
+`BaseFilterShader` render node (`FilterRemnantLens`, registered once per renderer by `registerLens`). It runs last,
+after `screenFx.ts`'s grade, vignette and bloom, as one pass:
+- **Tone.** An exposure and an S-curve through mid-grey.
+- **Detail.** A four-tap sharpening.
+- **The lens.** Chromatic aberration that grows as the square of the distance from the middle (so the hero stays
+  clean), and a punch (the middle swells) on `World.finale`.
+- **Forms.** A tint for each one: the Mantle, the Unshorn, the Wings, the Fusion, the Beast (`FORM_TINT`).
+- **The wound.** Below 35% health the colour drains and the edges redden with a heartbeat. A blow of a tenth of his
+  health flashes it.
+
+`ScreenFx.stepLens` drives it from `settings.postFx`:
+- **`cinematic`** (the default) keeps it on at rest at the top quality tier.
+- **`moments`** turns it on only while a punch, a wound or a form is under way.
+- **`off`** never turns it on.
+
+It is never on at the lowest tier or on a software renderer. Reduce flashes softens the punch and stills the
+heartbeat. Verified by `scripts/lens-fx.mjs`.
+
