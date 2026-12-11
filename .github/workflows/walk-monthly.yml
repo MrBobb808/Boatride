@@ -1,10 +1,11 @@
 # The whole-game walk (NEXT_PLAN A5, remnant-phaser/scripts/walk.mjs): Elior steps through every door of every room of
-# every chapter. It is long, so it runs nightly and on request, not on every push.
-name: Remnant — whole-game walk (nightly)
+# every chapter. It is long, so it runs monthly (the 1st, 04:17 UTC) and on request (Actions → Run workflow), not on every
+# push.
+name: Remnant — whole-game walk (monthly)
 
 on:
   schedule:
-    - cron: '17 4 * * *'
+    - cron: '17 4 1 * *'
   workflow_dispatch:
 
 permissions:

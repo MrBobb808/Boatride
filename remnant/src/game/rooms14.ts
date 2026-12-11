@@ -258,7 +258,8 @@ function dustRoad() {
   const b = new MapBuilder(132, 30);
   const f = 24;
   b.rect(0, f, 132, 6);
-  b.rect(0, 12, 3, f - 12);
+  // A lintel of rock over the way back west (the door to the vineyard road stays open beneath it).
+  b.rect(0, 12, 3, 3);
   // low walls of fieldstone across the road, pits where the wadis cut it, a cart on its side, a step up
   b.rect(22, f - 2, 3, 2).rect(52, f - 2, 3, 2).rect(78, f - 3, 3, 3);
   b.clear(34, f, 5, 3).rect(34, f + 2, 5, 1, '^');
