@@ -1106,6 +1106,44 @@ names, art or moves are used.
   light foe dragged from 150 px to his feet with the next blow readied; a heavy one carrying him 160 px into the
   strike; Down + Heavy; the wheel in the air and the hook from the air; the touch button; and that they are not Tirzah's.
 
+## 21. What game makers use now, December 2026 (the owner's ask of 17 December 2026) · BUILT
+
+"Do a thorough search of the application and take a look at the new, popular platforms, repositories, etc. that people
+are using to create their games and run their games. And I want you to improve the Remnant game based on that."
+
+**What was surveyed.** The web engines (Phaser, PixiJS, Three.js, Babylon.js, PlayCanvas, Godot's web export, Defold),
+WebGPU's arrival, the open-source tools on GitHub's lists, the art and animation tools (Spine's Phaser 4 runtime,
+Effekseer, Laigter, AnimatedDrawings) and the indie trends of 2026. Phaser is still the most used 2D engine for the web
+and this game's own; Three.js leads 3D; WebGPU is spreading but its 2D game stacks are still experimental, so moving
+off Phaser would cost the whole game for little. The strongest trend for a game like this one is **accessibility
+built in from the start** (remappable controls, colour filters, flexible difficulty). The game already had remapping,
+text size, reduced flashes and shake, and boss difficulty; it had no colour filter.
+
+**Built:**
+- **Phaser 4.3.0 "Arrakis"** (10 December 2026, from 4.2.1): 175 bug fixes, and loader retries for phones on a weak
+  connection. Two of its changes needed the game to answer them:
+  - *The camera follow.* 4.3 scales a follower's blend by each frame's delta itself (`Camera#_followDelta`), as
+    `frameFreeFollow` in `src/game/feel.ts` did by hand since §19 phase 2. Kept as it was, the blend would have been
+    scaled twice and the camera would trail at 120 Hz. `frameFreeFollow` now hands Phaser the per-60th values once;
+    the classic layer's follower gets the same evenness for free. `scripts/feel.mjs` checks the value is not scaled
+    twice.
+  - *The bundle.* 4.3 puts World3D in its prebuilt bundle (about 260 KB), past the first screen's budget. The game
+    draws no 3D and has no Matter bodies, so the build compiles Phaser from its own source through its Arcade-only
+    entry with World3D left out (`leanPhaser` in `vite.config.ts`, with the flags of Phaser's own webpack build). The
+    first screen is 2.41 MB (budget 2.45). The dev server keeps the prebuilt bundle, which has the same API.
+  - `putTileAt` is now typed as possibly null; `World.ts` guards it.
+- **Settings → Accessibility → Colour vision** (Off, Protanopia, Deuteranopia, Tritanopia; `settings.colorVision`,
+  optional, off when absent). A daltonize correction (Machado et al.'s simulation at full severity, then the confused
+  difference moved into the channels that eye can see) as one 3×3 matrix (`remnant/src/ui/colorVision.ts`). In this
+  build it is the last camera filter of every running scene, after the grade and the lens (`src/game/colorVision.ts`,
+  WebGL, no pass while off), and the menus wear it as an SVG filter on `#ui`; the original edition filters its whole
+  page. Verified by `scripts/color-vision.mjs`: white and grey kept, each kind's confused pair pulled apart, every
+  camera corrected and kept so through a door, Off removes it, the home screen remembers it.
+
+**Not taken, and why:** Spine (its editor is paid), a move to WebGPU or another engine (no gain for a finished 2D
+game), Phaser's World3D (the game draws no 3D). Effekseer's effects and Laigter's normal maps remain good later steps
+for the art pipeline (§19, `art/tools`).
+
 ## 10. Questions for the owner
 
 Answered: the archer stays **Tirzah**, and Wings of the Morning **shares** the Mantle's gauge.

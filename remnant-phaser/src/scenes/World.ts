@@ -291,7 +291,7 @@ export class World extends Phaser.Scene implements WorldApi {
     if (!this.layer?.active) return;
     const idx = tileIndex(t, !isSolid(this.tileAt(x, y - 1) as T));
     if (idx < 0 || t === T.Empty) this.layer.removeTileAt(x, y);
-    else { const tile = this.layer.putTileAt(idx, x, y); if (t === T.OneWay) tile.setCollision(false, false, true, false); else if (isSolid(t)) tile.setCollision(true, true, true, true); }
+    else { const tile = this.layer.putTileAt(idx, x, y); if (t === T.OneWay) tile?.setCollision(false, false, true, false); else if (isSolid(t)) tile?.setCollision(true, true, true, true); }
     this.layer.calculateFacesWithin(Math.max(0, x - 1), Math.max(0, y - 1), 3, 3);
   }
 
@@ -461,8 +461,8 @@ export class World extends Phaser.Scene implements WorldApi {
       if (idx < 0) continue;
       if (t === T.Water || t === T.Veil) { fluid.putTileAt(idx, x, y); continue; }
       const tile = this.layer.putTileAt(idx, x, y);
-      if (t === T.OneWay) tile.setCollision(false, false, true, false);
-      else if (isSolid(t)) tile.setCollision(true, true, true, true);
+      if (t === T.OneWay) tile?.setCollision(false, false, true, false);
+      else if (isSolid(t)) tile?.setCollision(true, true, true, true);
     }
     // Only exposed faces collide, so bodies slide along floors without snagging on seams.
     this.layer.calculateFacesWithin(0, 0, r.w, r.h);
@@ -780,7 +780,7 @@ export class World extends Phaser.Scene implements WorldApi {
     for (const i of this.gates) {
       const x = i % this.gw, y = Math.floor(i / this.gw);
       this.grid[i] = on ? T.Gate : T.Empty;
-      if (on) this.layer.putTileAt(TI.gate, x, y).setCollision(true, true, true, true);
+      if (on) this.layer.putTileAt(TI.gate, x, y)?.setCollision(true, true, true, true);
       else this.layer.removeTileAt(x, y);
     }
     this.layer.calculateFacesWithin(0, 0, this.gw, this.gh);

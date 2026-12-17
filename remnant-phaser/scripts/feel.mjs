@@ -57,10 +57,12 @@ try {
   const steady = await E(page, () => { const w = window.__remnant.world; w.shake(0.005, 120); return w.cameras.main.trauma.trauma; });
   assert.equal(steady, 0, 'an ordinary blow leaves the main game camera steady (the owner\'s rule, PR #57)');
   const follow = await E(page, () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => {
-    const w = window.__remnant.world, cam = w.cameras.main, dt = cam.followDt;
-    done({ lerp: cam.lerp.x, want: 1 - Math.pow(1 - 0.14, dt * 60), dt });
+    const w = window.__remnant.world, cam = w.cameras.main;
+    done({ lerp: cam.lerp.x, delta: cam._followDelta, version: window.Phaser?.VERSION ?? w.game.config.gameVersion });
   }))));
-  assert.ok(Math.abs(follow.lerp - follow.want) < 1e-9, `the follow blends by the frame's real time (${JSON.stringify(follow)})`);
+  // Phaser 4.3 scales the per-60th fraction by the frame's delta itself; the game hands it the raw value once.
+  assert.ok(Math.abs(follow.lerp - 0.14) < 1e-9, `the follow keeps its per-60th fraction for Phaser to scale, not scaled twice (${JSON.stringify(follow)})`);
+  assert.ok(typeof follow.delta === 'number' && follow.delta > 0, `the engine scales the follow by the frame's delta (${JSON.stringify(follow)})`);
   // Two 120 Hz frames close the same share as one 60 Hz frame.
   const two = 1 - Math.pow(1 - (1 - Math.pow(0.86, 0.5)), 2);
   assert.ok(Math.abs(two - 0.14) < 1e-12, 'two frames at 120 Hz close what one frame at 60 Hz did');

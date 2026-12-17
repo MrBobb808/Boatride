@@ -1,6 +1,6 @@
 # Remnant: Ascension on Phaser
 
-The main game is built on **Phaser 4.2.1**. GitHub Pages serves the Phaser
+The main game is built on **Phaser 4.3.0** (compiled from Phaser's source without World3D and Matter; `leanPhaser` in `vite.config.ts`, POLISH_PLAN §21). GitHub Pages serves the Phaser
 build at https://mrbobb808.github.io/Boatride/ and `/Boatride/phaser/`.
 The previous engine remains available at `/Boatride/classic/` as a fallback.
 The repository root's Gangway app is unrelated and is not changed.

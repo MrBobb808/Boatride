@@ -23,6 +23,8 @@ export interface Settings {
   dmgNumbers: boolean;
   zoom: 'close' | 'normal' | 'wide';
   textSize: 'normal' | 'large' | 'xl' | 'xxl';
+  /** Accessibility: a colour correction for colour-blind players (ui/colorVision.ts). Off when absent. */
+  colorVision?: 'off' | 'protanopia' | 'deuteranopia' | 'tritanopia';
   touchScale: number;
   touchOpacity: number;
   leftHanded: boolean;
