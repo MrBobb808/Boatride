@@ -32,6 +32,7 @@ import { measureSafe } from './ui/safe';
 import { app, setAppHooks, loadGameSlot, startNewGame } from './app';
 import { showTitle, hideTitle, drawTitleScene, startIntro, drawIntro, updateIntro } from './ui/screens';
 import { openMenu, applyTextSize, isMenuOpen } from './ui/menus';
+import { applyColorVision } from './ui/colorVision';
 import { derive, makeItem, makeEcho } from './game/state';
 import { ITEMS } from './game/data';
 import { startTraining, startDaily, startExtreme } from './game/chapters';
@@ -49,6 +50,8 @@ const STEP = 1 / 120;
 async function boot() {
   const canvas = document.getElementById('game') as HTMLCanvasElement;
   applyTextSize();
+  // The original draws on one canvas under its DOM: the colour correction covers the whole page.
+  applyColorVision(['app']);
   await Promise.all([loadFonts(), loadCreatureSprites(), loadFallenArt()]);
   const renderer = new Renderer(canvas);
   const camera = new Camera(renderer);

@@ -4,8 +4,9 @@
 //   wave, so it rolls and settles instead of jumping to a fresh random offset every frame (which buzzes, and buzzes
 //   twice as fast at 120 Hz). Callers keep Phaser's own `camera.shake(ms, intensity)`: the strength at the start is
 //   the same as before, so the main game's steady camera (ordinary hits never shake it, PR #57) is untouched.
-// - frameFreeFollow: Phaser blends a following camera by a fixed fraction per frame, so it caught up twice as fast at
-//   120 Hz as at 60. The fraction now follows the frame's real time, as the given values did at 60 frames a second.
+// - frameFreeFollow: Phaser up to 4.2 blended a following camera by a fixed fraction per frame, so it caught up twice as
+//   fast at 120 Hz as at 60. Phaser 4.3 scales the fraction by the frame's delta itself (Camera#_followDelta), so
+//   the values are now handed to it as they are: scaling them here too would halve the follow at 120 Hz.
 // - TIERS / impact: one table of how hard each weight of blow lands (shake, a pause on the blow, vibration), so the
 //   Watch and the Horde answer the same blow alike.
 import Phaser from 'phaser';
@@ -72,21 +73,11 @@ export function smoothShake(scene: Phaser.Scene, cam: Phaser.Cameras.Scene2D.Cam
   return st;
 }
 
-/** The share of the way a follower closes in one frame of `dt` seconds, given the share it closed in a 60th. */
-export const followLerp = (perFrameAt60: number, dt: number) => 1 - Math.pow(1 - perFrameAt60, dt * 60);
 
-/** Keep a following camera's smoothing the same at any frame rate (the values are what it used at 60 a second). */
-export function frameFreeFollow(scene: Phaser.Scene, lerpX: number, lerpY: number, cam: Phaser.Cameras.Scene2D.Camera = scene.cameras.main) {
-  let last = 0;
-  const step = () => {
-    // Real time between frames, as Phaser's per-frame blend had: the camera keeps up through slow motion.
-    const now = performance.now(), dt = last ? Math.min(0.1, (now - last) / 1000) : 1 / 60;
-    last = now;
-    (cam as unknown as { followDt: number }).followDt = dt;
-    cam.setLerp(followLerp(lerpX, dt), followLerp(lerpY, dt));
-  };
-  scene.events.on('postupdate', step);
-  scene.events.once('shutdown', () => scene.events.off('postupdate', step));
+/** Keep a following camera's smoothing the same at any frame rate (the values are what it used at 60 a second).
+ *  Phaser 4.3 scales them by each frame's delta; this only sets them, after `startFollow` has. */
+export function frameFreeFollow(_scene: Phaser.Scene, lerpX: number, lerpY: number, cam: Phaser.Cameras.Scene2D.Camera = _scene.cameras.main) {
+  cam.setLerp(lerpX, lerpY);
 }
 
 /** How hard each weight of blow lands. `none` keeps the view still (ordinary blows); the pause is the hit-stop. */

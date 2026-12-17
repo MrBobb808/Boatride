@@ -26,6 +26,8 @@ import { settings, onSettingsChange } from './classic/shim/settings';
 import { perfMeter } from './game/perfMeter';
 import { installNav } from '../../remnant/src/ui/dom';
 import { applyTextSize } from '../../remnant/src/ui/textSize';
+import { applyColorVision } from '../../remnant/src/ui/colorVision';
+import { installColorVision, colorVisionState } from './game/colorVision';
 import * as backup from './game/backup';
 import * as day from './game/day';
 import { installShare } from './game/shareCard';
@@ -61,12 +63,16 @@ installNav();
 // Settings → Text size from the first screen (the original applies it at boot; this build only did on a change), for
 // the menus and this build's own panels alike (their sizes follow --fs-k).
 applyTextSize();
+// Settings → Colour vision: the canvas through a camera filter on every scene, the menus (#ui) through an SVG filter.
+applyColorVision(['ui']);
+installColorVision(game);
 
 // Settings → Show frame rate: the frame and the script's share of it, measured on the device (game/perfMeter.ts).
 perfMeter(game, () => { const w = game.scene.getScene('world') as unknown as { visuals?: { tier: number } } | null; return game.scene.isActive('world') ? w?.visuals?.tier ?? null : null; });
 
 // Apply the phone's frame-pacing preference without restarting its journey.
 onSettingsChange(() => {
+  applyColorVision();
   const limit = settings.fps === '60' ? 60 : 0;
   if (game.loop.fpsLimit !== limit) game.loop.setFPSLimit(limit);
 });
@@ -79,7 +85,7 @@ void registerOffline();
 window.addEventListener('remnant-update-ready', () => { if (game.scene.isActive('title')) void checkForUpdates(() => {}); });
 
 // The debug API starts with the game itself (the world scene adds the rest), so the title can be driven too.
-if (new URLSearchParams(location.search).has('debug')) (window as unknown as { __remnant: unknown }).__remnant = { game, audio, music, songs, backup, day };
+if (new URLSearchParams(location.search).has('debug')) (window as unknown as { __remnant: unknown }).__remnant = { game, audio, music, songs, backup, day, colorVision: colorVisionState };
 
 const fit = () => {
   const n = size();

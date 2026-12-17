@@ -11,6 +11,7 @@ import { img, iconUrl } from './icons';
 import { input, ACTION_LABELS, DEFAULT_KEYS, type Action } from '../core/input';
 import { settings, saveSettings, resetSettings, isTouchDevice } from '../core/settings';
 import { applyTextSize } from './textSize';
+import { applyColorVision } from './colorVision';
 import { sfx, audio } from '../audio/audio';
 import { songs } from '../audio/songs';
 import { music } from '../audio/music';
@@ -1117,6 +1118,7 @@ function settingsTab() {
     ),
     h('div', { class: 'box' }, h('h3', null, 'Accessibility'),
       row('Text size', '', seg(st.textSize, [['normal', 'Normal'], ['large', 'Large'], ['xl', 'Extra large'], ['xxl', 'Largest']], (v) => { st.textSize = v; applyTextSize(); }, 'ts')),
+      row('Colour vision', 'Shifts the colours you cannot tell apart into ones you can, across the game and its menus: Protanopia and Deuteranopia (red–green), Tritanopia (blue–yellow).', seg(st.colorVision ?? 'off', [['off', 'Off'], ['protanopia', 'Protanopia'], ['deuteranopia', 'Deuteranopia'], ['tritanopia', 'Tritanopia']], (v) => { st.colorVision = v; applyColorVision(); }, 'color_vision')),
       row('Screen shake', '', seg(st.shake, [['full', 'Full'], ['reduced', 'Reduced'], ['off', 'Off']], (v) => (st.shake = v), 'sh')),
       row('Reduce flashes', 'Softens bright full-screen flashes.', toggle(st.reduceFlashes, (v) => (st.reduceFlashes = v), 'rf')),
       row('Lighting', 'Dramatic: dark rooms go properly dark, lit by torches, your weapon, arrows and spells. Balanced: as before. Subtle: lighter rooms.', seg(st.lighting, [['dramatic', 'Dramatic'], ['balanced', 'Balanced'], ['subtle', 'Subtle']], (v) => (st.lighting = v), 'lighting')),

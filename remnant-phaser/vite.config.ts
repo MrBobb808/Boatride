@@ -35,11 +35,39 @@ function classicShims(): Plugin {
   };
 }
 
+// Phaser 4.3 ships World3D in its bundle; the game draws no 3D and fights only with Arcade, so the build compiles
+// Phaser from its own source through its Arcade-only entry with World3D left out (Phaser's phaser-no-3d.js does the
+// same with Matter kept in). The flags are those of Phaser's own webpack build (config/webpack.dist.config.js). The
+// dev server keeps the prebuilt ESM bundle, which has the same API.
+const PHASER_SRC = resolve(__dirname, 'node_modules/phaser/src');
+const PHASER_ENTRY = resolve(PHASER_SRC, 'phaser-arcade-physics.js');
+const PHASER_FLAGS: Record<string, string> = {
+  CANVAS_RENDERER: 'true', WEBGL_RENDERER: 'true', WEBGL_DEBUG: 'false', EXPERIMENTAL: 'false', FEATURE_SOUND: 'true',
+};
+function leanPhaser(): Plugin {
+  return {
+    name: 'lean-phaser',
+    apply: 'build',
+    enforce: 'pre',
+    resolveId(source) { return source === 'phaser' ? PHASER_ENTRY : null; },
+    transform(code, id) {
+      if (!id.startsWith(PHASER_SRC)) return null;
+      let out = code.replace(/typeof (CANVAS_RENDERER|WEBGL_RENDERER|WEBGL_DEBUG|EXPERIMENTAL|FEATURE_SOUND)\b/g, (_, k: string) => PHASER_FLAGS[k]);
+      if (id === PHASER_ENTRY) {
+        const world3d = "Extend(true, Phaser.GameObjects, require('./gameobjects/world3d'));";
+        if (!out.includes(world3d)) this.error('Phaser\'s entry changed: World3D is no longer merged where the build expects');
+        out = out.replace(world3d, '').replace('global.Phaser = Phaser;', 'globalThis.Phaser = Phaser;');
+      }
+      return out === code ? null : { code: out, map: null };
+    },
+  };
+}
+
 export default defineConfig({
   base: './',
   // Reuse the recorded soundtrack and install icons; no duplicate source assets.
   publicDir: '../remnant/public',
-  plugins: [classicShims()],
+  plugins: [classicShims(), leanPhaser()],
   build: { target: 'es2020', chunkSizeWarningLimit: 2000, reportCompressedSize: false },
   server: { host: true, port: 5174, fs: { allow: ['..'] } },
 });

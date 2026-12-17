@@ -371,9 +371,13 @@ Never ship files from `art/incoming/` directly.
   what its GPU costs).
 - **First screen (Phaser build):** `main.ts` registers only Boot and Title; the journey (World with its Hud), the Horde
   and the Watch are their own chunks, loaded by `src/game/scenes.ts` (`startScene`, never `scene.start` for those) and
-  warmed while the home screen idles so they are cached offline. Keep the first screen's imports light: a helper the
+  warmed while the home screen idles so they are cached offline. Phaser (4.3) is compiled from its own source without World3D or Matter (`leanPhaser` in `vite.config.ts`, POLISH_PLAN §21): import it only as `import Phaser from 'phaser'`, and use no 3D or Matter. Keep the first screen's imports light: a helper the
   home screen needs goes in a small module (`ui/textSize.ts`, `game/rushKeys.ts`, `game/bossFrames.ts`), not in
   menus or boss code. `scripts/first-screen.mjs` fails past 2.45 MB (Phaser alone is 1.37 MB).
+- **Colour vision:** Settings → Accessibility → Colour vision (`settings.colorVision`: Off, Protanopia, Deuteranopia,
+  Tritanopia) corrects the colours each kind of colour blindness confuses, one 3×3 matrix (`ui/colorVision.ts`). The
+  Phaser build makes it the last camera filter of every running scene (`remnant-phaser/src/game/colorVision.ts`) and an
+  SVG filter on the menus; the original filters its page. Verified by `scripts/color-vision.mjs`.
 - **Lighting:** Settings → Lighting (`settings.lighting`, dramatic by
   default) scales a dim room's darkness in `render/lighting.ts`
   (`lightingLevel`); daylight is untouched.

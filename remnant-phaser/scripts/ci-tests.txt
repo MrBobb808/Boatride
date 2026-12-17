@@ -76,3 +76,4 @@ hero-kits.mjs
 auto-battle.mjs
 phys.mjs
 lens-fx.mjs
+color-vision.mjs
