@@ -263,6 +263,23 @@ Verified by `scripts/tirzah-progression.mjs`.
 
 Verified by `scripts/tirzah-dagger.mjs`.
 
+## Motion that flows (17 December 2026)
+
+Found by filming each hero frame by frame at 60 and 120 Hz (`scripts/animation-motion.mjs` now checks all of it):
+
+- **Even steps** (`World.create`, `PHYS_FPS`): the bodies stepped 120 times a second of game time, which at the game's
+  pace (0.8) is 96 real steps. A 120 Hz phone moved nothing one frame in five (and showed the idle pose on it); a 60 Hz
+  one moved one step, then two. The clock is now 150 (120 real steps): one step a frame at 120 Hz, two at 60, and a
+  frame within a hair of a whole number of steps is counted as exactly that many. Do not set it back to 120.
+- **Link frames** (`actionArt.ts`, `LINK_STEPS`): `a>b:i` stands in for `b:i` over b's first samples when b was
+  entered out of a. A chained cut grows out of the last one's follow-through (`linkPairs`: the combo, its branches, the
+  air chain, the charged cut), the first stride out of the stance (`idle>run`), and a stride settles into the stance
+  (`run<q>>idle`, four stride phases). They never reach into a blow's active window. Baked once with the atlas (about
+  a sixth more frames); the loop still only picks a frame (`Player.linkFrom`, `settleFrame`).
+- **The turn** (`skid`, `SKID_T`): reversing at speed plants a foot for 0.14 s instead of running backwards.
+- **Barak** (`barakFrame`): his two stride poses now alternate twice a cycle (they were held half a cycle each and read
+  as a slide), and his one standing pose breathes by a hair of height. A real run needs art: see `art/REQUESTS.md`.
+
 ## Dramatic lighting
 
 POLISH_PLAN §11b; the owner chose dramatic.

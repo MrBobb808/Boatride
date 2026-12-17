@@ -1,8 +1,8 @@
 // Bake one illustrated rig for movement AND combat. Frames are tightly packed;
 // Phaser's trim metadata preserves the same foot/grip origin in every pose.
 import type Phaser from 'phaser';
-import { Animator, solve, blendPose, type Clip } from '../../../remnant/src/render/skeleton';
-import { clipsFor, fistClips, MOVESETS, FISTS, type AttackDef } from '../../../remnant/src/game/weapons';
+import { Animator, solve, blendPose, BASE_POSE, type Clip, type Pose } from '../../../remnant/src/render/skeleton';
+import { clipsFor, fistClips, MOVESETS, FISTS, type AttackDef, type Moveset } from '../../../remnant/src/game/weapons';
 import type { WeaponFamily } from '../../../remnant/src/game/data';
 import type { RigHero } from './style';
 import { FighterRig, FIGHTER_DIMS } from './fighterRig';
@@ -12,7 +12,24 @@ import { CHAIN_CLIPS, CHAIN_CLIP_NAMES } from './chains';
 export const ACTION_CELL=192,ACTION_FOOT=120,ACTION_STEPS=16;
 /** Clips baked as loops (sampled at i/STEPS); the rest are one-shots sampled at i/(STEPS-1). */
 const LOOPS=new Set<string>();
-const COMMON=['idle','run','jump','fall','land','roll','airdash','hurt','death','parry','block','heal','cast','invoke','charge','executeLeap','executeStrike','swim'];
+const COMMON=['idle','run','jump','fall','land','roll','airdash','hurt','death','parry','block','heal','cast','invoke','charge','executeLeap','executeStrike','swim','skid'];
+/** Link frames join two clips: `a>b:i` stands in for `b:i` over b's first samples when b was entered out of a, so a
+ *  combo flows from one cut's follow-through into the next wind-up, and a stride settles into the stance, without
+ *  passing through a snap to the ready pose. Baked once with the rest; the game loop still only picks a frame. */
+export const LINK_STEPS=5,LINK_T=.3,SETTLE_STEPS=4,SETTLE_T=.11,RUN_PHASES=4;
+/** A link is only true to a swing left before it has recovered: past this it is back at the stance already. */
+export const LINK_FROM_U=.9;
+/** The joins a moveset can make in play (by clip): the chain, its branches, the air chain and the charged cut. */
+type Link=[from:string,to:string,steps:number];
+function linkPairs(ms:Moveset){
+  // A link never reaches into the blow itself: it ends before b's active window opens.
+  const out=new Map<string,number>(),steps=(b:AttackDef)=>Math.max(2,Math.min(LINK_STEPS,Math.ceil(b.hit[0]*(ACTION_STEPS-1)))),add=(a:AttackDef|undefined,b:AttackDef|undefined)=>{if(a&&b&&a.clip!==b.clip)out.set(a.clip+'>'+b.clip,Math.min(steps(b),out.get(a.clip+'>'+b.clip)??LINK_STEPS));};
+  ms.combo.forEach((m,i)=>{add(m,ms.combo[(i+1)%ms.combo.length]);add(m,ms.flurry);add(m,ms.extra);add(m,ms.launch);add(m,ms.heavy);});
+  add(ms.combo[ms.combo.length-1],ms.storm);add(ms.flurry,ms.flurryEnd);add(ms.dash,ms.comet);
+  ms.air.forEach((m,i)=>{add(m,ms.air[(i+1)%ms.air.length]);add(m,ms.rend);});
+  out.set('charge>'+ms.heavy.clip,steps(ms.heavy));out.set('idle>run',LINK_STEPS);
+  return [...out].map(([s,n])=>[...s.split('>'),n] as Link);
+}
 
 /** The Unshorn fights bare-handed: 'fists' is a form's moveset, not a weapon family. */
 export type ArtFamily=WeaponFamily|'fists';
@@ -22,6 +39,10 @@ function fighterClips(family:ArtFamily,hero:RigHero){
     const a=u*Math.PI*2;
     return{lean:.25,head:-.1,fUA:2.4+Math.sin(a)*.55,fFA:.3,bUA:2.4+Math.sin(a+Math.PI)*.55,bFA:.3,fTh:.25+Math.sin(a)*.35,bTh:.25-Math.sin(a)*.35,fSh:-.65,bSh:-.65,y:Math.sin(a)*.4};
   }};
+  // Reversing at speed: he plants the lead foot and drives off the back leg, already facing the new way.
+  clips.skid={dur:.2,base,keys:[
+    {t:0,p:{lean:.5,head:-.18,fTh:.75,fSh:-1.3,bTh:-.95,bSh:-.12,bUA:-1.1,bFA:.5,sq:.95}},
+    {t:1,p:{lean:.36,head:-.14,fTh:.6,fSh:-1.0,bTh:-.7,bSh:-.2,bUA:-.8,bFA:.55,sq:.98},ease:easeOutCubic}]};
   // The Sundered Chains (game/chains.ts): Elior's, on any weapon's stance, baked with his hands free of the sword.
   if(hero==='elior'&&family!=='fists')for(const n of CHAIN_CLIP_NAMES)clips[n]={...CHAIN_CLIPS[n],base};
   if(hero==='tirzah'){
@@ -73,41 +94,59 @@ export function actionAtlas(sc:Phaser.Scene,hero:RigHero,family:ArtFamily,mantle
   const moves=Object.values(fists?FISTS:MOVESETS[family]).flatMap(v=>Array.isArray(v)?v:typeof v==='object'?[v as AttackDef]:[]);
   const attacks=new Set(moves.map(m=>m.clip));
   const names=hero==='tirzah'?[...COMMON,'bowDraw','bowRelease','dagger1','dagger2','dagger3']:[...new Set([...COMMON,...attacks,'b1','b2','b4','heavy','dash','launch','storm','plunge',...(fists?[]:CHAIN_CLIP_NAMES)])];
-  return bake(sc,key,clips,rig,names,attacks,armed&&!fists);
+  return bake(sc,key,clips,rig,names,attacks,armed&&!fists,hero==='tirzah'?[['idle','run',LINK_STEPS]]:linkPairs(fists?FISTS:MOVESETS[family]));
 }
 /** Uri (`crown`: the Crown of Flame, C09) or his orc shaman, baked from their own parts. */
 function fireAtlas(sc:Phaser.Scene,hero:'uri'|'shaman',crown:boolean){
   const key=`action-${hero}${crown&&hero==='uri'?'-crown':''}`;
   if(sc.textures.exists(key))return key;
   const clips=fighterClips('blade',hero),rig=new FighterRig(sc,hero,'blade',crown&&hero==='uri');
-  return bake(sc,key,clips,rig,[...COMMON,...FIRE_CLIPS],new Set(FIRE_CLIPS),true);
+  return bake(sc,key,clips,rig,[...COMMON,...FIRE_CLIPS],new Set(FIRE_CLIPS),true,[['idle','run',LINK_STEPS]]);
 }
-function bake(sc:Phaser.Scene,key:string,clips:Record<string,Clip>,rig:FighterRig,names:string[],attacks:Set<string>,armed:boolean){
+function bake(sc:Phaser.Scene,key:string,clips:Record<string,Clip>,rig:FighterRig,names:string[],attacks:Set<string>,armed:boolean,pairs:Link[]=[]){
   const anim=new Animator(clips);
   const canvas=document.createElement('canvas');canvas.width=canvas.height=ACTION_CELL;const c=canvas.getContext('2d')!;
   const packed:{name:string;canvas:HTMLCanvasElement;left:number;top:number;x:number;y:number;ground:boolean;clip:string;phase:number}[]=[];
   let px=2,py=2,row=0;
+  const airborne=(name:string)=>/air|jump|fall|flip|comet|rend|executeLeap|swim|chfly/i.test(name);
+  const pose=(name:string,u:number)=>{const clip=clips[name];anim.play(name,0,true);anim.time=clip.dur*u;return {p:anim.sample(),t:anim.time};};
+  const shot=(frameName:string,name:string,p:Pose,time:number,u:number)=>{
+    const ground=!airborne(name),j=solve(p,FIGHTER_DIMS,ground);
+    c.clearRect(0,0,ACTION_CELL,ACTION_CELL);c.save();c.translate(ACTION_CELL/2,ACTION_FOOT);
+    c.imageSmoothingEnabled=true;rig.draw(c,j,p,time,name,u,armed&&!(name in CHAIN_CLIPS));c.restore();
+    const d=c.getImageData(0,0,ACTION_CELL,ACTION_CELL).data;let left=ACTION_CELL-1,top=ACTION_CELL-1,right=0,bottom=0;
+    for(let y=0;y<ACTION_CELL;y++)for(let x=0;x<ACTION_CELL;x++)if(d[(y*ACTION_CELL+x)*4+3]){left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);}
+    if(left===0||top===0||right===ACTION_CELL-1||bottom===ACTION_CELL-1)throw Error(`Clipped fighter frame: ${key}/${frameName}`);
+    // A clear gutter prevents adjacent frames bleeding under camera zoom.
+    left--;top--;right++;bottom++;const w=right-left+1,h=bottom-top+1;
+    if(px+w+2>1024){px=2;py+=row+2;row=0;}
+    const frame=document.createElement('canvas');frame.width=w;frame.height=h;frame.getContext('2d')!.drawImage(canvas,left,top,w,h,0,0,w,h);
+    packed.push({name:frameName,canvas:frame,left,top,x:px,y:py,ground,clip:name,phase:u});px+=w+2;row=Math.max(row,h);
+  };
   for(const name of names){
     const clip:Clip=clips[name];if(!clip)continue;
     if(clip.loop)LOOPS.add(name);
-    anim.play(name,0,true);
     for(let i=0;i<ACTION_STEPS;i++){
-      const u=i/(clip.loop?ACTION_STEPS:ACTION_STEPS-1);anim.time=clip.dur*u;
-      const p=anim.sample();
+      const u=i/(clip.loop?ACTION_STEPS:ACTION_STEPS-1),{p,t}=pose(name,u);
       // Enter wind-ups from the same ready pose without skipping anticipation.
       if((attacks.has(name)||name in CHAIN_CLIPS&&name!=='chfly'&&name!=='chhaul')&&u<.18)blendPose(clip.base!,p,Math.min(1,u/.18),p);
-      const ground=!/air|jump|fall|flip|comet|rend|executeLeap|swim|chfly/i.test(name),j=solve(p,FIGHTER_DIMS,ground);
-      c.clearRect(0,0,ACTION_CELL,ACTION_CELL);c.save();c.translate(ACTION_CELL/2,ACTION_FOOT);
-      c.imageSmoothingEnabled=true;rig.draw(c,j,p,anim.time,name,u,armed&&!(name in CHAIN_CLIPS));c.restore();
-      const d=c.getImageData(0,0,ACTION_CELL,ACTION_CELL).data;let left=ACTION_CELL-1,top=ACTION_CELL-1,right=0,bottom=0;
-      for(let y=0;y<ACTION_CELL;y++)for(let x=0;x<ACTION_CELL;x++)if(d[(y*ACTION_CELL+x)*4+3]){left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);}
-      if(left===0||top===0||right===ACTION_CELL-1||bottom===ACTION_CELL-1)throw Error(`Clipped fighter frame: ${key}/${name}:${i}`);
-      // A clear gutter prevents adjacent frames bleeding under camera zoom.
-      left--;top--;right++;bottom++;const w=right-left+1,h=bottom-top+1;
-      if(px+w+2>1024){px=2;py+=row+2;row=0;}
-      const frame=document.createElement('canvas');frame.width=w;frame.height=h;frame.getContext('2d')!.drawImage(canvas,left,top,w,h,0,0,w,h);
-      packed.push({name:`${name}:${i}`,canvas:frame,left,top,x:px,y:py,ground,clip:name,phase:u});px+=w+2;row=Math.max(row,h);
+      shot(`${name}:${i}`,name,p,t,u);
     }
+  }
+  // Links (see LINK_STEPS): out of a's follow-through (or the stance, for the first stride) into b's own first samples.
+  const from={...BASE_POSE},smooth=(x:number)=>x*x*(3-2*x);
+  for(const [a,b,n] of pairs){
+    const ca=clips[a],cb=clips[b];if(!ca||!cb||airborne(a)!==airborne(b))continue;
+    Object.assign(from,pose(a,a==='idle'?0:a==='charge'?.5:.72).p);
+    for(let i=0;i<n;i++){
+      const u=i/(cb.loop?ACTION_STEPS:ACTION_STEPS-1),{p,t}=pose(b,u);
+      blendPose(from,p,smooth((i+1)/(n+1)),p);shot(`${a}>${b}:${i}`,b,p,t,u);
+    }
+  }
+  // Settling: a stride left at any of four phases eases into the stance instead of snapping to it.
+  if(clips.run&&clips.idle)for(let q=0;q<RUN_PHASES;q++){
+    Object.assign(from,pose('run',(q+.5)/RUN_PHASES).p);
+    for(let i=0;i<SETTLE_STEPS;i++){const {p,t}=pose('idle',0);blendPose(from,p,smooth((i+1)/(SETTLE_STEPS+1)),p);shot(`run${q}>idle:${i}`,'idle',p,t,0);}
   }
   const tex=sc.textures.createCanvas(key,1024,py+row+2)!,out=tex.getContext();
   for(const f of packed){
@@ -117,9 +156,17 @@ function bake(sc:Phaser.Scene,key:string,clips:Record<string,Clip>,rig:FighterRi
   }
   tex.refresh();return key;
 }
-export function actionFrame(sc:Phaser.Scene,key:string,clip:string,u:number){
+/** `from`: the clip this one was entered out of, while its link still applies (the player clears it after LINK_T). */
+export function actionFrame(sc:Phaser.Scene,key:string,clip:string,u:number,from=''){
   // Pick the frame baked nearest this moment: loops wrap, one-shots end on their last pose.
   const i=LOOPS.has(clip)?Math.floor(u*ACTION_STEPS)%ACTION_STEPS:Math.round(Math.min(1,Math.max(0,u))*(ACTION_STEPS-1));
+  const tex=sc.textures.get(key);
+  if(from&&i<LINK_STEPS){const link=`${from}>${clip}:${i}`;if(tex.has(link))return link;}
   const frame=`${clip}:${i}`;
-  return sc.textures.get(key).has(frame)?frame:'idle:0';
+  return tex.has(frame)?frame:'idle:0';
+}
+/** The frame of a stride settling into the stance: `q` is the stride's phase when it stopped, `t` seconds since. */
+export function settleFrame(sc:Phaser.Scene,key:string,q:number,t:number){
+  const frame=`run${q}>idle:${Math.min(SETTLE_STEPS-1,Math.floor(t/SETTLE_T*SETTLE_STEPS))}`;
+  return t<SETTLE_T&&sc.textures.get(key).has(frame)?frame:null;
 }

@@ -365,6 +365,11 @@ Never ship files from `art/incoming/` directly.
   `camera.shake(ms, intensity)` as before), a follow that blends the same at 60 and 120 Hz, and shared blow
   weights (`TIERS`, `impact`) for the Watch and the Horde. The main game keeps its steady camera: ordinary blows
   never shake it (`World.shake`). Verified by `scripts/feel.mjs`.
+- **Motion (Phaser build):** the bodies step a whole number of times a frame at 60 and 120 Hz (`PHYS_FPS` in
+  `scenes/World.ts`: 120 real steps a second at the game's pace; at 96 one frame in five of a 120 Hz phone stood
+  still). The fighter atlases carry link frames (`a>b:i` in `game/actionArt.ts`) so a chained cut, the first stride, a
+  stop and a turn at speed (`skid`) flow instead of snapping to the stance; a new chain or branch adds its pair to
+  `linkPairs`. See PORTING.md, "Motion that flows". Verified by `scripts/animation-motion.mjs`.
 - **Performance (Phaser build):** measure before changing anything (POLISH_PLAN §19 phase 6): `scripts/perf.mjs`
   profiles the busiest scenes headless, and Settings → Show frame rate (`src/game/perfMeter.ts`) reads the frame and
   the script's share of it on the iPhone itself (headless Chromium's GPU is software, so only the device can say

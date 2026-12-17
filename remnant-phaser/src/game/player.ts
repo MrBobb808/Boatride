@@ -13,7 +13,7 @@ import { LightningFx } from './lightningFx';
 import { Bow } from './bow';
 import { UriKit } from './uriKit';
 import { StyleMeter, STYLE_NAMES, RANKS, type CombatStyle, type PlayableHero } from './style';
-import { actionAtlas, actionFrame, ACTION_CELL, ACTION_FOOT } from './actionArt';
+import { actionAtlas, actionFrame, settleFrame, ACTION_CELL, ACTION_FOOT, LINK_T, LINK_FROM_U, RUN_PHASES } from './actionArt';
 import { ACTION_RATE } from './pace';
 import { settings } from '../classic/shim/settings';
 import { T, TILE, isSolid } from '../shared';
@@ -44,6 +44,8 @@ const RUN = 142;
  * The weapon's own tempo (a greatsword's weight, a blade's quickness) still applies on top of the attack cap.
  */
 const MAX_RUN = 1.35, MAX_ASPD = 1.5;
+/** How long the planted foot of a turn at speed shows. */
+const SKID_T = 0.14;
 const JUMP_V = 430;
 const COYOTE = 0.1;
 const BUFFER = 0.16;
@@ -199,9 +201,15 @@ export class Player {
   private stride = 0;
   private visualClip = '';
   private visualTime = 0;
+  /** The clip the one showing was entered out of (actionArt's link frames), its progress then, and the stride's phase at a stop. */
+  private linkFrom = '';
+  private visualU = 0;
+  private settleQ = 0;
+  private skidT = 0;
   private wasGrounded = true;
   private lastVy = 0;
   private landT = 0;
+  private stillT = 1;
   private visualX = NaN;
   /** Squash and stretch on a spring (`sq` > 0 stretches tall), and a lean into speed, in degrees. */
   private sq = 0;
@@ -1629,7 +1637,10 @@ export class Player {
     const vx = Math.abs(b.velocity.x);
     const ground=this.onGround;
     // Coasting out of a lunge is not a stride: run only on real speed or a held direction.
-    const travel=Math.abs(this.x-this.visualX),moving=travel>.02&&travel<24&&(vx>18||Math.abs(this.w.controls.axis)>.2);
+    // A frame the bodies did not step on (or a hit-stop) is not a halt: only standing still a moment ends the stride.
+    const travel=Math.abs(this.x-this.visualX);
+    if(travel>.02&&travel<24)this.stillT=0;else this.stillT+=dt;
+    const moving=this.stillT<.04&&(vx>18||Math.abs(this.w.controls.axis)>.2);
     this.visualX=this.x;
     if(ground&&!this.wasGrounded&&this.lastVy>80&&!this.water.swimming){this.landT=.14;this.sqV-=Math.min(5,this.lastVy/110);}
     else this.landT=Math.max(0,this.landT-dt);
@@ -1660,22 +1671,39 @@ export class Player {
     else if(this.water.swimming)clip=vx>20||Math.abs(b.velocity.y)>20?'swim':'idle';
     else if(!ground||b.velocity.y<0)clip=b.velocity.y<0?'jump':'fall';
     else if(this.landT>0){clip='land';uArt=1-this.landT/.14;}
-    else if(moving){clip='run';uArt=this.stride;}
-    if(clip!==this.visualClip){this.visualClip=clip;this.visualTime=0;}
-    else this.visualTime+=dt;
+    else if(moving){
+      // Reversing at speed is a planted foot, not a stride run backwards.
+      const ax=this.w.controls.axis;
+      // The turn is over in a few frames of speed, so the pose is held a moment longer: long enough to read.
+      if(this.state==='free'&&ground&&this.hero!=='barak'&&Math.abs(ax)>.2&&ax*b.velocity.x<0&&vx>45)this.skidT=SKID_T;
+      else if(Math.abs(ax)<=.2||ax*this.face<0||!ground||this.state!=='free')this.skidT=0;
+      if(this.skidT>0){clip='skid';uArt=1-this.skidT/SKID_T;this.skidT-=dt;}
+      else{clip='run';if(this.visualClip==='idle')this.stride=0;uArt=this.stride;}
+    }
+    if(clip!==this.visualClip){
+      // What it grew out of: a swing left before it recovered, the gathered charge, the stance (for the first stride).
+      const was=this.visualClip;
+      this.linkFrom=was==='charge'||was==='idle'||this.visualU<LINK_FROM_U?was:'';
+      if(was==='run')this.settleQ=Math.floor(this.stride*RUN_PHASES)%RUN_PHASES;
+      this.visualClip=clip;this.visualTime=0;
+    }
+    else{this.visualTime+=dt;if(this.visualTime>LINK_T)this.linkFrom='';}
     if(clip==='idle')uArt=(this.visualTime/3)%1;
     else if(clip==='swim')uArt=(this.visualTime/1.1)%1;
     else if(clip==='jump'||clip==='fall')uArt=this.visualTime/(clip==='jump'?.25:.35);
     else if(this.state==='transform'||this.state==='execute'||this.state==='scripted')uArt=this.state==='transform'?this.visualTime/1.15:this.powers?.clipProgress??0;
+    this.visualU=uArt;
     const hero = this.hero;
     const pose = hero === 'barak' ? this.barakPose(clip, uArt) : undefined;
     const key=hero === 'barak' ? pose!.key : actionAtlas(this.w.sc,hero,form?'fists':this.w.d.family,mantle,this.hero==='tirzah'||!this.powers?.weaponFlight,this.hero==='elior'?this.w.save.valor?.cape??null:null);
-    const frame=pose?.frame ?? actionFrame(this.w.sc,key,clip,Phaser.Math.Clamp(uArt,0,.999));
+    const frame=pose?.frame ?? (clip==='idle'&&this.linkFrom==='run'?settleFrame(this.w.sc,key,this.settleQ,this.visualTime):null) ?? actionFrame(this.w.sc,key,clip,Phaser.Math.Clamp(uArt,0,.999),this.linkFrom);
     // The spring settles the squash; the lean follows ground speed, and a rise or fall tips her a little.
     if(dt>0){this.sqV+=(-420*this.sq-20*this.sqV)*dt;this.sq=Phaser.Math.Clamp(this.sq+this.sqV*dt,-.16,.16);}
     const run=ground&&(clip==='run'||clip==='land')?Phaser.Math.Clamp(b.velocity.x/200,-1,1)*4.5:0,air=!ground&&!this.water.swimming?Phaser.Math.Clamp(b.velocity.y/600,-1,1)*-2*this.face:0;
     this.leanA+=(run+air-this.leanA)*Math.min(1,dt*12);
     this.sprite.setTexture(key,frame).setOrigin(.5,ACTION_FOOT/ACTION_CELL).setScale(1-this.sq*.55,1+this.sq);
+    // Barak's sheet holds one standing pose: he breathes by a hair of height (his feet stay where they are).
+    if(hero==='barak'&&clip==='idle'&&!this.dead)this.sprite.scaleY*=1+Math.sin(this.visualTime*2.1)*.012;
     this.sprite.setFlipX(this.face < 0);
     this.sprite.setPosition(Math.round(b.center.x), Math.round(b.bottom));
     if (this.hero === 'uri') this.flame.dress(this.sprite, clip, uArt);

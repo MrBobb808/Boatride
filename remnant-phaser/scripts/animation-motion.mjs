@@ -26,6 +26,13 @@ try{
    await page.evaluate(hero=>{const w=window.__remnant.world;w.save.playableHero=hero;w.player.placeAt(180,window.fixtureFeet,1);window.stepFrames(12);},hero);
    await page.keyboard.down('KeyD');const run=await page.evaluate(fps=>window.stepFrames(fps),fps);await page.keyboard.up('KeyD');
    assert.ok(new Set(run.filter(f=>f.frame.startsWith('run:')).map(f=>f.frame)).size>=12,`${hero} ${fps}Hz: articulated stride advances`);
+   // The first stride grows out of the stance; after it, every frame of a run is a stride and moves the body. (The
+   // bodies once stepped 96 times a second: at 120 Hz one frame in five stood still and showed the idle pose.)
+   assert.ok(run.slice(1,4).some(f=>f.frame.startsWith('idle>run:')),`${hero} ${fps}Hz: the stance eases into the first stride (${run.slice(0,6).map(f=>f.frame)})`);
+   const cruise=run.slice(Math.round(fps*.4));
+   assert.ok(cruise.every(f=>f.frame.startsWith('run:')),`${hero} ${fps}Hz: no frame of a run falls back to another pose (${[...new Set(cruise.map(f=>f.frame.split(':')[0]))]})`);
+   const steps=cruise.slice(1).map((f,i)=>f.x-cruise[i].x),mean=steps.reduce((a,b)=>a+b,0)/steps.length;
+   assert.ok(steps.every(d=>Math.abs(d-mean)<mean*.2),`${hero} ${fps}Hz: the body moves the same distance every frame (${Math.min(...steps).toFixed(2)}..${Math.max(...steps).toFixed(2)})`);
    assert.ok(run.every(f=>Math.abs(f.y-f.feet)<=.51),`the sprite foot origin follows the physical body: ${JSON.stringify(run.filter(f=>Math.abs(f.y-f.feet)>.51).slice(0,3))}`);
    assert.equal(new Set(run.map(f=>f.key)).size,1,'movement retains the same illustrated rig');
    // Braking is real movement. Begin the idle measurement only after it ends.
@@ -37,6 +44,20 @@ try{
     throw Error('The fighter did not stop and enter idle');
    },fps);
    const still=await page.evaluate(fps=>window.stepFrames(fps/2),fps);
+   // A stride settles into the stance, a turn at speed plants a foot, and (Elior) a chained cut grows out of the last.
+   await page.keyboard.down('KeyD');await page.evaluate(fps=>window.stepFrames(fps*.6),fps);await page.keyboard.up('KeyD');
+   const stop=await page.evaluate(fps=>window.stepFrames(fps*.6),fps);
+   assert.ok(stop.some(f=>/^run\d>idle:/.test(f.frame))&&stop.at(-1).frame.startsWith('idle:'),`${hero}: a stride settles into the stance (${[...new Set(stop.map(f=>f.frame))].slice(0,8)})`);
+   await page.keyboard.down('KeyD');await page.evaluate(fps=>window.stepFrames(fps*.6),fps);await page.keyboard.up('KeyD');await page.keyboard.down('KeyA');
+   const turn=await page.evaluate(fps=>window.stepFrames(fps*.5),fps);await page.keyboard.up('KeyA');
+   assert.ok(turn.filter(f=>f.frame.startsWith('skid:')).length>=fps*.1&&turn.at(-1).frame.startsWith('run:'),`${hero}: a turn at speed plants a foot, then runs on`);
+   await page.evaluate(fps=>{const w=window.__remnant.world;w.player.placeAt(180,window.fixtureFeet,1);window.stepFrames(fps);},fps);
+   if(hero==='elior'){
+    await page.keyboard.press('KeyJ');await page.evaluate(fps=>window.stepFrames(Math.round(fps*.26)),fps);await page.keyboard.press('KeyJ');
+    const chain=await page.evaluate(fps=>window.stepFrames(Math.round(fps*.3)),fps);
+    assert.ok(chain.some(f=>f.frame.startsWith('b1>b2:'))&&chain.some(f=>f.frame.startsWith('b2:')),`a chained cut grows out of the last one's follow-through (${[...new Set(chain.map(f=>f.frame))].slice(0,8)})`);
+    await page.evaluate(fps=>window.stepFrames(fps),fps);
+   }
    assert.ok(still.slice(-10).every(f=>f.frame.startsWith('idle:')),'stopping returns to idle');
    assert.ok(Math.abs(still.at(-1).stride-still[0].stride)<.001,'idle never advances the footsteps');
    await page.keyboard.down('Space');await page.evaluate(()=>window.stepFrames(8));await page.keyboard.up('Space');
