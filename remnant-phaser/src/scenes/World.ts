@@ -70,6 +70,7 @@ import { music } from '../classic/shim/music';
 import { songs } from '../../../remnant/src/audio/songs';
 import { settings, shakeScale } from '../classic/shim/settings';
 import { smoothShake, frameFreeFollow } from '../game/feel';
+import { GAME_PACE } from '../game/pace';
 import { GuideTrail } from '../game/guideTrail';
 import { Legends } from '../game/legends';
 import { Awakening } from '../game/awakening';
@@ -93,6 +94,8 @@ const VIEW_H = 300;
 interface Interactable { x: number; y: number; label: string; use: () => void }
 
 const FIXED_STEP = new URLSearchParams(location.search).has('fixedstep');
+/** Arcade's steps a second of game time: at the game's pace (pace.ts, 0.8) that is 120 real steps, one a frame at 120 Hz and two at 60. */
+const PHYS_FPS = 120 / GAME_PACE;
 
 /** What taking heart changes (NEXT_PLAN E2). */
 const HEART = { hp: 0.9, dmg: 0.85 };
@@ -231,7 +234,19 @@ export class World extends Phaser.Scene implements WorldApi {
     chapterReplay.note = (c) => { const t = tierOf(sealOf(this.save, c.n)); return t ? ` · Refined ${TIER_NAME[t]}` : ''; };
     // ?fixedstep (tests only): the physics too advances exactly 1/60 s a frame, so jumps and dashes measure as on a
     // 60 fps phone however slow the frames are.
-    if (FIXED_STEP) { const pw = this.physics.world, step = pw.update.bind(pw); pw.update = (time: number) => step(time, 1000 / 60); }
+    // The bodies step on a fixed clock slowed to the game's pace. At 120 steps a second that was 96 real steps: one
+    // frame in five of a 120 Hz phone moved nothing, and a 60 Hz one moved one step, then two. PHYS_FPS makes it a
+    // whole number of steps a frame at both, and a frame within a hair of that is counted as exactly that many, so
+    // the timer's jitter never drops a step.
+    {
+      const pw = this.physics.world, step = pw.update.bind(pw);
+      pw.setFPS(PHYS_FPS);
+      pw.update = (time: number, delta: number) => {
+        if (FIXED_STEP) return step(time, 1000 / 60);
+        const ms = (1000 / PHYS_FPS) * pw.timeScale, k = Math.round(delta / ms);
+        step(time, k >= 1 && Math.abs(delta - k * ms) < ms * 0.06 ? k * ms + 1e-6 : delta);
+      };
+    }
     this.feedback = new Feedback(this);
     this.partner = new Partner(this);
     this.events.once('shutdown', () => { this.feedback.destroy(); this.visuals.destroy(); this.art.destroy(); this.classic.destroy(); this.partner.destroy(); this.legends.destroy(); });

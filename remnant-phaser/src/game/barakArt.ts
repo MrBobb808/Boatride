@@ -4,7 +4,10 @@
 /** The pose for a clip at `progress` (0–1): idle, two strides, the jump, the dash, the jab, the arc, the brace. */
 export function barakFrame(clip: string, progress: number) {
   switch (clip) {
-    case 'run': case 'swim': return progress < 0.5 ? 1 : 2;
+    // Two strides to a cycle, as a run has: the reach and the passing pose each show twice (held half a cycle each,
+    // the two poses read as a slide, not a run).
+    case 'run': return Math.floor(progress * 4) % 2 ? 2 : 1;
+    case 'swim': return progress < 0.5 ? 1 : 2;
     case 'jump': case 'fall': return 3;
     case 'roll': case 'airdash': case 'dash': return 4;
     case 'jab': case 'b1': case 'b2': return 5;
