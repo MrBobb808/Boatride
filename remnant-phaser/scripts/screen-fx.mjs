@@ -88,6 +88,8 @@ try {
   console.log(`Underwater: ${JSON.stringify(under)}`);
 
   // ---- without fx, this software renderer gets none of the full-screen passes
+  // The fx page is done: left running, its passes on the software renderer starve the next page's boot on CI.
+  await page.close();
   const plain = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   plain.on('pageerror', (e) => errors.push(e.message));
   await plain.goto(base + '?debug&nostory&autostart&fresh');
