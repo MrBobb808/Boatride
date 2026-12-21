@@ -34,7 +34,7 @@ const leap = (page, o) => E(page, async (o) => {
   let top = 1e9;
   // Ever over the far roof's span and above its top: a player can always turn that into a landing.
   let over = false;
-  const wait = async (f, n = 400) => { for (let i = 0; i < n && !f(); i++) { await frame(); top = Math.min(top, p.feet); over ||= p.x >= 52 * 16 && p.x < 59 * 16 && p.feet <= 10 * 16 + 2; } };
+  const wait = async (f, n = 400) => { for (let i = 0; i < n && !f(); i++) { await frame(); top = Math.min(top, p.feet); over ||= p.x >= 54 * 16 && p.x < 61 * 16 && p.feet <= 10 * 16 + 2; } };
   if (o.runTo) { c.setTouchAxis(1, 0); await wait(() => p.x >= o.runTo); }
   // Let go just before the top and press again: on a phone that is a frame or two; here frames are long.
   c.setTouch('jump', true); await wait(() => !p.onGround, 30); await wait(() => b.velocity.y > (o.twice ? -170 : -40)); c.setTouch('jump', false);

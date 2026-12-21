@@ -42,12 +42,13 @@ export function patchChapterOne() {
 
   // The road's rooftops: one over the long ledge for the second jump, and a far one only the dash can close.
   put('ashen_road', 36, 10, '======');
-  // The far roof: a running double jump comes back to its height about 1.5 tiles short; with an air dash at the top,
-  // about 2 tiles onto it (at 60 fps).
-  put('ashen_road', 52, 10, '=======');
+  // The far roof: the best running double jump comes back to its height about two tiles short of it (x 835 under
+  // Swift's quick run, POLISH_PLAN §22; the roof was at 52 before, where that reached it); with an air dash at the top
+  // it is cleared with room to spare (at 60 fps).
+  put('ashen_road', 54, 10, '=======');
   add('ashen_road',
     { t: 'chest', x: 38, y: 10, id: 'road_roof', secret: true, loot: [{ silver: 45 }, { mat: 'iron_scrap', n: 3 }] },
-    { t: 'chest', x: 55, y: 10, id: 'road_far_roof', secret: true, loot: [{ silver: 120 }, { item: 'archivist_ring' }, { mat: 'covenant_fragment', n: 1 }] },
+    { t: 'chest', x: 57, y: 10, id: 'road_far_roof', secret: true, loot: [{ silver: 120 }, { item: 'archivist_ring' }, { mat: 'covenant_fragment', n: 1 }] },
     { t: 'hint', x: 34, w: 10, id: 'h_roof', text: 'The rooftops are just out of reach.', ncond: 'plume' } as EntDef,
     { t: 'hint', x: 37, w: 5, id: 'h_far_roof', text: 'Too far to leap. Jump twice, then dash through the air.', cond: 'plume' } as EntDef);
 }
