@@ -107,6 +107,8 @@ try {
   await page.waitForFunction(() => document.querySelector('[data-k=wild_end]'), null, { timeout: 20000 });
   const won = await E(() => ({ text: document.querySelector('[data-k=wild_end]').textContent, silver: window.__remnant.world.save.silver, wins: window.__remnant.world.save.flags.wild_wins, defeated: window.__remnant.world.save.defeated.includes(window.__remnant.wilds.state().bossKey) }));
   assert.ok(/Morning Gate is passed/.test(won.text) && won.silver > silver0 && won.wins === 1, `the gate passed pays silver (${JSON.stringify(won)})`);
+  assert.equal(await E(() => window.__remnant.world.save.wild?.learned.length), 1, 'the gate teaches its own Pattern');
+  assert.match(won.text, /learned /, 'and the end card names it');
   await page.screenshot({ path: 'qa/wilderness-gate.png' });
   await page.click('[data-k=wild_leave]');
   await settled(start.room);
@@ -126,6 +128,50 @@ try {
   await settled(start.room);
   assert.ok(await E(() => window.__remnant.world.player.hp === window.__remnant.world.player.maxHp), 'home whole');
   console.log('Fall: the run ended, no shade, home whole');
+
+  // ---- Patterns (phase 3): found at a land's end, learned at the well, kept; the wells' lasting steps
+  await E(() => { const s = window.__remnant.world.save; s.wild = { learned: [], vial: 0, strand: 0, reroll: 0 }; });
+  await E(() => window.__remnant.wilds.start(314));
+  await settled();
+  await E(() => window.__remnant.world.goTo(window.__remnant.wilds.state().ids[2], 'left'));
+  await settled();
+  const found = await E(() => {
+    const w = window.__remnant.world;
+    for (const e of w.classic.ents.filter((e) => e.isFoe)) { e.hp = 0; e.die(); }
+    const drops = w.classic.ents.filter((e) => e.loot && (e.loot.manna || e.loot.strand || e.loot.pattern));
+    for (const d of drops) { d.remove = true; w.collect(d.loot); }
+    return { carried: window.__remnant.wilds.state().carried, scrolls: drops.filter((d) => d.loot.pattern).length };
+  });
+  assert.ok(found.scrolls === 1 && found.carried.length === 1, `the land's last fight leaves a Pattern (${JSON.stringify(found)})`);
+  const pid = found.carried[0];
+  await E(() => { const w = window.__remnant.world; w.collect({ manna: 60 }); w.goTo(window.__remnant.wilds.state().ids[3], 'left'); });
+  await page.waitForFunction(() => document.querySelector('[data-k=wild_well]'), null, { timeout: 20000 });
+  await page.screenshot({ path: 'qa/wilderness-patterns.png' });
+  const manna0 = await E(() => window.__remnant.wilds.state().manna);
+  await page.click(`[data-k=wild_learn_${pid.replace(':', '_')}]`);
+  await page.click('[data-k=wild_step_vial]');
+  const learnt = await E(() => ({ wild: window.__remnant.world.save.wild, s: window.__remnant.wilds.state(), vialBtn: document.querySelector('[data-k=wild_step_vial]').disabled }));
+  assert.ok(learnt.wild.learned.includes(pid) && learnt.s.carried.length === 0, `learned at the well, kept in the save (${JSON.stringify(learnt)})`);
+  assert.ok(learnt.wild.vial === 1 && learnt.s.vials === 1 && learnt.vialBtn && learnt.s.manna === manna0 - 12 - 30, `A Second Jar is bought once, and serves this run too (${JSON.stringify(learnt)})`);
+  await page.click('[data-k=wild_go_on]');
+  const drank = await E(() => { const w = window.__remnant.world, p = w.player; w.save.balm = 0; p.hp = 10; p.startHeal(); return { state: p.state, vials: window.__remnant.wilds.state().vials, balm: w.save.balm }; });
+  assert.ok(drank.state === 'heal' && drank.vials === 0 && drank.balm === 0, `the spare vial is drunk once the journey's Balm is gone (${JSON.stringify(drank)})`);
+  // A new run: a Strand to begin with, the spare vial again, and a gift chosen at the start.
+  await E(() => { const w = window.__remnant.world.save.wild; w.strand = 2; if (!w.learned.includes('gift:serpent')) w.learned.push('gift:serpent'); });
+  await E(() => window.__remnant.world.goTo('sanctuary', 'start'));
+  await settled('sanctuary');
+  await E(() => window.__remnant.wilds.start(2718));
+  await page.waitForFunction(() => document.querySelector('[data-k=wild_gift_serpent]'), null, { timeout: 20000 });
+  await page.click('[data-k=wild_gift_serpent]');
+  const begun = await E(() => window.__remnant.wilds.state());
+  assert.ok(begun.gift === 'serpent' && begun.vials === 1 && begun.strands.zeal + begun.strands.wisdom + begun.strands.endurance === 2, `the lasting steps and the gift carry into the run (${JSON.stringify(begun)})`);
+  const turned = await E(() => { const p = window.__remnant.world.player; p.invuln = 0; p.hurt({ dmg: 1e6, dir: 1 }); return { dead: p.dead, hp: p.hp, max: p.maxHp, revived: window.__remnant.wilds.state().revived }; });
+  assert.ok(!turned.dead && turned.revived && Math.abs(turned.hp - turned.max / 2) <= 1, `the Serpent of Brass turns back the first fall (${JSON.stringify(turned)})`);
+  await E(() => { const p = window.__remnant.world.player; p.invuln = 0; p.hurt({ dmg: 1e6, dir: 1 }); });
+  await page.waitForFunction(() => document.querySelector('[data-k=wild_end]'), null, { timeout: 20000 });
+  await page.click('[data-k=wild_leave]');
+  await settled(start.room);
+  console.log(`Patterns: ${pid} found at a land's end and learned at the well; A Second Jar bought and drunk; two Strands and the Serpent at a new run's start, which turned back one fall`);
 
   // ---- walking out of the run some other way ends it
   await E(() => window.__remnant.wilds.start(99));

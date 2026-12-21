@@ -78,7 +78,8 @@ import { setMightLevel, setFire } from '../../../remnant/src/game/might';
 import { FIRES, FINAL_BOSS, TIER_NAME, firesOn, setFires, heatOf, fireMult, tierOf, sealOf, refine, type FireId } from '../game/fire';
 import { pushLayer, popLayer } from '../../../remnant/src/ui/dom';
 import { planRun } from '../game/wilderness/gen';
-import { isWild, startWilds, leftWilds, enteredWild, wildFoeDied, collectWild, wildDeath, wildBossDown, withStrands, wildState } from '../game/wilderness/run';
+import * as wildPatterns from '../game/wilderness/patterns';
+import { isWild, startWilds, leftWilds, enteredWild, wildFoeDied, collectWild, wildDeath, wildBossDown, withStrands, wildState, wildRevive } from '../game/wilderness/run';
 import { chapterReplay } from '../../../remnant/src/ui/chapters';
 import { travelToChapter, trainingOpen, startTraining, startExtreme, startBossRush, rushOpen } from '../../../remnant/src/game/chapters';
 import type { HomeMode } from '../game/home';
@@ -290,7 +291,7 @@ export class World extends Phaser.Scene implements WorldApi {
         archer: { archerStats, archerDrop, archerGainXp, learnArcher, allocateArcher, trank, newArcher, keepReason },
         psalms: { grantForBoss, syncPsalms, wears, ...psalmApi },
         normalsFrom, phys,
-        wilds: { start: (seed?: number) => startWilds(this, seed), state: wildState, plan: planRun },
+        wilds: { start: (seed?: number) => startWilds(this, seed), state: wildState, plan: planRun, patterns: wildPatterns },
       };
     }
   }
@@ -1493,7 +1494,8 @@ export class World extends Phaser.Scene implements WorldApi {
   }
 
   /** The partner pulls the player up once a room (WorldApi). */
-  partnerRevive() { return this.partner?.revive() ?? false; }
+  partnerRevive() { return (this.partner?.revive() ?? false) || wildRevive(this); }
+  turnFall() { return wildRevive(this); }
 
   onFoeDied(xp: number, silver: number, x: number, y: number, eliteId?: string) {
     this.partner?.onKill();

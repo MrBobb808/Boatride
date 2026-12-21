@@ -116,10 +116,16 @@ try {
   await page.evaluate(() => { window.barakHits.length = 0; window.barakFoes.push(window.barakFoe('behind', window.__remnant.world.player.x - 40)); });
   // On a slow runner the palm's lift can run out before the next press arrives: lift him again, so Down + Strike
   // finds him in the air (what is checked is the Drop, not how long he hangs).
-  await page.evaluate(() => { const p = window.__remnant.world.player; p.body.setVelocityY(-260); });
-  await page.waitForFunction(() => !window.__remnant.world.player.onGround);
-  await page.keyboard.down('KeyS'); await page.keyboard.press('KeyJ'); await page.keyboard.up('KeyS');
-  await page.waitForFunction(() => window.__remnant.world.player.barakMove === 'drop');
+  // A press can still arrive after he lands on a loaded runner: lift and press again, up to three times.
+  for (let tries = 0; ; tries++) {
+    await page.evaluate(() => { const p = window.__remnant.world.player; p.body.setVelocityY(-260); });
+    await page.waitForFunction(() => !window.__remnant.world.player.onGround);
+    await page.keyboard.down('KeyS'); await page.keyboard.press('KeyJ'); await page.keyboard.up('KeyS');
+    const dropped = await page.waitForFunction(() => window.__remnant.world.player.barakMove === 'drop', null, { timeout: 4000 }).then(() => true, () => false);
+    if (dropped) break;
+    assert.ok(tries < 2, 'Down + Strike in the air is the Thunder Drop');
+    await page.waitForFunction(() => window.__remnant.world.player.onGround && window.__remnant.world.player.state !== 'lightning');
+  }
   await page.waitForFunction(() => window.barakHits.length > 0);
   await freeNow();
   const drop = await page.evaluate(() => { window.barakFoes.pop(); return window.barakHits.splice(0).map(([x]) => x); });

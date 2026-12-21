@@ -84,6 +84,8 @@ export interface WorldApi {
   finale(x: number, y: number, power?: number): void;
   /** Once a room the AI partner pulls the player back up; true if it did. */
   partnerRevive?(): boolean;
+  /** A Wilderness run's gift may turn back a fall from a blow (game/wilderness/run.ts, wildRevive). */
+  turnFall?(): boolean;
   /** A short-lived light (POLISH_PLAN §11b). */
   flashLight?(x: number, y: number, r: number, c: string, d?: number): void;
   shake(intensity: number, ms: number): void;

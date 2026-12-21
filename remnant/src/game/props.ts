@@ -636,7 +636,7 @@ export class Drop extends Entity {
     this.body.vy = rand(-260, -160);
     this.layer = 9;
     const r = loot.item ? (loot.rarity ?? ITEMS[loot.item].rarity) : loot.mat ? ITEMS[loot.mat].rarity : 0;
-    this.color = loot.silver ? '#e8e2d0' : loot.manna ? '#f4ecc8' : loot.strand ? STRAND_COLORS[loot.strand] : RARITY_COLORS[r];
+    this.color = loot.silver ? '#e8e2d0' : loot.manna ? '#f4ecc8' : loot.strand ? STRAND_COLORS[loot.strand] : loot.pattern ? '#e8c27a' : RARITY_COLORS[r];
   }
   update(dt: number) {
     this.t += dt;
@@ -680,6 +680,11 @@ export class Drop extends Entity {
       const s = Math.sin(this.t * 4) * 2;
       limb(ctx, this.x - 2, y - 3, this.x + 2, y + 3, 0.8, 0.8, this.color, null);
       limb(ctx, this.x + s, y - 3, this.x - s, y + 3, 0.6, 0.6, '#fff6dc', null);
+    } else if (this.loot.pattern) {
+      // A rolled scroll: a pale sheet between two dark rods.
+      poly(ctx, [this.x - 3, y - 2, this.x + 3, y - 2, this.x + 3, y + 2, this.x - 3, y + 2], '#efe2bc', '#5a4428', 0.5);
+      limb(ctx, this.x - 3.5, y - 2.6, this.x - 3.5, y + 2.6, 0.8, 0.8, '#6a4a2a', null);
+      limb(ctx, this.x + 3.5, y - 2.6, this.x + 3.5, y + 2.6, 0.8, 0.8, '#6a4a2a', null);
     } else {
       ctx.save();
       ctx.translate(this.x, y);

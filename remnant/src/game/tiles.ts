@@ -48,6 +48,8 @@ export interface Loot {
   /** The Phaser build's Wilderness run (remnant-phaser/src/game/wilderness): manna, and a Strand of a colour. */
   manna?: number;
   strand?: 'zeal' | 'wisdom' | 'endurance';
+  /** A Pattern of the Wilderness (a Psalm or a gift for later runs), carried until it is learned at a well. */
+  pattern?: string;
 }
 
 export interface Exit {

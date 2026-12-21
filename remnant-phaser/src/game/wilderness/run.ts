@@ -18,6 +18,7 @@ import { bossScale } from '../../../../remnant/src/game/difficulty';
 import { trialXpUnit } from '../../../../remnant/src/game/data';
 import { PSALMS, runWorn, wears, type PsalmId } from '../psalms';
 import { planRun, type Plan } from './gen';
+import { GIFTS, STEPS, STEP_IDS, LEARN_PRICE, wildSave, giftsKnown, psalmPool, unknownPatterns, stepRank, stepPrice, patternName, patternLine, type GiftId } from './patterns';
 
 export type StrandKind = 'zeal' | 'wisdom' | 'endurance';
 export const STRANDS: Record<StrandKind, { name: string; color: string; line: string }> = {
@@ -36,6 +37,9 @@ interface Run {
   /** Rooms whose Strand has been found, and wells already drawn from. */
   found: Set<string>; drawn: Set<string>;
   bossKey: string; over: boolean;
+  /** Phase 3: the gift the run began with, Patterns carried (lost unless learned), spare Balm vials, whether the
+   * Serpent has turned back a fall, and the wells whose Psalm was taken or redrawn. */
+  gift: GiftId | null; carried: string[]; vials: number; revived: boolean; took: Set<string>; redrawn: Set<string>;
 }
 let run: Run | null = null;
 
@@ -43,7 +47,7 @@ export const isWild = (id: string) => id.startsWith('wild_');
 /** For the checks and the HUD: the run under way, if any. */
 export function wildState() {
   if (!run) return null;
-  return { seed: run.seed, i: run.i, rooms: run.plan.ids.length, stop: run.plan.stops[run.i], ids: run.plan.ids, manna: run.manna, strands: { ...run.strands }, psalms: [...runWorn], kills: run.kills, bossKey: run.bossKey, over: run.over };
+  return { seed: run.seed, i: run.i, rooms: run.plan.ids.length, stop: run.plan.stops[run.i], ids: run.plan.ids, manna: run.manna, strands: { ...run.strands }, psalms: [...runWorn], kills: run.kills, bossKey: run.bossKey, over: run.over, gift: run.gift, carried: [...run.carried], vials: run.vials, revived: run.revived };
 }
 
 /** The Strands carried, folded into a hero's numbers (World.d). Cached per base so per-frame reads stay cheap. */
@@ -70,14 +74,37 @@ export function startWilds(w: World, seed = (Date.now() ^ Math.floor(Math.random
   for (const r of plan.rooms) ROOMS[r.id] = r as (typeof ROOMS)[string];
   const beaten = rushRoster(w.save.defeated ?? []);
   run = { seed, plan, i: 0, manna: 0, strands: { zeal: 0, wisdom: 0, endurance: 0 }, version: 1, ret, kills: 0, t0: w.save.playtime ?? 0,
-    found: new Set(), drawn: new Set(), bossKey: beaten.length ? beaten[seed % beaten.length] : 'idol', over: false };
+    found: new Set(), drawn: new Set(), bossKey: beaten.length ? beaten[seed % beaten.length] : 'idol', over: false,
+    gift: null, carried: [], vials: stepRank(w.save, 'vial'), revived: false, took: new Set(), redrawn: new Set() };
+  // A Cord Begun: the run begins with a Strand for each rank.
+  const first: StrandKind[] = ['zeal', 'endurance', 'wisdom'];
+  for (let n = 0; n < stepRank(w.save, 'strand'); n++) run.strands[first[n % 3]]++;
   w.save.flags.wild_runs = Number(w.save.flags.wild_runs ?? 0) + 1;
   w.goTo(plan.ids[0], 'left');
+  if (giftsKnown(w.save).length) w.time.delayedCall(900, () => { if (run && run.i === 0 && !run.gift) giftCard(w); });
+  return true;
+}
+
+/** A spare Balm vial of the run (A Second Jar), drunk once the journey's own are gone (Player.startHeal). */
+export const wildVials = () => (run && !run.over ? run.vials : 0);
+export function useWildVial() { if (run && run.vials > 0) run.vials--; }
+
+/** The Serpent of Brass turns back the run's first fall (World.partnerRevive). */
+export function wildRevive(w: World) {
+  if (!run || run.over || run.gift !== 'serpent' || run.revived || !isWild(w.room.id)) return false;
+  run.revived = true;
+  const p = w.player;
+  p.hp = Math.round(p.maxHp * 0.5);
+  p.grantInvuln(2);
+  w.floatText(p.x, p.feet - 64, 'THE SERPENT OF BRASS', '#f6dea0');
+  w.spark(p.x, p.feet - 24, 0xf6dea0, 16);
+  w.playEffect('heal', { x: p.x });
   return true;
 }
 
 /** Forget the run: its rooms, its Psalms and its Strands. */
 function clear() {
+  closeCards();
   if (run) for (const id of run.plan.ids) delete ROOMS[id];
   run = null;
   runWorn.clear();
@@ -114,7 +141,7 @@ export function enteredWild(w: World, id: string) {
       const f = e as typeof e & { isFoe?: boolean; hp: number; maxHp: number; dmg?: number; xpOverride?: number | null; purifiable?: boolean };
       if (!f.isFoe) continue;
       f.maxHp = f.hp = Math.round(f.maxHp * hp);
-      if (typeof f.dmg === 'number') f.dmg *= dmg;
+      if (typeof f.dmg === 'number') f.dmg *= dmg * (run.gift === 'cloud' ? 0.9 : 1);
       f.xpOverride = xp;
       f.purifiable = false;
     }
@@ -144,7 +171,7 @@ function best(w: World, i: number) {
 export function wildFoeDied(w: World, x: number, y: number, elite: boolean) {
   if (!run || !isWild(w.room.id)) return;
   run.kills++;
-  w.classic.spawnLoot(x, y, [{ manna: elite ? 5 : 1 + (Math.random() < 0.4 ? 1 : 0) }]);
+  w.classic.spawnLoot(x, y, [{ manna: (elite ? 5 : 1 + (Math.random() < 0.4 ? 1 : 0)) + (run.gift === 'quail' ? 1 : 0) }]);
   const id = w.room.id;
   if (run.found.has(id)) return;
   const left = w.classic.ents.some((e) => (e as { isFoe?: boolean }).isFoe && !e.remove && (e as { hp?: number }).hp! > 0);
@@ -152,11 +179,22 @@ export function wildFoeDied(w: World, x: number, y: number, elite: boolean) {
   run.found.add(id);
   const kinds: StrandKind[] = ['zeal', 'wisdom', 'endurance'];
   w.classic.spawnLoot(x, y - 10, [{ strand: kinds[(run.seed + run.i) % 3] }]);
+  if (run.gift === 'rock') { w.player.hp = Math.min(w.player.maxHp, w.player.hp + Math.round(w.player.maxHp * 0.15)); w.floatText(w.player.x, w.player.feet - 52, 'WATER FROM THE ROCK', '#9fd8ff'); }
+  // The last fight of a land leaves a Pattern, while any is left to find.
+  if (run.plan.stops[run.i + 1] !== 'fight') {
+    const left = unknownPatterns(w.save, run.carried);
+    if (left.length) w.classic.spawnLoot(x + 8, y - 10, [{ pattern: left[(run.seed + run.i * 5) % left.length] }]);
+  }
 }
 
 /** A pickup of the run reached the hero (World.collect). Returns whether it was one. */
 export function collectWild(w: World, l: Loot) {
-  if (!run) return !!(l.manna || l.strand);
+  if (!run) return !!(l.manna || l.strand || l.pattern);
+  if (l.pattern) {
+    if (!run.carried.includes(l.pattern)) run.carried.push(l.pattern);
+    w.toast(`A Pattern: ${patternName(l.pattern)} · learn it at the next well, or it is lost with the run`);
+    return true;
+  }
   if (l.manna) {
     run.manna += l.manna;
     w.floatText(w.player.x + 10, w.player.feet - 40, `+${l.manna} manna`, '#f4ecc8');
@@ -178,7 +216,11 @@ function addStrand(w: World, k: StrandKind) {
 }
 
 /** The price of the next Strand at a well, in manna. */
-export const strandPrice = () => (run ? 6 + 4 * (run.strands.zeal + run.strands.wisdom + run.strands.endurance) : 0);
+export const strandPrice = () => (run ? Math.round((6 + 4 * (run.strands.zeal + run.strands.wisdom + run.strands.endurance)) * (run.gift === 'rod' ? 2 / 3 : 1)) : 0);
+
+/** The run's cards that are open, so the run's end closes them. */
+const open = new Set<() => void>();
+const closeCards = () => { for (const c of [...open]) c(); };
 
 function overlay(key: string) {
   const root = document.createElement('div');
@@ -193,60 +235,130 @@ function overlay(key: string) {
     const b = document.createElement('button'); b.className = 'btn'; b.dataset.k = k; b.setAttribute('data-nav', ''); b.textContent = label;
     b.style.cssText = 'min-height:44px;padding:6px 12px;text-transform:none;letter-spacing:.02em;font-size:calc(13px*var(--fs-k,1));line-height:1.3'; b.disabled = disabled; b.addEventListener('click', fn); box.appendChild(b); return b;
   };
-  const close = () => { popLayer(root); root.remove(); };
+  const close = () => { open.delete(close); popLayer(root); root.remove(); };
+  open.add(close);
   return { root, box, say, button, close };
 }
 
-/** The well's card: one Psalm of three for the run, Strands for manna, and the way on. */
+/** The well's card: one Psalm of three for the run, Strands for manna, the Patterns carried to learn, the lasting
+ * steps, and the way on. It is drawn again after each choice, so every price and count stays true. */
 function wellCard(w: World, id: string) {
   if (!run || document.querySelector('[data-k=wild_well]')) return;
   run.drawn.add(id);
   const o = overlay('wild_well');
-  const title = 'font-family:Cinzel,Georgia,serif;color:#f6dea0;font-size:calc(20px*var(--fs-k,1))';
-  o.say('A Well in the Wilderness', title);
-  const manna = o.say('');
-  const choices = PSALMS.filter((p) => !wears(w.save, p.id) && p.id !== 'watch');
-  const picks: PsalmId[] = [];
-  for (let n = 0; n < 3 && choices.length; n++) picks.push(choices.splice((run.seed + run.i * 7 + n * 13) % choices.length, 1)[0].id);
-  o.say('Take one Psalm for this run:', 'font-size:calc(14px*var(--fs-k,1));color:#f6dea0');
-  const psalmBtns = picks.map((pid) => {
-    const p = PSALMS.find((x) => x.id === pid)!;
-    return o.button(`wild_psalm_${pid}`, `${p.name}: ${p.desc}`, () => {
-      runWorn.add(pid);
-      w.refreshStats();
-      for (const b of psalmBtns) b.disabled = true;
-      w.toast(`${p.name}, for this run`);
-    });
-  });
-  o.say('Weave a Strand with manna (manna kept past the well is lost):', 'font-size:calc(14px*var(--fs-k,1));color:#f6dea0');
-  const strandBtns = (Object.keys(STRANDS) as StrandKind[]).map((k) => o.button(`wild_strand_${k}`, '', () => {
-    if (!run || run.manna < strandPrice()) return;
-    run.manna -= strandPrice();
-    addStrand(w, k);
-    refresh();
-  }));
-  const refresh = () => {
-    if (!run) return;
-    manna.textContent = `Manna carried: ${run.manna}. Strands: ${(Object.keys(STRANDS) as StrandKind[]).map((k) => `${STRANDS[k].name} ${run!.strands[k]}`).join(', ')}.`;
-    (Object.keys(STRANDS) as StrandKind[]).forEach((k, i) => { strandBtns[i].textContent = `${STRANDS[k].name} · ${strandPrice()} manna · ${STRANDS[k].line}`; strandBtns[i].disabled = run!.manna < strandPrice(); });
+  const head = 'font-size:calc(14px*var(--fs-k,1));color:#f6dea0';
+  const draw = (focus?: string) => {
+    const r = run;
+    if (!r) return;
+    o.box.replaceChildren();
+    o.say('A Well in the Wilderness', 'font-family:Cinzel,Georgia,serif;color:#f6dea0;font-size:calc(20px*var(--fs-k,1))');
+    o.say(`Manna carried: ${r.manna}. Strands: ${(Object.keys(STRANDS) as StrandKind[]).map((k) => `${STRANDS[k].name} ${r.strands[k]}`).join(', ')}.`);
+    // The Psalm: three from the pool the Patterns have opened.
+    const choices = psalmPool(w.save).filter((p) => !wears(w.save, p.id));
+    const picks: PsalmId[] = [];
+    const off = r.redrawn.has(id) ? 5 : 0;
+    for (let n = 0; n < 3 && choices.length; n++) picks.push(choices.splice((r.seed + r.i * 7 + n * 13 + off) % choices.length, 1)[0].id);
+    const took = r.took.has(id);
+    o.say(took ? 'The Psalm for this run is taken.' : 'Take one Psalm for this run:', head);
+    if (!took) {
+      for (const pid of picks) {
+        const p = PSALMS.find((x) => x.id === pid)!;
+        o.button(`wild_psalm_${pid}`, `${p.name}: ${p.desc}`, () => {
+          runWorn.add(pid);
+          r.took.add(id);
+          w.refreshStats();
+          w.toast(`${p.name}, for this run`);
+          draw('wild_go_on');
+        });
+      }
+      if (stepRank(w.save, 'reroll') > 0 && !r.redrawn.has(id)) o.button('wild_redraw', 'Another Lot: draw the Psalms again', () => { r.redrawn.add(id); draw(); });
+    }
+    o.say('Weave a Strand with manna (manna kept past the well is lost):', head);
+    for (const k of Object.keys(STRANDS) as StrandKind[]) {
+      o.button(`wild_strand_${k}`, `${STRANDS[k].name} · ${strandPrice()} manna · ${STRANDS[k].line}`, () => {
+        if (r.manna < strandPrice()) return;
+        r.manna -= strandPrice();
+        addStrand(w, k);
+        draw(`wild_strand_${k}`);
+      }, r.manna < strandPrice());
+    }
+    if (r.carried.length) {
+      o.say(`Learn a Pattern you carry (${LEARN_PRICE} manna): it stays learned for every run after this one.`, head);
+      for (const pid of r.carried) {
+        o.button(`wild_learn_${pid.replace(':', '_')}`, `${patternName(pid)} · ${LEARN_PRICE} manna · ${patternLine(pid)}`, () => {
+          if (r.manna < LEARN_PRICE) return;
+          r.manna -= LEARN_PRICE;
+          learn(w, pid);
+          draw();
+        }, r.manna < LEARN_PRICE);
+      }
+    }
+    o.say('Lasting steps, kept for every run:', head);
+    for (const k of STEP_IDS) {
+      const price = stepPrice(w.save, k), rank = stepRank(w.save, k);
+      const label = `${STEPS[k].name}${STEPS[k].prices.length > 1 ? ` ${rank}/${STEPS[k].prices.length}` : ''} · ${price === null ? 'learned' : `${price} manna`} · ${STEPS[k].line}`;
+      o.button(`wild_step_${k}`, label, () => {
+        if (price === null || r.manna < price) return;
+        r.manna -= price;
+        wildSave(w.save)[k] = rank + 1;
+        // A Second Jar serves the run it is bought in, too.
+        if (k === 'vial') r.vials++;
+        w.persist();
+        w.toast(`${STEPS[k].name}: ${STEPS[k].line}`);
+        draw(`wild_step_${k}`);
+      }, price === null || r.manna < price);
+    }
+    o.button('wild_go_on', 'Go on', o.close);
+    const f = (focus && o.root.querySelector(`[data-k=${focus}]:not(:disabled)`)) || o.root.querySelector('button:not(:disabled)');
+    (f as HTMLElement | null)?.focus();
   };
-  refresh();
-  o.button('wild_go_on', 'Go on', o.close);
   document.body.appendChild(o.root);
   pushLayer({ el: o.root, onBack: o.close });
-  (psalmBtns[0] ?? o.root.querySelector('[data-k=wild_go_on]') as HTMLElement | null)?.focus();
+  draw();
+}
+
+/** A Pattern is learned: kept in the save, out of the run's hands. */
+function learn(w: World, pid: string) {
+  const s = wildSave(w.save);
+  if (!s.learned.includes(pid)) s.learned.push(pid);
+  if (run) run.carried = run.carried.filter((x) => x !== pid);
+  w.persist();
+  w.toast(`Learned: ${patternName(pid)}`);
+}
+
+/** The run's first room: one gift of those learned, for this run. */
+function giftCard(w: World) {
+  if (!run || document.querySelector('[data-k=wild_gift]')) return;
+  const known = giftsKnown(w.save);
+  const o = overlay('wild_gift');
+  o.say('A gift for the way', 'font-family:Cinzel,Georgia,serif;color:#f6dea0;font-size:calc(20px*var(--fs-k,1))');
+  o.say('Choose one to carry through this run.');
+  const picks = known.length <= 3 ? known : [0, 1, 2].map((n) => known[(run!.seed + n * 2) % known.length]).filter((g, i, a) => a.indexOf(g) === i);
+  for (const g of picks) {
+    o.button(`wild_gift_${g}`, `${GIFTS[g].name}: ${GIFTS[g].line} ${GIFTS[g].verse}`, () => {
+      if (run) run.gift = g;
+      o.close();
+      w.toast(`${GIFTS[g].name}, for this run`);
+    });
+  }
+  o.button('wild_gift_none', 'Go without a gift', o.close);
+  document.body.appendChild(o.root);
+  pushLayer({ el: o.root, onBack: o.close });
+  (o.root.querySelector('button') as HTMLElement | null)?.focus();
 }
 
 /** The run is over: by a fall, or at the Morning Gate. */
 function endCard(w: World, won: boolean, extra: string) {
   if (!run) return;
   run.over = true;
+  closeCards();
   const o = overlay('wild_end');
   const cleared = run.found.size;
   const minutes = Math.max(1, Math.round(((w.save.playtime ?? 0) - run.t0) / 60));
   o.say(won ? 'The Morning Gate is passed' : 'The run ends', 'font-family:Cinzel,Georgia,serif;color:#f6dea0;font-size:calc(22px*var(--fs-k,1))');
   o.say(`${cleared} of 9 rooms cleared · ${run.kills} foes · about ${minutes} min${extra ? ` · ${extra}` : ''}`);
   o.say(won ? 'What the run earned is yours: the silver, the experience and the gear.' : 'The manna and the Strands are lost; the silver and experience earned stay.');
+  if (run.carried.length) o.say(`Lost unlearned: ${run.carried.map(patternName).join(', ')}. A Pattern is kept only once it is learned at a well.`);
   o.button('wild_again', 'Again: a new run', () => { o.close(); startWilds(w); });
   o.button('wild_leave', 'Leave the Wilderness', () => { o.close(); leave(w); });
   document.body.appendChild(o.root);
@@ -282,6 +394,10 @@ export function wildBossDown(w: World) {
   w.save.silver += silver;
   w.save.flags.wild_wins = Number(w.save.flags.wild_wins ?? 0) + 1;
   w.collect(w.gearDrop(true));
+  // The Gate's own Pattern is learned at once: no well lies past it.
+  const left = unknownPatterns(w.save);
+  const gate = left.length ? left[run.seed % left.length] : null;
+  if (gate) learn(w, gate);
   w.persist();
-  w.time.delayedCall(1400, () => endCard(w, true, `${silver} silver`));
+  w.time.delayedCall(1400, () => endCard(w, true, `${silver} silver${gate ? ` · learned ${patternName(gate)}` : ''}`));
 }

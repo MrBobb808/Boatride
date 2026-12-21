@@ -34,6 +34,7 @@ import { G } from '../classic/shim/ctx';
 import { audio } from '../classic/shim/audio';
 import { input } from '../classic/shim/input';
 import { songs } from '../../../remnant/src/audio/songs';
+import { wildVials } from '../game/wilderness/run';
 
 const GOLD = '#e2b85a', BONE = '#ddd4c6';
 
@@ -368,9 +369,10 @@ export class Hud extends Phaser.Scene {
       const slot = b.a === 'skill1' ? 0 : b.a === 'skill2' ? 1 : b.a === 'skill3' ? 2 : -1;
       const id = slot >= 0 ? slots[slot] : null;
       if (b.a === 'heal') {
-        const label = `BALM ${w.save.balm}`;
+        const balm = w.save.balm + wildVials();
+        const label = `BALM ${balm}`;
         if (b.t.text !== label) b.t.setText(label);
-        b.t.setAlpha(w.save.balm > 0 ? 0.85 : 0.35);
+        b.t.setAlpha(balm > 0 ? 0.85 : 0.35);
         continue;
       }
       if (b.a === 'ultimate' || b.a === 'transform') {
@@ -619,7 +621,7 @@ export class Hud extends Phaser.Scene {
         case 'echo': return echoes || p.hero === 'uri';
         case 'switch': return echoes && fight && p.hero !== 'uri';
         case 'parry': case 'skill1': case 'skill2': case 'skill3': return fight;
-        case 'heal': return !smart || (s.balm > 0 && p.hp < p.maxHp);
+        case 'heal': return !smart || (s.balm + wildVials() > 0 && p.hp < p.maxHp);
         case 'transform': return form && (!smart || p.mantleT > 0 || (s.mantle ?? 0) >= 100);
         case 'ultimate': return !!s.flags.relic_taken && (!smart || s.rally >= 100);
         case 'sub': return (!!s.sub || p.mantleT > 0) && fight;

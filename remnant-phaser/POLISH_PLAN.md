@@ -1172,7 +1172,8 @@ abilities, Echoes, gear, Psalms and every mode stay; the overhaul changes how th
   then drains over 3 s. Hazards and blocked blows leave no band.
 - Verified by `scripts/swift.mjs`; `scripts/ch1-pilot.mjs` keeps proving the gates.
 
-**Phase 2, the Wilderness (a run mode).** A home card and Chapters entry. A run is a chain of rooms built at its start
+**Phase 2, the Wilderness (a run mode) · BUILT** (`game/wilderness/gen.ts`, `run.ts`; the Legendary draft, the
+run's gear and the timed side door wait for phase 5). A home card and Chapters entry. A run is a chain of rooms built at its start
 from hand-made chunks (`game/wilderness/`: chunk templates stitched into a room grid, foes rolled by depth and
 biome), dressed with the chapters' own art (Ashen Village, Shinar, the Valley, Dura, Babylon, the Fallen Crowns, the
 coast). Three biomes of three or four rooms each, a rest between them, and a chapter boss at the end (the Rush's
@@ -1189,10 +1190,16 @@ touches the story (no story flags, no quests, no visited rooms on the map).
   rolls for the run.
 - *The Morning Gate:* each biome's exit opens a side door if reached before its time; behind it, a cache.
 
-**Phase 3, Patterns (what runs unlock).** Elite foes and bosses drop Patterns: a power, a Psalm or a starting gift not
+**Phase 3, Patterns (what runs unlock) · BUILT.** Elite foes and bosses drop Patterns: a power, a Psalm or a starting gift not
 yet in the run's pool. A Pattern is learned at a rest for manna and stays learned for every later run
 (`PhaserSave.wild`, optional). Permanent steps bought the same way: a second Balm vial for runs, a Strand to start
 with, a reroll at the rests.
+- As built (`game/wilderness/patterns.ts`): the Wilderness has no elites, so a land's last fight leaves the scroll
+  and the gate's fall teaches one at once. Sixteen Patterns: the eleven Psalms the wells do not offer at first and
+  five gifts, one chosen at a run's start (Water from the Rock, 15% health a room; Quails at Even, a manna more a foe;
+  the Serpent of Brass, the first fall turned back; the Rod That Budded, Strands a third cheaper; the Pillar of a Cloud,
+  blows 10% lighter). Learning costs 12 manna. The steps: A Second Jar (a spare vial, 30), A Cord Begun (a Strand to
+  begin with, three ranks, 25/40/55), Another Lot (redraw a well's Psalms, 30). Verified by `scripts/wilderness.mjs`.
 
 **Phase 4, heat and the daily run.** The Refiner's Fire (heat 1–5, `fire.ts`) applies to runs: each heat sealed opens
 the next and pays a cape. A seeded daily run with its own board (`game/board.ts`), and the Day's calls count runs.

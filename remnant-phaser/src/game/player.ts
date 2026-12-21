@@ -36,6 +36,7 @@ import type { HeroPowers } from '../classic/hero';
 import { Dawn, STAB_T } from './dawn';
 import { wears } from './psalms';
 import { SWIFT, Rally } from './swift';
+import { wildVials, useWildVial } from './wilderness/run';
 
 export const GRAV = 1500;
 const MAX_FALL = 560;
@@ -1087,9 +1088,11 @@ export class Player {
     if (!this.onGround) return;
     if (this.w.fasting) { this.w.toast('Balm is sealed by the Fire: rest at an altar.'); return; }
     if (this.powers?.L.story.ch3.rounds.balmSealed) { this.w.toast('Balm is sealed by this run’s rules.'); return; }
-    if (s.balm <= 0) { this.w.floatText(this.x, this.body.top - 8, 'No Balm left: rest at an altar', '#ff9a9a'); return; }
+    // A Wilderness run's spare vial (A Second Jar) is drunk once the journey's own are gone.
+    const spare = s.balm <= 0 && wildVials() > 0;
+    if (s.balm <= 0 && !spare) { this.w.floatText(this.x, this.body.top - 8, 'No Balm left: rest at an altar', '#ff9a9a'); return; }
     if (this.hp >= this.maxHp) return;
-    s.balm--;
+    if (spare) useWildVial(); else s.balm--;
     this.state = 'heal';
     this.st = 0;
     this.healDone = false;
@@ -1582,6 +1585,7 @@ export class Player {
     this.invuln = 0.9;
     this.slash.setVisible(false);
     const dir = h.dir || -this.face;
+    if (this.hp <= 0 && this.w.turnFall?.()) return true;
     if (this.hp <= 0) {
       this.rally.clear();
       this.w.playEffect('death');
