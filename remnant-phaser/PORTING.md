@@ -640,6 +640,14 @@ The run mode of the fast roguelite overhaul (POLISH_PLAN §22 phase 2). Two modu
   to a boss and never rises at an altar; a replay neither ends nor burns there.
 - Its cards (the well, the end) are DOM layers like Take heart's, centred with auto margins so they scroll from the
   top on a sideways phone. The home grid sideways is five to a row (nine cards in two rows).
+- Patterns (phase 3), `game/wilderness/patterns.ts`: sixteen to find, eleven Psalms the wells do not offer at first
+  (`BASE_PSALMS` are the six they do) and five gifts. A land's last fight leaves one as a scroll (`Loot.pattern`), the
+  gate teaches one at once; a scroll is carried in the run and learned at a well for `LEARN_PRICE` manna. The lasting
+  steps (`STEPS`: a spare Balm vial, Strands to begin with, a second draw of Psalms) are bought there too. Both are kept
+  in `PhaserSave.wild` (optional); `wildSave.ts` holds its type and `settleWild`, apart from the tables, so the save's
+  loader stays off the Psalms (the first screen). The spare vial is drunk by `Player.startHeal` once `save.balm` is
+  spent, never added to it, so no save holds more Balm than its jar. The Serpent's turned fall goes through
+  `WorldApi.turnFall`, which `Player.hurt` asks before a blow kills. A run's cards close when it ends (`closeCards`).
 
 
 `src/scenes/Title.ts` with `src/game/home.ts`. The canvas keeps the glow, rising embers and Elior idling behind the wordmark (his action atlas, placed on the DOM's `.hm-stage` box); the rest is DOM (`hm-` classes). The journey card shows the chapter, room, level, silver and chapters complete, with Continue and New journey (a second tap when every slot is full), or Begin, plus any live-game slots to bring over. Under it, **Game modes**: a card each for Chapters, the Watch, the Horde, the Trial of the Remnant, Extreme Survival, the Boss Gauntlet, the Boss Rush and the Daily Challenge, with its record, or, when locked, what opens it (the shared checks run against the save through `withSave`). A card for a journey mode starts the world with `{ mode }`; `World.startMode` waits for the room to settle, then enters the Trial, the Gauntlet, Extreme Survival or the Rush, or opens the Chapters page (Chapters, the Daily Challenge). Upright the cards sit two to a row under the journey; sideways the journey takes a left column and the cards four to a row, without their sentences, so all eight fit. `data-k` hooks: `title_first`, `title_second`, `title_live_<i>`, `title_<mode>`. Verified by `scripts/home.mjs`.

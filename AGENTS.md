@@ -525,7 +525,11 @@ Never ship files from `art/incoming/` directly.
   (Exodus 16:20). A run never moves `save.room` (a reload wakes where it began), visits no map, lights no lamps, leaves
   no shade; a fall or the boss's fall ends it with a card (Again / Leave), and walking out by any other way ends it
   (`leftWilds`). The boss's fall skips the story and once-only spoils (`ClassicHost.wildBossFell`). Records:
-  `flags.wild_runs`, `wild_best`, `wild_wins`. Verified by `scripts/wilderness.mjs`.
+  `flags.wild_runs`, `wild_best`, `wild_wins`. Patterns (phase 3, `src/game/wilderness/patterns.ts`): a land's last
+  fight leaves a scroll (a Psalm the wells do not offer yet, or a gift a run can begin with: Water from the Rock, Quails
+  at Even, the Serpent of Brass, the Rod That Budded, the Pillar of a Cloud), the gate teaches one; a scroll is learned
+  at a well for manna or lost with the run. The wells also sell lasting steps (A Second Jar, A Cord Begun, Another
+  Lot). Kept in `PhaserSave.wild` (optional, `wildSave.ts`). Verified by `scripts/wilderness.mjs`.
 - **Home screen (Phaser build):** `remnant-phaser/src/scenes/Title.ts` and
   `src/game/home.ts`: the journey card (Continue / New journey / Begin, with chips for level, silver and chapters) and a
   card per game mode (Chapters, the Watch, the Horde, the Trial, Extreme
