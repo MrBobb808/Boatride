@@ -71,6 +71,10 @@ export interface WorldApi {
   /** A hero's blow landed. `rally` false for a light tick (burning ground): it wins back no Rally and spends no Close Call. */
   heroHit(f: FoeLike, damage: number, heavy: boolean, crit?: boolean, rally?: boolean): void;
   strikeLamps(box: { x: number; y: number; w: number; h: number }): void;
+  /** A shot that broke on stone at `box`: a cracked wall falls to it (Uri's fire; the others' blows go by strikeLamps). */
+  strikeWall?(box: { x: number; y: number; w: number; h: number }): void;
+  /** A foe's blow about to land: what it takes (a Wilderness run's accursed chest deepens it). */
+  foeBlow?(dmg: number): number;
   /** Bring a new foe into the room (a boss's adds). */
   addFoe(f: FoeLike): void;
   /** Room width in pixels. */

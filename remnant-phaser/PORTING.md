@@ -669,9 +669,8 @@ The run mode of the fast roguelite overhaul (POLISH_PLAN §22 phases 2 to 5). It
 
 - `game/wilderness/gen.ts` (`planRun(seed)`): thirteen places, `wild_<seed>_<i>`, and a second room (`…_<i>h`, the high door's) at
   each of the three `FORK_SLOTS` (1, 5, 9), all made at once from the seed, so no choice changes what another room
-  holds. A fight room is 64–88 tiles
-  wide, 22 high, its ground a column array built from chunks: flat, a step of one to three tiles (rows 14–18), a pit
-  only in the lowest ground (three wide, spikes, three tiles out), one-way ledges, a pillar. The left wall closes the
+  holds. A fight room is 72–96 tiles
+  wide (24 more with a fork), 22 high, its ground a column array built from chunks (`CHUNKS`, below). The left wall closes the
   way back; the right edge is the exit (a fork's two doors stand against a wall `FORK.wall`
   tiles in from it). A well is 40 wide and level. The gate is the Trial arena's shape (floor at row
   18, 56 wide), because `spawnBoss` raises the boss at tile 36 on row 18.
@@ -726,7 +725,28 @@ The run mode of the fast roguelite overhaul (POLISH_PLAN §22 phases 2 to 5). It
 - `game/wilderness/guardian.ts`: `raiseGuardian` makes a shared foe huge by wrapping its own instance (`strike`, `draw`,
   `think`, `flinch`), so the foes' modules are untouched; `Guardian` runs beside it (the bar through `classic.boss`, the
   second wind, the extra attack and its marks). `GUARDIANS` holds each one's size, health, tempo and attack.
-- `rollEliteMark(e, roll)` in `run.ts` is where an elite's Mark goes, `roll` from the seed, the room and which elite.
+- Marks: `rollEliteMarks` in `run.ts` puts one on every elite of a Den (`markFoe(e, id, true)`: the elite's name is the
+  mode's own) and, from the second land, makes one marked elite in about half the fights (`markElite`).
+- The ground: `CHUNKS` is each piece's most columns and whether it digs (`low`: only from row 18); `stitch` deals them
+  from a shuffled hand, the tier's own piece (`SIGNATURE`: `ruin`, `stones`, `gallery`) in every room, and `fightRoom`
+  draws again while the order is one of `avoid` (the rooms walked just before). A new piece: add it to `CHUNKS` and
+  `lay`, keep its way through to rises and gaps of three tiles, and put roofs and lintels in `stone`, not in `ground`.
+  `plan.chunks` keeps the orders. `scripts/wilderness-ground.mjs` searches every room of 300 seeds with the hero's own
+  jump (`makeSearch` in `scripts/wild-bot.mjs`, which the walkers' `window.route` follows too).
+- Cracked walls: `plan.secrets[id]` (a quarter of the fight rooms, both roads'). The crack is the chapters' `C` tile; the
+  hollow behind stays stone in the rows until it falls. `World.strikeLamps` (every hero's blow and arrow) and
+  `strikeWall` (Uri's shots) reach `wildStrike`, which calls the classic layer's `breakWalls`; that asks
+  `host.wallFell()` before it writes `broken:<room>` into the save, and now paints the room's art again (it did not, in
+  the chapters either).
+- The side door: `plan.side`, a chamber over the way out of one of the first two wells, its gate `G` tiles worked by
+  `World.closeGate`. The run's clock is `runSecs`: `playtime` less `t0`, so it stands still under cards and in the save.
+- The accursed chest: `plan.hoard`, at the start of the second or third land's fight. `HOARD` is its count and its bite;
+  `Player.hurt` asks `WorldApi.foeBlow` once a blow is about to land. `run.hex` counts down in `wildFoeDied`.
+- The lent power: `game/wilderness/powers.ts`. `Legends.refresh` adds `wildPower(hero, worn)` to the gear's own.
+  `powerFor` keeps the power for a hero it acts for, else gives the one in the same place of what the seed offers him.
+- `WildRunSave.got` (`niche:<i>`, `side:<i>`, `hoard:<i>`), `hex` and `power`, all optional, are what keeps any of it
+  from being paid twice. What is gained in a room not yet won and is not to be lost on resume must also go into
+  `run.entry` (the hidden manna, the curse's count).
 - Saves: `WildRunSave.doors`, `curses` and `clock` (a Passage's seconds), all optional. `planOf(r)` rebuilds the road; a
   run without `doors` (kept before forks) at a fork's place goes back to the two doors, or stays if it had cleared it.
 - The guide: `setHostGuide(wildGuide)` (shared `guide.ts`) gives the marker, trail, arrow and chip a goal in a run;
@@ -737,7 +757,9 @@ The run mode of the fast roguelite overhaul (POLISH_PLAN §22 phases 2 to 5). It
   left aside): the nine rooms' fighting takes about 340 s against 395 s before, and costs 3.5 of his health bars
   against 3.6. By land, a first fight takes 23, 36 and 45 s, a Den or an Altar 25, 43 and 67 s, a guardian 23, 37 and
   44 s. A Passage takes 13 to 18 s run steadily, so a run by two of them is the quicker and the poorer in manna.
-  Verified by `scripts/wilderness-roads.mjs` (its walker is `scripts/wild-bot.mjs`).
+  Measured before the Marks and the deeper ground went in.
+  Verified by `scripts/wilderness-roads.mjs`, `wilderness-ground.mjs` and `wilderness-depth.mjs` (their walker is
+  `scripts/wild-bot.mjs`).
 
 
 `src/scenes/Title.ts` with `src/game/home.ts`. The canvas keeps the glow, rising embers and Elior idling behind the wordmark (his action atlas, placed on the DOM's `.hm-stage` box); the rest is DOM (`hm-` classes). The journey card shows the chapter, room, level, silver and chapters complete, with Continue and New journey (a second tap when every slot is full), or Begin, plus any live-game slots to bring over. Under it, **Game modes**: a card each for Chapters, the Watch, the Horde, the Trial of the Remnant, Extreme Survival, the Boss Gauntlet, the Boss Rush and the Daily Challenge, with its record, or, when locked, what opens it (the shared checks run against the save through `withSave`). A card for a journey mode starts the world with `{ mode }`; `World.startMode` waits for the room to settle, then enters the Trial, the Gauntlet, Extreme Survival or the Rush, or opens the Chapters page (Chapters, the Daily Challenge). Upright the cards sit two to a row under the journey; sideways the journey takes a left column and the cards four to a row, without their sentences, so all eight fit. `data-k` hooks: `title_first`, `title_second`, `title_live_<i>`, `title_<mode>`. Verified by `scripts/home.mjs`.

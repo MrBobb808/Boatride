@@ -124,6 +124,55 @@ export function altarProp(w: World, x: number, feet: number, spent: boolean) {
   return { spend: () => { f.setVisible(false); g.setVisible(false); } };
 }
 
+/** The accursed chest: black wood under crossed chains with a skull for a clasp, a row of iron thorns along its lid, and
+ * a cold red light. Its shape alone tells it from a Den's. */
+export function hoardProp(w: World, x: number, feet: number, open: boolean) {
+  const paint = (lid: boolean) => (c: Ctx) => {
+    poly(c, [3, 30, 3, 18, 31, 18, 31, 30], '#241a22', INK, 1);
+    c.fillStyle = '#6e6470'; c.fillRect(3, 28, 28, 1.6); c.fillRect(3, 18, 1.6, 12); c.fillRect(29.4, 18, 1.6, 12);
+    if (lid) {
+      poly(c, [3, 18, 5, 10, 29, 10, 31, 18], '#33242e', INK, 1);
+      for (let i = 0; i < 5; i++) poly(c, [6 + i * 5, 10, 8 + i * 5, 3, 10 + i * 5, 10], '#8a7a86', INK, 0.8);
+      c.strokeStyle = '#a89aa6'; c.lineWidth = 1.6; c.setLineDash([2.4, 1.2]);
+      c.beginPath(); c.moveTo(5, 12); c.lineTo(29, 29); c.moveTo(29, 12); c.lineTo(5, 29); c.stroke(); c.setLineDash([]);
+      poly(c, [13, 17, 14, 14.5, 20, 14.5, 21, 17, 20, 22, 14, 22], '#efe2d8', INK, 1);
+      c.fillStyle = INK; c.fillRect(14.6, 17, 1.9, 2); c.fillRect(17.5, 17, 1.9, 2); c.fillRect(16.4, 20, 1.2, 2);
+    } else { poly(c, [3, 17, 0, 6, 4, 3, 30, 3, 31, 17], '#1a1218', INK, 1); c.fillStyle = '#ff5a5a'; c.fillRect(6, 15, 22, 2.4); }
+  };
+  const shut = texture(w, 'wild-hoard', 34, 32, paint(true)), ajar = texture(w, 'wild-hoard-open', 34, 32, paint(false));
+  const g = w.add.image(x, feet - 14, 'glow').setTint(0xff4a4a).setBlendMode(Phaser.BlendModes.ADD).setScale(1.2).setAlpha(open ? 0.12 : 0.4).setDepth(1.4);
+  const i = w.add.image(x, feet, open ? ajar : shut).setOrigin(0.5, 30 / 32).setDepth(1.5);
+  w.keep(g); w.keep(i);
+  return { open: () => { i.setTexture(ajar); g.setAlpha(0.12); } };
+}
+
+/** The well itself: a ring of stones with a beam and a rope over it, and light on the water. */
+export function wellProp(w: World, x: number, feet: number) {
+  const key = texture(w, 'wild-well', 48, 52, (c) => {
+    c.fillStyle = '#4a3626'; c.fillRect(7, 8, 3, 32); c.fillRect(38, 8, 3, 32); c.fillRect(4, 6, 40, 3.5);
+    c.fillStyle = '#7a5c40'; c.fillRect(7, 8, 1, 32); c.fillRect(38, 8, 1, 32); c.fillRect(4, 6, 40, 1);
+    c.fillStyle = '#c9b48a'; c.fillRect(23.4, 9, 1.2, 14); poly(c, [19, 22, 29, 22, 27.5, 29, 20.5, 29], '#6a4a2a', INK, 0.8);
+    ellipse(c, 24, 35, 19, 4, 0, '#6e6670'); ellipse(c, 24, 35, 15, 2.6, 0, '#12283a'); ellipse(c, 21, 34.6, 6, 0.9, 0, '#8fc8f0');
+    for (let row = 0; row < 3; row++) for (let i = 0; i < 5; i++) { c.fillStyle = (row + i) % 2 ? '#5c5560' : '#6a626e'; c.fillRect(5 + i * 7.8 - (row % 2 ? 1.5 : 0), 37.5 + row * 5, 7, 4.3); }
+  });
+  w.keep(w.add.image(x, feet, key).setOrigin(0.5, 1).setDepth(1.5));
+}
+
+/** The side door's sign, over its gate and to the left of it: an hourglass and a line that says until when it stands
+ * open and what the run's clock says now. */
+export function sideSign(w: World, x: number, feet: number) {
+  const key = texture(w, 'wild-glass', 48, 48, (c) => {
+    c.scale(2, 2);
+    c.fillStyle = INK; c.strokeStyle = '#f6dea0'; c.lineWidth = 1.5; c.beginPath(); c.arc(12, 12, 11, 0, Math.PI * 2); c.fill(); c.stroke();
+    c.fillStyle = BONE; c.fillRect(6, 4.5, 12, 1.8); c.fillRect(6, 17.7, 12, 1.8);
+    poly(c, [7.5, 6.5, 16.5, 6.5, 12.6, 12, 16.5, 17.5, 7.5, 17.5, 11.4, 12], BONE); poly(c, [9.5, 9, 14.5, 9, 12, 12], '#c98a3a'); poly(c, [9, 17.5, 15, 17.5, 12, 14], '#c98a3a');
+  });
+  w.keep(w.add.image(x, feet - 62, key).setScale(0.5).setDepth(1.6));
+  const t = label(w, x - 122, feet - 84, '');
+  w.keep(t);
+  return t;
+}
+
 /** The guardian's bar over the way out: a lattice of thorn and iron, gone when it falls. */
 export function barProp(w: World, x: number, feet: number) {
   const key = texture(w, 'wild-bar', 24, 96, (c) => {
@@ -194,6 +243,24 @@ export class Wafer extends Entity {
     ctx.globalCompositeOperation = 'source-over';
     ellipse(ctx, this.x, y, 4, 2.8, 0, '#6a5a3a');
     ellipse(ctx, this.x, y, 3.4, 2.2, 0, '#f4ecc8');
+  }
+}
+
+/** What a hollow behind a cracked wall holds: a heap of manna, a jar of Balm or a Strand, taken by whoever reaches it. */
+export class Hidden extends Entity {
+  constructor(x: number, y: number, private kind: 'manna' | 'vial' | 'strand', private color: string, private take: () => void) { super(x, y, 14, 14); this.grav = 0; this.collide = false; this.layer = 9; }
+  update() {
+    const p = G.world.player;
+    if (Math.abs(p.x - this.x) < 20 && Math.abs(p.y - this.y) < 30) { this.remove = true; this.take(); }
+  }
+  draw(ctx: Ctx) {
+    const x = this.x, y = this.y - 6 + Math.sin(G.time * 3) * 1.2;
+    ctx.globalCompositeOperation = 'lighter';
+    glow(ctx, x, y, 20, this.color, 0.6);
+    ctx.globalCompositeOperation = 'source-over';
+    if (this.kind === 'manna') for (let i = 0; i < 6; i++) { const a = x - 6 + (i % 3) * 6 + (i > 2 ? 3 : 0) - (i > 2 ? 1 : 0), b = y + (i > 2 ? -2 : 2); ellipse(ctx, a, b, 4, 2.8, 0, '#6a5a3a'); ellipse(ctx, a, b, 3.4, 2.2, 0, '#f4ecc8'); }
+    else if (this.kind === 'vial') { poly(ctx, [x - 2, y - 8, x + 2, y - 8, x + 2, y - 4, x + 5, y + 1, x + 4, y + 6, x - 4, y + 6, x - 5, y + 1, x - 2, y - 4], '#8fd0a8', INK, 1); ctx.fillStyle = '#e8fff0'; ctx.fillRect(x - 3, y - 1, 1.4, 4); ctx.fillStyle = '#6a4a2a'; ctx.fillRect(x - 2.4, y - 10, 4.8, 2.4); }
+    else { ctx.strokeStyle = INK; ctx.lineWidth = 4; for (let k = 0; k < 2; k++) { ctx.beginPath(); ctx.moveTo(x - 6, y + 6); ctx.quadraticCurveTo(x + 7, y + 2, x, y - 2); ctx.quadraticCurveTo(x - 6, y - 5, x + 6, y - 8); ctx.stroke(); ctx.strokeStyle = this.color; ctx.lineWidth = 2; } }
   }
 }
 

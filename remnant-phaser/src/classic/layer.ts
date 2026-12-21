@@ -80,6 +80,8 @@ export interface ClassicHost extends WorldApi {
   bossSpoils(key?: string): void;
   /** The Wilderness's last boss fell (game/wilderness/run.ts); true when the room is the run's. */
   wildBossFell?(): boolean;
+  /** A cracked wall fell; true when the room is the run's, whose broken walls the save does not keep. */
+  wallFell?(): boolean;
   /** A legendary piece falls: its pillar of light, chime and name card. */
   legendDropped(x: number, y: number, l: Loot): void;
   /** Lights beyond the room's and Elior's: heroes, forms, arrows, partner, Echoes, flashes. */
@@ -689,9 +691,13 @@ export class ClassicLayer {
         }
       }
     if (!tiles.length) return false;
-    const key = 'broken:' + this.room.id;
-    const prev = String(G.save.flags[key] ?? '');
-    G.save.flags[key] = (prev ? prev + ';' : '') + tiles.map(([a, b]) => a + ',' + b).join(';');
+    const wild = !!this.host.wallFell?.();
+    // The room's art was painted with the wall standing: paint it again.
+    this.cache.invalidate();
+    if (!wild) {
+      const key = 'broken:' + this.room.id, prev = String(G.save.flags[key] ?? '');
+      G.save.flags[key] = (prev ? prev + ';' : '') + tiles.map(([a, b]) => a + ',' + b).join(';');
+    }
     sfx('wallBreak');
     G.camera.addTrauma(0.6 * shakeScale());
     for (const [a, b] of tiles) {
@@ -699,6 +705,7 @@ export class ClassicLayer {
       fx.dust(a * TILE + 8, b * TILE + 14, 3, 1.2);
     }
     fx.flash('#ffe6a8', 0.2);
+    if (wild) return true;
     this.story.onWallBroken(this.room.id, tiles);
     this.autosave();
     return true;

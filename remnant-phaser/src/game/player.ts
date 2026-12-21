@@ -1622,6 +1622,7 @@ export class Player {
       return true;
     }
     dmg = Math.max(1, Math.round(dmg));
+    if (!h.hazard) dmg = this.w.foeBlow?.(dmg) ?? dmg;
     valorTrack.hurt(); haptic('hurt'); input.rumble(0.5, 0.2, 120);
     this.styleMeter.hurt();
     this.bow.cancel(); this.flame.cancel();

@@ -35,6 +35,13 @@ export interface WildRunSave {
   curses?: string[];
   /** A Passage under way: the seconds already spent in it, so closing the app is no way to cross it quicker. */
   clock?: number;
+  /** What the run hides and offers once, already had: a hollow behind a cracked wall (`niche:3`), the side door's chest
+   * (`side:7`), the accursed chest (`hoard:8`), each with its room's place. Absent in older runs, as are the next two. */
+  got?: string[];
+  /** Foes still to fall before the accursed chest's curse lifts. */
+  hex?: number;
+  /** The Legendary Power lent at the second well: its place among the three offered, and what it is for each hero. */
+  power?: { slot: number; by: Record<string, string> };
 }
 /** A run's rooms: three lands of a fight, a room chosen, a guardian and a well, then the gate (gen.ts). */
 export const RUN_ROOMS = 13;
@@ -42,6 +49,7 @@ export const RUN_ROOMS = 13;
 export const CURSE_IDS = ['rod', 'iron', 'cisterns'] as const;
 export const MAX_CURSES = 2;
 const GIFTS = ['rock', 'quail', 'serpent', 'rod', 'cloud'];
+const HEROES = ['elior', 'tirzah', 'uri', 'barak'];
 const PATTERN = /^(psalm|gift):[a-z_]+$/;
 /** Each lasting step's ranks (patterns.ts gives one price per rank). */
 export const STEP_MAX = { vial: 1, strand: 3, reroll: 1 } as const;
@@ -94,6 +102,13 @@ export function settleRun(w: WildSave) {
   if (r.doors !== undefined) { const d = r.doors as unknown; if (Array.isArray(d)) r.doors = [0, 1, 2].map((k) => (d[k] === 0 || d[k] === 1 ? d[k] : null)); else delete r.doors; }
   if (r.curses !== undefined) r.curses = Array.isArray(r.curses) ? [...new Set(r.curses.filter((c) => (CURSE_IDS as readonly string[]).includes(c)))].slice(0, MAX_CURSES) : [];
   if (r.clock !== undefined) { const c = Number(r.clock); if (Number.isFinite(c) && c > 0) r.clock = Math.min(c, 1e5); else delete r.clock; }
+  if (r.got !== undefined) r.got = Array.isArray(r.got) ? [...new Set(r.got.filter((g) => word(g, /^(niche|side|hoard):\d{1,2}$/)))].slice(0, 24) : [];
+  if (r.hex !== undefined) { r.hex = int(r.hex, 0, 99); if (!r.hex) delete r.hex; }
+  if (r.power !== undefined) {
+    const p = r.power as Partial<NonNullable<WildRunSave['power']>> | null, by: Record<string, string> = {};
+    if (p && typeof p === 'object' && p.by && typeof p.by === 'object') for (const h of HEROES) if (word(p.by[h], /^[a-z_]+$/)) by[h] = p.by[h];
+    if (Object.keys(by).length) r.power = { slot: int(p!.slot, 0, 2), by }; else delete r.power;
+  }
   if (r.owed !== undefined) {
     const o = r.owed as Partial<NonNullable<WildRunSave['owed']>> | null;
     if (!o || typeof o !== 'object') delete r.owed;

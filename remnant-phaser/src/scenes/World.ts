@@ -86,7 +86,7 @@ import { FIRES, FINAL_BOSS, TIER_NAME, firesOn, setFires, heatOf, fireMult, tier
 import { pushLayer, popLayer } from '../../../remnant/src/ui/dom';
 import { planRun } from '../game/wilderness/gen';
 import * as wildPatterns from '../game/wilderness/patterns';
-import { isWild, startWilds, leftWilds, enteredWild, wildFoeDied, collectWild, wildDeath, wildBossDown, withStrands, wildState, wildRevive, wildsCard, stashWild, forgetWild, resumeWilds, abandonWilds, wildTick, wildGuide } from '../game/wilderness/run';
+import { isWild, startWilds, leftWilds, enteredWild, wildFoeDied, collectWild, wildDeath, wildBossDown, withStrands, wildState, wildRevive, wildsCard, stashWild, forgetWild, resumeWilds, abandonWilds, wildTick, wildGuide, wildBlow, wildStrike, wildWallFell } from '../game/wilderness/run';
 import { runPage } from '../game/wilderness/card';
 import { setHostMap } from '../../../remnant/src/ui/menus';
 import { chapterReplay } from '../../../remnant/src/ui/chapters';
@@ -1045,7 +1045,12 @@ export class World extends Phaser.Scene implements WorldApi {
     for (const f of this.foeList) if ((f as Shade).shade && f.alive) lighting.add(f.x, f.box.centerY, 80, '#a47cff', 0.8, 0.45);
     for (const f of this.flashes) if (f.t > 0) { f.t -= dt; if (f.t > 0) lighting.add(f.x, f.y, f.r, f.c, 0.95 * (f.t / f.d), 0.9); }
   }
-  strikeLamps(box: { x: number; y: number; w: number; h: number }) { strikeLamps(box); }
+  strikeLamps(box: { x: number; y: number; w: number; h: number }) { strikeLamps(box); wildStrike(this, box); }
+  /** Uri's fire on a wall: it breaks no lamps, but a cracked wall of the Wilderness falls to it as to any hero's blow. */
+  strikeWall(box: { x: number; y: number; w: number; h: number }) { wildStrike(this, box); }
+  /** A cracked wall fell (the classic layer's breakWalls). True in the Wilderness, whose rooms leave nothing in the save. */
+  wallFell() { if (!isWild(this.room.id)) return false; wildWallFell(this); return true; }
+  foeBlow(dmg: number) { return wildBlow(dmg, this.player.hp, this.player.maxHp); }
   shockwave(x: number, y: number, r: number, d = 0.6) { this.visuals.shock(x, y, r, d); }
   banner(title: string, sub: string) { this.hud.banner(title, sub); }
   toast(text: string) { this.hud.toast(text); }

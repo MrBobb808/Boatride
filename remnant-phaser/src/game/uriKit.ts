@@ -80,6 +80,8 @@ const UPDRAFT_T = 1.4;
 
 export class UriKit {
   private shots: Shot[];
+  /** Where a shot met stone (kept, not made each time). */
+  private readonly wallBox = { x: 0, y: 0, w: 12, h: 16 };
   private grounds: Ground[];
   private bursts: Phaser.GameObjects.Sprite[];
   /** The cast under way (state 'flame'), its time, and whether its fire has left his hand. */
@@ -687,7 +689,9 @@ export class UriKit {
       const nx = s.x + s.vx * dt, ny = s.y + s.vy * dt, wave = s.kind === 'wave', pierce = wave || s.kind === 'bolt';
       // A fireball bursts on the first wall or foe; a wave or a bolt passes through foes and breaks on walls.
       const t = this.w.tileAt(Math.floor(nx / TILE), Math.floor(ny / TILE));
-      let end = s.life <= 0 || isSolid(t as T);
+      const stone = isSolid(t as T);
+      let end = s.life <= 0 || stone;
+      if (stone) { const b = this.wallBox; b.x = nx - 6; b.y = ny - 8; this.w.strikeWall?.(b); }
       if (!end) for (const f of this.w.foes()) {
         if (!f.alive || s.hits.has(f)) continue;
         const b = f.box, r = wave ? 18 : 8;

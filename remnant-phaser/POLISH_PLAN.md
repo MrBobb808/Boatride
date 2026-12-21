@@ -1201,8 +1201,8 @@ abilities, Echoes, gear, Psalms and every mode stay; the overhaul changes how th
   then drains over 3 s. Hazards and blocked blows leave no band.
 - Verified by `scripts/swift.mjs`; `scripts/ch1-pilot.mjs` keeps proving the gates.
 
-**Phase 2, the Wilderness (a run mode) · BUILT** (`game/wilderness/gen.ts`, `run.ts`; the Legendary draft, the
-run's gear and the timed side door wait for phase 5). A home card and Chapters entry. A run is a chain of rooms built at its start
+**Phase 2, the Wilderness (a run mode) · BUILT** (`game/wilderness/gen.ts`, `run.ts`; its Legendary draft
+and timed side door came with phase 5). A home card and Chapters entry. A run is a chain of rooms built at its start
 from hand-made chunks (`game/wilderness/`: chunk templates stitched into a room grid, foes rolled by depth and
 biome), dressed with the chapters' own art (Ashen Village, Shinar, the Valley, Dura, Babylon, the Fallen Crowns, the
 coast). Three biomes of three or four rooms each, a rest between them, and a chapter boss at the end (the Rush's
@@ -1289,8 +1289,24 @@ first time each is met. Only on elites that leave no Echo and carry no story nam
 standing at most), in the Refiner's Fire as Elites Marked (heat 1), and by `?debug`. Verified by `scripts/marks.mjs`. In the
 Wilderness every Den's elites carry one, and from the second land an elite in about half the fights (`rollEliteMarks`).
 
-**Phase 5, what waits.** More chunks per biome, secret walls, the
-genre's timed and cursed chests, and art made for the run (the rest's keeper, the wells, Strand and Pattern icons):
+**Phase 5, depth · BUILT** (`gen.ts`, `run.ts`, `powers.ts`).
+- *More ground.* Four pieces for every land: a broken causeway, a well-shaft with a ledge in it, a sunken way under a roof
+  of stone, and a mound. One for each tier alone, in all its fights: a roofless house, standing stones, a gallery on two
+  floors with a foe up on it. No room repeats the order of the one before it. `scripts/wilderness-ground.mjs` searches
+  every room of 300 runs by the hero's own walk and plain jump: every exit reached, no fall a trap, nothing in stone.
+- *Cracked walls.* About one fight room in four has a mound with a crack in its face; any hero's blow breaks it, and
+  behind it lies manna, a vial for the run or a Strand. The crack is the only sign.
+- *The side door.* At the first or the second well, a chamber whose gate shuts 3:30 or 7:00 into the run ("and the door
+  was shut", Matthew 25:10, KJV), the time on its sign, in the first toast and on the run card. The clock leaves out
+  cards, the pause menu and the time a run waits in the save. Its chest pays a Strand, manna and silver.
+- *The accursed chest* (Joshua 7:13, KJV). At the start of the second or third land's fight: a legendary piece of gear,
+  and until eight foes have fallen (counted on the screen) each foe's blow takes 35% of a whole health more, never the
+  last of a full one.
+- *A lent Legendary Power.* The second well offers three that act for the hero in play; the one taken lasts the run, is on
+  no gear and in no Codex, stays with whoever can wield it and gives the others one of their own in its place.
+- All of it is the seed's, and a run taken up again is never paid twice. Verified by `scripts/wilderness-depth.mjs`.
+
+**Phase 5 waits only on** art made for the run (the rest's keeper, the wells, Strand and Pattern icons):
 see `art/REQUESTS.md` when they are asked for.
 
 **Saves:** every new field is optional (`PhaserSave.wild`); a run in progress is kept (`PhaserSave.wild.run`: its seed,

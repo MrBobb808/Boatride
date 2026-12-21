@@ -61,6 +61,8 @@ day.mjs
 horde-board.mjs
 wilderness.mjs
 wilderness-roads.mjs
+wilderness-ground.mjs
+wilderness-depth.mjs
 style-pays.mjs
 fire.mjs
 watch-tower.mjs

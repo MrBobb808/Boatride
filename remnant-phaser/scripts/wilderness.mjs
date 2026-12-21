@@ -1,7 +1,7 @@
-// The Wilderness (POLISH_PLAN §22 phase 2): a run of rooms made at its start. Every room can be crossed with a plain
-// jump (steps and pit walls three tiles at most, pits three wide, a Passage's footings as near); a run is three lands
-// of a fight, a room chosen at two doors, a guardian and a well, and the Morning Gate (the doors, the room kinds and
-// the guardians themselves: scripts/wilderness-roads.mjs); the save's room stays where the run began. Foes drop manna and a cleared room its
+// The Wilderness (POLISH_PLAN §22 phase 2): a run of rooms made at its start. A run is three lands
+// of a fight, a room chosen at two doors, a guardian and a well, and the Morning Gate (that every room can be crossed by
+// a plain jump: scripts/wilderness-ground.mjs; the doors, the room kinds and the guardians: wilderness-roads.mjs; what is
+// hidden, cursed and lent: wilderness-depth.mjs); the save's room stays where the run began. Foes drop manna and a cleared room its
 // Strand; the well offers a Psalm worn for the run only and Strands for manna, and manna kept past it is lost; the
 // boss falling ends the run with its pay; a fall ends it with no shade; leaving the run's rooms ends it; a run the app
 // was closed on is offered again by the card (resumed at its room's door with its numbers, or abandoned). Run after
@@ -26,46 +26,37 @@ try {
   const settled = (id) => page.waitForFunction((id) => { const w = window.__remnant.world; return !w.transitioning && w.room.id === (id ?? w.room.id) && w.player?.onGround; }, id, { timeout: 30000 });
   await E(() => { const w = window.__remnant.world; w.save.flags.relic_taken = true; w.save.level = 20; w.refreshStats(); });
 
-  // ---- every room a plain jump can cross, for forty runs
+  // ---- the shape of a run, for forty of them
   const shape = await E(() => {
-    const out = { runs: 0, fights: 0, worstRise: 0, widestPit: 0, stops: new Set(), forks: 0, passages: 0, widestStride: 0 };
+    const out = { runs: 0, stops: new Set(), forks: 0, passages: 0, widestStride: 0, wrong: [] };
     for (let seed = 1; seed <= 40; seed++) {
       const p = window.__remnant.wilds.plan(seed, 'probe_');
       out.runs++; out.stops.add(p.stops.map((s) => (['den', 'altar', 'passage'].includes(s) ? 'chosen' : s)).join(','));
       p.all.forEach((r) => {
         const i = p.ids.indexOf(r.id), stop = i >= 0 ? p.stops[i] : Object.values(p.forks).flat().find((d) => d.id === r.id).stop;
-        if (stop === 'rest' || stop === 'boss' || stop === 'guardian') return;
-        out.fights++;
-        const passage = stop === 'passage';
-        const top = r.interior ? 2 : 0;
-        // Ground: the first stone below the ceiling in each column (ledges are one-way and not counted).
-        const ground = [...Array(r.w).keys()].map((x) => { for (let y = top; y < r.h; y++) if ('#B'.includes(r.rows[y][x]) && x > 1) return y; return r.h; });
-        let end = r.w;
+        const sp = r.spawns.left; if (!'#B'.includes(r.rows[sp.y][sp.x]) || r.rows[sp.y - 1][sp.x] !== '.') out.wrong.push(`${r.id}: no footing at the door in`);
         if (stop === 'fight') {
           // The fork's end: level ground, a step ledge three up, a shelf three more, and a door on each way out.
-          end = r.w - 30; out.forks++;
-          const g = ground[end], [lo, hi] = r.exits, at = (x, y) => r.rows[y][x];
-          const step = [...Array(r.w).keys()].filter((x) => x > end && at(x, g - 3) === '='), shelf = [...Array(r.w).keys()].filter((x) => x > end && x < lo.x + 1 && at(x, g - 6) === '#');
-          if (!step.length || !shelf.length || shelf[0] - step.at(-1) !== 1 || lo.x !== hi.x || lo.y !== g - 5 || lo.y + lo.h !== g || hi.y + hi.h !== g - 6 || lo.to === hi.to) out.worstRise = 500;
+          out.forks++;
+          const end = r.w - 30, g = 18, [lo, hi] = r.exits, at = (x, y) => r.rows[y][x], cols = [...Array(r.w).keys()].filter((x) => x > end);
+          const step = cols.filter((x) => at(x, g - 3) === '='), shelf = cols.filter((x) => x < lo.x + 1 && at(x, g - 6) === '#');
+          if (!step.length || !shelf.length || shelf[0] - step.at(-1) !== 1 || lo.x !== hi.x || lo.y !== g - 5 || lo.y + lo.h !== g || hi.y + hi.h !== g - 6 || lo.to === hi.to) out.wrong.push(`${r.id}: its doors`);
         }
-        if (passage) {
+        if (stop === 'passage') {
           out.passages++;
           // Footings: columns to stand in (not over spikes), on the ground or a plank; none further than three across.
+          const ground = (x) => { let y = r.interior ? 2 : 0; while (!'#B'.includes(r.rows[y][x])) y++; return y; };
           let last = 2;
-          for (let x = 3; x < r.w; x++) { const spiked = r.rows[ground[x] - 1][x] === '^', plank = r.rows.some((row) => row[x] === '='); if (!spiked || plank) { out.widestStride = Math.max(out.widestStride, x - last - 1); last = x; } }
+          for (let x = 3; x < r.w; x++) { const spiked = r.rows[ground(x) - 1][x] === '^', plank = r.rows.some((row) => row[x] === '='); if (!spiked || plank) { out.widestStride = Math.max(out.widestStride, x - last - 1); last = x; } }
         }
-        for (let x = 2; x < end - 1; x++) if (passage) out.worstRise = Math.max(out.worstRise, ground[x] - ground[x + 1]); else out.worstRise = Math.max(out.worstRise, ground[x] - ground[x + 1], ground[x + 1] - ground[x] > 3 && ground[x + 1] < 21 ? 99 : 0);
-        let run = 0; if (!passage) for (let x = 2; x < r.w; x++) { run = r.rows[20]?.[x] === '^' ? run + 1 : 0; out.widestPit = Math.max(out.widestPit, run); }
-        const sp = r.spawns.left; if (!'#B'.includes(r.rows[sp.y][sp.x]) || r.rows[sp.y - 1][sp.x] !== '.') out.worstRise = 999;
       });
     }
     return { ...out, stops: [...out.stops].join(' ') };
   });
   assert.equal(shape.stops, 'fight,chosen,guardian,rest,fight,chosen,guardian,rest,fight,chosen,guardian,rest,boss', 'three lands of a fight, a room chosen, a guardian and a well, then the gate');
-  assert.ok(shape.forks === 120 && shape.passages === 80 && shape.widestStride <= 3, `every fork has its two doors, a plain jump and another apart, and no Passage's footing is further than three tiles (${JSON.stringify(shape)})`);
-  assert.ok(shape.worstRise <= 3, `no step or pit wall higher than three tiles (${JSON.stringify(shape)})`);
-  assert.ok(shape.widestPit <= 3, `no pit wider than three tiles (${JSON.stringify(shape)})`);
-  console.log(`Shape: ${shape.fights} rooms (${shape.forks} forks, ${shape.passages} Passages) in ${shape.runs} runs, steps ≤ ${shape.worstRise} tiles, pits ≤ ${shape.widestPit} wide`);
+  assert.deepEqual(shape.wrong, [], 'every room is entered on footing, and every fork has its two doors, a plain jump and another apart');
+  assert.ok(shape.forks === 120 && shape.passages === 80 && shape.widestStride <= 3, `no Passage's footing is further than three tiles (${JSON.stringify(shape)})`);
+  console.log(`Shape: ${shape.forks} forks and ${shape.passages} Passages in ${shape.runs} runs, strides ≤ ${shape.widestStride} tiles`);
 
   // ---- a run begins: its rooms exist, the save's room stays put
   const start = await E(() => { const w = window.__remnant.world; return { room: w.room.id, spawn: w.save.spawn }; });

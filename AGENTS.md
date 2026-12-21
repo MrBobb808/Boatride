@@ -583,7 +583,13 @@ Never ship files from `art/incoming/` directly.
   run at most) last to the run's end and multiply its manna (`mannaMult`); manna is rolled from the seed, never
   `Math.random`. The doors taken and the curses are kept (`WildRunSave.doors`, `curses`, optional), and the pause menu's
   Map page is the run card. Per-room code asks `isTrial(stop)` and `depthOf(i)`, never a count of fights; a room is won
-  only through `cleared()`. Verified by `scripts/wilderness.mjs` and `scripts/wilderness-roads.mjs`.
+  only through `cleared()`. Ground is
+  stitched from `CHUNKS` (`gen.ts`; keep every rise and gap to three tiles, `scripts/wilderness-ground.mjs` searches 300
+  seeds); about one fight room in four hides something behind a cracked wall (`plan.secrets`), one well has a side door
+  that shuts by the run's clock (`plan.side`), one fight an accursed chest (`plan.hoard`, `HOARD`), and the second well
+  lends a Legendary Power for the run (`powers.ts`, `wildPower`). What a run has had is in `WildRunSave.got`, `hex` and
+  `power` (optional), so a resume never pays twice. Verified by `scripts/wilderness.mjs`, `wilderness-roads.mjs`,
+  `wilderness-ground.mjs` and `wilderness-depth.mjs`.
 - **Home screen (Phaser build):** `remnant-phaser/src/scenes/Title.ts` and
   `src/game/home.ts`: the journey card (Continue / New journey / Begin, with chips for level, silver and chapters) and a
   card per game mode (Chapters, the Watch, the Horde, the Trial, Extreme

@@ -10,7 +10,7 @@ import { chromium } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { serve } from './serve.mjs';
-import { installWalker } from './wild-bot.mjs';
+import { installWalker, installRoute } from './wild-bot.mjs';
 
 const { base, close } = await serve();
 const browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}) });
@@ -29,6 +29,7 @@ try {
     await page.goto(base + `?debug&nostory&autostart&fixedstep${fresh ? '&fresh' : ''}`);
     await page.waitForFunction(() => window.__remnant?.world?.player?.onGround && !window.__remnant.world.transitioning, null, { timeout: 60000 });
     await E(installWalker);
+    await installRoute(page);
     await E(() => {
       const r = window.__remnant, w = r.world, W = r.wilds;
       window.foes = () => w.classic.ents.filter((e) => e.isFoe && e.kind && !e.remove && !e.dying);
@@ -79,7 +80,7 @@ try {
         const want = st.forks[slot][side];
         window.enter(st.ids[slot - 1]);
         for (const e of window.foes()) e.remove = true;
-        const a = window.walk(() => w.room.id === want.id, side ? { highFrom: w.room.w - 30 } : {});
+        const a = window.route(() => w.room.id === want.id, side);
         const o = { side, slot, stop: want.stop, ...a, room: w.room.id === want.id, door: W.state().doors[(slot - 1) / 4], walked: w.player.hero };
         window.step(30);
         if (o.room && want.stop === 'passage') {
@@ -271,7 +272,7 @@ try {
     const w = window.__remnant.world, st = window.begin(31), hi = st.forks[1][1];
     window.fell(); window.gather();
     for (const e of window.foes()) e.remove = true;
-    window.walk(() => w.room.id === hi.id, { highFrom: w.room.w - 30 });
+    window.route(() => w.room.id === hi.id, 1);
     window.step(20); w.persist();
     return { hi: hi.id, lo: st.forks[1][0].id, saved: window.__remnant.wilds.saved(), guardian: st.ids[2] };
   });

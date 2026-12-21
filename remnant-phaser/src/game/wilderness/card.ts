@@ -37,6 +37,9 @@ export function runPage(): HTMLElement | null {
       v.curses.length
         ? h('div', { 'data-k': 'run_curses' }, v.curses.map((c) => h('p', { style: 'margin:4px 0;line-height:1.4;color:#ffb09a' }, h('b', null, `✕ ${c.name}: `), `${c.line} ${c.verse}`)))
         : line('Curses', 'none', 'run_curses'),
+      v.hex ? h('p', { 'data-k': 'run_hex', style: 'margin:4px 0;line-height:1.4;color:#ffb09a' }, h('b', null, '✕ The accursed chest: '), `foes\' blows bite far deeper until ${v.hex} more have fallen.`) : null,
+      v.side ? line('Side door', v.side.late ? `at the ${v.side.well} well, shut at ${v.side.shut}` : `at the ${v.side.well} well, open until ${v.side.shut}; the run's clock says ${v.side.now}`, 'run_side') : null,
+      v.power ? line('Lent for this run', `${v.power.name}. ${v.power.desc}`, 'run_power') : null,
       line('Manna', `${v.manna}${v.mult > 1 ? `, and ×${v.mult} from everything ahead` : ''}`),
       line('Strands', v.strands.map((s) => `${s.name} ${s.n}`).join(', ')),
       v.gift ? line('Gift', `${v.gift.name}. ${v.gift.line}`) : null,
