@@ -12,10 +12,10 @@ import { krank } from './heroKit';
 import { LightningFx } from './lightningFx';
 import { Bow } from './bow';
 import { UriKit } from './uriKit';
-import { StyleMeter, STYLE_NAMES, RANKS, type CombatStyle, type PlayableHero } from './style';
+import { StyleMeter, STYLE_NAMES, RANKS, rallyPay, type CombatStyle, type PlayableHero } from './style';
 import { actionAtlas, actionFrame, settleFrame, ACTION_CELL, ACTION_FOOT, LINK_T, LINK_FROM_U, RUN_PHASES } from './actionArt';
 import { ACTION_RATE } from './pace';
-import { settings } from '../classic/shim/settings';
+import { settings, shakeScale } from '../classic/shim/settings';
 import { T, TILE, isSolid } from '../shared';
 import { sovereignDamage } from '../../../remnant/src/game/balance';
 import { MOVESETS, FISTS, extraFor, type AttackDef } from '../../../remnant/src/game/weapons';
@@ -35,7 +35,7 @@ import { runBlessings } from '../../../remnant/src/game/blessings';
 import type { HeroPowers } from '../classic/hero';
 import { Dawn, STAB_T } from './dawn';
 import { wears } from './psalms';
-import { SWIFT, Rally } from './swift';
+import { SWIFT, Rally, CLOSE_CALL } from './swift';
 import { wildVials, useWildVial } from './wilderness/run';
 
 export const GRAV = 1500;
@@ -53,6 +53,12 @@ const COYOTE = 0.1;
 const BUFFER = 0.16;
 const DODGE_V = 300;
 const DODGE_T = 0.32;
+/** Reduce motion (the system's setting) or Screen shake off: no slow-down for a Close Call. */
+let motionQuery: MediaQueryList | null | undefined;
+function stillMotion() {
+  if (motionQuery === undefined) motionQuery = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+  return !!motionQuery?.matches || shakeScale() === 0;
+}
 /** Covenant Energy: the original's regeneration, gain per landed blow and per perfect parry. */
 const CE_REGEN = 2.6, CE_HIT = 2.4, CE_PARRY = 5;
 
@@ -201,6 +207,10 @@ export class Player {
   private castId: AnySkillId | null = null;
   /** Arriving from a swap with an Echo: the next blow within this time lands half again harder. */
   swapStrikeT = 0;
+  /** A Close Call's counter: while positive, the next blow lands harder (CLOSE_CALL.counter); and how many there were. */
+  closeCallT = 0;
+  closeCalls = 0;
+  private closeCallCd = 0;
   /** While positive, one-way platforms let Elior drop through. */
   dropT = 0;
   private stride = 0;
@@ -302,7 +312,31 @@ export class Player {
   get ce() { return this.w.save.ce; }
   get moves() { return this.formT > 0 ? FISTS : MOVESETS[this.w.d.family]; }
   /** A blow's base: the original's attack from stats and gear, its melee multiplier and the level's power tier. */
-  power() { const d = this.w.d; return d.atk * d.meleeMult * sovereignDamage(heroLevel(this.w.save)) * (this.lion > 0 ? 1.35 : 1) * (this.powers?.multiplier ?? 1); }
+  power() { const d = this.w.d; return d.atk * d.meleeMult * sovereignDamage(heroLevel(this.w.save)) * (this.lion > 0 ? 1.35 : 1) * (this.powers?.multiplier ?? 1) * this.counterMult; }
+  /** A Close Call's counter on every hero's blows (Uri's kit reads it too); spent by the first blow landed (rallyHit). */
+  get counterMult() { return this.closeCallT > 0 ? CLOSE_CALL.counter : 1; }
+  /** In a roll's untouchable frames, or a dash that stands for one: the air dash, Uri's Flame Dash, the Lightning Step. */
+  get evading() {
+    return (this.state === 'dodge' && this.st < DODGE_T - 0.04) || (this.state === 'airdash' && this.st < 0.15)
+      || (this.state === 'flame' && this.flame.cast === 'dash') || (this.state === 'bolt' && this.boltKind === 'step');
+  }
+  /**
+   * A foe's blow met the untouchable frames of a roll: the Close Call (swift.ts). A short slow-down, the Rally band
+   * refilled and a counter readied. Returns whether it counted.
+   */
+  evaded() {
+    if (!this.evading || this.closeCallCd > 0 || this.dead) return false;
+    this.closeCallCd = CLOSE_CALL.cd;
+    this.closeCalls++;
+    this.closeCallT = CLOSE_CALL.window;
+    this.rally.refill();
+    if (!stillMotion()) this.w.slowTime(CLOSE_CALL.slow, CLOSE_CALL.scale);
+    this.w.floatText(this.x, this.body.top - 16, 'CLOSE CALL', '#bfe8ff');
+    this.w.spark(this.x, this.y - 4, 0xbfe8ff, 8);
+    this.noteStyle('close_call');
+    haptic('parry');
+    return true;
+  }
   /** A Covenant skill's base: attack times the original's ability power. */
   skillPower() { const d = this.w.d; return d.atk * d.abil * sovereignDamage(heroLevel(this.w.save)); }
 
@@ -369,6 +403,8 @@ export class Player {
     this.parryT = Math.max(0, this.parryT - dt);
     this.parryCd = Math.max(0, this.parryCd - dt);
     this.swapStrikeT = Math.max(0, this.swapStrikeT - dt);
+    this.closeCallT = Math.max(0, this.closeCallT - dt);
+    this.closeCallCd = Math.max(0, this.closeCallCd - dt);
     this.shieldT = Math.max(0, this.shieldT - dt);
     this.counterT = Math.max(0, this.counterT - dt);
     this.dropT = Math.max(0, this.dropT - dt);
@@ -1524,7 +1560,7 @@ export class Player {
    */
   hurt(h: Blow) {
     if (this.state === 'dead') return false;
-    if (!h.hazard && !this.vulnerable && this.shieldT <= 0) return false;
+    if (!h.hazard && !this.vulnerable && this.shieldT <= 0) { this.evaded(); return false; }
     const facing = h.dir === 0 || Math.sign(h.dir) !== this.face;
     if (!h.hazard && this.shieldT > 0) {
       h.src?.parried();
@@ -1611,7 +1647,9 @@ export class Player {
   /** Swift: a blow landed for `damage` wins back some of the health a foe took (World.heroHit). */
   rallyHit(damage: number) {
     if (this.dead) return;
-    const g = this.rally.win(damage, this.maxHp, this.maxHp - this.hp);
+    // The first blow landed spends a Close Call's counter. A higher style rank wins back more (style.ts).
+    this.closeCallT = 0;
+    const g = this.rally.win(damage, this.maxHp, this.maxHp - this.hp, rallyPay(this.styleMeter.rank));
     if (g > 0) this.hp = Math.min(this.maxHp, this.hp + g);
   }
 

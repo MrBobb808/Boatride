@@ -25,6 +25,7 @@ import type { Player } from '../game/player';
 const FORM_NAME = { elior: 'Shadow Mantle', tirzah: 'Wings of the Morning', uri: 'Fusion of Flame', barak: 'Tempest Beast' } as const;
 import { formLevel, trank } from '../game/archer';
 import { krank } from '../game/heroKit';
+import { gaugePay } from '../game/style';
 
 const ELEMENT_COLORS = Object.fromEntries(Object.entries(ELEMENTS).map(([id, e]) => [id, parseInt(e.c.slice(1), 16)]));
 
@@ -221,7 +222,9 @@ export class HeroPowers {
   onParry() { this.gain(10); mantleGain(8); }
   onHit(e: Entity, damage: number, heavy: boolean, crit = false) {
     this.L.playerView.practiceHit(e, damage, heavy);
-    mantleGain(crit ? 1.7 : 1.1);
+    // A higher style rank fills the gauge faster (style.ts, capped at SSS).
+    const pay = gaugePay(this.p.styleMeter.rank);
+    mantleGain((crit ? 1.7 : 1.1) * pay);
     // Her nocked arrow type carries its own element.
     const el = this.p.hero === 'tirzah' ? this.p.bow.element() : weaponElement();
     if (el) elementHit(e, el, damage, this.p.face, heavy, damage);
@@ -230,7 +233,7 @@ export class HeroPowers {
     if (this.p.mantleT > 0 && el !== formEl) elementHit(e, formEl, damage * 0.6, this.p.face, heavy, damage);
     this.gain(1.4);
     if (heavy) this.L.echoAssist(e);
-    if (e.dying) { killBlow(this.actor, e, -1.2, 0.8); mantleGain(4); if (this.p.mantleT > 0 && this.p.hero === 'elior' && Math.random() < 0.4) this.L.after(0.6, () => riseAsShadow(e)); }
+    if (e.dying) { killBlow(this.actor, e, -1.2, 0.8); mantleGain(4 * pay); if (this.p.mantleT > 0 && this.p.hero === 'elior' && Math.random() < 0.4) this.L.after(0.6, () => riseAsShadow(e)); }
   }
   onSwing(heavy: boolean, air: boolean) {
     if (this.p.water.swimming) return;

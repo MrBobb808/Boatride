@@ -126,6 +126,9 @@ const STORM = {
   guard: { range: 65, power: 1.4, forward: false },
 } as const;
 
+/** Each storm move is its own to the style meter (the guard's counter already counts as the parry). */
+const STORM_STYLE: Record<Impact, string | null> = { piercing_current: 'piercing-current', forked_spear: 'forked-spear', thunderclap: 'thunderclap', skybreaker: 'skybreaker', dash: 'flash-step', guard: null };
+
 /** A rush may overlap a foe for several frames. Each pulse owns its hit set. */
 export function stormHit(w: WorldApi, p: Player, move: Impact, hit: Set<FoeLike>) {
   const spec = STORM[move], x = p.x, y = p.y;
@@ -140,6 +143,7 @@ export function stormHit(w: WorldApi, p: Player, move: Impact, hit: Set<FoeLike>
       p.zaps.zap(x, y, x + p.face * reach, y, { width: 3, life: 0.3, color: 0x99dcff, forks: 3 });
     }
   }
+  let landed = 0;
   for (const f of w.foes().slice()) {
     if (!f.alive || f.removed || hit.has(f)) continue;
     const b = f.box, bx = Math.max(b.left, Math.min(x, b.right)), by = Math.max(b.top, Math.min(y, b.bottom));
@@ -151,5 +155,8 @@ export function stormHit(w: WorldApi, p: Player, move: Impact, hit: Set<FoeLike>
     hit.add(f);
     p.zaps.zap(move === 'skybreaker' ? b.centerX : x, move === 'skybreaker' ? by - 110 : y, b.centerX, b.centerY, { width: move === 'skybreaker' ? 4 : 2, life: 0.26, forks: move === 'skybreaker' ? 2 : 1 });
     w.heroHit(f, before !== undefined && f.hp !== undefined ? Math.max(0, before-f.hp) : damage, !sustained);
+    landed++;
   }
+  const style = STORM_STYLE[move];
+  if (landed && style) p.noteStyle(style);
 }
