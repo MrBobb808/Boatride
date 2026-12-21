@@ -24,6 +24,8 @@
 //   Hold Jump while falling: the Updraft, a jet of fire under his feet that slows the fall and burns what is below.
 // His numbers are his own (game/horde/uri.ts: his level, measured against Elior's), in Elior's gear.
 import { krank } from './heroKit';
+import { wears } from './psalms';
+import { psalmEdge, psalmLanded } from './psalmBlows';
 import Phaser from 'phaser';
 import { TILE, isSolid, T } from '../shared';
 import type { WorldApi, FoeLike } from './types';
@@ -92,6 +94,10 @@ export class UriKit {
   private airDash = 1;
   private trailX = 0;
   private dashHit = new Set<FoeLike>();
+  /** This dash's length: the Psalm of the Wind carries one begun in the air 40% further. */
+  private dashLen = 0.22;
+  /** The blow under way is a chain's searing bolt (the Psalm of the Swarm strikes it twice). */
+  private third = false;
   /** Firestorm: seconds left and the next fall. */
   private stormT = 0;
   private stormTick = 0;
@@ -307,6 +313,7 @@ export class UriKit {
     if (this.dashCd > 0 || p.water.swimming) return false;
     if (!p.onGround && this.airDash <= 0) return false;
     if (!p.onGround) this.airDash--;
+    this.dashLen = (this.fused ? 0.3 : CAST.dash.t) * (!p.onGround && wears(this.w.save, 'wind') ? 1.4 : 1);
     const ax = c.axis;
     this.dir = Math.abs(ax) > 0.2 ? Math.sign(ax) : p.face;
     this.cancel();
@@ -322,7 +329,7 @@ export class UriKit {
   }
 
   private dashing(dt: number) {
-    const p = this.p, len = this.fused ? 0.3 : CAST.dash.t;
+    const p = this.p, len = this.dashLen;
     this.t += dt;
     if (this.w.controls.pressed('attack')) this.cometQueued = true;
     p.body.setVelocity(this.dir * DASH_V * (this.fused ? 1.1 : 1), 0);
@@ -412,7 +419,7 @@ export class UriKit {
   get u() {
     if (!this.cast) return 0;
     if (this.cast === 'charge') return Math.min(0.999, this.t < 0.3 ? this.t / 0.6 : 0.5 + ((this.t * 1.2) % 0.45));
-    return Math.min(0.999, this.t / (this.cast === 'dash' && this.fused ? 0.3 : CAST[this.cast].t));
+    return Math.min(0.999, this.t / (this.cast === 'dash' ? this.dashLen : CAST[this.cast].t));
   }
 
   /** The nearest foe in reach of his open hand, on either side. */
@@ -522,6 +529,7 @@ export class UriKit {
     this.w.hitstop(0.04);
     this.explode(x, y, 64, 1.6, 0.7);
     this.ignite(x, f.box.bottom, 2.5, 0.3, 34);
+    this.w.legends?.onCombust(x, f.box.bottom);
     this.addHeat(10);
     if (this.out) this.chantT = 0;
   }
@@ -600,11 +608,11 @@ export class UriKit {
 
   /** One blow of his fire on a foe. True when it landed. */
   private strike(f: FoeLike, mult: number, dir: number, force: number, heavy: boolean, kx = 60, ky = heavy ? -120 : 0, mark = true) {
-    const { dmg, crit } = this.power(mult), hp = f.hp;
-    if (!f.hit(Math.max(1, Math.round(dmg)), dir, force, crit, { kind: 'proj', kx: dir * kx, ky, poise: heavy ? 30 : 10 })) return false;
+    // Burning ground and other light ticks warm him a little, leave no mark and spend no readied crit.
+    const light = mult < 0.5, rolled = this.power(mult), hp = f.hp, s = this.w.save;
+    const e = psalmEdge(s, this.p, f, heavy, rolled.crit, this.w.d.critDmg, light), crit = e.crit, spent = e.spent, dmg = rolled.dmg * e.mult;
+    if (!f.hit(Math.max(1, Math.round(dmg)), dir, force, crit, { kind: 'proj', kx: dir * kx, ky, poise: (heavy ? 30 : 10) * e.poise })) return false;
     this.tally.hits++;
-    // Burning ground and other light ticks warm him a little and leave no mark.
-    const light = mult < 0.5;
     this.addHeat(light ? 0.6 : heavy ? 5 : 3, !light);
     if (mark && !light && f.alive) {
       let sc = this.scorch.get(f);
@@ -614,6 +622,9 @@ export class UriKit {
       if (sc.n >= SCORCH_MAX - (this.rank('u_catch') ? 1 : 0)) { this.scorch.delete(f); this.combust(f); }
     }
     this.w.heroHit(f, hp !== undefined && f.hp !== undefined ? Math.max(0, hp - f.hp) : dmg, heavy, crit);
+    psalmLanded(s, this.p, f, crit, spent, dmg, dir || this.p.face, this.third);
+    // Brimstone and the other powers that wait on a fall.
+    if (!f.alive) this.w.legends?.kill(f);
     this.p.noteStyle(heavy ? 'flame_heavy' : 'flame');
     this.p.comboHits++;
     this.w.save.ce = Math.min(this.p.maxCe, this.w.save.ce + 1);
@@ -627,12 +638,15 @@ export class UriKit {
     this.dashCd = Math.max(0, this.dashCd - dt);
     this.chainT = Math.max(0, this.chainT - dt);
     if (!this.chainT) this.chain = 0;
-    if (this.p.onGround) { this.airDash = 1; this.updraft = this.fused ? UPDRAFT_T * 1.7 : UPDRAFT_T; }
+    // The Psalm of the Open Gate: a second Flame Dash before he lands.
+    if (this.p.onGround) { this.airDash = wears(this.w.save, 'open_gate') ? 2 : 1; this.updraft = this.fused ? UPDRAFT_T * 1.7 : UPDRAFT_T; }
     this.cometT = Math.max(0, this.cometT - dt);
     // Heat cools once he stops landing blows.
     this.heatRest += dt;
     const banked = this.rank('u_banked') ? 1 : 0, kept = Math.pow(0.8, perkCount(this.w.save, 'uri', 'banked'));
-    if (this.heatRest > HEAT_REST * (1 + banked * 0.5) && this.heat > 0) this.heat = Math.max(0, this.heat - HEAT_COOL * dt * (this.heatTier === 3 ? 0.5 : 1) * (banked ? 2 / 3 : 1) * kept);
+    // The Kindled Heart (a Legendary Power): half as fast, and never below Warm once he is there.
+    const kindled = !!this.w.legends?.has('kindled'), floor = kindled && this.heat >= HEAT_TIERS[0] ? HEAT_TIERS[0] : 0;
+    if (this.heatRest > HEAT_REST * (1 + banked * 0.5) && this.heat > floor) this.heat = Math.max(floor, this.heat - HEAT_COOL * dt * (this.heatTier === 3 ? 0.5 : 1) * (banked ? 2 / 3 : 1) * (kindled ? 0.5 : 1) * kept);
     for (const [f, sc] of this.scorch) { sc.t -= dt; if (sc.t <= 0 || !f.alive) this.scorch.delete(f); }
     this.updateUpdraft(dt);
     this.drawHeat(dt);
@@ -649,7 +663,9 @@ export class UriKit {
         if (nx + r < b.left || nx - r > b.right || ny + (wave ? 22 : 8) < b.top || ny - (wave ? 22 : 8) > b.bottom) continue;
         s.hits.add(f);
         if (s.kind === 'great') { end = true; break; }
+        this.third = s.kind === 'bolt';
         this.strike(f, s.dmg, Math.sign(s.vx) || this.p.face, wave ? 2.5 : s.kind === 'bolt' ? 2 : 1, pierce, wave ? 160 : 60);
+        this.third = false;
         // Fused or Hot, a fireball leaves the ground burning where it struck.
         if ((s.big || this.heatTier >= 2) && !wave) this.ignite(f.x, f.box.bottom, 2, 0.3, 26, 0.42);
         if (!pierce) { end = true; this.burst(nx, ny, s.big ? 0.5 : 0.38); this.w.playEffect('fireBurst', { x: nx, vol: 0.5 }); break; }

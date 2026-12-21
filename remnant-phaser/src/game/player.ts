@@ -146,7 +146,7 @@ export class Player {
   /** Blows the Psalm of the Refiner has made certain to crit. */
   psalmCrits = 0;
   /** Seconds this hero has lived, for timed marks. */
-  private clock = 0;
+  clock = 0;
   /** Air dashes and air jumps a landing restores: the Psalms of the Open Gate and the Four Winds add one each. */
   private airDashes() { return wears(this.w.save, 'open_gate') ? 2 : 1; }
   private airJumpCount() { return this.w.save.keyItems.includes('eagle_wings') ? (wears(this.w.save, 'four_winds') ? 2 : 1) : 0; }
@@ -905,6 +905,7 @@ export class Player {
         b.setVelocityY(Math.max(560, b.velocity.y));
         if (this.onGround && this.st > 0.03) {
           this.dropLanded = true; this.st = 0; b.setVelocityX(0); strike(); this.w.shake(0.006, 140);
+          this.w.legends?.onDrop(this.x, this.feet);
           // Hovering Palm: the drop mends him a little for each foe it rang through.
           if (this.brank('b_palm') && struck.length) this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.02 * struck.length);
         }

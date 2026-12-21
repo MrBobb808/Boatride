@@ -1449,7 +1449,7 @@ function imprintPane() {
   if (!imprintSel || !codex.includes(imprintSel)) imprintSel = codex[0];
   const sel = imprintSel, l = LEGENDS[sel];
   const powers = h('div', { class: 'modes', style: 'margin:6px 0;flex-wrap:wrap' }, codex.map((k) => btn(`✦ ${LEGENDS[k].name}`, () => { imprintSel = k; confirmKey = null; renderAny(); }, 'btn small' + (k === sel ? ' primary' : ''), { 'data-k': 'codex_' + k, style: `color:${k === sel ? '' : LEGENDS[k].color}` })));
-  const who = l.hero === 'both' ? 'Elior\'s or Tirzah\'s gear' : l.hero === 'tirzah' ? 'Tirzah\'s gear' : 'Elior\'s gear';
+  const who = l.hero === 'both' ? 'any hero\'s gear' : l.hero === 'tirzah' ? 'Tirzah\'s gear' : l.hero === 'uri' ? 'Elior\'s kinds of gear (it acts while Uri wears it)' : l.hero === 'barak' ? 'Elior\'s kinds of gear (it acts while Barak wears it)' : 'Elior\'s gear';
   const pieces = imprintable(s, sel).sort((a, b) => Number(isWorn(s, b.uid)) - Number(isWorn(s, a.uid)) || b.rarity - a.rarity);
   const rows = pieces.map((it) => {
     const c = imprintCost(it), key = 'imp_' + it.uid, arm = confirmKey === key;

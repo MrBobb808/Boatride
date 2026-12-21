@@ -9,6 +9,7 @@ import { spriteFrame, isSpriteWindup } from '../../../remnant/src/render/spriteM
 import { G } from '../classic/shim/ctx';
 import { settings } from '../classic/shim/settings';
 import { ArcherKit } from './archerKit';
+import { psalmEdge, psalmLanded } from './psalmBlows';
 import type { ArrowType } from './save';
 import { perkCount } from './gearPerks';
 const STANDARD: readonly ArrowType[] = ['standard'];
@@ -238,13 +239,16 @@ export class Bow {
         const precise=aimed&&(a.precise||travelled>40&&hy<nearest.box.top+nearest.box.height*0.25);
         const interrupt=aimed&&windingUp(body);
         const wingsCrit=this.dawn?.active?this.wingsCrit+(this.r('t_huntress')?0.15:0):0;
-        const crit=a.back||precise||a.perfect||a.sure||(a.move!=='morning_star'&&Math.random()<this.w.d.crit+wingsCrit);
+        const rolled=a.back||precise||a.perfect||a.sure||(a.move!=='morning_star'&&Math.random()<this.w.d.crit+wingsCrit);
         // Her tree: Headhunter, Elemental Fletching and Covenant Archer.
         const tree=(precise&&this.r('t_heads')?1.35:1)*(!a.recall&&!a.dawn&&this.element()&&this.r('t_fletch')?1.25:1)*(ABILITY_MOVES.has(a.move)&&this.r('t_covenant')?1.3:1);
-        let damage=a.damage*(crit&&!a.back?this.w.d.critDmg:1)*(trueAim?sw[2]:1)*this.kit.damageFor(nearest)*tree;
+        // The Psalms ride her arrows too: the Hunt's mark, the Refiner's readied crits, the Broken Idol on a heavy shot.
+        const pe=psalmEdge(this.w.save,this.p,nearest,a.back||a.knock||a.pierce>1,rolled,this.w.d.critDmg),crit=pe.crit,spent=pe.spent,poiseK=pe.poise;
+        let damage=a.damage*(rolled&&!a.back?this.w.d.critDmg:1)*pe.mult*(trueAim?sw[2]:1)*this.kit.damageFor(nearest)*tree;
         if(a.finisher&&hp!==undefined&&body&&!body.isBoss&&body.maxHp&&hp<body.maxHp*0.4)damage=Math.max(damage,hp+1);
-        if(nearest.hit(Math.round(damage),Math.sign(a.vx),a.back?3:a.pierce>1?2.5:0.8,crit,{kind:'proj',kx:Math.sign(a.vx)*(a.back||a.knock?140:55),ky:a.spike?260:a.knock?-220:a.back?-60:0,poise:(a.back||a.knock?60:a.pierce>1?24:8)+(precise?(this.r('t_heads')?32:16):0),guardBreak:a.back||a.guard,launch:a.knock})) {
+        if(nearest.hit(Math.round(damage),Math.sign(a.vx),a.back?3:a.pierce>1?2.5:0.8,crit,{kind:'proj',kx:Math.sign(a.vx)*(a.back||a.knock?140:55),ky:a.spike?260:a.knock?-220:a.back?-60:0,poise:((a.back||a.knock?60:a.pierce>1?24:8)+(precise?(this.r('t_heads')?32:16):0))*poiseK,guardBreak:a.back||a.guard,launch:a.knock})) {
           this.w.heroHit(nearest,hp!==undefined&&nearest.hp!==undefined?Math.max(0,hp-nearest.hp):damage,false,crit);
+          psalmLanded(this.w.save,this.p,nearest,crit,spent,damage,Math.sign(a.vx)||1,false);
           if(a.back&&!nearest.alive)this.w.finale(nearest.x,nearest.box.centerY,a.finisher?1.2:0.9);
           else if(crit&&!a.back)this.dawn?.critStep(nearest);
           this.p.noteStyle(a.move);
@@ -389,11 +393,14 @@ export class Bow {
       const dx=f.x-p.x;
       // In front, or close enough to touch.
       if(!f.alive||dx*p.face<-f.box.width/2||Math.abs(dx)-f.box.width/2>REACH+6||Math.abs(f.box.centerY-(p.feet-24))>f.box.height/2+22)continue;
-      const crit=Math.random()<d.crit,hp=f.hp;
+      const rolled=Math.random()<d.crit,hp=f.hp;
+      // The Psalms ride her dagger: the kick is her heavy blow, and the third of the string (the Swarm strikes it twice).
+      const pe=psalmEdge(this.w.save,p,f,kick,rolled,d.critDmg),crit=pe.crit,spent=pe.spent;
       // Her tree's Keen Dagger sharpens every cut and the kick.
-      const dmg=p.power()*h.mul*(1+this.r('t_blade')*0.1)*(crit?d.critDmg:1);
-      if(f.hit(Math.round(dmg),p.face,h.stagger,crit,{kind:'melee',kx:p.face*h.kx,ky:h.ky,poise:h.poise})){
+      const dmg=p.power()*h.mul*(1+this.r('t_blade')*0.1)*(rolled?d.critDmg:1)*pe.mult;
+      if(f.hit(Math.round(dmg),p.face,h.stagger,crit,{kind:'melee',kx:p.face*h.kx,ky:h.ky,poise:h.poise*pe.poise})){
         this.w.heroHit(f,hp!==undefined&&f.hp!==undefined?Math.max(0,hp-f.hp):0,kick,crit);
+        psalmLanded(this.w.save,p,f,crit,spent,dmg,p.face,kick);
         this.w.legends?.onHit(f,{crit,heavy:kick,ender:kick});
         this.p.noteStyle(kick?'dagger_kick':'dagger');
         this.p.comboHits++;this.w.save.bestCombo=Math.max(this.w.save.bestCombo??0,this.p.comboHits);

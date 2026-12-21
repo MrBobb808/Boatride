@@ -12,7 +12,7 @@ import { makeItem, type Derived } from '../../../remnant/src/game/state';
 import { ITEMS, type Rarity } from '../../../remnant/src/game/data';
 import { rollGear } from '../../../remnant/src/game/loot';
 import { rollPerk } from '../game/gearPerks';
-import { legendary, LEGENDS } from '../../../remnant/src/game/legendary';
+import { legendary, LEGENDS, setLegendWearer } from '../../../remnant/src/game/legendary';
 import type { Loot } from '../../../remnant/src/game/tiles';
 import { dpr } from '../game/screen';
 import { music } from '../classic/shim/music';
@@ -172,6 +172,8 @@ export class Horde extends Phaser.Scene {
     finishLateArt(this);
     this.save = (loadSave() as PhaserSave | null) ?? (newSave(false) as PhaserSave);
     if (!this.save.archer) this.save.archer = newArcher(this.save);
+    // A monarch's legendary spoil carries the powers of the hero fighting (Uri's or Barak's in Elior's kinds of gear).
+    setLegendWearer(() => this.hero?.hero ?? 'elior');
     const eliorD = stats(this.save);
     this.heroD = { elior: eliorD, tirzah: archerStats(this.save, eliorD), uri: uriStats(this.save, eliorD), barak: kitStats(this.save, 'barak', eliorD) };
     this.runPower = Math.max(this.power('elior'), this.power('tirzah'));

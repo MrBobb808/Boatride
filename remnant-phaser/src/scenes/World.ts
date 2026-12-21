@@ -21,8 +21,9 @@ import type { WorldApi, FoeLike, BossView } from '../game/types';
 import { chapterOf } from '../../../remnant/src/game/rooms';
 import { Shade } from '../game/shade';
 import { barTiles, barProps } from '../game/pilot';
-import { grantForBoss, syncPsalms, wears, wear, takeOff, slots, used } from '../game/psalms';
-const psalmApi = { wear, takeOff, slots, used };
+import { grantForBoss, syncPsalms, wears, wear, takeOff, slots, used, psalmStats, psalmIdle } from '../game/psalms';
+import { psalmTally } from '../game/psalmBlows';
+const psalmApi = { wear, takeOff, slots, used, tally: psalmTally, idle: psalmIdle };
 import { addPsalmsMenu } from '../game/psalmsMenu';
 import { addHordeMode } from '../game/horde/entry';
 import { addWatchMode } from '../game/watch/entry';
@@ -32,7 +33,7 @@ import { rollPerk, perkCount, recountPerks } from '../game/gearPerks';
 import { barakStrike } from '../game/barak';
 import type { Loot } from '../../../remnant/src/game/tiles';
 import { haptic } from '../../../remnant/src/core/haptics';
-import { LEGENDS, LEGEND_CHANCE, legendary } from '../../../remnant/src/game/legendary';
+import { LEGENDS, LEGEND_CHANCE, legendary, setLegendWearer } from '../../../remnant/src/game/legendary';
 import { catchUpXp } from '../../../remnant/src/game/curve';
 import { tickElixir, keepReason, storeChapter, priceScale, storeOffers } from '../../../remnant/src/game/economy';
 import { FINISHERS } from '../../../remnant/src/game/finishers';
@@ -119,9 +120,10 @@ export class World extends Phaser.Scene implements WorldApi {
     const base = this.eliorD;
     // Uri and Barak from their own kits: level, stats, gear and tree (game/heroKit.ts).
     const h = this.save?.playableHero;
-    if (h === 'uri' || h === 'barak') { if (this.uriFor !== base || this.kitHero !== h) { this.uriD = kitStats(this.save, h, base); this.uriFor = base; this.kitHero = h; } return this.uriD!; }
+    // Every hero wears the same Psalms: their stat Psalms go onto each hero's own numbers.
+    if (h === 'uri' || h === 'barak') { if (this.uriFor !== base || this.kitHero !== h) { this.uriD = psalmStats(this.save, kitStats(this.save, h, base), false); this.uriFor = base; this.kitHero = h; } return this.uriD!; }
     if (this.save?.playableHero !== 'tirzah' || !this.save.archer) return base;
-    if (this.herFor !== base) { this.herD = archerStats(this.save, base); this.herFor = base; }
+    if (this.herFor !== base) { this.herD = psalmStats(this.save, archerStats(this.save, base), false); this.herFor = base; }
     return this.herD!;
   }
   private uriD?: Derived;
@@ -226,6 +228,8 @@ export class World extends Phaser.Scene implements WorldApi {
     this.visuals = new Visuals(this);
     this.guideTrail = new GuideTrail(this);
     this.legends = new Legends(this, () => this.player);
+    // A legendary drop of Elior's kinds of gear carries Uri's or Barak's powers while he fights.
+    setLegendWearer(() => this.player?.hero ?? 'elior');
     this.awakening = new Awakening(this);
     // Foes answer the hero in play (game/might.ts): Tirzah's level while she fights.
     setMightLevel(() => heroLevel(this.save));
@@ -1072,15 +1076,8 @@ export class World extends Phaser.Scene implements WorldApi {
     for (const t of syncArcher(this.save)) if (t !== 'standard') this.hud?.toast(`New arrows for Tirzah: ${t[0].toUpperCase() + t.slice(1)} (Down + Sub to nock them)`);
     this.herFor = null;
     const d = stats(this.save);
-    // The Psalms of the Banner and the Cleansing strengthen the Echoes (Tirzah's numbers copy these).
-    if (wears(this.save, 'banner')) d.echoDmg *= 1.25;
-    if (wears(this.save, 'cleansing')) d.echoHp *= 1.3;
-    if (wears(this.save, 'high_places')) d.dr = Math.min(0.85, d.dr + 0.08);
-    if (wears(this.save, 'firmament')) d.critDmg *= 1.15;
-    if (wears(this.save, 'fetters')) d.heavyPoiseMult *= 1.2;
-    if (wears(this.save, 'bucklers')) d.maxHp = Math.round(d.maxHp * 1.12);
-    if (wears(this.save, 'walls')) d.ceRegen *= 1.25;
-    if (wears(this.save, 'hail')) d.skillRecharge *= 1.15;
+    // The Psalms that are numbers (the Banner and the Cleansing strengthen the Echoes; the other heroes copy those).
+    psalmStats(this.save, d);
     this.setEliorStats(d);
     this.legends?.refresh();
   }

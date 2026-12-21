@@ -176,12 +176,24 @@ export function stepOf(n: number, month: string): Step {
 export const hasCape = (s: PhaserSave, id: string) => !!s.store?.capes?.includes(id);
 const giveCape = (s: PhaserSave, id: string) => { const st = (s.store ??= {}); (st.capes ??= []).includes(id) || st.capes.push(id); };
 const silverFor = (s: PhaserSave, k = 1) => Math.round((150 + (s.level ?? 1) * 25) * k);
-/** A piece of Elior's gear a notch above ordinary, carrying a power (leaning toward ones not yet learned). */
+/** The hero a legendary reward is for: one the player fights as (Uri and Barak once their kits are begun), the hero in
+ * play half the time. Tirzah's gear is her own, so her rewards come from her drops. */
+function legendHero(s: PhaserSave, rnd: () => number): 'elior' | 'uri' | 'barak' {
+  const used: ('elior' | 'uri' | 'barak')[] = ['elior'];
+  if (s.kits?.uri) used.push('uri');
+  if (s.kits?.barak) used.push('barak');
+  if (used.length === 1) return 'elior';
+  const now = s.playableHero;
+  if ((now === 'uri' || now === 'barak') && used.includes(now) && rnd() < 0.5) return now;
+  return used[Math.min(used.length - 1, Math.floor(rnd() * used.length))];
+}
+/** A piece of Elior's kinds of gear a notch above ordinary, carrying a power for a hero the player uses (leaning
+ * toward ones not yet learned). */
 const LEGEND_BASES = ['idolbreaker', 'ashlar_mail', 'highplace_gauntlets', 'tidewalker_greaves', 'firmament_blade', 'linen_mantle', 'seas_gauntlets'];
 export function giveLegend(s: PhaserSave, rnd: () => number) {
   const pool = LEGEND_BASES.filter((id) => ITEMS[id]);
   const it = makeItem(pool[Math.min(pool.length - 1, Math.floor(rnd() * pool.length))], 5);
-  it.legend = rollLegend(s, 'elior', rnd);
+  it.legend = rollLegend(s, legendHero(s, rnd), rnd);
   it.isNew = true;
   s.inventory.push(it);
   return ITEMS[it.id]?.name ?? 'A legendary piece';

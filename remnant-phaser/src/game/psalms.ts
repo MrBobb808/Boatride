@@ -1,10 +1,12 @@
 // Psalms (POLISH_PLAN §12d, after Hollow Knight's charms): each boss leaves one, and each changes how you play:
 // combat, movement, or the Echoes and partner. Worn Psalms cost slots: three to begin, one more per Psalter Page
-// found (two hidden in secret chests, two from bosses), up to seven. Both heroes wear the same Psalms.
+// found (two hidden in secret chests, two from bosses), up to seven. Every hero wears the same Psalms.
 // Saved as the optional PhaserSave.psalms; Psalter Pages are key items.
 import { ITEMS } from '../../../remnant/src/game/data';
 import { ROOMS } from '../shared';
 import type { PhaserSave } from './save';
+import type { Derived } from '../../../remnant/src/game/state';
+import type { PlayableHero } from './style';
 
 export type PsalmId = 'broken_idol' | 'open_gate' | 'banner' | 'swarm' | 'furnace' | 'balance' | 'wind' | 'watch' | 'four_winds' | 'hunt' | 'cleansing' | 'refiner' | 'high_places' | 'firmament' | 'fetters' | 'bucklers' | 'walls' | 'hail';
 export interface Psalm { id: PsalmId; name: string; cost: number; boss: string; bossName: string; kind: 'Combat' | 'Movement' | 'Echoes'; desc: string }
@@ -98,3 +100,29 @@ export function syncPsalms(s: PhaserSave) {
   while (used(s) > slots(s)) p.worn.pop();
   return got;
 }
+
+/** The Psalms that are numbers on the fighting hero, folded into a hero's stats: Elior's by World.refreshStats, and
+ * Tirzah's, Uri's and Barak's after their own (World.heroD), since every hero wears the same Psalms. The Echoes' two
+ * (`echoes`) belong to Elior's numbers, which the others copy. */
+export function psalmStats(s: PhaserSave, d: Derived, echoes = true) {
+  if (echoes && wears(s, 'banner')) d.echoDmg *= 1.25;
+  if (echoes && wears(s, 'cleansing')) d.echoHp *= 1.3;
+  if (wears(s, 'high_places')) d.dr = Math.min(0.85, d.dr + 0.08);
+  if (wears(s, 'firmament')) d.critDmg *= 1.15;
+  if (wears(s, 'fetters')) d.heavyPoiseMult *= 1.2;
+  if (wears(s, 'bucklers')) d.maxHp = Math.round(d.maxHp * 1.12);
+  if (wears(s, 'walls')) d.ceRegen *= 1.25;
+  if (wears(s, 'hail')) d.skillRecharge *= 1.15;
+  return d;
+}
+
+/** Psalms that do nothing for a hero, and why (the Psalms page dims them). Uri fights with his shaman: no Echoes and
+ * no partner come out for him. */
+const IDLE: Partial<Record<PlayableHero, Partial<Record<PsalmId, string>>>> = {
+  uri: {
+    banner: 'Uri calls no Echoes: his shaman fights beside him.',
+    cleansing: 'Uri calls no Echoes: his shaman fights beside him.',
+    watch: 'No partner fights beside Uri.',
+  },
+};
+export const psalmIdle = (hero: PlayableHero, id: PsalmId) => IDLE[hero]?.[id] ?? null;
