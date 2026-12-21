@@ -551,7 +551,9 @@ Never ship files from `art/incoming/` directly.
   card offers heats 1–5 (the Refiner's Fire's conditions, each on top of those below), one past the best passed
   (`PhaserSave.wild.heat`); a first pass pays silver, and heats 1, 3 and 5 a cape. Today's Wilderness is the date's
   seed, its day's first run ranked on the `'wilds'` board (`game/board.ts`), and the Day counts rooms, Today's runs and
-  gates passed. Verified by `scripts/wilderness.mjs`.
+  gates passed. A run is kept in the save as it changes (`PhaserSave.wild.run`, `stashWild` from `World.persist`; its rooms
+  made again from the seed): after the app is closed the card offers Resume run (at the door of the room it was in) or
+  Abandon it (ended as a fall would); a ranked run stays ranked only on its own date (`resumeWilds`, `abandonWilds`). Verified by `scripts/wilderness.mjs`.
 - **Home screen (Phaser build):** `remnant-phaser/src/scenes/Title.ts` and
   `src/game/home.ts`: the journey card (Continue / New journey / Begin, with chips for level, silver and chapters) and a
   card per game mode (Chapters, the Watch, the Horde, the Trial, Extreme
