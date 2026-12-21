@@ -56,8 +56,10 @@ const state = (s: PhaserSave) => (s.psalms ??= { owned: [], worn: [] });
 export const slots = (s: PhaserSave) => Math.min(MAX_SLOTS, BASE_SLOTS + s.keyItems.filter((k) => k.startsWith('psalter_')).length);
 export const used = (s: PhaserSave) => (s.psalms?.worn ?? []).reduce((n, id) => n + (PSALM[id]?.cost ?? 0), 0);
 export const owns = (s: PhaserSave, id: PsalmId) => !!s.psalms?.owned.includes(id);
+/** Psalms worn for one Wilderness run only (game/wilderness/run.ts): never written to the save. */
+export const runWorn = new Set<PsalmId>();
 /** Is this Psalm worn? Cheap enough for per-frame checks (a short array). */
-export const wears = (s: PhaserSave, id: PsalmId) => !!s.psalms?.worn.includes(id);
+export const wears = (s: PhaserSave, id: PsalmId) => !!s.psalms?.worn.includes(id) || (runWorn.size > 0 && runWorn.has(id));
 
 export function wear(s: PhaserSave, id: PsalmId) {
   const p = state(s);

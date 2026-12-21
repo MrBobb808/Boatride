@@ -17,7 +17,7 @@ import { CAPES } from '../../../remnant/src/game/valor';
 import { writeSave } from './save';
 
 /** What the world does on arrival when the journey is entered from a mode card (World.init's `mode`). */
-export type HomeMode = 'chapters' | 'trial' | 'extreme' | 'gauntlet' | 'rush' | 'daily' | 'dayboss';
+export type HomeMode = 'chapters' | 'trial' | 'extreme' | 'gauntlet' | 'rush' | 'daily' | 'dayboss' | 'wilds';
 
 const CSS = `
 .hm{--gold:#e2b85a;--gold-hi:#f6dea0;--ink:#ddd4c6;--muted:#9b92a6;--panel:rgba(15,11,21,.80);--line:rgba(226,184,90,.26);
@@ -122,8 +122,9 @@ const CSS = `
   .hm-stage{height:clamp(70px,16vh,140px)}
   .hm-foot{grid-column:1/3}
 }
-/* A phone held sideways: the cards drop their sentence so all eight sit on screen at once. */
+/* A phone held sideways: the cards drop their sentence and sit five to a row, so all nine are on screen at once. */
 @media (min-width:720px) and (max-height:520px){
+  .hm-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
   .hm-side{gap:8px}.hm-stage{height:clamp(44px,13vh,76px)}.hm-sub,.hm-orn{display:none}.hm-word{font-size:calc(28px*var(--fs-k,1))}.hm-asc{font-size:calc(12px*var(--fs-k,1));margin-top:5px}
   .hm-card{min-height:0;padding:9px 10px;gap:2px}.hm-card span{display:none}.hm-ico{width:26px;height:26px;border-radius:8px;margin-bottom:2px}.hm-card svg{width:16px;height:16px}.hm-card em{padding-top:2px}
   .hm-card.new::before{top:9px;right:8px;padding:1px 5px}
@@ -145,6 +146,7 @@ const ICON: Record<string, string> = {
   extreme: 'M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-3-1-5 1-8z',
   gauntlet: 'M3 19h18M4 16L3 7l5 4 4-7 4 7 5-4-1 9z',
   rush: 'M6 3h12M6 21h12M7 3c0 6 10 6 10 9s-10 3-10 9M17 3c0 6-10 6-10 9s10 3 10 9',
+  wilds: 'M3 20h18M5 20l4-9 3 5 2-3 5 7M15 6a2 2 0 1 0 0.1 0',
   daily: 'M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2',
 };
 
@@ -356,7 +358,7 @@ export class Home {
     const box = el('section', 'hm-modes');
     box.appendChild(el('div', 'hm-h', 'Game modes'));
     const grid = el('div', 'hm-grid');
-    // A first visit is not greeted by eight cards (NEXT_PLAN E2): until the covenant relic is recovered only the modes
+    // A first visit is not greeted by nine cards (NEXT_PLAN E2): until the covenant relic is recovered only the modes
     // already open are shown, and each one that opens later carries a "new" mark until it is first tried.
     const s = this.h.save as PhaserSave | null, flags = (s?.flags ?? {}) as Record<string, unknown>;
     const young = !s || !flags.relic_taken;
@@ -405,6 +407,8 @@ export class Home {
         status: w ? `Stage ${w.stage} · level ${w.level}` : 'A fresh Elior · level 1', go: () => this.h.watch() },
       { id: 'horde', name: 'The Horde', line: 'Top-down endless stages with Elior, Tirzah, Uri and Barak.', accent: '#ff7a4a',
         status: horde ? `Best stage ${horde}` : 'Endless stages', go: () => this.h.horde() },
+      { id: 'wilds', name: 'The Wilderness', line: 'A run through rooms made new each time: manna, Strands, wells, a boss at the gate.', accent: '#e8c27a',
+        status: flags.wild_wins ? `${flags.wild_wins} gates passed` : flags.wild_best ? `Deepest: room ${flags.wild_best}` : 'Rooms made new each run', locked: !s ? noJourney : trialOpen ? undefined : relic, go: () => this.h.play('wilds') },
       { id: 'trial', name: 'Trial of the Remnant', line: 'Endless rounds of foes; the way past level 100.', accent: '#7ac8ff',
         status: trialBest > 0 ? `Best round ${trialBest}` : 'Start at round 1', locked: !s ? noJourney : trialOpen ? undefined : relic, go: () => this.h.play('trial') },
       { id: 'extreme', name: 'Extreme Survival', line: 'The Trial made brutal: deeper, tougher, no blessings.', accent: '#ff4a5a',

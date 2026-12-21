@@ -513,6 +513,19 @@ Never ship files from `art/incoming/` directly.
   Today's Horde (`dayHorde` in board.ts) is the camp's third choice: one hardship chosen by the date, embers ×1.25,
   and the day's first run is the ranked one (`HordeSave.dayRun`, `dayBest`; the Day counts `flags.day_horde_runs`).
   `?nocamp` skips the camp in tests. Verified by `scripts/horde-board.mjs`.
+- **The Wilderness (Phaser build):** the run mode of the fast roguelite overhaul (POLISH_PLAN §22 phase 2), a home
+  card (`wilds`, opened with the Trial). `src/game/wilderness/gen.ts` makes a run's rooms at its start (`planRun`, seeded):
+  three lands (one from each tier of `LANDS`, named for the wildernesses of Exodus and Numbers, on the chapters' own
+  biomes and foes) of three fight rooms, each stitched from chunks a plain jump can cross (steps and pit walls three
+  tiles at most), a well after each land, and the Morning Gate (the Boss Rush's boss, `rushBoss`). The rooms go into
+  `ROOMS` as `wild_*` and are removed when the run ends. `src/game/wilderness/run.ts` is the run: foes deeper hit
+  harder and pay as the Trial does; they drop manna (`Loot.manna`) and a cleared room its Strand (`Loot.strand`: Zeal,
+  Wisdom, Endurance, folded into every hero's numbers by `withStrands` in `World.d`); a well heals, offers one Psalm of
+  three for the run only (`runWorn` in `psalms.ts`, never saved) and Strands for manna, and manna kept past it is lost
+  (Exodus 16:20). A run never moves `save.room` (a reload wakes where it began), visits no map, lights no lamps, leaves
+  no shade; a fall or the boss's fall ends it with a card (Again / Leave), and walking out by any other way ends it
+  (`leftWilds`). The boss's fall skips the story and once-only spoils (`ClassicHost.wildBossFell`). Records:
+  `flags.wild_runs`, `wild_best`, `wild_wins`. Verified by `scripts/wilderness.mjs`.
 - **Home screen (Phaser build):** `remnant-phaser/src/scenes/Title.ts` and
   `src/game/home.ts`: the journey card (Continue / New journey / Begin, with chips for level, silver and chapters) and a
   card per game mode (Chapters, the Watch, the Horde, the Trial, Extreme
