@@ -4,6 +4,8 @@
 // after a big move is a tag combo, three full gauges the Trinity, and a chest evolves a maxed weapon (§13d); the
 // monarch arrives, falls, and the stage is cleared; each monarch's own fight, upright and sideways (every move marked
 // before it strikes and walked clear of at the plain walk, a varied order, three phases, an opening after each move);
+// each stage's one event (an altar to hold, a caravan to guard, a cursed brazier to light): its reward, its failure, its
+// arrow, and AUTO's part in it;
 // sideways, the controls reflow on screen; a fall banks the run into the save; the journey and the title
 // both lead in.
 import { chromium } from '@playwright/test';
@@ -381,6 +383,169 @@ try {
     const again = await E(m, () => { const h = window.__remnant.horde; window.__duel.face(1, 1, 200, 1, 1); h.scene.restart(); window.__duel.step(30, true); return { boss: !!h.boss, marks: h.hazards.live, t: h.stageT }; });
     assert.ok(!again.boss && again.marks === 0 && again.t > 0.2, `Fight again begins afresh (${JSON.stringify(again)})`);
     await m.close();
+  }
+
+  // ---- the stage's event (src/game/horde/events.ts), on a clock of the check's own again, with seeded dice
+  for (const [vw, vh, how] of [[390, 844, 'upright'], [844, 390, 'sideways']]) {
+    const v = await browser.newPage({ viewport: { width: vw, height: vh } });
+    v.on('pageerror', (e) => errors.push(e.message));
+    await v.goto(base + '?debug&horde&nocamp&fresh');
+    await until(v, () => window.__remnant?.horde?.hero?.sprite, null, 60000);
+    await E(v, () => {
+      const h = window.__remnant.horde, game = window.__remnant.game, later = window.setTimeout, D = window.__ev = {};
+      game.loop.stop();
+      // AUTO's own card timers are real ones: the check takes the cards itself.
+      window.setTimeout = (fn, ms, ...a) => (ms >= 1000 ? 0 : later(fn, ms, ...a));
+      let seed = 1, t = 1e5;
+      Math.random = () => { seed = (seed + 0x6D2B79F5) | 0; let k = Math.imul(seed ^ (seed >>> 15), 1 | seed); k = (k + Math.imul(k ^ (k >>> 7), 61 | k)) ^ k; return ((k ^ (k >>> 14)) >>> 0) / 4294967296; };
+      /** Steps, holding any level-up of the horde's own back (`cards` lets the altar's through). */
+      D.step = (sec, each, cards = false) => { for (let i = 0; i < Math.round(sec * 60); i++) { t += 1000 / 60; if (!cards) { h.pendingLevels = 0; if (h.overlay) h.closeCard(); } h.sys.step(t, 1000 / 60); h.cameras.main.preRender(); if (each?.() === false) return; } };
+      D.draw = () => { t += 1000 / 60; game.step(t, 1000 / 60); };
+      /** A stage whose event is `id`, just arrived. `blows` false: the heroes' weapons rest. */
+      D.begin = (id, stage, turn, blows = true) => {
+        seed = 11; if (h.overlay) h.closeCard(); h.boss?.destroy(); h.boss = null; h.hazards.clear(); h.pickups.clear(); h.reset(); h.arsenal.lv.clear();
+        if (blows) for (const w of ['blade', 'bow', 'flame', 'spark']) h.arsenal.raise(w);
+        h.slow = 1; h.slowT = 0; h.lockT = 0; h.arsenal.pending.length = 0; h.hero.hero = 'elior'; h.hero.x = h.hero.y = 0; h.auto = false; h.startStage(stage); h.swarm.clear(); h.hp = h.maxHp = 1e9;
+        h.event.plan = { id, at: 12, turn }; h.event.won[id] = 0; h.stageT = 11.99; D.step(0.05);
+        return h.event;
+      };
+      D.onEvent = (dx = 0, dy = 0) => { h.hero.x = h.event.x + dx; h.hero.y = h.event.y + dy; };
+      D.xp = () => h.pickups.list.reduce((n, d) => n + (d.alive && d.kind === 'gem' ? d.v : 0), 0);
+    });
+
+    // ---- one a stage, dealt so that three stages hold all three; announced; over before the monarch
+    const deal = await E(v, () => {
+      const h = window.__remnant.horde, D = window.__ev, e = h.event, seen = [];
+      for (let n = 1; n <= 12; n++) { e.stage(n); seen.push([e.plan.id, e.plan.at]); }
+      e.seed = 'another'; const other = []; for (let n = 1; n <= 12; n++) { e.stage(n); other.push(e.plan.id); }
+      h.startStage(1); h.swarm.clear(); h.hp = h.maxHp = 1e9; const at = e.plan.at; let began = 0, from = 0, said = '', was = 'wait', monarch = 0;
+      D.step(90, () => { if (e.state !== was) { if (e.state === 'on') { began++; from = h.stageT; said = h.ui.banner.text; } was = e.state; } if (h.boss) { monarch = h.stageT; return false; } });
+      return { seen, other, at, began, from, said, live: e.live, monarch };
+    });
+    for (let b = 0; b < 12; b += 3) assert.equal(new Set(deal.seen.slice(b, b + 3).map((x) => x[0])).size, 3, `three stages hold all three (${deal.seen})`);
+    assert.ok(deal.seen.every(([id, at], i) => id !== deal.seen[i - 1]?.[0] && at >= 12 && at <= 18), 'never the same twice running, and early in the stage');
+    assert.notDeepEqual(deal.other, deal.seen.map((x) => x[0]), 'another run, another order');
+    assert.ok(deal.began === 1 && Math.abs(deal.from - deal.at) < 0.1 && /ALTAR|CARAVAN|BRAZIER/.test(deal.said) && deal.monarch > 70 && !deal.live, `one event a stage, announced, over before the monarch (${JSON.stringify(deal)})`);
+
+    // ---- its arrow: at the edge of the screen while it is out of view, gone when it is in view
+    const arrow = await E(v, () => {
+      const h = window.__remnant.horde, D = window.__ev, out = {};
+      for (const id of ['shrine', 'caravan', 'brazier']) {
+        // The bearing that is out of view this way up: to the side upright, above it sideways.
+        const e = D.begin(id, 1, id === 'caravan' ? 0.51 : innerWidth < innerHeight ? 0.01 : 0.76); h.hero.x -= 260; h.hero.y += innerWidth < innerHeight ? 0 : 200; D.step(0.5); D.draw();
+        const b = e.arrow.commandBuffer, away = b.length, k = h.ui.px, view = h.cameras.main.worldView;
+        const sx = ((e.x - view.x) / view.width) * h.scale.width;
+        out[id] = { away, off: sx > h.scale.width || e.y < view.y, line: h.ui.texts.event.text, box: h.ui.edge.r - h.ui.edge.l > 200 * k && h.ui.edge.b - h.ui.edge.t > 60 * k };
+        D.onEvent(0, 40); D.step(0.2); out[id].near = e.arrow.commandBuffer.length;
+      }
+      return out;
+    });
+    // All the way round, it stands on the screen and off the buttons.
+    const round = await E(v, () => {
+      const h = window.__remnant.horde, D = window.__ev, e = D.begin('shrine', 1, 0.3), k = h.ui.px, bad = [], c = e.arrow.fillCircle.bind(e.arrow); let at = null, seen = 0;
+      e.arrow.fillCircle = (x, y, r) => { at = [x / k, y / k, r / k]; return c(x, y, r); };
+      for (let i = 0; i < 24; i++) {
+        const a = (i / 24) * Math.PI * 2; h.swarm.clear(); h.hero.x = e.x - Math.cos(a) * 700; h.hero.y = e.y - Math.sin(a) * 700; at = null; D.step(0.3);
+        if (!at) { bad.push([i, 'none']); continue; }
+        seen++; const [x, y, r] = at;
+        if (x - r < 0 || x + r > innerWidth || y - r < 84 || y + r > innerHeight || Object.values(h.ui.spots).some((s) => Math.hypot(s.x - x, s.y - y) < s.r + r)) bad.push([i, Math.round(x), Math.round(y)]);
+      }
+      delete e.arrow.fillCircle; return { seen, bad };
+    });
+    assert.deepEqual(round, { seen: 24, bad: [] }, `the arrow keeps on the screen and clear of the buttons, ${how} (${JSON.stringify(round.bad)})`);
+    await E(v, () => { const h = window.__remnant.horde, D = window.__ev, side = innerWidth > innerHeight, e = D.begin('shrine', 1, side ? 0.24 : 0.01); if (side) h.hero.y -= 160; else h.hero.x -= 120; D.step(0.6); D.draw(); void e; });
+    await v.screenshot({ path: `qa/horde-event-arrow-${how}.png` });
+    for (const [id, a] of Object.entries(arrow)) assert.ok(a.off && a.away > 0 && a.near === 0 && a.line.length > 3 && a.box, `${id}: an arrow at the edge while it is out of view, none in view (${JSON.stringify(a)})`);
+
+    // ---- the altar: held for eight seconds, a card for nothing; leaving drains it; left alone, it goes dark
+    const altar = await E(v, () => {
+      const h = window.__remnant.horde, D = window.__ev, out = {};
+      let e = D.begin('shrine', 1, 0.3, false);
+      D.step(3); out.untouched = e.fill;
+      let came = 0; const enter = h.enter.bind(h); h.enter = (...a) => { came++; return enter(...a); };
+      D.onEvent(6, 16); D.step(4); out.half = e.fill; out.came = came; D.draw();
+      D.onEvent(140, 0); D.step(2); out.left = e.fill; D.step(3); out.drained = e.fill; delete h.enter;
+      // Held from first to last with Elior's own blade at work: his Phantom chains bring him back to the ring.
+      e = D.begin('shrine', 1, 0.3); const chains = h.arsenal.phantoms;
+      D.onEvent(6, 16); const level = h.level, from = e.t;
+      D.step(12, () => { h.xp = 0; return !h.overlay; }, true);
+      out.sec = e.t - from; out.title = document.querySelector('.hz-title')?.textContent; out.cards = document.querySelectorAll('.hz-card').length; out.levels = h.level - level; out.won = e.won.shrine; out.chains = h.arsenal.phantoms - chains;
+      document.querySelector('.hz-card').click(); out.pending = h.pendingLevels;
+      const n = D.begin('shrine', 1, 0.3, false); D.step(39); out.waits = n.state; D.step(1.5); out.dark = n.state; out.lostWon = n.won.shrine; out.gift = h.pendingLevels;
+      return out;
+    });
+    assert.ok(altar.untouched === 0 && Math.abs(altar.half - 0.5) < 0.02 && altar.left < altar.half - 0.2 && altar.drained === 0, `holding the ring fills it and leaving drains it (${JSON.stringify(altar)})`);
+    assert.ok(altar.came >= 4, `the horde presses in while it is held (${altar.came})`);
+    assert.ok(Math.abs(altar.sec - 8) < 0.2 && altar.title === 'A GIFT OF THE ALTAR' && altar.cards === 3 && altar.levels === 0 && altar.won === 1 && altar.pending === 0 && altar.chains > 0, `held for eight seconds it gives one card and no level (${JSON.stringify(altar)})`);
+    assert.ok(altar.waits === 'on' && altar.dark === 'lost' && altar.lostWon === 0 && altar.gift === 0, `left alone it goes dark, and costs nothing (${JSON.stringify(altar)})`);
+
+    // ---- the caravan: with no one near it falls; guarded, it crosses and leaves a chest of embers and gear
+    const cart = await E(v, () => {
+      const h = window.__remnant.horde, D = window.__ev, out = {};
+      let e = D.begin('caravan', 2, 0.1, false); D.step(30, () => { h.hero.x = e.x; h.hero.y = e.y + 330; return e.live; });
+      out.alone = [e.state, e.life, +e.t.toFixed(1)]; out.none = h.pickups.list.some((d) => d.alive && d.kind === 'cache'); out.aloneWon = e.won.caravan; out.prey = h.swarm.prey; D.draw();
+      e = D.begin('caravan', 2, 0.1); h.arsenal.lv.set('blade', 4); const x0 = e.x;
+      // Guarded: the hero keeps beside the cart, his blade doing the work.
+      D.step(12, () => { h.hero.x = e.x; h.hero.y = e.y + 22; }); D.draw(); out.mid = [e.state, +e.life.toFixed(2)];
+      return Object.assign(out, { x0 });
+    });
+    await v.screenshot({ path: `qa/horde-event-caravan-${how}.png` });
+    Object.assign(cart, await E(v, (x0) => {
+      const h = window.__remnant.horde, D = window.__ev, e = h.event, out = {};
+      // His last steps are off to one side, so the chest is seen lying there before it is taken.
+      D.step(20, () => { h.hero.x = e.x; h.hero.y = e.y + (e.t > 23.5 ? 60 : 22); return e.live; });
+      out.guarded = [e.state, +e.life.toFixed(2)]; out.crossed = Math.abs(e.x - x0); out.won = e.won.caravan; out.sec = e.t;
+      const c = h.pickups.list.find((d) => d.alive && d.kind === 'cache'); out.chest = !!c;
+      h.hero.x = c.x; h.hero.y = c.y; const loot = h.loot.length; D.step(0.5);
+      out.embers = h.eventEmbers; out.gear = h.loot.length - loot; out.item = h.loot.at(-1)?.item; out.toast = h.ui.toastText.text;
+      return out;
+    }, cart.x0));
+    assert.ok(cart.alone[0] === 'lost' && cart.alone[1] === 0 && cart.alone[2] > 6 && !cart.none && cart.aloneWon === 0 && cart.prey === null, `with no one near, the caravan is scattered and leaves nothing (${JSON.stringify(cart)})`);
+    assert.ok(cart.guarded[0] === 'won' && cart.guarded[1] > 0 && Math.abs(cart.crossed - 460) < 12 && Math.abs(cart.sec - 24) < 0.1 && cart.won === 1, `guarded, it crosses in 24 seconds (${JSON.stringify(cart)})`);
+    assert.ok(cart.chest && cart.embers === 10 && cart.gear === 1 && cart.item && /10 embers/.test(cart.toast), `its chest holds embers and a piece of gear (${JSON.stringify(cart)})`);
+
+    // ---- the brazier: passed by, nothing; lit, double gems and three cursed elites until it burns out
+    const fire = await E(v, () => {
+      const h = window.__remnant.horde, D = window.__ev, out = {};
+      let e = D.begin('brazier', 1, 0.3); D.onEvent(4, 6); D.step(0.7); out.half = +e.fill.toFixed(2); D.onEvent(90, 0); D.step(1); out.back = [e.state, e.fill];
+      D.step(30); out.passed = [e.state === 'lost' || e.state === 'done', e.won.brazier, h.swarm.list.some((f) => f.alive && f.cursed)];
+      e = D.begin('brazier', 1, 0.3, false);
+      const worth = () => { h.pickups.clear(); h.hero.x = e.x + 600; const f = h.spawnFoe(e.x, e.y, 'husk'); h.kill(f, true); const n = D.xp(); h.pickups.clear(); return n; };
+      out.before = worth();
+      D.onEvent(4, 6); D.step(1.25); out.lit = [e.state, h.ui.banner.text]; out.during = worth();
+      const cursed = new Set(); let chest = false, elite = 0;
+      D.onEvent(4, 6); D.step(6); D.draw();
+      D.step(16, () => { for (const f of h.swarm.list) if (f.alive && f.cursed) { cursed.add(f); if (cursed.size === 3 && !elite) { h.pickups.clear(); elite = f.kind.xp; h.kill(f, true); out.elite = D.xp() / elite; chest = h.pickups.list.some((d) => d.alive && d.kind === 'chest'); } } });
+      out.sent = e.sent; out.chest = chest; out.end = [e.state === 'won' || e.state === 'done', e.won.brazier]; out.after = worth();
+      return out;
+    });
+    assert.ok(fire.half > 0.4 && fire.half < 0.7 && fire.back[0] === 'on' && fire.back[1] === 0 && fire.passed.join() === 'true,0,false', `a step across it lights nothing, and passed by it sinks away (${JSON.stringify(fire)})`);
+    assert.deepEqual([fire.lit, fire.before, fire.during, fire.after], [['lit', 'THE BRAZIER BURNS'], 1, 2, 1], 'lit, every gem is worth double until it burns out');
+    assert.ok(fire.sent === 3 && fire.elite === 40 && !fire.chest && fire.end.join() === 'true,1', `three cursed elites come, worth double in gems and no chest (${JSON.stringify(fire)})`);
+
+    // ---- AUTO: to the altar while it is well, not while it is hurt; never at the brazier; a thumb on the stick may
+    const auto = await E(v, () => {
+      const h = window.__remnant.horde, D = window.__ev, out = {};
+      let e = D.begin('shrine', 1, 0.3); h.auto = true; D.step(30, () => e.live); out.held = [e.state, +e.t.toFixed(1)];
+      e = D.begin('shrine', 1, 0.3); h.auto = true; let near = 1e9; D.step(20, () => { h.hp = h.maxHp * 0.3; near = Math.min(near, Math.hypot(h.hero.x - e.x, h.hero.y - e.y)); return e.live; }); out.hurt = [e.state, e.fill, near > 60];
+      e = D.begin('brazier', 1, 0.3); D.onEvent(3, 3); h.auto = true; let fill = 0; D.step(29, () => { fill = Math.max(fill, e.fill); return e.live; }); out.brazier = [e.state, fill, Math.hypot(h.hero.x - e.x, h.hero.y - e.y) > 25];
+      e = D.begin('brazier', 1, 0.3, false); h.auto = true; D.onEvent(3, 3); D.step(0.4); D.onEvent(3, 3); const steer = h.autoSteer; h.autoSteer = () => { h.autoMx = h.autoMy = 0; }; D.step(4); out.stood = [e.state, e.fill]; h.autoSteer = steer;
+      return out;
+    });
+    assert.ok(auto.held[0] === 'won', `AUTO holds the altar (${JSON.stringify(auto)})`);
+    assert.ok(auto.hurt[0] === 'on' && auto.hurt[1] === 0, `hurt, it stays away (${JSON.stringify(auto)})`);
+    assert.ok(auto.brazier[0] !== 'lit' && auto.brazier[1] === 0 && auto.brazier[2] && auto.stood.join() === 'on,0', `AUTO never lights the brazier, even standing on it (${JSON.stringify(auto)})`);
+
+    // ---- what they look like
+    for (const [id, sec, dx, dy] of [['shrine', 5, 6, 18], ['brazier', 7, 26, 18]]) {
+      await E(v, ([id, sec, dx, dy]) => { const D = window.__ev; D.begin(id, 3, 0.3); window.__remnant.horde.ui.bannerT = 0; D.onEvent(id === 'brazier' ? 4 : dx, id === 'brazier' ? 6 : dy); D.step(1.4); D.onEvent(dx, dy); D.step(sec - 1.4); D.draw(); }, [id, sec, dx, dy]);
+      await v.screenshot({ path: `qa/horde-event-${id}-${how}.png` });
+    }
+    // ---- a fall in the middle of one ends it unwon
+    const fall = await E(v, () => { const h = window.__remnant.horde, D = window.__ev, e = D.begin('caravan', 1, 0.1); D.step(3); h.invuln = 0; h.hurtHero(1e12); D.step(0.2); return [h.dead, e.live, e.won.caravan, h.swarm.prey]; });
+    assert.deepEqual(fall, [true, false, 0, null], 'a fall ends the event, unwon');
+    console.log(`Events, ${how}: ${deal.seen.slice(0, 6).map((x) => x[0]).join(' ')}; the altar held in ${altar.sec.toFixed(1)} s for a card; the caravan scattered alone in ${cart.alone[2]} s, guarded through at ${Math.round(cart.guarded[1] * 100)}% for ${cart.embers} embers and ${cart.item}; the brazier doubled gems for 20 s and sent ${fire.sent}; AUTO held the altar in ${auto.held[1]} s and lit nothing`);
+    await v.close();
   }
 
   assert.deepEqual(errors, [], 'no page errors');

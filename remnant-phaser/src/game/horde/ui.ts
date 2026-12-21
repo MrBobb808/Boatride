@@ -36,6 +36,8 @@ export interface Readout {
   /** Each hero's gauge (Elior, Tirzah, Uri, Barak); three full with the hero in play's (the Trinity); a switch now lands as a tag combo. */
   gauges: number[]; trinity: boolean; tag: boolean;
   boss: { name: string; title: string; hp: number; max: number } | null;
+  /** The stage's event, in a few words (events.ts), or nothing. */
+  event: string;
 }
 
 export class HordeUI {
@@ -76,6 +78,7 @@ export class HordeUI {
     this.texts.stage = ul(h.add.text(0, 0, '', font(13, '#f6dea0')).setOrigin(0.5, 0));
     this.texts.kills = ul(h.add.text(0, 0, '', font(11)).setOrigin(1, 0));
     this.texts.hp = ul(h.add.text(0, 0, '', font(10)));
+    this.texts.event = ul(h.add.text(0, 0, '', font(12, '#f6dea0')).setOrigin(0.5, 0));
     this.texts.boss = ul(h.add.text(0, 0, '', font(12, '#ffb9a8')).setOrigin(0.5, 0));
     this.banner = ul(h.add.text(0, 0, '', { ...font(26, '#f6dea0'), fontStyle: 'bold' }).setOrigin(0.5).setAlpha(0));
     this.bannerSub = ul(h.add.text(0, 0, '', { ...font(13, '#ddd4c6'), fontStyle: 'italic' }).setOrigin(0.5).setAlpha(0));
@@ -127,11 +130,21 @@ export class HordeUI {
     this.texts.stage.setPosition(W / 2, this.top + 12 * k);
     this.texts.kills.setPosition(right - 46 * k, this.top + 12 * k);
     this.texts.hp.setPosition(left, this.top + 50 * k);
-    this.texts.boss.setPosition(W / 2, this.top + 64 * k);
-    this.banner.setPosition(W / 2, H * 0.32);
-    this.bannerSub.setPosition(W / 2, H * 0.32 + 30 * k);
+    this.texts.boss.setPosition(W / 2, this.top + 64 * k); this.texts.event.setPosition(W / 2, this.top + 64 * k);
+    // Where an event's arrow may stand: inside the bars, the buttons and the insets.
+    this.edge.l = Math.max(safe.left * k, 0) + 40 * k; this.edge.r = W - Math.max(safe.right * k, 0) - 40 * k;
+    this.edge.t = this.top + (portrait ? 124 : 104) * k; this.edge.b = H - Math.max(safe.bottom * k, 0) - 40 * k;
+    this.edge.bx = bx - big * 3.4; this.edge.by = by - big * 2.8 - 30 * k;
+    const by0 = H * (portrait ? 0.32 : 0.37);
+    this.banner.setPosition(W / 2, by0);
+    this.bannerSub.setPosition(W / 2, by0 + 30 * k);
     this.toastText.setPosition(W / 2, H * (portrait ? 0.62 : 0.72));
   }
+
+  /** The box an event's arrow keeps to, and the corner (`bx`, `by`) the buttons keep for themselves. */
+  readonly edge = { l: 0, r: 0, t: 0, b: 0, bx: 0, by: 0 };
+  /** Canvas pixels in a CSS pixel. */
+  get px() { return this.k; }
 
   /** Where each button sits on screen, in CSS pixels (for the checks). */
   get spots() { const o: Record<string, { x: number; y: number; r: number }> = {}; for (const b of this.buttons) o[b.a] = { x: b.x / this.k, y: b.y / this.k, r: b.r / this.k }; o.pause = { x: this.pause.x / this.k, y: this.pause.y / this.k, r: this.pause.r / this.k }; return o; }
@@ -207,6 +220,7 @@ export class HordeUI {
       g.lineStyle(1, 0xffb9a8, 0.8).strokeRect(x, y, w, 9 * k);
       this.texts.boss.setText(`${s.boss.name} · ${s.boss.title}`).setVisible(true);
     } else this.texts.boss.setVisible(false);
+    this.texts.event.setVisible(!s.boss && !!s.event).setText(s.event);
     const mm = Math.floor(s.time / 60), ss = Math.floor(s.time % 60);
     this.texts.level.setText(`LV ${s.level}`);
     this.texts.stage.setText(s.boss ? `STAGE ${s.stage}` : `STAGE ${s.stage} · ${mm}:${String(ss).padStart(2, '0')}`);
@@ -274,7 +288,9 @@ const CSS = `
 .hz-stats{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;margin:10px 0 14px;text-align:left;font-size:calc(14px*var(--fs-k,1))}
 .hz-stats b{color:#f6dea0;font-weight:normal}
 .hz-btns{display:flex;flex-direction:column;gap:8px}
-.hz-btn{font-family:Cinzel,Georgia,serif;font-size:calc(15px*var(--fs-k,1));padding:11px 14px;border-radius:6px;border:1px solid rgba(226,184,90,.55);background:rgba(20,14,24,.92);color:#ddd4c6;cursor:pointer}
+.hz-btns+.hz-sub{margin-top:14px}.hz-btns+.hz-btns{margin-top:8px}
+.hz-go{position:sticky;bottom:0;padding-top:10px;background:linear-gradient(rgba(10,8,14,0),#0a080e 10px)}
+.hz-btn{font-family:Cinzel,Georgia,serif;font-size:calc(15px*var(--fs-k,1));min-height:44px;padding:11px 14px;border-radius:6px;border:1px solid rgba(226,184,90,.55);background:rgba(20,14,24,.92);color:#ddd4c6;cursor:pointer}
 .hz-btn:focus,.hz-card:focus{outline:2px solid #f6dea0;outline-offset:2px}
 .hz-btn.primary{background:linear-gradient(#6b4a1c,#3e2a10);color:#fff1c4;border-color:#f6dea0}
 .hz-row{display:flex;gap:8px;justify-content:center;margin-top:10px}

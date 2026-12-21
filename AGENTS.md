@@ -522,7 +522,7 @@ Never ship files from `art/incoming/` directly.
   casts, transforms, spends the super, dodges, drinks Balm and takes the blessing between waves; it stands down outside
   the arena. Its presses belong to the hero they were chosen for (`AutoPilot.sync`), and only a player's own press opens
   the Echo wheel (`Controls.pressedByHand`), which holds the world. In the Horde (`Horde.auto`, P or the AUTO chip by pause) it steers from the crowd to the drops, reads a monarch's marks, spends the
-  dash, skill and form, chooses level-up cards and goes on after a cleared stage. Verified by
+  dash, skill and form, holds a stage's altar, chooses level-up cards and goes on after a cleared stage. Verified by
   `remnant-phaser/scripts/auto-battle.mjs`.
 - **The Sundered Chains (Phaser build):** Elior's second weapon (`remnant-phaser/src/game/chains.ts`, POLISH_PLAN
   §20): twin kindled blades on chains, won with Chapter I (the flag `sundered_chains`). The `chain` action (the CHAINS
@@ -543,7 +543,12 @@ Never ship files from `art/incoming/` directly.
   bounds along marked lanes, Morvane leaves spore clouds, Azkar sends rings of fire with a gap; phases at half and a
   fifth of health, a last move each, and an opening after every move (×1.25). What they mark on the ground is one pool,
   `hazards.ts`, which AUTO reads too (`steer`). Keep every mark walkable at 96 px/s with no dash: `scripts/horde.mjs`
-  measures it. Between runs (`src/game/horde/board.ts`, NEXT_PLAN D1): a run leaves embers; from the second run it opens at the
+  measures it. Each stage holds one optional event before its monarch (`src/game/horde/events.ts`, POLISH_PLAN §13f): the
+  old altar (a shrine: eight seconds in its ring for a free card), a caravan to guard for a chest of embers and gear, a
+  cursed brazier (gems doubled, three cursed elites). `stageEvent(seed, stage)` deals them: the date's seed for Today's
+  Horde, the run's own otherwise. AUTO holds the altar and guards the caravan while it is well, and never lights the
+  brazier. Three of a kind, over any runs, is a deed (`DEEDS` in board.ts, `HordeSave.events` / `start`) that opens a
+  relic to begin a run with. Between runs (`src/game/horde/board.ts`, NEXT_PLAN D1): a run leaves embers; from the second run it opens at the
   camp, where embers buy a permanent board (seven tracks; a full board is about ×1.66), hardships add embers (Iron
   Host, Legion, Thin Mail, from a best stage of 3), and the Long Night is a run with an end (its fifth monarch).
   Today's Horde (`dayHorde` in board.ts) is the camp's third choice: one hardship chosen by the date, embers ×1.25,

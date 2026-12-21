@@ -2,6 +2,8 @@
 // run leaves embers and the results say so; the next run opens at the camp, where embers buy the board (a rank costs
 // more than the last, and a full board is about 40% stronger, never several times); hardships open at a best stage of 3
 // and pay more embers; the Long Night ends, held, when its fifth monarch falls; and the board's gifts reach the run.
+// The events won on the way are kept, and enough of one is a deed that opens a relic to begin a run with; today's
+// Horde deals everyone the same events.
 // Run after `npm run build`.
 import { chromium } from '@playwright/test';
 import assert from 'node:assert/strict';
@@ -103,10 +105,63 @@ try {
   assert.ok(/practice/.test(t2.label) && /practice/.test(t2.said) && t2.rec.dayBest.stage === 3 && t2.runs === 1, `a second run today is practice and changes nothing (${t2.said})`);
   console.log(`Today's Horde: ${t1.label.split(' · ')[1]}; the first run was ranked, the second practice`);
 
+  // ---- today's stages hold the same events for everyone: twice today the same, and not what another run is dealt
+  const dealtFor = async (mode) => {
+    await page.goto(base + '?debug&horde');
+    await ready(page);
+    await page.waitForSelector(`[data-k=hz_mode_${mode}]`);
+    await page.click(`[data-k=hz_mode_${mode}]`);
+    await page.waitForFunction((m) => document.querySelector(`[data-k=hz_mode_${m}]`).classList.contains('primary'), mode);
+    await page.click('[data-k=hz_begin]');
+    await until(page, () => !document.querySelector('[data-k=hz_begin]'));
+    return E(page, () => { const e = window.__remnant.horde.event, first = JSON.stringify(e.plan), all = []; for (let n = 1; n <= 9; n++) { e.stage(n); all.push({ ...e.plan }); } return { seed: e.seed, first, all }; });
+  };
+  const d1 = await dealtFor('day'), d2 = await dealtFor('day'), r1 = await dealtFor('endless'), r2 = await dealtFor('endless');
+  assert.ok(/^day:\d{4}-\d\d-\d\d$/.test(d1.seed) && d1.first === JSON.stringify(d1.all[0]), `the date seeds today's events from the first stage (${d1.seed})`);
+  assert.deepEqual(d1, d2, 'the same events, at the same moments and bearings, every time today');
+  assert.ok(r1.seed !== r2.seed && JSON.stringify(r1.all) !== JSON.stringify(r2.all) && JSON.stringify(r1.all) !== JSON.stringify(d1.all), 'any other run is dealt its own');
+  console.log(`Events: today ${d1.all.slice(0, 3).map((p) => p.id).join(', ')}, the same twice; other runs their own`);
+
+  // ---- deeds: events are kept with the run, and the third of a kind opens a relic to begin with
+  const camp = async () => { await page.goto(base + '?debug&horde'); await ready(page); await page.waitForSelector('[data-k=hz_begin]'); };
+  const bankWith = async (won, embers = 0) => {
+    await E(page, ([won, embers]) => { const h = window.__remnant.horde; if (h.overlay) h.closeCard(); h.pendingLevels = 0; Object.assign(h.event.won, won); h.eventEmbers = embers; h.kills = 0; h.stage = 1; h.openPause(); }, [won, embers]);
+    await page.click('[data-k=hz_leave]');
+    await page.waitForSelector('[data-k=hz_embers]');
+    return E(page, () => ({ won: window.__remnant.horde.embersWon, line: document.querySelector('[data-k=hz_embers]').textContent, said: document.querySelector('[data-k=hz_deed_done]')?.textContent ?? '', events: { ...window.__remnant.horde.save.horde.events }, stats: document.querySelector('.hz-stats').textContent }));
+  };
+  await camp();
+  const shut = await E(page, () => [...document.querySelectorAll('[data-k^=hz_deed_]')].map((b) => [b.disabled, b.textContent]));
+  assert.ok(shut.length === 3 && shut.every(([off, text]) => off && /0\/3/.test(text)), `three deeds, none done yet (${JSON.stringify(shut)})`);
+  await page.click('[data-k=hz_begin]');
+  const b1 = await bankWith({ shrine: 2, caravan: 1 }, 8);
+  assert.ok(b1.events.shrine === 2 && b1.events.caravan === 1 && !b1.events.brazier && b1.said === '' && b1.won === Math.round(4 * 1.6) + 8 && /8 of them the caravans/.test(b1.line) && /altars 2, caravans 1/.test(b1.stats), `the run's events and the caravan's embers are banked and said, the caravan's not multiplied (${JSON.stringify(b1)})`);
+  await camp();
+  await page.click('[data-k=hz_begin]');
+  const b2 = await bankWith({ shrine: 1 });
+  assert.ok(b2.events.shrine === 3 && /Hallowed Ground/.test(b2.said), `the third altar is a deed, and the card says what it opens (${b2.said})`);
+  await camp();
+  await page.click('[data-k=hz_deed_shrine]');
+  await page.waitForFunction(() => /✓/.test(document.querySelector('[data-k=hz_deed_shrine]').textContent));
+  assert.ok(await E(page, () => document.querySelector('[data-k=hz_deed_caravan]').disabled && document.querySelector('[data-k=hz_begin]').closest('.hz-panel').scrollWidth <= innerWidth), 'only a finished deed can be chosen, and the camp still fits');
+  await E(page, () => document.querySelector('[data-k=hz_deed_shrine]').scrollIntoView({ block: 'center' }));
+  await page.screenshot({ path: 'qa/horde-deeds.png' });
+  await page.click('[data-k=hz_begin]');
+  await until(page, () => !document.querySelector('[data-k=hz_begin]'));
+  const withRelic = await E(page, () => { const h = window.__remnant.horde; return { lv: h.arsenal.level('hallowed'), relics: h.arsenal.relics() }; });
+  assert.deepEqual(withRelic, { lv: 1, relics: ['hallowed'] }, 'the run begins with Hallowed Ground at its first level, in one of its four places');
+  await camp();
+  await page.click('[data-k=hz_deed_shrine]');
+  await page.waitForFunction(() => !/✓/.test(document.querySelector('[data-k=hz_deed_shrine]').textContent));
+  await page.click('[data-k=hz_begin]');
+  await until(page, () => !document.querySelector('[data-k=hz_begin]'));
+  assert.equal(await E(page, () => window.__remnant.horde.arsenal.relics().length), 0, 'chosen again it is put back, and the run begins without it');
+  console.log(`Deeds: ${b2.said}; chosen, the run began with it, and put back, without`);
+
   // ---- a damaged record is repaired
   const fixed = await E(page, () => {
     const s = JSON.parse(localStorage.getItem('remnant-phaser.save.v2'));
-    s.horde.embers = -5; s.horde.board = { might: 99, nonsense: 3 }; s.horde.muts = 'all'; s.horde.mode = 7;
+    s.horde.embers = -5; s.horde.board = { might: 99, nonsense: 3 }; s.horde.muts = 'all'; s.horde.mode = 7; s.horde.events = { shrine: 'x', caravan: 4.6, brazier: -2, nonsense: 9 }; s.horde.start = 'hallowed';
     localStorage.setItem('remnant-phaser.save.v2', JSON.stringify(s));
     return true;
   });
@@ -114,7 +169,7 @@ try {
   await page.goto(base + '?debug&horde');
   await ready(page);
   const rec = await E(page, () => window.__remnant.horde.save.horde);
-  assert.ok(rec.embers === 0 && rec.board.might === 5 && !('nonsense' in rec.board) && rec.muts.length === 0 && rec.mode === 'endless', `odd amounts are repaired, never refused (${JSON.stringify(rec)})`);
+  assert.ok(rec.embers === 0 && rec.board.might === 5 && !('nonsense' in rec.board) && rec.muts.length === 0 && rec.mode === 'endless' && JSON.stringify(rec.events) === '{"caravan":4}' && !('start' in rec), `odd amounts are repaired, never refused (${JSON.stringify(rec)})`);
 
   assert.deepEqual(errors, [], 'no page errors');
   console.log('phaser horde board: all checks passed');

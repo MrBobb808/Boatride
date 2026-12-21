@@ -620,6 +620,13 @@ POLISH_PLAN §13a. A scene of its own (`src/scenes/Horde.ts`), entered from the 
   - **The rule for numbers:** from when a mark stops moving, 96 px/s and a quarter second to see it must be enough, with no dash. `scripts/horde.mjs` measures every move in every phase, upright and sideways.
   - **Health:** `BOSS_HP` (defs.ts).
 - **AUTO among the marks** (`Hazards.steer`, called by `Horde.autoSteer` while a monarch stands): sixteen bearings and standing still are walked 1.4 s ahead against `risk`; the way that meets least wins, with a pull toward the next ring's gap and out by a marsh's break. If nothing on foot is clear it dashes. It takes 0.3 s to see a mark (`react`) and misses two in five (`lapse`), so it plays like a fair hand; the checks set `lapse` to 0. It goes in on an opening, and braves the crowd more the longer the fight lasts (`boss.age`).
+- **The stage's event** (`events.ts`, POLISH_PLAN §13f): `StageEvents` (`Horde.event`), one object for the run, its pictures painted once and drawn on two world Graphics layers and one on the screen (the arrow, kept inside `HordeUI.edge`).
+  - `Horde.startStage` calls `stage(n)`, which deals the plan (`stageEvent(seed, n)`, pure); `spawning` calls `due`, `raiseBoss` calls `close`. Today's Horde sets the seed to `day:<date>` at the camp's Begin and deals stage 1 again.
+  - The numbers are `SHRINE`, `CARAVAN` and `BRAZIER`. What an event sends comes in through `Horde.enter`, from the nearer pair of edges: upright, the ordinary ring is a quarter minute's walk away.
+  - The caravan is `Swarm.prey`; a foe with `hunts` (a third of them, and every raider) walks to it instead of the hero. `Foe.cursed` marks the brazier's elites. `events.gems` doubles a gem as it drops.
+  - The altar's card is `Horde.gift` (a card with no level). The caravan's chest is the drop kind `cache` (`Horde.openCache`); its embers are added after the hardships' and the day's multipliers.
+  - AUTO reads `goal` (with `autoHeld`: it goes at 70% health and leaves at 50%) and `shun`. The brazier counts only a hero the player is steering (`Horde.steered`).
+  - `bank` adds the run's wins to `HordeSave.events` (`bankEvents`); `settleHorde` repairs them and drops a `start` relic whose deed is not done.
 - **Weapons** (`weapons.ts`), automatic (the heroes' own go for a monarch that stands spent, or that has no foe near it: `Arsenal.spent`):
   - Elior's Covenant Blade (arcs at the nearest foe) and Tirzah's Dawn Bow (arrows at the nearest foes), each fighting only while its hero does;
   - up to four relics: Ring of Light, Pillar of Fire, Roar of the Lion, Chains of Judgment, Hallowed Ground, Crescent of Light and Crown of Frost.

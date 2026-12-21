@@ -282,6 +282,8 @@ export class Arsenal {
     const h = this.h, e = this.boltEnd;
     if (!e.ok) return;
     e.ok = false;
+    // He stays in an altar's ring he is holding.
+    if (h.event.holding) return;
     const x0 = h.hero.x, y0 = h.hero.y, side = e.x >= x0 ? -1 : 1, x1 = e.x + side * 16, y1 = e.y;
     if (Math.hypot(x1 - x0, y1 - y0) < 24) return;
     for (let i = 0; i < 4; i++) h.hero.ghost(x0 + (x1 - x0) * (i / 4), y0 + (y1 - y0) * (i / 4), 0.2 + i * 0.05);
@@ -545,6 +547,8 @@ export class Arsenal {
       h.sfx('teleport', 0.25); h.sfx(last ? 'swingHeavy' : 'swing', 0.45);
       if (last) { h.impact(tx, ty - 14, 1.2); h.tagWindow(); }
     }));
+    // Holding the altar's ring, he comes back to where he stood: his own blade never takes him out of it.
+    if (h.event.holding) { const x0 = h.hero.x, y0 = h.hero.y; this.later(step * seq.length, () => { h.hero.ghost(); h.hero.x = x0; h.hero.y = y0; }); }
     return true;
   }
 

@@ -1,9 +1,9 @@
-// What the fallen leave: XP gems (blue, green, red by worth), silver, the odd heart, and an elite's chest. They wait
+// What the fallen leave: XP gems (blue, green, red by worth), silver, the odd heart, an elite's chest, and a caravan's. They wait
 // on the ground until the hero comes near, then fly to them.
 import Phaser from 'phaser';
 import type { Horde } from '../../scenes/Horde';
 
-export type DropKind = 'gem' | 'coin' | 'heart' | 'chest';
+export type DropKind = 'gem' | 'coin' | 'heart' | 'chest' | 'cache';
 interface Drop { img: Phaser.GameObjects.Image; kind: DropKind; x: number; y: number; v: number; t: number; pull: boolean; alive: boolean }
 
 const MAX = 320;
@@ -33,7 +33,7 @@ export class Pickups {
   }
 
   private look(d: Drop) {
-    const tex = d.kind === 'gem' ? `hz-gem-${d.v >= 8 ? 2 : d.v >= 3 ? 1 : 0}` : d.kind === 'coin' ? 'hz-coin' : d.kind === 'heart' ? 'hz-heart' : 'hz-chest';
+    const tex = d.kind === 'gem' ? `hz-gem-${d.v >= 8 ? 2 : d.v >= 3 ? 1 : 0}` : d.kind === 'coin' ? 'hz-coin' : d.kind === 'heart' ? 'hz-heart' : d.kind === 'cache' ? 'hz-cache' : 'hz-chest';
     d.img.setTexture(tex).setOrigin(0.5, 1);
   }
 
@@ -49,7 +49,7 @@ export class Pickups {
   }
 
   /** Every gem on the field flies home (a stage cleared). */
-  gather() { for (const d of this.list) if (d.alive && d.kind !== 'chest') d.pull = true; }
+  gather() { for (const d of this.list) if (d.alive && d.kind !== 'chest' && d.kind !== 'cache') d.pull = true; }
 
   clear() { for (const d of this.list) { d.alive = false; d.img.setVisible(false); } this.live = 0; }
 
@@ -60,7 +60,7 @@ export class Pickups {
       if (!d.alive) continue;
       d.t += dt;
       const dx = hx - d.x, dy = hy - 8 - d.y, dist2 = dx * dx + dy * dy;
-      if (!d.pull && dist2 < (d.kind === 'chest' ? 400 : r2)) d.pull = true;
+      if (!d.pull && dist2 < (d.kind === 'chest' || d.kind === 'cache' ? 400 : r2)) d.pull = true;
       if (d.pull) {
         const dist = Math.sqrt(dist2) || 1, sp = 190 + 320 * Math.min(1, 50 / dist);
         d.x += (dx / dist) * sp * dt; d.y += (dy / dist) * sp * dt;
