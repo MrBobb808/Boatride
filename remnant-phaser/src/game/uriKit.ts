@@ -206,7 +206,7 @@ export class UriKit {
   private rank(id: string) { return krank(this.w.save, 'uri', id); }
   private power(mult: number) {
     const d = this.w.d, crit = Math.random() < d.crit;
-    return { dmg: d.atk * mult * this.p.counterMult * (this.fused ? 1.5 : 1) * (1 + 0.15 * this.heatTier) * (this.heatTier === 3 && this.rank('u_furnace') ? 1.2 : 1) * (crit ? d.critDmg : 1), crit };
+    return { dmg: d.atk * mult * (this.fused ? 1.5 : 1) * (1 + 0.15 * this.heatTier) * (this.heatTier === 3 && this.rank('u_furnace') ? 1.2 : 1) * (crit ? d.critDmg : 1), crit };
   }
 
   // ---------------------------------------------------------------- heat
@@ -325,7 +325,7 @@ export class UriKit {
     this.cast = 'dash'; this.t = 0; p.state = 'flame';
     this.dashCd = DASH_CD; this.trailX = p.x; this.dashHit.clear();
     // Chained, the dash is as honest as a roll (swift.ts).
-    p.grantInvuln(p.beginRoll(this.fused ? 0.3 : 0.24, this.fused ? 0.3 : CAST.dash.t));
+    p.grantInvuln(p.beginRoll(this.fused ? 0.3 : 0.24));
     this.tally.dashes++;
     this.w.playEffect('dash'); this.w.playEffect('flame', { x: p.x, vol: 0.6 });
     this.w.legends?.onDodge();
@@ -629,20 +629,25 @@ export class UriKit {
     if (!f.hit(Math.max(1, Math.round(dmg)), dir, force, crit, { kind: 'proj', kx: dir * kx, ky, poise: (heavy ? 30 : 10) * e.poise })) return false;
     this.tally.hits++;
     this.addHeat(light ? 0.6 : heavy ? 5 : 3, !light);
+    let boom = false;
     if (mark && !light && f.alive) {
       let sc = this.scorch.get(f);
       if (!sc) { sc = { n: 0, t: 0 }; this.scorch.set(f, sc); }
       sc.n++; sc.t = SCORCH_T;
       this.w.spark(f.x, f.box.top + 4, 0xff6a2a, sc.n + 1);
-      if (sc.n >= SCORCH_MAX - (this.rank('u_catch') ? 1 : 0)) { this.scorch.delete(f); this.combust(f); }
+      if (sc.n >= SCORCH_MAX - (this.rank('u_catch') ? 1 : 0)) { this.scorch.delete(f); boom = true; }
     }
-    // A light tick (burning ground, the updraft) leaves a Close Call's counter for a real blow.
-    const counter = light ? this.p.closeCallT : 0;
-    this.w.heroHit(f, hp !== undefined && f.hp !== undefined ? Math.max(0, hp - f.hp) : dmg, heavy, crit);
-    if (counter) this.p.closeCallT = counter;
+    // A light tick (burning ground, the updraft, the dash's trail) neither wins back the Rally nor spends a Close
+    // Call's counter: those are for real blows.
+    this.w.heroHit(f, hp !== undefined && f.hp !== undefined ? Math.max(0, hp - f.hp) : dmg, heavy, crit, !light);
     psalmLanded(s, this.p, f, crit, spent, dmg, dir || this.p.face, this.third);
-    // Brimstone and the other powers that wait on a fall.
-    if (!f.alive) this.w.legends?.kill(f);
+    // The Legendary Powers that ride a blow (the Pillar, the Voice of Thunder, Gideon's swords, the Whirlwind), and
+    // Brimstone and the others that wait on a fall.
+    if (!light) this.w.legends?.onHit(f, { heavy, crit, ender: this.third });
+    else if (!f.alive) this.w.legends?.kill(f);
+    // The Combust goes off once this blow is settled (its psalmEdge and psalmLanded paired), so the blast's own blows
+    // are not the third of a chain and do not see a readied crit this blow already spent.
+    if (boom) { const t3 = this.third; this.third = false; this.combust(f); this.third = t3; }
     // Each cast is its own move to the style meter, so varying them ranks him up as Elior's blows do; burning ground
     // ticking on its own feeds nothing.
     if (this.move) this.p.noteStyle(this.move);
@@ -663,7 +668,7 @@ export class UriKit {
     this.cometT = Math.max(0, this.cometT - dt);
     // Heat cools once he stops landing blows.
     this.heatRest += dt;
-    const banked = this.rank('u_banked') ? 1 : 0, kept = Math.pow(0.8, perkCount(this.w.save, 'uri', 'banked'));
+    const banked = this.rank('u_banked') ? 1 : 0, kept = Math.pow(0.8, Math.min(2, perkCount(this.w.save, 'uri', 'banked')));
     // The Kindled Heart (a Legendary Power): half as fast, and never below Warm once he is there.
     const kindled = !!this.w.legends?.has('kindled'), floor = kindled && this.heat >= HEAT_TIERS[0] ? HEAT_TIERS[0] : 0;
     if (this.heatRest > HEAT_REST * (1 + banked * 0.5) && this.heat > floor) this.heat = Math.max(floor, this.heat - HEAT_COOL * dt * (this.heatTier === 3 ? 0.5 : 1) * (banked ? 2 / 3 : 1) * (kindled ? 0.5 : 1) * kept);

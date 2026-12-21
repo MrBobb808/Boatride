@@ -23,6 +23,11 @@ export interface WildRunSave {
   ret: { room: string; spawn: string }; boss: string;
   /** Style that pays: each fight room's grade so far (a style rank, 0–6). Optional: older saved runs have none. */
   grades?: number[];
+  /** The playtime the run had been under way when kept (its time on the board leaves out the time it waited).
+   * Optional: older saved runs count from `t0`. */
+  elapsed?: number;
+  /** The room just cleared's reward not yet in hand when kept (run.ts `owed`), given when the run is taken up again. */
+  owed?: { strand: boolean; pattern: string | null };
 }
 /** A run's rooms: three lands of three fights and a well, then the gate (gen.ts). */
 export const RUN_ROOMS = 13;
@@ -75,4 +80,10 @@ export function settleRun(w: WildSave) {
   r.t0 = Number.isFinite(Number(r.t0)) && Number(r.t0) >= 0 ? Number(r.t0) : 0;
   r.boss = word(r.boss, /^[a-z0-9_]+$/) ? r.boss! : 'idol';
   r.grades = Array.isArray(r.grades) ? r.grades.slice(0, RUN_ROOMS).map((g) => int(g, 0, 6)) : [];
+  if (r.elapsed !== undefined) { const e = Number(r.elapsed); if (Number.isFinite(e) && e >= 0) r.elapsed = Math.min(e, 1e8); else delete r.elapsed; }
+  if (r.owed !== undefined) {
+    const o = r.owed as Partial<NonNullable<WildRunSave['owed']>> | null;
+    if (!o || typeof o !== 'object') delete r.owed;
+    else r.owed = { strand: o.strand === true, pattern: word(o.pattern, PATTERN) ? o.pattern! : null };
+  }
 }

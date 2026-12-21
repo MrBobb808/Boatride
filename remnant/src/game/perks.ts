@@ -8,7 +8,7 @@ export interface GearPerk { hero: PerkHero; name: string; desc: string; color: s
 
 export const PERKS: Record<string, GearPerk> = {
   keen: { hero: 'tirzah', name: 'Keen', desc: 'Tirzah only: her piercing shots pass through one more foe for each such piece.', color: '#a6efdc' },
-  banked: { hero: 'uri', name: 'Banked', desc: 'Uri only: his Heat cools a fifth slower for each such piece.', color: '#ff9a50' },
+  banked: { hero: 'uri', name: 'Banked', desc: 'Uri only: his Heat cools a fifth slower for each such piece (two at most).', color: '#ff9a50' },
   forked: { hero: 'barak', name: 'Forked', desc: 'Barak only: Chain Lightning leaps to one more foe for each such piece (two at most).', color: '#8fdcff' },
 };
 
