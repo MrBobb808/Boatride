@@ -521,6 +521,28 @@ seven worn; bosses always drop one, elites often, chests sometimes, foes rarely;
 - **The effects** (`src/game/legends.ts`): hooked from Elior's blows, parry, dodge and plunge (`player.ts`) and her
   arrows and dagger (`bow.ts`); pooled strikes, fire patches, seeking bolts and the swords; all damage goes through
   `FoeLike.hit` so it lands on every kind of foe and boss.
+- **Every hero's build counts** (Next up #2 of the next-level roadmap, `scripts/legends.mjs`): `Legends.refresh` reads
+  the hero in play's gear, Uri's and Barak's from their own kits, and Elior's powers on their pieces act where their
+  blows reach the hooks. Four powers of their own: Uri's Coals of Juniper (a Combust leaves three patches of coals) and
+  Kindled Heart (Heat cools half as fast and holds at Warm); Barak's Returning Bolt (Chain Lightning leaps back to its
+  first foe) and Field of Static (four seconds of shocks where the Thunder Drop lands). Drops of Elior's kinds roll the
+  fighting hero's powers, and the Chronicle's piece a hero the player uses. The Psalms are every hero's: the stat
+  ones fold into each hero's numbers, the blow ones (Broken Idol, Swarm, Balance, Hunt, Refiner) ride Tirzah's, Uri's
+  and Barak's blows (`psalmBlows.ts`), the Open Gate and the Wind reach Uri's Flame Dash, and the Psalms page dims
+  what still does nothing for the hero in play (for Uri, the Echoes' two and the Watch).
+
+### 14b. Gear that keeps pace (shipped: `scripts/gear-pace.mjs`)
+
+Every journey drop for Elior used to come from twelve early items with no Power, Legendary at most, so a legendary
+from Gog was no better than one from Chapter I. Now a drop's Power follows the hero in play's level and the chapter
+(`gearPower` in `remnant/src/game/loot.ts`, the numbers Tirzah's already used), the pool widens with the chapter (plain
+pieces, never a keepsake, none whose base would outgrow the chapters' trophies), the rarity floor rises at VI and XI
+and Covenant opens at VII. The Trial's arena counts five rounds a chapter, the Wilderness the furthest chapter reached,
+the Horde its stage + 1. Uri's and Barak's own levels set what falls for them. At level 80 in XIV a Legendary
+Judgment Greatsword carries 319 attack, just under the chapter's trophies (380–400). Ilan's store now scales to XIV.
+Three hero lines roll on an Epic or better drop (35%), only for the hero who can use it: Forked (Barak: Chain
+Lightning leaps once more, two at most), Banked (Uri: Heat cools a fifth slower), Keen (Tirzah: a piercing shot passes
+one more foe). Sets wait for bounties (NEXT_PLAN C2).
 
 ## 15. Design pass: pacing, threat and impact (5 November 2026)
 The owner asked for a world-class designer's look at the gameplay, the pacing and the speed, and for whatever it
@@ -1163,7 +1185,14 @@ abilities, Echoes, gear, Psalms and every mode stay; the overhaul changes how th
   every gated ledge (the Plume's loft, the far roof) stays as it was designed.
 - *The roll.* Dodge rolls through foes and their blows, untouchable for all but its last few frames, and can be
   chained after 0.2 s (it was 0.45). Any blow, from its first frame, cancels into the roll; the parry still waits for
-  the blow's cancel point.
+  the blow's cancel point. *The honest roll* (owner's agreement, 21 December 2026): a roll begun within 0.6 s of the
+  last one's end is safe only for its first 0.12 s, a third in a row for 0.06 s, so mashing Dodge leaves an opening;
+  the first keeps its 0.28 s. Uri's Flame Dash and Barak's Lightning Step chain the same way (his Flash Step is his
+  roll). Settings → Accessibility → Forgiving rolls (`settings.forgivingRolls`) keeps every roll whole.
+- *Readable crowds.* At most three foes wind up or strike at the hero at once (two on Normal), the rest hold their
+  swing and keep a short distance (the shared `game/foeTokens.ts`, run by the `Enemy` base); bosses and their adds are
+  exempt. A ranged foe winding up out of view shows a red wedge at that edge of the screen (`Hud.drawThreatPips`).
+  Verified by `scripts/crowds.mjs`. Extreme Survival may want retuning now that its crowds wait their turn.
 - *The vault.* Running into a ledge whose top is within 13 px of the feet (a jump that just fell short) lifts the
   hero onto it, as the genre forgives a near miss. It never reaches what a full jump cannot: the gated ledges stay
   gated.
@@ -1217,12 +1246,32 @@ the next and pays a cape. A seeded daily run with its own board (`game/board.ts`
   passed (`wild_wins`): two daily calls and a weekly one in a new `wilds` group, paid in radiant cores like the
   Trial's. Verified by `scripts/wilderness.mjs`.
 
+**Style that pays · BUILT** (roadmap "Next up" 5; `swift.ts`, `style.ts`, `player.ts`, `wilderness/run.ts`).
+- *The Close Call.* A foe's blow that meets the untouchable frames of a roll (the air dash, Uri's Flame Dash and the
+  Lightning Step count) is a Close Call (`Player.evaded`, from `Player.hurt` and the classic `takeHit`): the world
+  slows to 0.4 for a quarter second (not with the system's Reduce motion or Screen shake off), the Rally band comes
+  back to what it was before it drained (`Rally.refill`; a band already gone stays gone), and the next blow landed
+  within 0.8 s lands half again harder (`Player.counterMult`, in `power()` and Uri's own; `rallyHit` spends it). Once
+  in 0.6 s, so a blow that lingers over the roll counts once. "CLOSE CALL" floats over the hero.
+- *The rank pays.* Each style rank above D wins back 10% more of the Rally per blow and fills the form's gauge 6%
+  faster (`STYLE_PAY`, `rallyPay`, `gaugePay`: ×1.6 and ×1.36 at SSS). Uri's casts are each their own move to the
+  meter (fireball, bolt, wave, Great Fireball, palm, pillar, ring, geyser, meteor, Supernova, Combust, dash, updraft;
+  burning ground alone feeds nothing), and Barak's storm abilities and Flash Step join his moves'.
+- *Graded rooms.* Each Wilderness fight room is graded by the best rank of a blow landed in it (`StyleMeter.peak`,
+  cleared as the room loads). Below A it drops its own Strand as before; at A or better a card offers three Strands
+  (`strandOffer`: the room's own first, the other two in an order from the run's seed and the room, so Today's
+  Wilderness offers everyone the same) to choose one, two at SSS. Leaving the card unchosen gives the room's own. The
+  end card lists the grades. A best grade per boss in Valor waits (it needs its own page in Valor).
+- Verified by `scripts/style-pays.mjs`.
+
 **Phase 5, depth.** More chunks per biome, branching exits (two doors to two different biomes), secret walls, the
 genre's timed and cursed chests, and art made for the run (the rest's keeper, the wells, Strand and Pattern icons):
 see `art/REQUESTS.md` when they are asked for.
 
-**Saves:** every new field is optional (`PhaserSave.wild`); a run in progress is kept (its seed, room, carried manna)
-so a closed app resumes it; nothing earned in the journey is taken by a run.
+**Saves:** every new field is optional (`PhaserSave.wild`); a run in progress is kept (`PhaserSave.wild.run`: its seed,
+room, manna, Strands, Psalms, gift and heat) so a closed app resumes it from the Wilderness card, at the door of that
+room, or abandons it as a fall would; a ranked daily run stays ranked only on its own date. Nothing earned in the
+journey is taken by a run. Done 21 December 2026; verified by `scripts/wilderness.mjs`.
 
 ## 10. Questions for the owner
 

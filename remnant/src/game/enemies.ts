@@ -19,6 +19,12 @@ import { waterRoom, landFoeWater } from './water';
 import type { EnemyKind } from './tiles';
 import { lighting } from '../render/lighting';
 import { shakeScale } from '../core/settings';
+import { foeTokens, askToken, giveBack } from './foeTokens';
+
+/** States in which a foe is still walking up, hovering, keeping off or getting up: a token held through them has not
+ * begun a swing, so it goes back after a moment or to a nearer foe (game/foeTokens.ts). Any other state is a wind-up
+ * or a blow. */
+const APPROACH = new Set(['idle', 'move', 'chase', 'run', 'walk', 'hover', 'prowl', 'drift', 'stalk', 'shuffle', 'retreat', 'rise', 'down', 'hurt', 'recover', 'stagger', 'land', 'hop', 'death']);
 
 export interface EnemyStats {
   hp: number;
@@ -253,6 +259,12 @@ export abstract class Enemy extends Entity {
   haste = 0;
   /** Standing speed-up (the Trial's later rounds): moves and thinks faster. */
   tempo = 1;
+  /** Attack tokens (game/foeTokens.ts): made to hold its swing, and the bookkeeping of a token held. */
+  waiting = false;
+  tokenSeen = 0;
+  tokenT = 0;
+  tokenBegun = false;
+  private tokenState = '';
 
   constructor(kind: EnemyKind, x: number, y: number, w: number, h: number, elite: string | null) {
     super(x, y, w, h);
@@ -295,6 +307,7 @@ export abstract class Enemy extends Entity {
   }
 
   setState(s: string, clip?: string, blend = 0.08, speed = 1) {
+    if (!APPROACH.has(s)) this.tokenBegun = true;
     this.state = s;
     this.st = 0;
     if (clip && this.anim) this.anim.play(clip, blend, true, speed);
@@ -343,7 +356,10 @@ export abstract class Enemy extends Entity {
     this.hpBarT = Math.max(0, this.hpBarT - dt);
     this.attackCd = Math.max(0, this.attackCd - dt);
     this.invuln = Math.max(0, this.invuln - dt);
+    const token = foeTokens.held.has(this);
+    if (token) this.tokenSeen = G.time;
     if (this.dying) {
+      if (token) giveBack(this);
       this.deathT += dt;
       this.body.vx = approach(this.body.vx, 0, 400 * dt);
       this.physics(dt);
@@ -363,6 +379,7 @@ export abstract class Enemy extends Entity {
       return;
     }
     if (this.staggered > 0) {
+      if (token) giveBack(this);
       this.staggered -= dt;
       this.body.vx = approach(this.body.vx, 0, 500 * dt);
       if (this.staggered <= 0) {
@@ -375,7 +392,11 @@ export abstract class Enemy extends Entity {
       if (this.hurtT > 0) {
         this.hurtT -= dt;
         this.body.vx = approach(this.body.vx, 0, (this.airborne ? 120 : 700) * dt);
-      } else this.think(dt);
+      } else {
+        this.gate();
+        this.think(dt);
+        if (foeTokens.held.has(this)) this.keepToken(dt);
+      }
     }
     this.physics(dt);
     if (this.anim) {
@@ -392,6 +413,27 @@ export abstract class Enemy extends Entity {
 
   groan() {}
   abstract think(dt: number): void;
+
+  /** Ready to swing at the hero: a token, or hold the swing a little longer (game/foeTokens.ts). */
+  private gate() {
+    if (this.attackCd > 0 || foeTokens.held.has(this)) return;
+    const p = G.world.player as unknown;
+    if (!this.aggro || (this.target && this.target !== p) || foeTokens.exempt()) { this.waiting = false; return; }
+    if (askToken(this)) { this.tokenSeen = G.time; this.tokenState = this.state; }
+  }
+
+  /** A token held: given back once the swing is over, or if no swing has begun a moment after taking it. */
+  private keepToken(dt: number) {
+    this.tokenT += dt;
+    if (this.state !== this.tokenState && !APPROACH.has(this.state)) this.tokenBegun = true;
+    if (this.attackCd > 0 || foeTokens.exempt()) giveBack(this);
+    else if ((!this.tokenBegun && this.tokenT > 1.2) || this.tokenT > 4) { giveBack(this); this.attackCd = 0.4; }
+  }
+
+  /** Winding up a shot or a charged blast (an off-screen pip in the Phaser build's HUD shows where from). */
+  aiming() {
+    return false;
+  }
   /** Called when a stagger ends. */
   onRecover() {
     this.setState('idle', 'idle', 0.2);
@@ -468,6 +510,7 @@ export abstract class Enemy extends Entity {
   }
 
   stagger() {
+    giveBack(this);
     this.staggered = this.elite ? 2.4 : 2.0;
     this.hurtT = 0;
     this.setState('stagger', 'stagger', 0.05);
@@ -489,6 +532,7 @@ export abstract class Enemy extends Entity {
 
   die(_h?: HitInfo) {
     if (this.dying) return;
+    giveBack(this);
     this.dying = true;
     this.deathT = 0;
     this.staggered = 0;
@@ -517,6 +561,18 @@ export abstract class Enemy extends Entity {
   walkToward(tx: number, speed: number, dt: number, minDist = 0) {
     const b = this.body;
     const dx = tx - this.x;
+    // Made to wait for a token: keep a short, shifting distance from the hero instead of crowding in.
+    if (this.waiting && this.target && Math.abs((this.target.x) - tx) < 24) {
+      const keep = 60 + Math.sin(G.time * 1.7 + this.id) * 14;
+      if (Math.abs(dx) < keep - 16 && b.onGround) {
+        const back = -sign(dx) || 1;
+        this.face = sign(dx) || this.face;
+        const blocked = !groundAhead(b, back, G.world.grid, G.world.solid) || hazardAhead(b, back, G.world.grid) || wallAhead(b, back, G.world.grid, G.world.solid);
+        b.vx = approach(b.vx, blocked ? 0 : back * speed * 0.5, 900 * dt);
+        return false;
+      }
+      minDist = Math.max(minDist, keep);
+    }
     if (Math.abs(dx) <= minDist) {
       b.vx = approach(b.vx, 0, 800 * dt);
       return false;
@@ -890,6 +946,8 @@ export class Archer extends Enemy {
       this.superArmor = false;
     }
   }
+  /** Drawing a shot. */
+  aiming() { return this.state === 'draw'; }
   think(dt: number) {
     const b = this.body;
     if (!this.aggro) {
@@ -1224,6 +1282,8 @@ export class Wisp extends Enemy {
     super.stagger();
     this.body.vy = 30;
   }
+  /** Charging an orb. */
+  aiming() { return this.state === 'charge'; }
   think(dt: number) {
     const b = this.body;
     if (!this.aggro) {

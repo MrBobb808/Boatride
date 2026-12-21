@@ -19,6 +19,7 @@ import { ELIXIRS, drinkElixir, type ElixirId } from './elixirs';
 import { CAPES } from './valor';
 import { travelBlocked } from './travel';
 import { learnLegend } from './legendary';
+import { reachedChapter } from './loot';
 
 export interface StoreSave {
   /** The local day the purchases below belong to; a new day clears them. */
@@ -40,18 +41,21 @@ export const BALM_CAP = 6;
 
 /** The chapter the store stocks for: the furthest one reached. */
 export function storeChapter(s: SaveData) {
-  let done = 0;
-  for (let n = 1; n <= 10; n++) if (s.flags['ch' + n + '_done']) done = n;
   let here = 1;
   try { here = chapterOf(s.room); } catch { /* an unknown room stocks for the chapters done */ }
-  return Math.min(10, Math.max(done + 1, here));
+  return Math.min(14, Math.max(reachedChapter(s.flags), here));
 }
 
-/** Silver prices grow with the chapter, as foes' silver does. */
-export const priceScale = (s: SaveData) => chapterCurve(storeChapter(s)).xp;
+/** Silver prices grow with the chapter, as foes' silver does. XI–XIV pay less a foe for holding more of them, so
+ * prices hold at the highest chapter's yet (they never fall). */
+export const priceScale = (s: SaveData) => {
+  let f = 1;
+  for (let n = 1, ch = storeChapter(s); n <= ch; n++) f = Math.max(f, chapterCurve(n).xp);
+  return f;
+};
 
 /** Featured curios' Power by chapter: close to, never above, the chapter's trophies. */
-const CURIO_POWER = [0, 0, 40, 60, 80, 100, 125, 260, 310, 360, 420];
+const CURIO_POWER = [0, 0, 40, 60, 80, 100, 125, 260, 310, 360, 420, 460, 500, 540, 580];
 
 const barterOf = () => G.d?.barter ?? 0;
 const discount = (silver: number) => Math.max(1, Math.round(silver * (1 - barterOf())));

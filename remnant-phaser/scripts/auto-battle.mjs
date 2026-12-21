@@ -45,6 +45,29 @@ try {
     if (hero === 'barak') await p.screenshot({ path: 'qa/auto-battle.png' });
   }
   console.log('AUTO: ' + report.join(', '));
+  // A press AUTO chose for one hero is never read for the next. Uri's Echo press (for his orc) once reached Tirzah
+  // after a switch and opened the Echo wheel, which holds the world: a round with none left never ended. Forced both
+  // ways: the hero switched in the very step the press was chosen, and AUTO held off for the switch and back on.
+  const toHero = (h) => until((h) => { const w = window.__remnant.world, pl = w.player, r = w.classic.story.ch3.rounds; if (pl.hero === h) return true; if (r.awaitingBlessing) r.chooseBlessing(r.pendingBlessings[0]); if (pl.state !== 'free' || window.__remnant.G.inCutscene) return false; pl.switchCd = 0; pl.switchHero(h); return pl.hero === h; }, h, 60000);
+  // Waits for AUTO to choose Uri's Echo press (sending the orc away until it does), then runs `then` in that step.
+  const onOrcPress = (then) => until((then) => { const w = window.__remnant.world, pl = w.player; if (w.hud.wheelOpen || pl.hero !== 'uri' || !w.auto.presses.has('echo')) { if (pl.flame.out) pl.flame.toggleOrc(); w.save.flags.uri_orc = false; return false; } if (then === 'off') w.auto.on = false; pl.switchCd = 0; pl.switchHero('tirzah'); return true; }, then, 30000);
+  for (const how of ['live', 'off']) {
+    await E(() => { window.__remnant.world.auto.on = false; });
+    await toHero('uri');
+    await E(() => { window.__remnant.world.auto.on = true; });
+    await onOrcPress(how);
+    await toHero('tirzah');
+    await E(() => { window.__remnant.world.auto.on = true; });
+    const r0 = await E(() => window.__remnant.world.classic.story.ch3.rounds.time);
+    // The world goes on (the rounds' clock runs only while it does) and no wheel opened.
+    await until((t) => { const w = window.__remnant.world; return w.hud.wheelOpen || w.classic.story.ch3.rounds.time > t + 1.5; }, r0, 30000);
+    assert.equal(await E(() => window.__remnant.world.hud.wheelOpen), false, `AUTO's press for Uri opened Tirzah's Echo wheel (${how})`);
+    assert.equal(await E(() => window.__remnant.world.player.hero), 'tirzah');
+  }
+  // The round under way still ends and the next begins, with AUTO alone.
+  const rd = await E(() => window.__remnant.world.classic.story.ch3.rounds.round);
+  await until((n) => window.__remnant.world.classic.story.ch3.rounds.round > n, rd, 120000)
+    .catch(async (e) => { throw Error(`the round stalled: ${e.message} ${await E(() => { const w = window.__remnant.world, r = w.classic.story.ch3.rounds; return JSON.stringify({ round: r.round, left: r.left, wheel: w.hud.wheelOpen, presses: [...w.auto.presses] }); })}`); });
   // P again hands the fight back (once no blessing or cutscene holds the keys).
   const keysFree = () => until(() => { const w = window.__remnant.world, r = w.classic.story.ch3.rounds; if (r.awaitingBlessing) r.chooseBlessing(r.pendingBlessings[0]); return w.canUseKit; }, null, 60000);
   await keysFree(); await p.keyboard.press('KeyP');
@@ -77,5 +100,5 @@ try {
   await hp.waitForFunction(() => !window.__remnant.horde.auto);
   console.log(`Horde AUTO: walked ${hz[0]} px alone, ${hz[1]} kills, the level-up card chosen by itself`);
   assert.deepEqual(errors, []);
-  console.log('auto battle: chip and P in the Trial only, all four heroes fight alone, stands down outside the arena; the Horde walks, fights and levels alone');
+  console.log('auto battle: chip and P in the Trial only, all four heroes fight alone, a press for one hero never reaches the next (no stalled round), stands down outside the arena; the Horde walks, fights and levels alone');
 } finally { await browser.close(); await close(); }

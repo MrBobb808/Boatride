@@ -1,8 +1,10 @@
 import { krank } from './heroKit';
+import { psalmEdge, psalmLanded } from './psalmBlows';
 import { fx } from '../../../remnant/src/render/fx';
 import { settings } from '../classic/shim/settings';
 import type { Player } from './player';
 import type { FoeLike, WorldApi } from './types';
+import { perkCount } from './gearPerks';
 export { barakFrame } from './barakArt';
 
 /**
@@ -49,14 +51,16 @@ export function barakStrike(w: WorldApi, p: Player, id: BarakMoveId, beast: bool
   w.strikeLamps({ x: p.face > 0 ? p.x : p.x - range, y: p.feet - 40, w: range, h: 32 });
   if (m.kind === 'area') return zapArea(w, p, m, range, power);
   // `leaps` is how many foes in all: a jab finds one (two in the Beast, whose claws arc on); the chains one more.
-  const leaps = (m.kind === 'jab' ? 1 : m.leaps + r('b_leap')) + (beast ? 1 : 0);
+  // A Forked piece (game/gearPerks.ts) adds a leap to Chain Lightning, two at most.
+  const forked = m.kind === 'chain' ? Math.min(2, perkCount(w.save, 'barak', 'forked')) : 0;
+  const leaps = (m.kind === 'jab' ? 1 : m.leaps + r('b_leap') + forked) + (beast ? 1 : 0);
   w.playEffect(m.kind === 'chain' ? 'thunder' : 'swing', { vol: m.kind === 'chain' ? (id === 'thunderhead' ? 0.6 : 0.45) : 0.65 });
-  return discharge(w, p, { range, power, leaps, poise: m.poise, hop: (id === 'thunderhead' ? 120 : 84) * (m.kind === 'chain' && r('b_leap') ? 1.2 : 1), keep: r('b_fork') ? 0.8 : 0.65 });
+  return discharge(w, p, { range, power, leaps, poise: m.poise, hop: (id === 'thunderhead' ? 120 : 84) * (m.kind === 'chain' && r('b_leap') ? 1.2 : 1), keep: r('b_fork') ? 0.8 : 0.65, chain: m.kind === 'chain' });
 }
 
 /** The first foe ahead within `range`, then on to the nearest unstruck within `hop`, each leap `keep` (two thirds) as
- * strong. */
-export function discharge(w: WorldApi, p: Player, o: { range: number; power: number; leaps: number; poise: number; hop?: number; keep?: number }) {
+ * strong. A `chain` (Chain Lightning, the Thunderhead) that struck two or more may return to its first (legends.ts). */
+export function discharge(w: WorldApi, p: Player, o: { range: number; power: number; leaps: number; poise: number; hop?: number; keep?: number; chain?: boolean }) {
   struck.length = 0;
   const targets = w.foes().slice();
   const hit = new Set<FoeLike>();
@@ -75,19 +79,23 @@ export function discharge(w: WorldApi, p: Player, o: { range: number; power: num
     }
     if (!next) break;
     const bx = next.box.centerX, by = next.box.centerY;
-    const damage = Math.max(1, Math.round(power)), dir = Math.sign(bx - x) || p.face;
+    // The Psalms ride each leap: the Hunt's mark, the Refiner's readied crits, the Broken Idol on the big chains.
+    const e = psalmEdge(w.save, p, next, o.leaps > 2, false, w.d.critDmg), crit = e.crit, spent = e.spent;
+    const damage = Math.max(1, Math.round(power * e.mult)), dir = Math.sign(bx - x) || p.face;
     const before = next.hp;
-    if (!next.hit(damage, dir, 0.35, false, { poise: o.poise })) break;
+    if (!next.hit(damage, dir, 0.35, crit, { poise: o.poise * e.poise })) break;
     // The arc leaps from where the last one struck: from his hand, then foe to foe.
     p.zaps.zap(x, y, bx, by, { width: n ? 1.6 : 2.2, life: 0.24 + n * 0.03, forks: 1 });
     w.spark(bx, by, 0x88dfff, settings.reduceFlashes ? 3 : 8);
     w.flashLight?.(bx, by, 70, '#8fdcff', 0.18);
     hit.add(next); struck.push(next);
     const dealt = before !== undefined && next.hp !== undefined ? Math.max(0, before - next.hp) : damage;
-    w.heroHit(next, dealt, o.leaps > 2);
-    w.legends?.onHit(next, { heavy: o.leaps > 2, crit: false, ender: false });
+    w.heroHit(next, dealt, o.leaps > 2, crit);
+    psalmLanded(w.save, p, next, crit, spent, damage, dir, false);
+    w.legends?.onHit(next, { heavy: o.leaps > 2, crit, ender: false });
     x = bx; y = by; power *= o.keep ?? 0.65;
   }
+  if (o.chain && struck.length > 1) w.legends?.onChain(struck[0], struck[struck.length - 1]);
   return hit.size;
 }
 
@@ -104,13 +112,17 @@ function zapArea(w: WorldApi, p: Player, m: BarakMove, range: number, power: num
     const b = f.box, bx = Math.max(b.left, Math.min(x, b.right)), by = Math.max(b.top, Math.min(y, b.bottom));
     if (Math.hypot(bx - x, by - y) > range || !p.lineOfSight(bx, by, x, y)) continue;
     if (m.forward && ((bx - x) * p.face < -6 || Math.abs(by - y) > 34)) continue;
-    const dir = Math.sign(b.centerX - x) || p.face, damage = Math.max(1, Math.round(power)), before = f.hp;
+    // The Psalms ride it: the Thunder Drop and the Arc Burst are heavy blows (the Broken Idol), and the Arc Burst, the
+    // Spark String's third blow, strikes twice under the Swarm.
+    const e = psalmEdge(w.save, p, f, true, false, w.d.critDmg), crit = e.crit, spent = e.spent;
+    const dir = Math.sign(b.centerX - x) || p.face, damage = Math.max(1, Math.round(power * e.mult)), before = f.hp;
     const lift = m.launch ? { ky: -m.launch, launch: true } : {};
-    if (!f.hit(damage, dir, 1.2, false, { poise: m.poise, ...lift })) continue;
+    if (!f.hit(damage, dir, 1.2, crit, { poise: m.poise * e.poise, ...lift })) continue;
     n++; struck.push(f);
     p.zaps.zap(x, y, b.centerX, b.centerY, { width: 2, life: 0.2, color: 0xa8e6ff });
-    w.heroHit(f, before !== undefined && f.hp !== undefined ? Math.max(0, before - f.hp) : damage, true);
-    w.legends?.onHit(f, { heavy: true, crit: false, ender: m.style === 'arc-burst' });
+    w.heroHit(f, before !== undefined && f.hp !== undefined ? Math.max(0, before - f.hp) : damage, true, crit);
+    psalmLanded(w.save, p, f, crit, spent, damage, dir, m.style === 'arc-burst');
+    w.legends?.onHit(f, { heavy: true, crit, ender: m.style === 'arc-burst' });
   }
   return n;
 }
@@ -126,6 +138,9 @@ const STORM = {
   guard: { range: 65, power: 1.4, forward: false },
 } as const;
 
+/** Each storm move is its own to the style meter (the guard's counter already counts as the parry). */
+const STORM_STYLE: Record<Impact, string | null> = { piercing_current: 'piercing-current', forked_spear: 'forked-spear', thunderclap: 'thunderclap', skybreaker: 'skybreaker', dash: 'flash-step', guard: null };
+
 /** A rush may overlap a foe for several frames. Each pulse owns its hit set. */
 export function stormHit(w: WorldApi, p: Player, move: Impact, hit: Set<FoeLike>) {
   const spec = STORM[move], x = p.x, y = p.y;
@@ -140,6 +155,7 @@ export function stormHit(w: WorldApi, p: Player, move: Impact, hit: Set<FoeLike>
       p.zaps.zap(x, y, x + p.face * reach, y, { width: 3, life: 0.3, color: 0x99dcff, forks: 3 });
     }
   }
+  let landed = 0;
   for (const f of w.foes().slice()) {
     if (!f.alive || f.removed || hit.has(f)) continue;
     const b = f.box, bx = Math.max(b.left, Math.min(x, b.right)), by = Math.max(b.top, Math.min(y, b.bottom));
@@ -151,5 +167,8 @@ export function stormHit(w: WorldApi, p: Player, move: Impact, hit: Set<FoeLike>
     hit.add(f);
     p.zaps.zap(move === 'skybreaker' ? b.centerX : x, move === 'skybreaker' ? by - 110 : y, b.centerX, b.centerY, { width: move === 'skybreaker' ? 4 : 2, life: 0.26, forks: move === 'skybreaker' ? 2 : 1 });
     w.heroHit(f, before !== undefined && f.hp !== undefined ? Math.max(0, before-f.hp) : damage, !sustained);
+    landed++;
   }
+  const style = STORM_STYLE[move];
+  if (landed && style) p.noteStyle(style);
 }

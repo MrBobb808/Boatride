@@ -298,6 +298,8 @@ export interface ItemInst {
   lootWave?: number;
   /** A Legendary Power (game/legendary.ts LEGENDS), one per piece. */
   legend?: string;
+  /** A hero line (game/perks.ts PERKS): read only by one hero's kit, in the Phaser build. */
+  perk?: string;
 }
 
 // ---------- Abilities ----------

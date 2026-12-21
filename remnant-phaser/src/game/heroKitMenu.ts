@@ -1,7 +1,7 @@
 // The pause menu's Uri and Barak sections, as Tirzah has hers (game/tirzahMenu.ts): each hero's character sheet
 // (level, stat points), his own equipment in Elior's kinds of slot, and his skill tree. Added to the shared menu
 // through addMenuSection; the original edition's menu has no such sections.
-import { addMenuSection, legendLine, type MenuPageKit } from '../../../remnant/src/ui/menus';
+import { addMenuSection, legendLine, perkLine, type MenuPageKit } from '../../../remnant/src/ui/menus';
 import { h, btn } from '../../../remnant/src/ui/dom';
 import { img } from '../../../remnant/src/ui/icons';
 import { DERIVED_TIPS, derivedRows } from '../../../remnant/src/ui/statTips';
@@ -85,6 +85,7 @@ function addKitMenu(host: Host, hero: KitHero) {
         h('div', null, kit.modLines(itemMods(it), !isEq && eq ? itemMods(eq) : undefined)),
         isEq ? null : ifEquipped(it.uid),
         legendLine(it),
+        perkLine(it),
         h('p', { class: 'muted', style: 'margin:8px 0 0' }, base.desc),
         h('div', { style: 'display:flex;gap:8px;margin-top:10px;flex-wrap:wrap' },
           isEq ? btn('Unequip', () => { equipKit(s, hero, slot, null); changed(kit); }, 'btn', { 'data-k': `${P}_unequip` })

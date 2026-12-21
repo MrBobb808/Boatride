@@ -305,7 +305,11 @@ class PlayerView {
   canBeTargeted() { return !this.p.dead && !G.inCutscene; }
   /** An original blow, as the Phaser Elior takes it. */
   takeHit(h: HitInfo) {
-    if (h.kind !== 'hazard' && this.isInvuln() && this.p.shieldT <= 0) return false;
+    if (h.kind !== 'hazard' && this.isInvuln() && this.p.shieldT <= 0) {
+      // A foe's blow through a roll's untouchable frames: the Close Call (burns and bleeds do not count).
+      if (!h.dot && h.kind !== 'echo') this.p.evaded();
+      return false;
+    }
     const src = h.src as (Entity & { parried?(by: unknown): void }) | null | undefined;
     const blow: Blow = {
       dmg: Math.max(1, Math.round(h.dmg)),

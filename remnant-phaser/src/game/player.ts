@@ -12,10 +12,10 @@ import { krank } from './heroKit';
 import { LightningFx } from './lightningFx';
 import { Bow } from './bow';
 import { UriKit } from './uriKit';
-import { StyleMeter, STYLE_NAMES, RANKS, type CombatStyle, type PlayableHero } from './style';
+import { StyleMeter, STYLE_NAMES, RANKS, rallyPay, type CombatStyle, type PlayableHero } from './style';
 import { actionAtlas, actionFrame, settleFrame, ACTION_CELL, ACTION_FOOT, LINK_T, LINK_FROM_U, RUN_PHASES } from './actionArt';
 import { ACTION_RATE } from './pace';
-import { settings } from '../classic/shim/settings';
+import { settings, shakeScale } from '../classic/shim/settings';
 import { T, TILE, isSolid } from '../shared';
 import { sovereignDamage } from '../../../remnant/src/game/balance';
 import { MOVESETS, FISTS, extraFor, type AttackDef } from '../../../remnant/src/game/weapons';
@@ -35,7 +35,7 @@ import { runBlessings } from '../../../remnant/src/game/blessings';
 import type { HeroPowers } from '../classic/hero';
 import { Dawn, STAB_T } from './dawn';
 import { wears } from './psalms';
-import { SWIFT, Rally } from './swift';
+import { SWIFT, Rally, RollChain, CLOSE_CALL } from './swift';
 import { wildVials, useWildVial } from './wilderness/run';
 
 export const GRAV = 1500;
@@ -53,6 +53,12 @@ const COYOTE = 0.1;
 const BUFFER = 0.16;
 const DODGE_V = 300;
 const DODGE_T = 0.32;
+/** Reduce motion (the system's setting) or Screen shake off: no slow-down for a Close Call. */
+let motionQuery: MediaQueryList | null | undefined;
+function stillMotion() {
+  if (motionQuery === undefined) motionQuery = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+  return !!motionQuery?.matches || shakeScale() === 0;
+}
 /** Covenant Energy: the original's regeneration, gain per landed blow and per perfect parry. */
 const CE_REGEN = 2.6, CE_HIT = 2.4, CE_PARRY = 5;
 
@@ -146,7 +152,7 @@ export class Player {
   /** Blows the Psalm of the Refiner has made certain to crit. */
   psalmCrits = 0;
   /** Seconds this hero has lived, for timed marks. */
-  private clock = 0;
+  clock = 0;
   /** Air dashes and air jumps a landing restores: the Psalms of the Open Gate and the Four Winds add one each. */
   private airDashes() { return wears(this.w.save, 'open_gate') ? 2 : 1; }
   private airJumpCount() { return this.w.save.keyItems.includes('eagle_wings') ? (wears(this.w.save, 'four_winds') ? 2 : 1) : 0; }
@@ -188,6 +194,9 @@ export class Player {
   private dodgeCd = 0;
   /** Swift: health a blow took that striking back wins again, and ledges vaulted (for the checks). */
   readonly rally = new Rally();
+  /** The honest roll (swift.ts): rolls in a row, and how long the roll under way is untouchable. */
+  readonly rolls = new RollChain();
+  rollSafeT = DODGE_T - 0.04;
   vaults = 0;
   /** The Unshorn's Cloud Step: its cooldown and the two clones it leaves striking. */
   private cloudCd = 0;
@@ -201,6 +210,10 @@ export class Player {
   private castId: AnySkillId | null = null;
   /** Arriving from a swap with an Echo: the next blow within this time lands half again harder. */
   swapStrikeT = 0;
+  /** A Close Call's counter: while positive, the next blow lands harder (CLOSE_CALL.counter); and how many there were. */
+  closeCallT = 0;
+  closeCalls = 0;
+  private closeCallCd = 0;
   /** While positive, one-way platforms let Elior drop through. */
   dropT = 0;
   private stride = 0;
@@ -298,16 +311,46 @@ export class Player {
   get y() { return this.body.center.y; }
   get dead() { return this.state === 'dead'; }
   get onGround() { return this.body.blocked.down || this.body.touching.down; }
-  get vulnerable() { return !(this.water.swimming && this.water.dashT > 0.06 && this.water.dashT < 0.28) && this.invuln <= 0 && this.untouchable <= 0 && !['dead', 'phantom', 'execute', 'transform'].includes(this.state) && !(this.state === 'attack' && ['pstrike', 'cross'].includes(this.atk.id) && this.st < 0.12) && !(this.state === 'dodge' && this.st < DODGE_T - 0.04) && !(this.state === 'airdash' && this.st < 0.15); }
+  get vulnerable() { return !(this.water.swimming && this.water.dashT > 0.06 && this.water.dashT < 0.28) && this.invuln <= 0 && this.untouchable <= 0 && !['dead', 'phantom', 'execute', 'transform'].includes(this.state) && !(this.state === 'attack' && ['pstrike', 'cross'].includes(this.atk.id) && this.st < 0.12) && !(this.state === 'dodge' && this.st < this.rollSafeT) && !(this.state === 'airdash' && this.st < 0.15); }
   get ce() { return this.w.save.ce; }
   get moves() { return this.formT > 0 ? FISTS : MOVESETS[this.w.d.family]; }
   /** A blow's base: the original's attack from stats and gear, its melee multiplier and the level's power tier. */
   power() { const d = this.w.d; return d.atk * d.meleeMult * sovereignDamage(heroLevel(this.w.save)) * (this.lion > 0 ? 1.35 : 1) * (this.powers?.multiplier ?? 1); }
+  /** A Close Call's counter: applied where a hero's own blow lands (strike, the bolt, the hook, and psalmEdge for the
+   * kits), and spent by the first blow landed (rallyHit), so a volley or a chain computed ahead carries it once. */
+  get counterMult() { return this.closeCallT > 0 ? CLOSE_CALL.counter : 1; }
+  /** In a roll's untouchable frames, or a dash that stands for one: the air dash, Uri's Flame Dash, the Lightning Step. */
+  get evading() {
+    // A chained roll's frames are shorter (the honest roll, RollChain): only those count.
+    return (this.state === 'dodge' && this.st < this.rollSafeT) || (this.state === 'airdash' && this.st < 0.15)
+      || (this.state === 'flame' && this.flame.cast === 'dash') || (this.state === 'bolt' && this.boltKind === 'step');
+  }
+  /**
+   * A foe's blow met the untouchable frames of a roll: the Close Call (swift.ts). A short slow-down, the Rally band
+   * refilled and a counter readied. Returns whether it counted.
+   */
+  evaded() {
+    if (!this.evading || this.closeCallCd > 0 || this.dead) return false;
+    this.closeCallCd = CLOSE_CALL.cd;
+    this.closeCalls++;
+    this.closeCallT = CLOSE_CALL.window;
+    this.rally.refill();
+    if (!stillMotion()) this.w.slowTime(CLOSE_CALL.slow, CLOSE_CALL.scale);
+    this.w.floatText(this.x, this.body.top - 16, 'CLOSE CALL', '#bfe8ff');
+    this.w.spark(this.x, this.y - 4, 0xbfe8ff, 8);
+    this.noteStyle('close_call');
+    haptic('parry');
+    return true;
+  }
   /** A Covenant skill's base: attack times the original's ability power. */
   skillPower() { const d = this.w.d; return d.atk * d.abil * sovereignDamage(heroLevel(this.w.save)); }
 
   /** A moment untouchable (an Echo exchange). */
   grantInvuln(t: number) { this.invuln = Math.max(this.invuln, t); }
+  /** A roll, Flame Dash or Lightning Step of `len` s begins: how long it is untouchable (`full` unless chained). */
+  beginRoll(full: number) { return this.rolls.begin(full, settings.forgivingRolls === true); }
+  /** A roll, or a dash that stands for one, is under way (the honest roll counts from when it really ends). */
+  get rolling() { return this.state === 'dodge' || (this.state === 'flame' && this.flame.cast === 'dash') || (this.state === 'bolt' && this.boltKind === 'step'); }
 
   placeAt(x: number, feet: number, face = this.face) {
     this.body.reset(x, feet - 17);
@@ -363,12 +406,15 @@ export class Player {
     this.invuln = Math.max(0, this.invuln - dt);
     this.dodgeCd = Math.max(0, this.dodgeCd - dt);
     this.rally.update(dt);
+    this.rolls.update(dt, this.rolling);
     this.hookCd = Math.max(0, this.hookCd - dt);
     this.cloudCd = Math.max(0, this.cloudCd - dt);
     this.stepClones(dt);
     this.parryT = Math.max(0, this.parryT - dt);
     this.parryCd = Math.max(0, this.parryCd - dt);
     this.swapStrikeT = Math.max(0, this.swapStrikeT - dt);
+    this.closeCallT = Math.max(0, this.closeCallT - dt);
+    this.closeCallCd = Math.max(0, this.closeCallCd - dt);
     this.shieldT = Math.max(0, this.shieldT - dt);
     this.counterT = Math.max(0, this.counterT - dt);
     this.dropT = Math.max(0, this.dropT - dt);
@@ -770,7 +816,8 @@ export class Player {
     this.boltKind = kind; this.boltI = 0; this.boltHits = 0;
     this.state = 'bolt'; this.st = 1; this.linger = ''; this.barakQueued = '';
     this.body.setVelocity(0, 0);
-    this.grantInvuln(BOLT_HOP[kind] * n + 0.35);
+    // The Lightning Step is the Beast's dodge, and chained it is as honest as a roll (swift.ts).
+    this.grantInvuln(kind === 'step' ? this.beginRoll(BOLT_HOP.step * n + 0.35) : BOLT_HOP[kind] * n + 0.35);
     this.w.playEffect('dash', { vol: 0.6 });
     if (kind === 'storm') {
       this.w.slowTime(BOLT_HOP.storm * n + 0.4, 0.3);
@@ -811,7 +858,7 @@ export class Player {
     this.w.spark(x0, y0, 0x9fe6ff, settings.reduceFlashes ? 3 : 10);
     const mult = (this.boltKind === 'descent' ? 1.7 : this.boltKind === 'storm' ? 1.45 : this.boltKind === 'rush' ? 1.15 : this.boltKind === 'step' ? 1.25 : 1)
       * (this.boltKind === 'storm' || this.boltKind === 'rush' || this.boltKind === 'descent' ? 1 + 0.1 * this.brank('b_storm') : 1);
-    const dir = Math.sign(f.x - this.x) || this.face, dmg = Math.max(1, Math.round(this.power() * mult * (this.mantleT > 0 ? 1.3 : 1))), before = f.hp;
+    const dir = Math.sign(f.x - this.x) || this.face, dmg = Math.max(1, Math.round(this.power() * this.counterMult * mult * (this.mantleT > 0 ? 1.3 : 1))), before = f.hp;
     if (f.hit(dmg, dir, 0.9, false, { poise: 34, ...(this.boltKind === 'pursuit' ? { ky: 380 } : {}) })) {
       this.boltHits++; this.comboHits++;
       this.w.save.bestCombo = Math.max(this.w.save.bestCombo ?? 0, this.comboHits);
@@ -905,6 +952,7 @@ export class Player {
         b.setVelocityY(Math.max(560, b.velocity.y));
         if (this.onGround && this.st > 0.03) {
           this.dropLanded = true; this.st = 0; b.setVelocityX(0); strike(); this.w.shake(0.006, 140);
+          this.w.legends?.onDrop(this.x, this.feet);
           // Hovering Palm: the drop mends him a little for each foe it rang through.
           if (this.brank('b_palm') && struck.length) this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.02 * struck.length);
         }
@@ -1105,6 +1153,7 @@ export class Player {
     this.state = 'dodge';
     this.st = 0;
     this.dodgeCd = SWIFT.rollCd;
+    this.rollSafeT = this.beginRoll(DODGE_T - 0.04);
     const ax = this.w.controls.axis;
     if (Math.abs(ax) > 0.2) this.face = Math.sign(ax);
     this.slash.setVisible(false);
@@ -1172,7 +1221,8 @@ export class Player {
     this.placeAt(spot.x, spot.y, Math.sign(f.x - spot.x) || this.face);
     this.cloud(this.x, this.feet);
     fx.streak(x0, y0 - 24, this.x, this.feet - 24, '#ffd27a', 0.22, 3);
-    this.grantInvuln(0.35);
+    // The honest roll holds for the Cloud Step too: stepped again and again, its safe frames shorten.
+    this.grantInvuln(this.beginRoll(0.35));
     this.cloudCd = 0.45;
     this.w.playEffect('dash', { x: this.x, pitch: 1.35 }); this.w.playEffect('whoosh', { x: this.x, pitch: 0.8, vol: 0.7 });
     // Two clones: one where he stood, one on the foe's near side.
@@ -1408,7 +1458,7 @@ export class Player {
     b.setVelocity((dx / d) * PULL_SPEED, (dy / d) * PULL_SPEED);
   }
   private hookBite(f: FoeLike) {
-    const h = this.hook, dmg = Math.round(this.power() * HOOK_DMG * Phaser.Math.FloatBetween(0.95, 1.05)), before = f.hp;
+    const h = this.hook, dmg = Math.round(this.power() * this.counterMult * HOOK_DMG * Phaser.Math.FloatBetween(0.95, 1.05)), before = f.hp;
     if (!f.hit(dmg, this.face, 0.3, false, { poise: 40, stun: 0.6, noKnock: true, tag: 'chain' })) { this.endHook(false); return; }
     this.kindle(f);
     dayCount(this.w.save, 'chain_hooks');
@@ -1451,7 +1501,7 @@ export class Player {
       this.hitDone.add(f);
       const counter = this.counterT > 0;
       const ps = this.w.save, d = this.w.d, crit = counter || this.psalmCrits > 0 || Math.random() < d.crit;
-      let dmg = this.power() * this.atk.dmg * this.atkMult * (this.atk.heavy ? d.heavyMult : 1) * Phaser.Math.FloatBetween(0.92, 1.08);
+      let dmg = this.power() * this.counterMult * this.atk.dmg * this.atkMult * (this.atk.heavy ? d.heavyMult : 1) * Phaser.Math.FloatBetween(0.92, 1.08);
       if (crit) dmg *= d.critDmg;
       // The Psalm of the Hunt: a parried foe takes half again as much for a while.
       const marked = (f as { e?: { psalmMarkT?: number } }).e ?? (f as { psalmMarkT?: number });
@@ -1524,7 +1574,7 @@ export class Player {
    */
   hurt(h: Blow) {
     if (this.state === 'dead') return false;
-    if (!h.hazard && !this.vulnerable && this.shieldT <= 0) return false;
+    if (!h.hazard && !this.vulnerable && this.shieldT <= 0) { this.evaded(); return false; }
     const facing = h.dir === 0 || Math.sign(h.dir) !== this.face;
     if (!h.hazard && this.shieldT > 0) {
       h.src?.parried();
@@ -1611,7 +1661,9 @@ export class Player {
   /** Swift: a blow landed for `damage` wins back some of the health a foe took (World.heroHit). */
   rallyHit(damage: number) {
     if (this.dead) return;
-    const g = this.rally.win(damage, this.maxHp, this.maxHp - this.hp);
+    // The first blow landed spends a Close Call's counter. A higher style rank wins back more (style.ts).
+    this.closeCallT = 0;
+    const g = this.rally.win(damage, this.maxHp, this.maxHp - this.hp, rallyPay(this.styleMeter.rank));
     if (g > 0) this.hp = Math.min(this.maxHp, this.hp + g);
   }
 

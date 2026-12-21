@@ -24,6 +24,8 @@
 //   Hold Jump while falling: the Updraft, a jet of fire under his feet that slows the fall and burns what is below.
 // His numbers are his own (game/horde/uri.ts: his level, measured against Elior's), in Elior's gear.
 import { krank } from './heroKit';
+import { wears } from './psalms';
+import { psalmEdge, psalmLanded } from './psalmBlows';
 import Phaser from 'phaser';
 import { TILE, isSolid, T } from '../shared';
 import type { WorldApi, FoeLike } from './types';
@@ -32,12 +34,15 @@ import { actionAtlas, actionFrame, ACTION_CELL, ACTION_FOOT } from './actionArt'
 import { URI_SKILLS, URI_SKILL_IDS, uriSkillOpen, type UriSkillId } from './abilities';
 import { shadowGate } from '../../../remnant/src/game/finishers';
 import { G } from '../../../remnant/src/game/ctx';
+import { perkCount } from './gearPerks';
 
 // No shadows rise while he fights.
 shadowGate.allowed = () => (G.save as { playableHero?: string } | undefined)?.playableHero !== 'uri';
 
 /** The rows of V10 (vfx-uri-fire, 6 frames of 128 px a row). */
 const ROW = { ball: 0, burst: 6, ground: 12, wave: 18 } as const;
+/** Each kind of shot is its own move to the style meter. */
+const SHOT_MOVE = { ball: 'fireball', bolt: 'flame-bolt', wave: 'flame-wave', great: 'great-fireball' } as const;
 interface Shot { x: number; y: number; vx: number; vy: number; life: number; dmg: number; kind: 'ball' | 'bolt' | 'wave' | 'great'; big: boolean; pow: number; hits: Set<FoeLike>; img: Phaser.GameObjects.Sprite }
 interface Ground { x: number; y: number; t: number; tick: number; dmg: number; r: number; img: Phaser.GameObjects.Sprite }
 /** Casts: the clip, its length, and where in it the fire leaves his hand. */
@@ -91,6 +96,10 @@ export class UriKit {
   private airDash = 1;
   private trailX = 0;
   private dashHit = new Set<FoeLike>();
+  /** This dash's length: the Psalm of the Wind carries one begun in the air 40% further. */
+  private dashLen = 0.22;
+  /** The blow under way is a chain's searing bolt (the Psalm of the Swarm strikes it twice). */
+  private third = false;
   /** Firestorm: seconds left and the next fall. */
   private stormT = 0;
   private stormTick = 0;
@@ -114,6 +123,8 @@ export class UriKit {
   private auraT = 0;
   /** Scorch marks on foes: how many, and how long until they fade. */
   private scorch = new Map<FoeLike, { n: number; t: number }>();
+  /** The move his next blows count as to the style meter (strike); null feeds it nothing. */
+  private move: string | null = 'fireball';
   /** The Great Fireball in his hands: how full (0..1), the orb, its sparks. */
   charge = 0;
   private orb: Phaser.GameObjects.Sprite;
@@ -306,13 +317,15 @@ export class UriKit {
     if (this.dashCd > 0 || p.water.swimming) return false;
     if (!p.onGround && this.airDash <= 0) return false;
     if (!p.onGround) this.airDash--;
+    this.dashLen = (this.fused ? 0.3 : CAST.dash.t) * (!p.onGround && wears(this.w.save, 'wind') ? 1.4 : 1);
     const ax = c.axis;
     this.dir = Math.abs(ax) > 0.2 ? Math.sign(ax) : p.face;
     this.cancel();
     p.face = this.dir;
     this.cast = 'dash'; this.t = 0; p.state = 'flame';
     this.dashCd = DASH_CD; this.trailX = p.x; this.dashHit.clear();
-    p.grantInvuln(this.fused ? 0.3 : 0.24);
+    // Chained, the dash is as honest as a roll (swift.ts).
+    p.grantInvuln(p.beginRoll(this.fused ? 0.3 : 0.24));
     this.tally.dashes++;
     this.w.playEffect('dash'); this.w.playEffect('flame', { x: p.x, vol: 0.6 });
     this.w.legends?.onDodge();
@@ -321,13 +334,13 @@ export class UriKit {
   }
 
   private dashing(dt: number) {
-    const p = this.p, len = this.fused ? 0.3 : CAST.dash.t;
+    const p = this.p, len = this.dashLen;
     this.t += dt;
     if (this.w.controls.pressed('attack')) this.cometQueued = true;
     p.body.setVelocity(this.dir * DASH_V * (this.fused ? 1.1 : 1), 0);
     // Scorch every foe he passes through, once.
     for (const f of this.w.foes()) if (f.alive && !this.dashHit.has(f) && Math.abs(f.x - p.x) < f.box.width / 2 + 10 && f.box.top < p.feet && f.box.bottom > p.feet - 40) {
-      this.dashHit.add(f); this.strike(f, 0.6, this.dir, 1, false, 40);
+      this.dashHit.add(f); this.move = 'flame-dash'; this.strike(f, 0.6, this.dir, 1, false, 40);
     }
     // A flame every so often along the way.
     if (Math.abs(p.x - this.trailX) >= 22) { this.trailX = p.x; this.tally.trail++; this.ignite(p.x, p.feet, this.fused ? 3.5 : 2.5, 0.22, 18, 0.32); }
@@ -384,6 +397,7 @@ export class UriKit {
       this.burst(p.x, p.feet - 20, this.fused ? 1.0 : 0.8);
       this.w.shake(0.006, 160);
       this.w.playEffect('fireBurst', { x: p.x, vol: 0.9 });
+      this.move = 'meteor';
       for (const f of this.w.foes()) if (f.alive && Math.abs(f.x - p.x) < r && Math.abs(f.box.bottom - p.feet) < 50) this.strike(f, 2.0, Math.sign(f.x - p.x) || p.face, 3, true, 220);
       this.ignite(p.x - 26, p.feet, 2.5); this.ignite(p.x + 26, p.feet, 2.5);
       p.grantInvuln(0.15);
@@ -411,7 +425,7 @@ export class UriKit {
   get u() {
     if (!this.cast) return 0;
     if (this.cast === 'charge') return Math.min(0.999, this.t < 0.3 ? this.t / 0.6 : 0.5 + ((this.t * 1.2) % 0.45));
-    return Math.min(0.999, this.t / (this.cast === 'dash' && this.fused ? 0.3 : CAST[this.cast].t));
+    return Math.min(0.999, this.t / (this.cast === 'dash' ? this.dashLen : CAST[this.cast].t));
   }
 
   /** The nearest foe in reach of his open hand, on either side. */
@@ -443,6 +457,7 @@ export class UriKit {
       const f = this.reach(), x = f ? f.x : hx, y = f ? f.box.centerY : hy;
       this.burst(x, y, 0.6);
       this.w.playEffect('fireBurst', { x, vol: 0.8 });
+      this.move = 'flame-palm';
       if (f) this.strike(f, 1.15, Math.sign(f.x - p.x) || p.face, 3, true, 240);
     } else if (kind === 'geyser') {
       this.tally.geysers++;
@@ -495,6 +510,7 @@ export class UriKit {
     this.burst(x, y, 1.2);
     for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; this.w.sc.time.delayedCall(30 + i * 12, () => this.burst(x + Math.cos(a) * 90, y + Math.sin(a) * 50, 0.6)); }
     for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2 + 0.2; this.w.sc.time.delayedCall(140 + i * 10, () => this.burst(x + Math.cos(a) * 160, y + Math.sin(a) * 80, 0.5)); }
+    this.move = 'supernova';
     for (const f of this.w.foes()) if (f.alive && Math.hypot(f.x - x, (f.box.centerY - y) * 1.4) < 200) this.strike(f, 4 * (this.rank('u_nova') ? 1.4 : 1), Math.sign(f.x - x) || p.face, 6, true, 380, -260, false);
     for (const dx of [-150, -100, -50, 50, 100, 150]) this.ignite(x + dx, p.feet, 3.5, 0.32, 30);
     // The orc answers with his geysers under the two nearest.
@@ -519,8 +535,13 @@ export class UriKit {
     const x = f.x, y = f.box.centerY;
     this.w.floatText(x, f.box.top - 10, 'COMBUST', '#ff9a3a', true);
     this.w.hitstop(0.04);
+    // A Combust lands inside another blow (strike): it is its own move, and the blow keeps its own after.
+    const m = this.move;
+    this.move = 'combust';
     this.explode(x, y, 64, 1.6, 0.7);
+    this.move = m;
     this.ignite(x, f.box.bottom, 2.5, 0.3, 34);
+    this.w.legends?.onCombust(x, f.box.bottom);
     this.addHeat(10);
     if (this.out) this.chantT = 0;
   }
@@ -535,6 +556,7 @@ export class UriKit {
       for (let i = 0; i < 4; i++) this.w.sc.time.delayedCall(i * 60, () => this.burst(x, y - 14 - i * 34, 0.75 - i * 0.08));
       this.w.shake(0.005, 140);
       this.w.playEffect('pillarFire', { x, vol: 0.9 });
+      this.move = 'pillar';
       for (const o of this.w.foes()) if (o.alive && Math.abs(o.x - x) < 40 && Math.abs(o.box.bottom - y) < 60) this.strike(o, 2.6, Math.sign(o.x - p.x) || p.face, 4, true, 40, -420);
       this.ignite(x, y, 3, 0.35, 36);
     } else if (id === 'uri_ring') {
@@ -544,6 +566,7 @@ export class UriKit {
       this.w.playEffect('fireBurst', { x: p.x, vol: 1 });
       this.w.shake(0.006, 160);
       p.grantInvuln(0.25);
+      this.move = 'ring-of-fire';
       for (const f of this.w.foes()) if (f.alive && Math.hypot(f.x - p.x, f.box.centerY - (p.feet - 24)) < 120) this.strike(f, 1.9, Math.sign(f.x - p.x) || p.face, 4, true, 320);
       for (const dx of [-60, -24, 24, 60]) this.ignite(p.x + dx, p.feet, 3);
     } else {
@@ -586,6 +609,7 @@ export class UriKit {
   private erupt(x: number, y: number, mult: number) {
     this.burst(x, y - 16, 0.7); this.burst(x, y - 46, 0.55);
     this.w.playEffect('fireBurst', { x, vol: 0.6 });
+    this.move = 'geyser';
     for (const f of this.w.foes()) if (f.alive && Math.abs(f.x - x) < 34 && Math.abs(f.box.bottom - y) < 50) this.strike(f, mult, 0, 3, true, 0, -300);
     this.ignite(x, y, 2);
   }
@@ -599,21 +623,34 @@ export class UriKit {
 
   /** One blow of his fire on a foe. True when it landed. */
   private strike(f: FoeLike, mult: number, dir: number, force: number, heavy: boolean, kx = 60, ky = heavy ? -120 : 0, mark = true) {
-    const { dmg, crit } = this.power(mult), hp = f.hp;
-    if (!f.hit(Math.max(1, Math.round(dmg)), dir, force, crit, { kind: 'proj', kx: dir * kx, ky, poise: heavy ? 30 : 10 })) return false;
+    // Burning ground and other light ticks warm him a little, leave no mark and spend no readied crit.
+    const light = mult < 0.5, rolled = this.power(mult), hp = f.hp, s = this.w.save;
+    const e = psalmEdge(s, this.p, f, heavy, rolled.crit, this.w.d.critDmg, light), crit = e.crit, spent = e.spent, dmg = rolled.dmg * e.mult;
+    if (!f.hit(Math.max(1, Math.round(dmg)), dir, force, crit, { kind: 'proj', kx: dir * kx, ky, poise: (heavy ? 30 : 10) * e.poise })) return false;
     this.tally.hits++;
-    // Burning ground and other light ticks warm him a little and leave no mark.
-    const light = mult < 0.5;
     this.addHeat(light ? 0.6 : heavy ? 5 : 3, !light);
+    let boom = false;
     if (mark && !light && f.alive) {
       let sc = this.scorch.get(f);
       if (!sc) { sc = { n: 0, t: 0 }; this.scorch.set(f, sc); }
       sc.n++; sc.t = SCORCH_T;
       this.w.spark(f.x, f.box.top + 4, 0xff6a2a, sc.n + 1);
-      if (sc.n >= SCORCH_MAX - (this.rank('u_catch') ? 1 : 0)) { this.scorch.delete(f); this.combust(f); }
+      if (sc.n >= SCORCH_MAX - (this.rank('u_catch') ? 1 : 0)) { this.scorch.delete(f); boom = true; }
     }
-    this.w.heroHit(f, hp !== undefined && f.hp !== undefined ? Math.max(0, hp - f.hp) : dmg, heavy, crit);
-    this.p.noteStyle(heavy ? 'flame_heavy' : 'flame');
+    // A light tick (burning ground, the updraft, the dash's trail) neither wins back the Rally nor spends a Close
+    // Call's counter: those are for real blows.
+    this.w.heroHit(f, hp !== undefined && f.hp !== undefined ? Math.max(0, hp - f.hp) : dmg, heavy, crit, !light);
+    psalmLanded(s, this.p, f, crit, spent, dmg, dir || this.p.face, this.third);
+    // The Legendary Powers that ride a blow (the Pillar, the Voice of Thunder, Gideon's swords, the Whirlwind), and
+    // Brimstone and the others that wait on a fall.
+    if (!light) this.w.legends?.onHit(f, { heavy, crit, ender: this.third });
+    else if (!f.alive) this.w.legends?.kill(f);
+    // The Combust goes off once this blow is settled (its psalmEdge and psalmLanded paired), so the blast's own blows
+    // are not the third of a chain and do not see a readied crit this blow already spent.
+    if (boom) { const t3 = this.third; this.third = false; this.combust(f); this.third = t3; }
+    // Each cast is its own move to the style meter, so varying them ranks him up as Elior's blows do; burning ground
+    // ticking on its own feeds nothing.
+    if (this.move) this.p.noteStyle(this.move);
     this.p.comboHits++;
     this.w.save.ce = Math.min(this.p.maxCe, this.w.save.ce + 1);
     this.w.spark(f.x, f.box.centerY, crit ? 0xffe08a : 0xff8a3a, crit ? 8 : 5);
@@ -626,12 +663,15 @@ export class UriKit {
     this.dashCd = Math.max(0, this.dashCd - dt);
     this.chainT = Math.max(0, this.chainT - dt);
     if (!this.chainT) this.chain = 0;
-    if (this.p.onGround) { this.airDash = 1; this.updraft = this.fused ? UPDRAFT_T * 1.7 : UPDRAFT_T; }
+    // The Psalm of the Open Gate: a second Flame Dash before he lands.
+    if (this.p.onGround) { this.airDash = wears(this.w.save, 'open_gate') ? 2 : 1; this.updraft = this.fused ? UPDRAFT_T * 1.7 : UPDRAFT_T; }
     this.cometT = Math.max(0, this.cometT - dt);
     // Heat cools once he stops landing blows.
     this.heatRest += dt;
-    const banked = this.rank('u_banked') ? 1 : 0;
-    if (this.heatRest > HEAT_REST * (1 + banked * 0.5) && this.heat > 0) this.heat = Math.max(0, this.heat - HEAT_COOL * dt * (this.heatTier === 3 ? 0.5 : 1) * (banked ? 2 / 3 : 1));
+    const banked = this.rank('u_banked') ? 1 : 0, kept = Math.pow(0.8, Math.min(2, perkCount(this.w.save, 'uri', 'banked')));
+    // The Kindled Heart (a Legendary Power): half as fast, and never below Warm once he is there.
+    const kindled = !!this.w.legends?.has('kindled'), floor = kindled && this.heat >= HEAT_TIERS[0] ? HEAT_TIERS[0] : 0;
+    if (this.heatRest > HEAT_REST * (1 + banked * 0.5) && this.heat > floor) this.heat = Math.max(floor, this.heat - HEAT_COOL * dt * (this.heatTier === 3 ? 0.5 : 1) * (banked ? 2 / 3 : 1) * (kindled ? 0.5 : 1) * kept);
     for (const [f, sc] of this.scorch) { sc.t -= dt; if (sc.t <= 0 || !f.alive) this.scorch.delete(f); }
     this.updateUpdraft(dt);
     this.drawHeat(dt);
@@ -648,7 +688,10 @@ export class UriKit {
         if (nx + r < b.left || nx - r > b.right || ny + (wave ? 22 : 8) < b.top || ny - (wave ? 22 : 8) > b.bottom) continue;
         s.hits.add(f);
         if (s.kind === 'great') { end = true; break; }
+        this.third = s.kind === 'bolt';
+        this.move = SHOT_MOVE[s.kind];
         this.strike(f, s.dmg, Math.sign(s.vx) || this.p.face, wave ? 2.5 : s.kind === 'bolt' ? 2 : 1, pierce, wave ? 160 : 60);
+        this.third = false;
         // Fused or Hot, a fireball leaves the ground burning where it struck.
         if ((s.big || this.heatTier >= 2) && !wave) this.ignite(f.x, f.box.bottom, 2, 0.3, 26, 0.42);
         if (!pierce) { end = true; this.burst(nx, ny, s.big ? 0.5 : 0.38); this.w.playEffect('fireBurst', { x: nx, vol: 0.5 }); break; }
@@ -656,7 +699,7 @@ export class UriKit {
       s.x = nx; s.y = ny;
       if (end) {
         s.life = 0; s.img.setVisible(false).stop();
-        if (s.kind === 'great') { this.explode(s.x, s.y, 60 + 60 * s.pow, s.dmg, 0.7 + 0.5 * s.pow); if (s.pow > 0.5) this.w.shockwave?.(s.x, s.y, 90 + 80 * s.pow, 0.45); this.ignite(s.x - 24, s.y + 20, 3, 0.3, 30); this.ignite(s.x + 24, s.y + 20, 3, 0.3, 30); }
+        if (s.kind === 'great') { this.move = 'great-fireball'; this.explode(s.x, s.y, 60 + 60 * s.pow, s.dmg, 0.7 + 0.5 * s.pow); if (s.pow > 0.5) this.w.shockwave?.(s.x, s.y, 90 + 80 * s.pow, 0.45); this.ignite(s.x - 24, s.y + 20, 3, 0.3, 30); this.ignite(s.x + 24, s.y + 20, 3, 0.3, 30); }
         else if (!wave && !s.hits.size) this.burst(s.x, s.y, 0.32);
         continue;
       }
@@ -669,7 +712,7 @@ export class UriKit {
       if (g.t <= 0) { g.img.setVisible(false).stop(); continue; }
       if (g.t < 0.4) g.img.setAlpha(g.t / 0.4);
       // It burns whatever stands in it, a few times a second.
-      if (g.tick <= 0) { g.tick = 0.33; for (const f of this.w.foes()) if (f.alive && Math.abs(f.x - g.x) < g.r && Math.abs(f.box.bottom - g.y) < 24) this.strike(f, g.dmg, 0, 0.2, false, 0); }
+      if (g.tick <= 0) { g.tick = 0.33; this.move = null; for (const f of this.w.foes()) if (f.alive && Math.abs(f.x - g.x) < g.r && Math.abs(f.box.bottom - g.y) < 24) this.strike(f, g.dmg, 0, 0.2, false, 0); }
     }
     if (this.stormT > 0) {
       this.stormT -= dt; this.stormTick -= dt;
@@ -695,6 +738,7 @@ export class UriKit {
     if (this.jetBurn <= 0) {
       this.jetBurn = 0.3;
       this.burst(p.x, p.feet + 14, 0.22);
+      this.move = 'updraft';
       for (const f of this.w.foes()) if (f.alive && Math.abs(f.x - p.x) < f.box.width / 2 + 14 && f.box.top > p.feet - 10 && f.box.top < p.feet + 130) this.strike(f, 0.45, 0, 0.5, false, 0, 60, false);
     }
   }

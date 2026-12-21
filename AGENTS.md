@@ -259,11 +259,26 @@ Never ship files from `art/incoming/` directly.
   - Tirzah's gear (bows, quivers, daggers, hoods, garbs, amulets, charms) lives in the same `ITEMS` table with her own `ArcherSlot`s; Elior's `SLOTS` never take it. Her level, points, tree and gear are the optional `SaveData.archer`, used only by the Phaser build (`remnant-phaser/src/game/archer.ts`); `isWorn` covers both heroes.
   - Dov's Reforge tab (`game/reforge.ts`): re-rolls one rolled line of a piece within its own range for silver and Relic Shards, shows where the line sits and the chance of a better roll, and never makes a line worse. Verified by `remnant-phaser/scripts/reforge.mjs`.
   - Verified by `remnant-phaser/scripts/economy.mjs`.
-- **Legendary Powers:** `game/legendary.ts` holds thirteen powers carried one per gear piece (`ItemInst.legend`):
-  seven for Elior, five for Tirzah, Brimstone for either. Bosses always drop a legendary piece, elites often,
-  chests sometimes, foes rarely; the Horde's monarchs and every fifth Trial wave too. Breaking one down writes its
-  power into the Codex (`SaveData.codex`); Dov's Imprint tab puts a learned power on other gear. The effects are the
-  Phaser build's (`remnant-phaser/src/game/legends.ts`). Verified by `remnant-phaser/scripts/legends.mjs`.
+- **Legendary Powers:** `game/legendary.ts` holds seventeen powers carried one per gear piece (`ItemInst.legend`):
+  seven for Elior, five for Tirzah, two each for Uri and Barak (Phaser build: Coals of Juniper, Kindled Heart; the
+  Returning Bolt, the Field of Static), Brimstone for any hero. Uri and Barak wear Elior's kinds of gear (their own
+  pieces, `PhaserSave.kits`), and his powers act for them too where their blows reach the same hooks
+  (`legendActsFor`). Only the hero in play's worn gear counts. Bosses always drop a legendary piece, elites often,
+  chests sometimes, foes rarely; the Horde's monarchs and every fifth Trial wave too; a drop of Elior's kinds rolls
+  Uri's or Barak's powers while he fights (`setLegendWearer`, `dropHero`), and the Chronicle's piece rolls for a hero
+  the player uses (`giveLegend` in `day.ts`). Breaking one down writes its power into the Codex (`SaveData.codex`);
+  Dov's Imprint tab puts a learned power on other gear. The effects are the Phaser build's
+  (`remnant-phaser/src/game/legends.ts`). Verified by `remnant-phaser/scripts/legends.mjs`.
+- **Gear that keeps pace:** `game/loot.ts` (`rollGear(minBoost, at?)`): with a depth (`GearDepth`: the hero in play's
+  level and the chapter) a drop's Power is `gearPower` (Tirzah's `archerLootPower` is the same numbers), the pool widens
+  with the chapter (plain pieces only, never a keepsake), rarity rises a step at VI and XI and reaches Covenant from VII.
+  Without one it is the original's roll. The Phaser build passes `World.gearDepth()` (the room's chapter; the Trial's
+  arena counts five rounds a chapter, the Wilderness the furthest chapter reached) and the Horde's stage + 1; the
+  shared Trial's round prize does too. Uri's and Barak's own levels set what falls for them. Hero lines
+  (`game/perks.ts`, `ItemInst.perk`, optional): an Epic or better drop sometimes carries one that only one kit reads
+  (`remnant-phaser/src/game/gearPerks.ts`: Forked, Chain Lightning leaps once more, two at most; Banked, Uri's Heat
+  cools a fifth slower; Keen, Tirzah's piercing shot passes one more foe). Ilan's store stocks to XIV (prices never
+  fall past X). Verified by `remnant-phaser/scripts/gear-pace.mjs`.
 - **Trials of Valor and the daily challenge:** `game/valor.ts` holds the
   trophies (a boss trophy and a flawless title/cape per boss) and
   `game/daily.ts` one seeded ten-wave Trial run per day with its own board.
@@ -376,7 +391,21 @@ Never ship files from `art/incoming/` directly.
   from its first frame (the parry still waits for the cancel point) and rolls on into another after 0.2 s, the vault
   onto a ledge within 13 px of the feet (`Player.vault`), and the rally (`Rally`, `Player.rallyHit`): a foe's blow
   shows as a warm band on the health bar that every blow landed through `World.heroHit` wins back in part; it holds
-  1 s, then drains over 3 s; hazards and guarded blows leave none. Verified by `scripts/swift.mjs`.
+  1 s, then drains over 3 s; hazards and guarded blows leave none. The honest roll (`RollChain` in swift.ts): a roll
+  begun within 0.6 s of the last one's end is untouchable only for 0.12 s, a third for 0.06 s (the first keeps 0.28 s);
+  the Flame Dash and the Lightning Step chain the same way; Settings → Accessibility → Forgiving rolls
+  (`settings.forgivingRolls`, both settings files) keeps every roll whole. Verified by `scripts/swift.mjs`. Style that pays
+  (§22): a foe's blow through a roll's untouchable frames (the air dash, Uri's Flame Dash and the Lightning Step too)
+  is a Close Call (`Player.evaded`, `CLOSE_CALL`): a short slow-down (none with Reduce motion or Screen shake off), the
+  Rally band refilled and the next blow within 0.8 s ×1.5. Each style rank (`style.ts`, `STYLE_PAY`) wins back more
+  of the Rally and fills the form's gauge faster (×1.6 and ×1.36 at SSS); Uri's casts and Barak's storm moves each
+  count as their own move. Verified by `scripts/style-pays.mjs`.
+- **Readable crowds:** at most three foes wind up or strike at the hero at once (two on Normal; the shared
+  `remnant/src/game/foeTokens.ts`, run by the `Enemy` base in `game/enemies.ts`, so the original edition too); the rest
+  hold their swing (`waiting`) and keep a short distance. Bosses and their adds are exempt (`foeTokens.exempt`, set by
+  the Phaser World). In the Phaser build a ranged foe winding up out of view (`Enemy.aiming()`) shows a red wedge at
+  the screen's edge (`Hud.drawThreatPips`). New tells take their colours from `src/game/tells.ts`. Verified by
+  `scripts/crowds.mjs`.
 - **Performance (Phaser build):** measure before changing anything (POLISH_PLAN §19 phase 6): `scripts/perf.mjs`
   profiles the busiest scenes headless, and Settings → Show frame rate (`src/game/perfMeter.ts`) reads the frame and
   the script's share of it on the iPhone itself (headless Chromium's GPU is software, so only the device can say
@@ -418,7 +447,9 @@ Never ship files from `art/incoming/` directly.
   makes headless tests measure jumps at 60 fps.
 - **Psalms (Phaser build):** `remnant-phaser/src/game/psalms.ts`: one per boss,
   worn in 3–7 slots (Psalter Pages), changing combat, movement and the
-  Echoes; `PhaserSave.psalms`. See PORTING.md.
+  Echoes; `PhaserSave.psalms`. Every hero wears them: the stat Psalms fold into each hero's numbers (`psalmStats`), the
+  blow Psalms ride Tirzah's, Uri's and Barak's blows (`src/game/psalmBlows.ts`), and the Psalms page dims one that does
+  nothing for the hero in play (`psalmIdle`; the wells' draft skips it). See PORTING.md.
 - **The Unshorn (Phaser build):** Elior's third transformation, after Samson (Judges 16:22, 16:28): a long mane and
   a tail of living fire (he stays human), bare-handed centre-line punches where every blow lands with weight
   (`FISTS` in `game/weapons.ts`; `Player.punchImpact`). It awakens in the King of the North's fight
@@ -489,7 +520,8 @@ Never ship files from `art/incoming/` directly.
   Trial, Extreme, the Gauntlet, the Rush, the Daily Challenge) the AUTO chip or P lets the hero in play fight alone:
   `AutoPilot` presses buttons through `Controls.bot` (real input still counts first), reaches, turns, strings blows,
   casts, transforms, spends the super, dodges, drinks Balm and takes the blessing between waves; it stands down outside
-  the arena. In the Horde (`Horde.auto`, P or the AUTO chip by pause) it steers from the crowd to the drops, spends the
+  the arena. Its presses belong to the hero they were chosen for (`AutoPilot.sync`), and only a player's own press opens
+  the Echo wheel (`Controls.pressedByHand`), which holds the world. In the Horde (`Horde.auto`, P or the AUTO chip by pause) it steers from the crowd to the drops, spends the
   dash, skill and form, chooses level-up cards and goes on after a cleared stage. Verified by
   `remnant-phaser/scripts/auto-battle.mjs`.
 - **The Sundered Chains (Phaser build):** Elior's second weapon (`remnant-phaser/src/game/chains.ts`, POLISH_PLAN
@@ -533,7 +565,12 @@ Never ship files from `art/incoming/` directly.
   card offers heats 1–5 (the Refiner's Fire's conditions, each on top of those below), one past the best passed
   (`PhaserSave.wild.heat`); a first pass pays silver, and heats 1, 3 and 5 a cape. Today's Wilderness is the date's
   seed, its day's first run ranked on the `'wilds'` board (`game/board.ts`), and the Day counts rooms, Today's runs and
-  gates passed. Verified by `scripts/wilderness.mjs`.
+  gates passed. A run is kept in the save as it changes (`PhaserSave.wild.run`, `stashWild` from `World.persist`; its rooms
+  made again from the seed): after the app is closed the card offers Resume run (at the door of the room it was in) or
+  Abandon it (ended as a fall would); a ranked run stays ranked only on its own date (`resumeWilds`, `abandonWilds`).
+  Each fight room is graded by the best style rank of a blow landed in it: at A or better a card offers
+  three Strands in an order from the seed and the room (`strandOffer`), one chosen, two at SSS; below A the room's own
+  drops (`scripts/style-pays.mjs`). Verified by `scripts/wilderness.mjs`.
 - **Home screen (Phaser build):** `remnant-phaser/src/scenes/Title.ts` and
   `src/game/home.ts`: the journey card (Continue / New journey / Begin, with chips for level, silver and chapters) and a
   card per game mode (Chapters, the Watch, the Horde, the Trial, Extreme

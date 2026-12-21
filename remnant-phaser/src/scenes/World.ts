@@ -14,24 +14,29 @@ import { biomeTileset, tileIndex, backdropTextures, TI } from '../game/tileset';
 import { newSave, loadSave, writeSave, gainXp, stats, type PhaserSave } from '../game/save';
 import { settleDay, dayCount, dayBoss, dayBossFell } from '../game/day';
 import { dayKey } from '../game/watch/daily';
-import { absorbEcho, makeItem, addMaterial, echoMaxHp, type Derived } from '../../../remnant/src/game/state';
+import { absorbEcho, makeItem, itemMods, addMaterial, echoMaxHp, type Derived } from '../../../remnant/src/game/state';
 import { ITEMS, ARCHER_SLOTS } from '../../../remnant/src/game/data';
 import type { Rarity } from '../../../remnant/src/game/data';
 import type { WorldApi, FoeLike, BossView } from '../game/types';
 import { chapterOf } from '../../../remnant/src/game/rooms';
 import { Shade } from '../game/shade';
 import { barTiles, barProps } from '../game/pilot';
-import { grantForBoss, syncPsalms, wears, wear, takeOff, slots, used } from '../game/psalms';
-const psalmApi = { wear, takeOff, slots, used };
+import { grantForBoss, syncPsalms, wears, wear, takeOff, slots, used, psalmStats, psalmIdle } from '../game/psalms';
+import { psalmTally } from '../game/psalmBlows';
+const psalmApi = { wear, takeOff, slots, used, tally: psalmTally, idle: psalmIdle };
 import { addPsalmsMenu } from '../game/psalmsMenu';
 import { addHordeMode } from '../game/horde/entry';
 import { addWatchMode } from '../game/watch/entry';
-import { rollGear } from '../../../remnant/src/game/loot';
+import { waveLootPower } from '../../../remnant/src/game/balance';
+import { rollGear, reachedChapter, trialChapter, gearPower, gearRarityCap, type GearDepth } from '../../../remnant/src/game/loot';
+import { PERKS } from '../../../remnant/src/game/perks';
+import { rollPerk, perkCount, recountPerks } from '../game/gearPerks';
+import { barakStrike } from '../game/barak';
 import type { Loot } from '../../../remnant/src/game/tiles';
 import { haptic } from '../../../remnant/src/core/haptics';
-import { LEGENDS, LEGEND_CHANCE, legendary } from '../../../remnant/src/game/legendary';
+import { LEGENDS, LEGEND_CHANCE, legendary, setLegendWearer } from '../../../remnant/src/game/legendary';
 import { catchUpXp } from '../../../remnant/src/game/curve';
-import { tickElixir, keepReason } from '../../../remnant/src/game/economy';
+import { tickElixir, keepReason, storeChapter, priceScale, storeOffers } from '../../../remnant/src/game/economy';
 import { FINISHERS } from '../../../remnant/src/game/finishers';
 import { powerTier, SOVEREIGN_LV } from '../../../remnant/src/game/power';
 import { MANTLE_LV, announceMantle, mantleTier, mantlePerks } from '../../../remnant/src/game/mantle';
@@ -58,7 +63,7 @@ import { Proj } from '../../../remnant/src/game/projectiles';
 const SHOOTABLE = new Set(['arrow', 'orb', 'drop', 'flame', 'arcbolt', 'star', 'debris']);
 import type { Player as OriginalPlayer } from '../../../remnant/src/game/player';
 import { syncArcher, ARCHER, ARCHER_IDS, type SkillId } from '../game/abilities';
-import { archerStats, archerLevel, heroLevel, archerGainXp, archerDrop, learnArcher, allocateArcher, trank, newArcher, ARCHER_KEEPSAKES } from '../game/archer';
+import { archerStats, archerLevel, heroLevel, heroLevelOf, archerGainXp, archerDrop, learnArcher, allocateArcher, trank, newArcher, ARCHER_KEEPSAKES } from '../game/archer';
 import { kitOf, kitStats, kitGainXp, KIT_NAME, KIT_COLOR } from '../game/heroKit';
 import { addTirzahMenu, useAbilityTextures } from '../game/tirzahMenu';
 import { addKitMenus } from '../game/heroKitMenu';
@@ -75,11 +80,12 @@ import { GuideTrail } from '../game/guideTrail';
 import { Legends } from '../game/legends';
 import { Awakening } from '../game/awakening';
 import { setMightLevel, setFire } from '../../../remnant/src/game/might';
+import { foeTokens, clearTokens } from '../../../remnant/src/game/foeTokens';
 import { FIRES, FINAL_BOSS, TIER_NAME, firesOn, setFires, heatOf, fireMult, tierOf, sealOf, refine, type FireId } from '../game/fire';
 import { pushLayer, popLayer } from '../../../remnant/src/ui/dom';
 import { planRun } from '../game/wilderness/gen';
 import * as wildPatterns from '../game/wilderness/patterns';
-import { isWild, startWilds, leftWilds, enteredWild, wildFoeDied, collectWild, wildDeath, wildBossDown, withStrands, wildState, wildRevive, wildsCard } from '../game/wilderness/run';
+import { isWild, startWilds, leftWilds, enteredWild, wildFoeDied, collectWild, wildDeath, wildBossDown, withStrands, wildState, wildRevive, wildsCard, stashWild, forgetWild, resumeWilds, abandonWilds } from '../game/wilderness/run';
 import { chapterReplay } from '../../../remnant/src/ui/chapters';
 import { travelToChapter, trainingOpen, startTraining, startExtreme, startBossRush, rushOpen } from '../../../remnant/src/game/chapters';
 import type { HomeMode } from '../game/home';
@@ -116,9 +122,10 @@ export class World extends Phaser.Scene implements WorldApi {
     const base = this.eliorD;
     // Uri and Barak from their own kits: level, stats, gear and tree (game/heroKit.ts).
     const h = this.save?.playableHero;
-    if (h === 'uri' || h === 'barak') { if (this.uriFor !== base || this.kitHero !== h) { this.uriD = kitStats(this.save, h, base); this.uriFor = base; this.kitHero = h; } return this.uriD!; }
+    // Every hero wears the same Psalms: their stat Psalms go onto each hero's own numbers.
+    if (h === 'uri' || h === 'barak') { if (this.uriFor !== base || this.kitHero !== h) { this.uriD = psalmStats(this.save, kitStats(this.save, h, base), false); this.uriFor = base; this.kitHero = h; } return this.uriD!; }
     if (this.save?.playableHero !== 'tirzah' || !this.save.archer) return base;
-    if (this.herFor !== base) { this.herD = archerStats(this.save, base); this.herFor = base; }
+    if (this.herFor !== base) { this.herD = psalmStats(this.save, archerStats(this.save, base), false); this.herFor = base; }
     return this.herD!;
   }
   private uriD?: Derived;
@@ -219,10 +226,14 @@ export class World extends Phaser.Scene implements WorldApi {
     frameFreeFollow(this, 0.14, 0.12);
     smoothShake(this);
     this.classic = new ClassicLayer(this);
+    // Attack tokens (the shared game/foeTokens.ts): none while a boss, native or classic, is fought.
+    foeTokens.exempt = () => !!(this.boss?.fighting || (this.cboss && this.cboss.state !== 'dormant') || this.classic.bossActive);
     this.art = new RoomArt(this);
     this.visuals = new Visuals(this);
     this.guideTrail = new GuideTrail(this);
     this.legends = new Legends(this, () => this.player);
+    // A legendary drop of Elior's kinds of gear carries Uri's or Barak's powers while he fights.
+    setLegendWearer(() => this.player?.hero ?? 'elior');
     this.awakening = new Awakening(this);
     // Foes answer the hero in play (game/might.ts): Tirzah's level while she fights.
     setMightLevel(() => heroLevel(this.save));
@@ -253,6 +264,9 @@ export class World extends Phaser.Scene implements WorldApi {
     }
     this.feedback = new Feedback(this);
     this.partner = new Partner(this);
+    // A Wilderness run outlives no World: kept in the save (persist ran on the way out), let go from memory, so the
+    // next World's first room does not end it and its card offers to take it up again.
+    this.events.once('shutdown', () => { stashWild(this.save); forgetWild(); });
     this.events.once('shutdown', () => { this.feedback.destroy(); this.visuals.destroy(); this.art.destroy(); this.classic.destroy(); this.partner.destroy(); this.legends.destroy(); });
     // The HUD scene starts on the next step; the first room waits for it.
     this.ready = false;
@@ -290,8 +304,9 @@ export class World extends Phaser.Scene implements WorldApi {
         hud: hudBoxes, audio, music, songs, settings, offlineReady, Proj,
         archer: { archerStats, archerDrop, archerGainXp, learnArcher, allocateArcher, trank, newArcher, keepReason },
         psalms: { grantForBoss, syncPsalms, wears, ...psalmApi },
-        normalsFrom, phys,
-        wilds: { start: (seed?: number, o?: { heat?: number; daily?: boolean }) => startWilds(this, seed, o), card: () => wildsCard(this), state: wildState, plan: planRun, patterns: wildPatterns },
+        normalsFrom, phys, foeTokens,
+        wilds: { start: (seed?: number, o?: { heat?: number; daily?: boolean }) => startWilds(this, seed, o), card: () => wildsCard(this), state: wildState, resume: () => resumeWilds(this), abandon: () => abandonWilds(this), saved: () => this.save.wild?.run ?? null, plan: planRun, patterns: wildPatterns },
+        gear: { ITEMS, rollGear, gearPower, gearRarityCap, reachedChapter, trialChapter, rollPerk, perkCount, recountPerks, PERKS, itemMods, makeItem, barakStrike, storeChapter, priceScale, storeOffers },
       };
     }
   }
@@ -328,6 +343,8 @@ export class World extends Phaser.Scene implements WorldApi {
 
   private clearRoom() {
     this.visuals.clear();
+    // The last room's foes give back their attack tokens (doors are instant).
+    clearTokens();
     // Uri's fire in flight and on the ground stays in the room it was cast in.
     this.player?.flame.clearRoom();
     this.legends.clear();
@@ -675,6 +692,7 @@ export class World extends Phaser.Scene implements WorldApi {
     }
     this.controls.locked = false;
     this.controls.poll();
+    this.auto.sync(this.player.hero);
     if (this.transitioning) return;
     if (this.classic.storyEnabled) tickCoach(rawDt);
     // The Echo wheel holds the world while it is up.
@@ -690,7 +708,8 @@ export class World extends Phaser.Scene implements WorldApi {
     if (this.controls.pressed('menu') && !G.inCutscene) { this.hud.togglePause(); return; }
     // Uri has no Echoes or shadows: the Echo button calls his orc, and sends him away.
     if (this.player.hero === 'uri') { if (this.controls.pressed('echo') && !G.inCutscene && !this.player.dead) this.player.flame.toggleOrc(); }
-    else if (this.controls.pressed('echo') && !G.inCutscene && !this.player.dead) { this.hud.openWheel(); return; }
+    // Only a player opens the wheel: it holds the world (a round with none left would never end) and AUTO never shuts it.
+    else if (this.controls.pressedByHand('echo') && !G.inCutscene && !this.player.dead) { this.hud.openWheel(); return; }
     if (this.controls.pressed('switch') && !G.inCutscene && !this.player.dead && this.player.hero !== 'uri') this.classic.squad.switchSupport();
     this.controls.locked = G.inCutscene;
     // AUTO fights only in the survival arena; anywhere else it stands down.
@@ -936,6 +955,8 @@ export class World extends Phaser.Scene implements WorldApi {
   persist() {
     if (!this.player) return;
     this.save.hp = this.player.dead ? -1 : this.player.hp;
+    // A Wilderness run under way is kept with the journey, so a closed app can take it up again.
+    stashWild(this.save);
     writeSave(this.save);
     this.saveT = 0;
   }
@@ -979,7 +1000,7 @@ export class World extends Phaser.Scene implements WorldApi {
     this.classic.add(new Proj('lightwave', p.x + p.face * 14, p.feet - 14, 'player', p.skillPower() * 0.8, { vx: p.face * 380, life: 0.55, w: 18, h: 30, poise: 10 }));
   }
   playEffect(name: string, o: { x?: number; vol?: number; pitch?: number } = {}) { sfx(name, { pan: o.x === undefined ? 0 : this.classic.pan(o.x), vol: o.vol, pitch: o.pitch }); }
-  heroHit(f: FoeLike, damage: number, heavy: boolean, crit = false) { this.player?.rallyHit(damage); const e = this.classic.entityFor(f); if (e) this.classic.hero?.onHit(e, damage, heavy, crit); this.visuals.impact(f.x, f.box.centerY, heavy, crit); if (crit || heavy) this.flashLight(f.x, f.box.centerY, crit ? 120 : 80, '#ffe6a8', 0.2); }
+  heroHit(f: FoeLike, damage: number, heavy: boolean, crit = false, rally = true) { if (rally) this.player?.rallyHit(damage); const e = this.classic.entityFor(f); if (e) this.classic.hero?.onHit(e, damage, heavy, crit); this.visuals.impact(f.x, f.box.centerY, heavy, crit); if (crit || heavy) this.flashLight(f.x, f.box.centerY, crit ? 120 : 80, '#ffe6a8', 0.2); }
 
   // ---------------------------------------------------------------- light (POLISH_PLAN §11b)
 
@@ -1066,15 +1087,8 @@ export class World extends Phaser.Scene implements WorldApi {
     for (const t of syncArcher(this.save)) if (t !== 'standard') this.hud?.toast(`New arrows for Tirzah: ${t[0].toUpperCase() + t.slice(1)} (Down + Sub to nock them)`);
     this.herFor = null;
     const d = stats(this.save);
-    // The Psalms of the Banner and the Cleansing strengthen the Echoes (Tirzah's numbers copy these).
-    if (wears(this.save, 'banner')) d.echoDmg *= 1.25;
-    if (wears(this.save, 'cleansing')) d.echoHp *= 1.3;
-    if (wears(this.save, 'high_places')) d.dr = Math.min(0.85, d.dr + 0.08);
-    if (wears(this.save, 'firmament')) d.critDmg *= 1.15;
-    if (wears(this.save, 'fetters')) d.heavyPoiseMult *= 1.2;
-    if (wears(this.save, 'bucklers')) d.maxHp = Math.round(d.maxHp * 1.12);
-    if (wears(this.save, 'walls')) d.ceRegen *= 1.25;
-    if (wears(this.save, 'hail')) d.skillRecharge *= 1.15;
+    // The Psalms that are numbers (the Banner and the Cleansing strengthen the Echoes; the other heroes copy those).
+    psalmStats(this.save, d);
     this.setEliorStats(d);
     this.legends?.refresh();
   }
@@ -1102,6 +1116,7 @@ export class World extends Phaser.Scene implements WorldApi {
       it.isNew = true;
       if (l.power) it.lootPower = l.power;
       if (l.legend && LEGENDS[l.legend]) it.legend = l.legend;
+      if (l.perk && PERKS[l.perk]) it.perk = l.perk;
       s.inventory.push(it);
       this.legends?.refresh();
       const hers = (ARCHER_SLOTS as string[]).includes(base.slot);
@@ -1422,10 +1437,20 @@ export class World extends Phaser.Scene implements WorldApi {
     if (before < MANTLE_LV && a.level >= MANTLE_LV) this.classic.after(3.2, () => G.ui.toast('Tirzah can take the Wings of the Morning (G / the MANTLE button).', 'good'));
   }
 
+  /** Where a drop is found: the hero in play's level, and the room's chapter. The Trial's arena counts by its round
+   * and the Wilderness by the journey; neither is ever shallower than the furthest chapter reached. */
+  gearDepth(): GearDepth {
+    const id = this.room.id, reached = reachedChapter(this.save.flags);
+    const arena = id === 'trial_arena', round = arena ? this.classic.story.ch3.rounds.round : 0, level = heroLevelOf(this.save, this.player?.hero);
+    const chapter = arena ? Math.max(reached, trialChapter(round)) : isWild(id) ? reached : chapterOf(id);
+    // The arena's foes grow by the round alone (might is 1 there), so its drops keep to the round's Power.
+    return arena ? { level, chapter, cap: waveLootPower(level, Math.max(1, round)) } : { level, chapter };
+  }
+
   gearDrop(elite: boolean): Loot {
     // Her share leans toward whoever is fighting.
-    const share = this.player.hero === 'tirzah' ? 0.55 : 0.3;
-    const l = Math.random() < share ? archerDrop(this.save, chapterOf(this.room.id), elite ? 'elite' : 'foe') : rollGear(elite ? 2 : 0);
+    const share = this.player.hero === 'tirzah' ? 0.55 : 0.3, at = this.gearDepth();
+    const l = rollPerk(Math.random() < share ? archerDrop(this.save, at.chapter, elite ? 'elite' : 'foe') : rollGear(elite ? 2 : 0, at), this.player.hero);
     // Elites often leave a legendary piece; an ordinary foe's piece rarely is one.
     return Math.random() < (elite ? LEGEND_CHANCE.elite : LEGEND_CHANCE.foe) ? legendary(this.save, l) : l;
   }
@@ -1475,7 +1500,8 @@ export class World extends Phaser.Scene implements WorldApi {
     if (!this.classic.rushing && (trial || !this.save.flags[lg])) {
       if (!trial) this.save.flags[lg] = true;
       const hers = this.player.hero === 'tirzah' ? Math.random() < 0.7 : Math.random() < 0.3;
-      const l = legendary(this.save, hers ? archerDrop(this.save, chapterOf(this.room.id), 'boss') : rollGear(3));
+      const at = this.gearDepth();
+      const l = rollPerk(legendary(this.save, hers ? archerDrop(this.save, at.chapter, 'boss') : rollGear(3, at)), this.player.hero);
       this.collect(l);
       this.time.delayedCall(3400, () => { if (this.player) this.legendDropped(this.player.x, this.player.feet - 20, l); });
     }
@@ -1483,7 +1509,7 @@ export class World extends Phaser.Scene implements WorldApi {
     const flag = `tz_spoils_${key}`;
     if (this.save.flags[flag]) return;
     this.save.flags[flag] = true;
-    this.collect(archerDrop(this.save, chapterOf(this.room.id), 'boss'));
+    this.collect(rollPerk(archerDrop(this.save, this.gearDepth().chapter, 'boss'), 'tirzah'));
     // Each boss leaves its Psalm; two also leave a Psalter Page.
     const g = grantForBoss(this.save, key);
     if (g.psalm) this.time.delayedCall(1200, () => this.hud.banner(g.psalm!.name.toUpperCase(), `${g.psalm!.desc} · Menu → Psalms`));

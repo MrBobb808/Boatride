@@ -231,7 +231,7 @@ Tirzah levels, spends points and wears gear of her own (`src/game/archer.ts`, sa
 - **Level and experience:** the hero fighting earns full experience and the one waiting half (`World.giveXp`). Each of her levels brings 3 stat points and a skill point, as Elior's do. Her abilities (1/6/10/16/22/30), arrow types and the Wings (25) open at her level; the HUD's level badge (edged green) and experience bar show the fighter's.
 - **Her numbers:** `archerStats` runs the original's `derive()` over her level, stats and gear, with no weapon mastery and none of Elior's tree, then applies her own tree. Echo slots and strength, Super charge and prices stay Elior's. `World.eliorD` holds his stats (the original's modules read and replace them as `G.d`); `World.d` is the fighting hero's, worked out again whenever his change. A switch keeps the share of health left.
 - **Her gear:** seven slots of her own (`ARCHER_SLOTS` in the shared `data.ts`): bow, quiver, dagger, hood, garb, amulet, charm. Her items share the inventory but only her slots take them; the store treats what she wears as equipped (`isWorn`). Her bow's element is her arrows' unless she has nocked another type. There are 27 items. Two are keepsakes, won once and never dropped: Ehud's Blade (Judges 3:16) from the Crimson Marshal and the Bow of Jonathan (1 Samuel 18:4) from the prince of Persia (`ARCHER_KEEPSAKES`). The Quiver of the Mighty carries Psalm 127:4-5.
-- **Drops:** 30% of a foe's or elite's gear is hers while Elior fights, and 55% while she does (`World.gearDrop`). Every boss leaves her a piece two rarities above the chapter (`bossSpoils`). Her drops carry a Power that grows with her level (`archerLootPower`), so a bow found late keeps up.
+- **Drops:** 30% of a foe's or elite's gear is hers while Elior fights, and 55% while she does (`World.gearDrop`). Every boss leaves her a piece two rarities above the chapter (`bossSpoils`). Her drops carry a Power that grows with her level (`archerLootPower`, the shared `gearPower`), so a bow found late keeps up. Elior's, Uri's and Barak's drops scale the same way (see "Gear that keeps pace").
 - **Under way:** a journey saved before this gets Tirzah at Elior's level, with his stats as allocated, his unspent points, a skill point for every level and a kit whose main stats match what he wears (the Power found for each piece). A new journey starts her at level 1 with a plain kit.
 - **Her skill tree** (19 nodes, three branches, capstones need both roots):
 
@@ -291,11 +291,33 @@ Phase 1 of the fast roguelite overhaul (POLISH_PLAN §22), for every hero in eve
   over in a frame or two.
 - **The roll:** any swing (and Barak's moves, not the Thunder Drop) rolls away from its first frame
   (`updateAttack`, `updateBarak`); the parry still waits for the cancel point. A roll rolls on into another after 0.2 s.
+- **The honest roll** (`RollChain`, `Player.beginRoll`, `rollSafeT`): a roll begun within `SWIFT.rollChain` (0.6 s)
+  of the last one's end is untouchable only for `rollSafe[1]` (0.12 s), a third for `rollSafe[2]` (0.06 s); a fresh
+  one keeps 0.28 s. The Flame Dash (`UriKit.dodge`) and the Lightning Step (`startBolt('step')`) take their invuln
+  from the same chain. `settings.forgivingRolls` (both settings files; Accessibility, Phaser build only) keeps them all.
+- **Attack tokens** (shared `remnant/src/game/foeTokens.ts`): the `Enemy` base gates a foe whose `attackCd` has run
+  out and whose target is the hero: `askToken` gives it one of three (two on Normal), or holds its cooldown a little
+  and sets `waiting`, which `walkToward` turns into a short, shifting stand-off. A token goes back when the cooldown
+  starts again, on a stagger or a fall, or 1.2 s after it was taken if no swing began (a nearer foe can take a
+  farther one's). `foeTokens.exempt` is set by `World` (a native or classic boss being fought). It changes the
+  original edition too.
+- **Threat pips** (`Hud.drawThreatPips`): a foe whose `aiming()` is true (the archer's and Sapper's draw, the
+  Fire-Priest's cast and chant, the Scribe's line, the Carrier's swell, the Wisp's orb) and whose centre is out of
+  view gets a red wedge with a light bar at the edge toward it (`toEdge`, shared with the guide arrow); at most six,
+  drawn into one Graphics. New tells take their colours from `src/game/tells.ts` (gold parry, red dodge).
+  `scripts/crowds.mjs` checks the tokens and a pip.
 - **The vault** (`Player.vault`): in the air, pressed into a wall whose top is within 13 px of the feet and not rising
   fast, he is placed on top. A four-tile wall is a vault; a five-tile one (the pilot's loft) is not.
 - **The rally** (`Rally`, `Player.rallyHit`): `hurt` adds what a foe's blow took (not a hazard's, not a guarded one);
   `World.heroHit` gives back the larger of 30% of the blow's damage and 4% of the health, from the pool. It holds 1 s,
   then drains over 3 s; death and `heal` clear it. The Hud draws it as a warm band after the health.
+- **Style that pays** (POLISH_PLAN §22): `Player.evading` (a roll's, the air dash's, the Flame Dash's or the Lightning
+  Step's untouchable frames) turns a foe's blow refused by `hurt` or the classic `PlayerView.takeHit` into a Close Call
+  (`Player.evaded`, `CLOSE_CALL`): `slowTime(0.25, 0.4)` unless Reduce motion (the media query) or Screen shake is off,
+  `Rally.refill`, and `closeCallT` (the counter: `counterMult` in `power()` and `UriKit.power`, spent in `rallyHit`).
+  `rallyHit` scales the win by `rallyPay(rank)`; `HeroPowers.onHit` scales `mantleGain` by `gaugePay(rank)`. `UriKit`
+  notes each cast as its own move (`move`, `SHOT_MOVE`); `stormHit` notes Barak's storm moves. Verified by
+  `scripts/style-pays.mjs`.
 
 ## Dramatic lighting
 
@@ -552,7 +574,7 @@ Verified by `scripts/ch1-pilot.mjs`.
 
 POLISH_PLAN §12d. The owner chose: 3 slots growing to 7, Psalms from bosses, and effects for combat, movement, and the Echoes and partner. Data and rules are in `src/game/psalms.ts`; the menu is `src/game/psalmsMenu.ts` (a Psalms section after Tirzah's, through `addMenuSection`).
 
-- **One Psalm per boss**, granted with its spoils (`World.bossSpoils` → `grantForBoss`). Saves that beat bosses before Psalms existed receive them on load (`syncPsalms`: the spoils flag, `defeated_*`, or the story flag in `BEATEN`). Both heroes wear the same Psalms. They are saved as the optional `PhaserSave.psalms` (`owned`, `worn`).
+- **One Psalm per boss**, granted with its spoils (`World.bossSpoils` → `grantForBoss`). Saves that beat bosses before Psalms existed receive them on load (`syncPsalms`: the spoils flag, `defeated_*`, or the story flag in `BEATEN`). Every hero wears the same Psalms: the stat ones are folded into each hero's own numbers (`psalmStats`, from `World.refreshStats` for Elior and `World.heroD` for the others), and the blow ones ride Tirzah's arrows and dagger, Uri's fire and Barak's lightning through `src/game/psalmBlows.ts` (`psalmEdge` before the blow, `psalmLanded` after). The Psalms page dims one that does nothing for the hero in play, with why (`psalmIdle`: for Uri, the Banner, the Cleansing and the Watch, since no Echo or partner comes out for him); the Wilderness wells do not offer those. They are saved as the optional `PhaserSave.psalms` (`owned`, `worn`).
 - **Slots:** 3, plus one per Psalter Page (key items `psalter_1`–`psalter_4`, registered at startup by `registerPsalms`), up to 7. The Pages:
   - two hide in secret chests (the cistern's and the Ashen Road's far roof);
   - two come from bosses (the Crimson Marshal and the Storm Prince).
@@ -560,18 +582,18 @@ POLISH_PLAN §12d. The owner chose: 3 slots growing to 7, Psalms from bosses, an
 
   | Kind | Psalm | Cost | Effect | Where it applies |
   |---|---|---|---|---|
-  | Movement | Open Gate | 2 | a second air dash | `Player.airDashes` |
+  | Movement | Open Gate | 2 | a second air dash | `Player.airDashes`; Uri's second Flame Dash in `UriKit.update` |
   | Movement | Four Winds | 3 | a third air jump, with the Eagle Plume | `Player.airJumpCount` |
-  | Movement | Wind | 2 | the air dash lasts 0.28 s, not 0.2 | — |
+  | Movement | Wind | 2 | the air dash lasts 0.28 s, not 0.2 | `Player` (airdash); Uri's air Flame Dash ×1.4 (`UriKit.dodge`) |
   | Echoes | Banner | 2 | Echo damage ×1.25 | `World.refreshStats` |
   | Echoes | Cleansing | 2 | Echo health ×1.3 | `World.refreshStats` |
   | Echoes | Watch | 2 | the partner revives twice a room | `partner.ts` |
-  | Combat | Broken Idol | 1 | heavy poise ×1.4 | — |
-  | Combat | Swarm | 2 | a combo's third blow looses the Word's wave (`World.lightWave`) | — |
+  | Combat | Broken Idol | 1 | heavy poise ×1.4 | `Player.strike`; `psalmEdge` for the others (her kick and heavy shots, Uri's heavy fire, Barak's chains of three or more, Arc Burst, Rising Volt and Thunder Drop) |
+  | Combat | Swarm | 2 | a combo's third blow strikes twice | `Player.strike`; `psalmLanded` (her kick, Uri's searing bolt, Barak's Arc Burst) |
   | Combat | Furnace | 1 | a perfect parry heals 8% | — |
-  | Combat | Balance | 1 | a critical blow returns 6 Energy | — |
-  | Combat | Hunt | 2 | a parried attacker takes ×1.5 for 4 s | marked through the parry source's `ent`, timed on the player's clock |
-  | Combat | Refiner | 2 | a perfect parry makes the next three blows critical | `Player.psalmCrits` |
+  | Combat | Balance | 1 | a critical blow returns 6 Energy | `Player.strike`; `psalmLanded` |
+  | Combat | Hunt | 2 | a parried attacker takes ×1.5 for 4 s | marked through the parry source's `ent`, timed on the player's clock; `psalmEdge` |
+  | Combat | Refiner | 2 | a perfect parry makes the next three blows critical | `Player.psalmCrits`; `psalmEdge` (burning-ground ticks spend none) |
 
 Verified by `scripts/psalms.mjs`.
 
@@ -653,6 +675,23 @@ The run mode of the fast roguelite overhaul (POLISH_PLAN §22 phase 2). Two modu
   heat's multipliers ride `enteredWild`'s foe scaling and the gate's `rushBoss` numbers; Fasting and the Furnace act at
   the well. `sealHeat` keeps the best heat passed and pays each first pass once. Today's run is ranked when
   `flags.wild_day_run` is not today; its end card records it with `recordRun(…, 'wilds')`.
+- A closed app keeps the run (roadmap Next up 1): `World.persist` calls `stashWild` before each write, which keeps the
+  run in memory as `PhaserSave.wild.run` (`WildRunSave`: the seed, the room's index, manna, Strands, the run's Psalms,
+  gift, Patterns carried, vials, the Serpent, the wells' Psalm taken or redrawn and the rooms cleared and wells drawn by
+  index, heat, daily/ranked and the date begun, kills, `t0`, the room the run began in, the gate's boss). It is written
+  as the run changes (each room, a room cleared, a Strand, a Pattern, the well's choices, the gift) and on autosave and
+  hide; `settleRun` clamps it and drops one whose seed, room or way home will not read. A run in memory always wins;
+  one in the save alone is suspended (`suspendedWild`) and left alone by `persist`. `wildsCard` then offers only
+  Resume run (land, room, heat) and Abandon it. `resumeWilds` makes the rooms again with `planRun(seed)` and goes to
+  the door of the room (`left`); a cleared fight room stands empty, a well offers its card again, and a ranked run
+  stays ranked only on the date it began. `abandonWilds` ends it as a fall would (a ranked run of today goes on the
+  board; no pay). Every ending drops it: `clear`, the end card, and at once on a fall (`wildDeath`) or the gate's fall
+  (`wildBossDown`), so closing the app on the end card cannot take a run up again. The journey's `save.room` is
+  untouched; the run is inside the journey's save, so backups carry it.
+- Graded rooms: `enteredWild` clears `styleMeter.peak` in a fight room; `wildFoeDied` grades the clear by it
+  (`run.grades`). Below `GRADE_CHOICE` (A) the room's own Strand drops (`strandOffer(seed, i)[0]`, as before); at A or
+  better `gradeCard` (`data-k` `wild_grade_<kind>`) offers the three, two kept at SSS; back gives the room's own.
+  `wilds.state()` reports `grades` and the room's `offer`; a saved run keeps them (`WildRunSave.grades`, optional). Verified by `scripts/style-pays.mjs`.
 
 
 `src/scenes/Title.ts` with `src/game/home.ts`. The canvas keeps the glow, rising embers and Elior idling behind the wordmark (his action atlas, placed on the DOM's `.hm-stage` box); the rest is DOM (`hm-` classes). The journey card shows the chapter, room, level, silver and chapters complete, with Continue and New journey (a second tap when every slot is full), or Begin, plus any live-game slots to bring over. Under it, **Game modes**: a card each for Chapters, the Watch, the Horde, the Trial of the Remnant, Extreme Survival, the Boss Gauntlet, the Boss Rush and the Daily Challenge, with its record, or, when locked, what opens it (the shared checks run against the save through `withSave`). A card for a journey mode starts the world with `{ mode }`; `World.startMode` waits for the room to settle, then enters the Trial, the Gauntlet, Extreme Survival or the Rush, or opens the Chapters page (Chapters, the Daily Challenge). Upright the cards sit two to a row under the journey; sideways the journey takes a left column and the cards four to a row, without their sentences, so all eight fit. `data-k` hooks: `title_first`, `title_second`, `title_live_<i>`, `title_<mode>`. Verified by `scripts/home.mjs`.
@@ -719,10 +758,21 @@ POLISH_PLAN §14a. The table, drops and Codex rules are shared (`remnant/src/gam
 
 - **Data:** `ItemInst.legend` (one power per piece), `Loot.legend`, `SaveData.codex`; all optional. Item names end in `✦ <power>`, and the item cards (`legendLine` in the shared menus, Tirzah's gear page) say what it does.
 - **Drops:** `World.gearDrop` (elites `LEGEND_CHANCE.elite`, foes `.foe`), chests (`.chest`), `World.bossSpoils` (once a boss, flag `lg_spoils_<key>`; every time in the Trial arena; never in the boss rush), the Horde's monarch spoil (`Horde.bossFell`, banked with the run) and the Trial's wave prize (`grantWaveLoot`: every fifth wave, and 15% of the others). A dropped one calls `World.legendDropped` from the classic layer's `spawnLoot`.
-- **Effects:** `Legends.onHit` (his blows, her dagger), `onArrow` (her arrows), `onParry`, `onDodge` (and her Dawnstep), `onSlam` (a plunge's landing), `kill` (Brimstone, also for foes the powers fell). `Legends.refresh` reads the fighting hero's worn gear (`wornLegends`) on every stat refresh and twice a second. Pools: 24 queued strikes, 18 fire patches, 14 seeking bolts, three swords; `clear()` on leaving a room.
+- **Effects:** `Legends.onHit` (his blows, her dagger, Barak's lightning), `onArrow` (her arrows), `onParry`, `onDodge` (and her Dawnstep, Uri's Flame Dash), `onSlam` (a plunge's landing), `kill` (Brimstone, also for foes the powers or Uri's fire fell), and Uri's and Barak's own: `onCombust` (Coals of Juniper: three patches of coals), `onChain` (the Returning Bolt: Chain Lightning's last foe leaps back to its first, from `discharge` in `barak.ts`) and `onDrop` (the Field of Static: four seconds of shocks where the Thunder Drop landed). Kindled Heart is read by `UriKit.update` (Heat cools half as fast, with a floor at Warm once reached). `Legends.refresh` reads the hero in play's worn gear (`wornLegends`; Uri's and Barak's from their kits) on every stat refresh and twice a second. Pools: 24 queued strikes, 24 fire patches, 14 seeking bolts, three swords, one static field; `clear()` on leaving a room.
+- **Whose powers:** `legendsFor(hero)` is what drops for a hero; `legendActsFor` what acts (Uri and Barak, in Elior's kinds of gear, also carry his). `World` and `Horde` set `setLegendWearer` so a drop of Elior's kinds rolls the fighting hero's powers (`dropHero`); the shared Trial prize uses it too. Uri's and Barak's powers imprint onto Elior's kinds of gear.
 - **Codex:** `sellItem` and `dismantleItem` call `learnLegend`; Dov's Imprint tab is `imprintPane` in the shared menus.
 
-Verified by `scripts/legends.mjs`: a boss's drop and its moment, the elite and foe rates, each of Elior's eight and Tirzah's six powers firing from its hook and wounding foes, his powers asleep while she fights, dismantling into the Codex, Dov's imprint for silver and shards, and the save keeping both.
+Verified by `scripts/legends.mjs`: a boss's drop and its moment, the elite and foe rates, each of Elior's eight and Tirzah's six powers firing from its hook and wounding foes, his powers asleep while she fights, a power on Barak's own helm acting for Barak, Uri's and Barak's four from their real moves, drops and the Chronicle's piece rolling for Barak, the blow Psalms on Uri's, Barak's and Tirzah's blows, the Bucklers on Barak, the Psalms page's dimming, dismantling into the Codex, Dov's imprint for silver and shards, and the save keeping both.
+
+## Gear that keeps pace
+
+The roll is shared (`remnant/src/game/loot.ts`); the depth and the hero lines are this build's.
+
+- **Depth:** `World.gearDepth()` gives `rollGear` and `archerDrop` the hero in play's level (`heroLevelOf`: Tirzah's, Uri's and Barak's own) and the room's chapter; `trial_arena` counts `trialChapter(round)` (five rounds a chapter) and a `wild_*` room the furthest chapter reached (`reachedChapter`), never shallower than that. The Horde's monarch spoil uses the stage + 1 (to XIV). The Power is `gearPower(level, chapter)`; the pool opens Chapter II's and III's plain pieces and the Judgment Greatsword at V; the rarity floor rises a step at VI and XI and the cap is Covenant from VII (`gearRarityCap`). Without a depth (the original's foes) the roll is as it was.
+- **Hero lines:** `rollPerk` (`src/game/gearPerks.ts`) gives an Epic or better drop a line 35% of the time: on Tirzah's slots hers (Keen) whoever finds it, on Elior's kinds Uri's (Banked) or Barak's (Forked) only when he is in play. `ItemInst.perk` / `Loot.perk` are optional; `perkLine` shows them on the item cards and names end in `◆ <line>`. The kits read `perkCount` (counted at most four times a second): `barakStrike`, `UriKit.update`'s cooling, `Bow.fire`.
+- **Store:** `storeChapter` runs to XIV; `priceScale` holds at the highest chapter's XP scale so far; `CURIO_POWER` goes on to 580.
+
+Verified by `scripts/gear-pace.mjs`: Power 18 at level 5 in Chapter I against 419 at level 80 in XIV, every drop there above every one here, the same legendary 46 → 319 attack, the original's roll unchanged, the Trial's round and the Wilderness, Barak's own level, the lines only on their heroes' drops, Forked's leap and its cap, Banked's slower cooling, Keen's extra pierce, and the store past X.
 
 ## The Unshorn
 
@@ -777,7 +827,10 @@ Verified by `scripts/hero-kits.mjs`.
 chip or P hands the fight to `AutoPilot`, which presses buttons through `Controls.bot` (a real stick or key still
 counts first): it goes to the nearest foe at each hero's reach, turns, strings blows, uses the heavy where it pays,
 casts what is ready and paid for, transforms and spends the super, steps away when struck, drinks Balm when low, and
-takes the blessing between waves. It stands down anywhere else. In the Horde (`Horde.auto`, P or the AUTO chip by the
+takes the blessing between waves. It stands down anywhere else. Its presses belong to the hero they were chosen for
+(`AutoPilot.sync`, before anything reads them; turning it on or off drops them too), and only a player's own press opens
+the Echo wheel (`Controls.pressedByHand`): Uri's Echo press for his orc once reached Tirzah after a switch, opened the
+wheel, which holds the world, and a round with none left never ended. In the Horde (`Horde.auto`, P or the AUTO chip by the
 pause button) it steers away from the crowd and to the drops, spends the dash, the skill and the form, chooses the
 level-up card (a weapon or passive first) and goes on after a cleared stage. Verified by `scripts/auto-battle.mjs`.
 

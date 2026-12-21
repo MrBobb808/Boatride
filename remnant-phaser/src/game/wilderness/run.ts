@@ -4,7 +4,8 @@
  * it ("it bred worms, and stank", Exodus 16:20, KJV). A Strand is found in each room cleared; each raises health a
  * little and its colour's power a lot. Each well also offers one Psalm of three, worn for the run only. Death ends
  * the run. Nothing of the run is kept but what the hero earned (silver, experience, gear): the save's room stays where
- * the run began, so a reload mid-run wakes there.
+ * the run began, so a reload mid-run wakes there. The run's own state is kept beside it (`PhaserSave.wild.run`,
+ * `stashWild`), so the Wilderness card offers to resume it at the door of the room it was in (`resumeWilds`).
  */
 import type { World } from '../../scenes/World';
 import type { Derived } from '../../../../remnant/src/game/state';
@@ -16,12 +17,15 @@ import { rushBoss } from '../../../../remnant/src/game/gauntlet';
 import { rushRoster, rushName } from '../../../../remnant/src/game/rushKeys';
 import { bossScale } from '../../../../remnant/src/game/difficulty';
 import { trialXpUnit } from '../../../../remnant/src/game/data';
-import { PSALMS, runWorn, wears, type PsalmId } from '../psalms';
+import { PSALMS, runWorn, wears, psalmIdle, type PsalmId } from '../psalms';
 import { planRun, type Plan } from './gen';
 import { HEATS, heatMult, fasting, furnace, openHeat, sealHeat, sealedHeat } from './heat';
 import { recordRun } from '../../../../remnant/src/game/board';
+import { RANKS } from '../style';
 import { dayKey, daySeed } from '../../../../remnant/src/game/daily';
 import { GIFTS, STEPS, STEP_IDS, LEARN_PRICE, wildSave, giftsKnown, psalmPool, unknownPatterns, stepRank, stepPrice, patternName, patternLine, type GiftId } from './patterns';
+import type { WildRunSave } from './wildSave';
+import type { PhaserSave } from '../save';
 
 export type StrandKind = 'zeal' | 'wisdom' | 'endurance';
 export const STRANDS: Record<StrandKind, { name: string; color: string; line: string }> = {
@@ -43,8 +47,17 @@ interface Run {
   /** Phase 3: the gift the run began with, Patterns carried (lost unless learned), spare Balm vials, whether the
    * Serpent has turned back a fall, and the wells whose Psalm was taken or redrawn. */
   gift: GiftId | null; carried: string[]; vials: number; revived: boolean; took: Set<string>; redrawn: Set<string>;
-  /** Phase 4: the Refiner's Fire it runs under, and whether it is Today's Wilderness (ranked: the day's first). */
-  heat: number; daily: boolean; ranked: boolean;
+  /** Phase 4: the Refiner's Fire it runs under, and whether it is Today's Wilderness (ranked: the day's first), begun
+   * on `day`. */
+  heat: number; daily: boolean; ranked: boolean; day: string;
+  /** Style that pays: each fight room's grade (the best style rank reached in it), in the order cleared. */
+  grades: number[];
+  /** The manna and kills as the room was entered: a run taken up again at an uncleared fight's door, whose foes all
+   * stand again, keeps these, not what was won in the room before the app closed. */
+  entry: { manna: number; kills: number };
+  /** The cleared room's reward not yet in hand (its Strand on the floor or on the grade card, the land's Pattern on
+   * the floor): a run taken up again in that room is given it. */
+  owed: { strand: boolean; pattern: string | null } | null;
 }
 let run: Run | null = null;
 
@@ -52,7 +65,7 @@ export const isWild = (id: string) => id.startsWith('wild_');
 /** For the checks and the HUD: the run under way, if any. */
 export function wildState() {
   if (!run) return null;
-  return { seed: run.seed, i: run.i, rooms: run.plan.ids.length, stop: run.plan.stops[run.i], ids: run.plan.ids, manna: run.manna, strands: { ...run.strands }, psalms: [...runWorn], kills: run.kills, bossKey: run.bossKey, over: run.over, gift: run.gift, carried: [...run.carried], vials: run.vials, revived: run.revived, heat: run.heat, daily: run.daily, ranked: run.ranked };
+  return { seed: run.seed, i: run.i, rooms: run.plan.ids.length, stop: run.plan.stops[run.i], ids: run.plan.ids, manna: run.manna, strands: { ...run.strands }, psalms: [...runWorn], kills: run.kills, bossKey: run.bossKey, over: run.over, gift: run.gift, carried: [...run.carried], vials: run.vials, revived: run.revived, heat: run.heat, daily: run.daily, ranked: run.ranked, grades: [...run.grades], offer: strandOffer(run.seed, run.i) };
 }
 
 /** The Strands carried, folded into a hero's numbers (World.d). Cached per base so per-frame reads stay cheap. */
@@ -85,19 +98,110 @@ export function startWilds(w: World, seed = (Date.now() ^ Math.floor(Math.random
     w.save.flags.wild_day_runs = Number(w.save.flags.wild_day_runs ?? 0) + 1;
   }
   const ret = run?.ret ?? { room: isWild(w.save.room) ? 'sanctuary' : w.save.room, spawn: w.save.spawn ?? 'start' };
-  clear();
+  clear(w);
   const plan = planRun(seed);
   for (const r of plan.rooms) ROOMS[r.id] = r as (typeof ROOMS)[string];
   const beaten = rushRoster(w.save.defeated ?? []);
   run = { seed, plan, i: 0, manna: 0, strands: { zeal: 0, wisdom: 0, endurance: 0 }, version: 1, ret, kills: 0, t0: w.save.playtime ?? 0,
     found: new Set(), drawn: new Set(), bossKey: beaten.length ? beaten[seed % beaten.length] : 'idol', over: false,
-    gift: null, carried: [], vials: fasting(heat) ? 0 : stepRank(w.save, 'vial'), revived: false, took: new Set(), redrawn: new Set(), heat, daily, ranked };
+    gift: null, carried: [], vials: fasting(heat) ? 0 : stepRank(w.save, 'vial'), revived: false, took: new Set(), redrawn: new Set(), heat, daily, ranked, day: dayKey(), grades: [],
+    entry: { manna: 0, kills: 0 }, owed: null };
   // A Cord Begun: the run begins with a Strand for each rank.
   const first: StrandKind[] = ['zeal', 'endurance', 'wisdom'];
   for (let n = 0; n < stepRank(w.save, 'strand'); n++) run.strands[first[n % 3]]++;
   w.save.flags.wild_runs = Number(w.save.flags.wild_runs ?? 0) + 1;
   w.goTo(plan.ids[0], 'left');
-  if (giftsKnown(w.save).length) w.time.delayedCall(900, () => { if (run && run.i === 0 && !run.gift) giftCard(w); });
+  offerGift(w);
+  return true;
+}
+const offerGift = (w: World) => { if (giftsKnown(w.save).length) w.time.delayedCall(900, () => { if (run && run.i === 0 && !run.gift && !run.over) giftCard(w); }); };
+
+/** The run as the save keeps it: its rooms by index, since `planRun(seed)` makes them again. */
+function snapshot(r: Run, playtime: number): WildRunSave {
+  const at = (ids: Set<string>) => [...ids].map((id) => r.plan.ids.indexOf(id)).filter((i) => i >= 0);
+  // In a fight not yet won, what was won in it is not kept: taken up again, every foe of the room stands again.
+  const fresh = r.plan.stops[r.i] === 'fight' && !r.found.has(r.plan.ids[r.i]);
+  return { seed: r.seed, i: r.i, manna: fresh ? r.entry.manna : r.manna, strands: { ...r.strands }, psalms: [...runWorn], gift: r.gift, carried: [...r.carried], vials: r.vials,
+    revived: r.revived, took: at(r.took), redrawn: at(r.redrawn), found: at(r.found), drawn: at(r.drawn), heat: r.heat, daily: r.daily, ranked: r.ranked,
+    day: r.day, kills: fresh ? r.entry.kills : r.kills, t0: r.t0, elapsed: Math.max(0, playtime - r.t0), ret: { ...r.ret }, boss: r.bossKey,
+    grades: [...r.grades], ...(r.owed && (r.owed.strand || r.owed.pattern) ? { owed: { ...r.owed } } : {}) };
+}
+/** Keep the run under way in the save (World.persist, before each write): a run that has ended is dropped. A suspended
+ * run (the app was closed, or the World scene left for the title, the Horde or the Watch: `forgetWild`) is in the save
+ * but not in memory, and is left alone until it is resumed or abandoned. */
+export function stashWild(s: PhaserSave) {
+  if (!run) return;
+  if (run.over) { if (s.wild) delete s.wild.run; return; }
+  wildSave(s).run = snapshot(run, s.playtime ?? 0);
+}
+/** The World scene is going (to the title, the Horde, the Watch): the run in memory is let go, its saved copy kept, so
+ * the next World meets no stale run and the Wilderness card offers to take it up again. */
+export function forgetWild() {
+  closeCards();
+  if (run) for (const id of run.plan.ids) delete ROOMS[id];
+  run = null;
+  runWorn.clear();
+}
+/** The run's time so far: the playtime it has been under way, not the time spent elsewhere while it waited. */
+const elapsedOf = (r: WildRunSave, playtime: number) => (r.elapsed ?? Math.max(0, playtime - r.t0));
+const dropSaved = (s: PhaserSave) => { if (s.wild) delete s.wild.run; };
+/** The run the app was closed on, if one waits. */
+export const suspendedWild = (s: PhaserSave) => (!run || run.over ? s.wild?.run ?? null : null);
+
+/** Where a run stands, for the card: the land, the room and its heat. */
+function where(r: WildRunSave) {
+  const plan = planRun(r.seed), stop = plan.stops[r.i];
+  const n = plan.stops.slice(0, r.i + 1).filter((x, k) => x === 'fight' && plan.lands[k] === plan.lands[r.i]).length;
+  const room = stop === 'rest' ? 'the well' : stop === 'boss' ? 'the Morning Gate' : `fight ${n} of 3`;
+  return `${plan.lands[r.i].name}, ${room}${r.heat ? ` · heat ${r.heat}` : ''}${r.daily ? ' · Today\'s Wilderness' : ''}`;
+}
+
+/** Take the run up again where the app left it: its rooms made again from the seed, the hero at the door of the room
+ * he was in, with the run's manna, Strands, Psalms and gift. A ranked run stays ranked only on the date it began. */
+export function resumeWilds(w: World) {
+  const r = suspendedWild(w.save);
+  if (!r) return false;
+  const plan = planRun(r.seed);
+  if (r.i >= plan.ids.length) { dropSaved(w.save); return false; }
+  clear(w, false);
+  for (const room of plan.rooms) ROOMS[room.id] = room as (typeof ROOMS)[string];
+  const ids = (xs: number[]) => new Set(xs.map((i) => plan.ids[i]).filter(Boolean));
+  const beaten = rushRoster(w.save.defeated ?? []);
+  // The way home is where the journey stands now (it may have moved on while the run waited), else where it began.
+  const now = w.save.room && ROOMS[w.save.room] && !isWild(w.save.room) ? { room: w.save.room, spawn: w.save.spawn ?? 'start' } : null;
+  const playtime = w.save.playtime ?? 0;
+  run = { seed: r.seed, plan, i: r.i, manna: r.manna, strands: { ...r.strands }, version: 1, ret: now ?? (ROOMS[r.ret.room] ? { ...r.ret } : { room: 'sanctuary', spawn: 'start' }),
+    kills: r.kills, t0: playtime - elapsedOf(r, playtime), found: ids(r.found), drawn: ids(r.drawn), bossKey: beaten.includes(r.boss) || !beaten.length ? r.boss : beaten[r.seed % beaten.length], over: false,
+    gift: (r.gift as GiftId | null) && r.gift! in GIFTS ? r.gift as GiftId : null, carried: [...r.carried], vials: r.vials, revived: r.revived, took: ids(r.took), redrawn: ids(r.redrawn),
+    heat: r.heat, daily: r.daily, ranked: r.ranked && r.day === dayKey(), day: r.day, grades: [...(r.grades ?? [])],
+    entry: { manna: r.manna, kills: r.kills }, owed: r.owed ? { ...r.owed } : null };
+  for (const p of r.psalms) if (PSALMS.some((x) => x.id === p)) runWorn.add(p as PsalmId);
+  // A well left mid-choice offers its card again; what was taken there stays taken.
+  if (plan.stops[r.i] === 'rest') run.drawn.delete(plan.ids[r.i]);
+  w.goTo(plan.ids[r.i], 'left');
+  if (r.i === 0) offerGift(w);
+  return true;
+}
+
+/** The ranked run's place on the day's board (a fall, the gate, or a run abandoned). */
+function rank(w: World, r: { found: number; kills: number; t0: number; ranked: boolean }, won: boolean) {
+  if (!r.ranked) return null;
+  const secs = Math.max(1, Math.round((w.save.playtime ?? 0) - r.t0));
+  const { place } = recordRun({ rounds: r.found, kills: r.kills, time: secs, level: w.save.level, total: 9, done: won }, 'wilds');
+  w.save.flags.wild_day_best = Math.max(Number(w.save.flags.wild_day_best ?? 0), r.found + (won ? 1 : 0));
+  return place;
+}
+
+/** Give up the run the app was closed on: it ends as a fall would (a ranked run of today goes on the board as it
+ * stood, Patterns not learned are lost), with nothing more paid. */
+export function abandonWilds(w: World) {
+  const r = suspendedWild(w.save);
+  if (!r) return false;
+  dropSaved(w.save);
+  const playtime = w.save.playtime ?? 0;
+  const place = rank(w, { found: r.found.length, kills: r.kills, t0: playtime - elapsedOf(r, playtime), ranked: r.ranked && r.day === dayKey() }, false);
+  w.persist();
+  w.toast(`The run is left in the wilderness${place ? ` · place ${place} on today's board` : ''}${r.carried.length ? ` · lost unlearned: ${r.carried.map(patternName).join(', ')}` : ''}`);
   return true;
 }
 
@@ -118,18 +222,17 @@ export function wildRevive(w: World) {
   return true;
 }
 
-/** Forget the run: its rooms, its Psalms and its Strands. */
-function clear() {
-  closeCards();
-  if (run) for (const id of run.plan.ids) delete ROOMS[id];
-  run = null;
-  runWorn.clear();
+/** Forget the run: its rooms, its Psalms and its Strands, and (unless a suspended run is being taken up) the save's
+ * copy of it. */
+function clear(w: World, drop = true) {
+  forgetWild();
+  if (drop) dropSaved(w.save);
 }
 
 /** The hero walked out of the run some other way (a chapter's travel, a mode's card): it ends there, quietly. */
 export function leftWilds(w: World, id: string) {
   if (!run || isWild(id)) return;
-  clear();
+  clear(w);
   w.refreshStats();
 }
 
@@ -140,6 +243,8 @@ export function enteredWild(w: World, id: string) {
   if (i < 0) return;
   const from = run.i;
   run.i = i;
+  // A reward left lying in a room walked out of is lost with it, as any pickup is.
+  if (from !== i) run.owed = null;
   best(w, i);
   const stop = run.plan.stops[i], land = run.plan.lands[i];
   // Manna kept past the well is lost.
@@ -147,9 +252,22 @@ export function enteredWild(w: World, id: string) {
     w.toast(`The manna kept ${run.manna > 1 ? `(${run.manna})` : ''} "bred worms, and stank" (Exodus 16:20, KJV).`);
     run.manna = 0;
   }
+  run.entry = { manna: run.manna, kills: run.kills };
   if (i === 0 || run.plan.lands[i - 1] !== land) w.toast(`${land.name}${run.heat ? ` · heat ${run.heat}` : ''}${run.daily ? ' · Today\'s Wilderness' : ''}`);
   w.refreshStats();
-  if (stop === 'fight') {
+  if (stop === 'fight' && run.found.has(id)) {
+    // A room already cleared (a run taken up again at its door) stands empty: its manna is not paid twice.
+    for (const e of w.classic.ents) if ((e as { isFoe?: boolean }).isFoe) e.remove = true;
+    // Its reward, if the app closed before it was in hand: the room's own Strand and the land's Pattern.
+    const owed = run.owed;
+    run.owed = null;
+    if (owed?.pattern && !run.carried.includes(owed.pattern)) { run.carried.push(owed.pattern); w.toast(`A Pattern kept: ${patternName(owed.pattern)}`); }
+    if (owed?.strand) addStrand(w, strandOffer(run.seed, i)[0]);
+    if (owed) w.persist();
+  } else if (stop === 'fight') {
+    // The room's grade counts from here: the best rank of a blow landed in it (a streak carried in counts from its
+    // first blow here).
+    w.player.styleMeter.peak = 0;
     // Each land deeper is harder; the foes are already matched to the hero (might.ts), and pay as the Trial does.
     const depth = run.plan.stops.slice(0, i).filter((s) => s === 'fight').length;
     const fire = heatMult(run.heat);
@@ -197,14 +315,65 @@ export function wildFoeDied(w: World, x: number, y: number, elite: boolean) {
   if (left) return;
   run.found.add(id);
   w.save.flags.wild_rooms = Number(w.save.flags.wild_rooms ?? 0) + 1;
-  const kinds: StrandKind[] = ['zeal', 'wisdom', 'endurance'];
-  w.classic.spawnLoot(x, y - 10, [{ strand: kinds[(run.seed + run.i) % 3] }]);
+  // The room's grade: at A or better the hero chooses the Strand (two at SSS); below it, the room's own.
+  const grade = Math.max(0, Math.min(6, w.player.styleMeter.peak));
+  run.grades.push(grade);
+  w.floatText(w.player.x, w.player.feet - 60, `GRADE ${RANKS[grade]}`, grade >= GRADE_CHOICE ? '#f6dea0' : '#c9bfae', grade >= GRADE_CHOICE);
+  const offer = strandOffer(run.seed, run.i);
+  run.owed = { strand: true, pattern: null };
+  if (grade >= GRADE_CHOICE) w.time.delayedCall(500, () => gradeCard(w, id, grade, offer));
+  else w.classic.spawnLoot(x, y - 10, [{ strand: offer[0] }]);
   if (run.gift === 'rock') { w.player.hp = Math.min(w.player.maxHp, w.player.hp + Math.round(w.player.maxHp * 0.15)); w.floatText(w.player.x, w.player.feet - 52, 'WATER FROM THE ROCK', '#9fd8ff'); }
   // The last fight of a land leaves a Pattern, while any is left to find.
   if (run.plan.stops[run.i + 1] !== 'fight') {
     const left = unknownPatterns(w.save, run.carried);
-    if (left.length) w.classic.spawnLoot(x + 8, y - 10, [{ pattern: left[(run.seed + run.i * 5) % left.length] }]);
+    if (left.length) { const pattern = left[(run.seed + run.i * 5) % left.length]; run.owed.pattern = pattern; w.classic.spawnLoot(x + 8, y - 10, [{ pattern }]); }
   }
+  // The pickups are kept as they are collected; the room cleared is kept now, with what it owes until they are.
+  w.persist();
+}
+
+/** The grade (a style rank, style.ts) from which a cleared room lets the hero choose the Strand: A. At SSS, two. */
+export const GRADE_CHOICE = 3;
+const GRADE_TWO = 6;
+/**
+ * The three Strands a graded room offers, from the run's seed and the room alone, so Today's Wilderness offers every
+ * player the same. The first is the room's own Strand (what a lower grade gives); the other two follow in a seeded order.
+ */
+export function strandOffer(seed: number, i: number): StrandKind[] {
+  const kinds: StrandKind[] = ['zeal', 'wisdom', 'endurance'];
+  const k = (seed + i) % 3, flip = ((seed >>> 3) + i * 7) % 2;
+  return [kinds[k], kinds[(k + 1 + flip) % 3], kinds[(k + 2 - flip) % 3]];
+}
+
+/** A room cleared at grade A or better: the hero chooses one Strand of three (two at SSS). Leaving the card without
+ * choosing still gives the room's own, so the grade never costs a Strand. */
+function gradeCard(w: World, id: string, grade: number, offer: StrandKind[]) {
+  if (!run || run.over || w.room.id !== id || document.querySelector('[data-k=wild_grade]')) {
+    // The run moved on before the card could open: the room's own Strand, at once.
+    if (run && !run.over) { addStrand(w, offer[0]); w.persist(); }
+    return;
+  }
+  const want = grade >= GRADE_TWO ? 2 : 1, chosen: StrandKind[] = [];
+  const o = overlay('wild_grade');
+  // Each Strand chosen is kept at once, as a pickup is (a closed app takes the run up again with it).
+  const done = () => { if (!chosen.length) { addStrand(w, offer[0]); w.persist(); } o.close(); };
+  o.say(`Room cleared · grade ${RANKS[grade]}`, 'font-family:Cinzel,Georgia,serif;color:#f6dea0;font-size:calc(20px*var(--fs-k,1))');
+  o.say(want === 2 ? 'Fought with the highest style: keep two Strands of the three.' : 'Fought with style: choose one Strand of the three.');
+  for (const k of offer) {
+    const b = o.button(`wild_grade_${k}`, `${STRANDS[k].name} · ${STRANDS[k].line}`, () => {
+      if (!run || chosen.includes(k)) return;
+      chosen.push(k);
+      addStrand(w, k);
+      w.persist();
+      b.disabled = true;
+      if (chosen.length >= want) o.close();
+      else (o.root.querySelector('button:not(:disabled)') as HTMLElement | null)?.focus();
+    });
+  }
+  document.body.appendChild(o.root);
+  pushLayer({ el: o.root, onBack: done });
+  (o.root.querySelector('button') as HTMLElement | null)?.focus();
 }
 
 /** A pickup of the run reached the hero (World.collect). Returns whether it was one. */
@@ -212,6 +381,8 @@ export function collectWild(w: World, l: Loot) {
   if (!run) return !!(l.manna || l.strand || l.pattern);
   if (l.pattern) {
     if (!run.carried.includes(l.pattern)) run.carried.push(l.pattern);
+    if (run.owed?.pattern === l.pattern) run.owed.pattern = null;
+    w.persist();
     w.toast(`A Pattern: ${patternName(l.pattern)} · learn it at the next well, or it is lost with the run`);
     return true;
   }
@@ -220,12 +391,14 @@ export function collectWild(w: World, l: Loot) {
     w.floatText(w.player.x + 10, w.player.feet - 40, `+${l.manna} manna`, '#f4ecc8');
     return true;
   }
-  if (l.strand) { addStrand(w, l.strand); return true; }
+  if (l.strand) { addStrand(w, l.strand); w.persist(); return true; }
   return false;
 }
 
 function addStrand(w: World, k: StrandKind) {
   if (!run) return;
+  // The room's Strand is in hand (a pickup, the grade card, or given on taking the run up again).
+  if (run.owed) run.owed.strand = false;
   run.strands[k]++;
   run.version++;
   const before = w.player.maxHp;
@@ -273,8 +446,9 @@ function wellCard(w: World, id: string) {
     o.box.replaceChildren();
     o.say('A Well in the Wilderness', 'font-family:Cinzel,Georgia,serif;color:#f6dea0;font-size:calc(20px*var(--fs-k,1))');
     o.say(`Manna carried: ${r.manna}. Strands: ${(Object.keys(STRANDS) as StrandKind[]).map((k) => `${STRANDS[k].name} ${r.strands[k]}`).join(', ')}.`);
-    // The Psalm: three from the pool the Patterns have opened.
-    const choices = psalmPool(w.save).filter((p) => !wears(w.save, p.id));
+    // The Psalm: three from the pool the Patterns have opened, none that would do nothing for the hero in play.
+    const hero = w.save.playableHero ?? 'elior';
+    const choices = psalmPool(w.save).filter((p) => !wears(w.save, p.id) && !psalmIdle(hero, p.id));
     const picks: PsalmId[] = [];
     const off = r.redrawn.has(id) ? 5 : 0;
     for (let n = 0; n < 3 && choices.length; n++) picks.push(choices.splice((r.seed + r.i * 7 + n * 13 + off) % choices.length, 1)[0].id);
@@ -287,11 +461,12 @@ function wellCard(w: World, id: string) {
           runWorn.add(pid);
           r.took.add(id);
           w.refreshStats();
+          w.persist();
           w.toast(`${p.name}, for this run`);
           draw('wild_go_on');
         });
       }
-      if (stepRank(w.save, 'reroll') > 0 && !r.redrawn.has(id)) o.button('wild_redraw', 'Another Lot: draw the Psalms again', () => { r.redrawn.add(id); draw(); });
+      if (stepRank(w.save, 'reroll') > 0 && !r.redrawn.has(id)) o.button('wild_redraw', 'Another Lot: draw the Psalms again', () => { r.redrawn.add(id); w.persist(); draw(); });
     }
     o.say('Weave a Strand with manna (manna kept past the well is lost):', head);
     for (const k of Object.keys(STRANDS) as StrandKind[]) {
@@ -299,6 +474,7 @@ function wellCard(w: World, id: string) {
         if (r.manna < strandPrice()) return;
         r.manna -= strandPrice();
         addStrand(w, k);
+        w.persist();
         draw(`wild_strand_${k}`);
       }, r.manna < strandPrice());
     }
@@ -343,6 +519,19 @@ export function wildsCard(w: World) {
   if (document.querySelector('[data-k=wild_start]')) return;
   const o = overlay('wild_start');
   o.say('The Wilderness', 'font-family:Cinzel,Georgia,serif;color:#f6dea0;font-size:calc(20px*var(--fs-k,1))');
+  // A run the app was closed on comes first: take it up, or leave it as a fall would.
+  const kept = suspendedWild(w.save);
+  if (kept) {
+    const ranked = kept.ranked && kept.day === dayKey();
+    o.say(`A run waits: ${where(kept)}. Manna ${kept.manna}, Strands ${kept.strands.zeal + kept.strands.wisdom + kept.strands.endurance}${kept.gift && kept.gift in GIFTS ? `, ${GIFTS[kept.gift as GiftId].name}` : ''}.${kept.daily ? (ranked ? ' Still ranked today.' : ' Begun on another day: it goes on unranked.') : ''}`);
+    o.button('wild_resume', `Resume run: ${where(kept)}`, () => { o.close(); resumeWilds(w); });
+    o.button('wild_abandon', 'Abandon it: the run ends as a fall would', () => { o.close(); abandonWilds(w); wildsCard(w); });
+    o.button('wild_not_now', 'Not now', o.close);
+    document.body.appendChild(o.root);
+    pushLayer({ el: o.root, onBack: o.close });
+    (o.root.querySelector('button') as HTMLElement | null)?.focus();
+    return;
+  }
   o.say('Rooms made new each run: manna, Strands, wells, a boss at the Morning Gate.');
   const top = openHeat(w.save), best = sealedHeat(w.save);
   o.button('wild_run_0', 'A run', () => { o.close(); startWilds(w); });
@@ -378,6 +567,7 @@ function giftCard(w: World) {
   for (const g of picks) {
     o.button(`wild_gift_${g}`, `${GIFTS[g].name}: ${GIFTS[g].line} ${GIFTS[g].verse}`, () => {
       if (run) run.gift = g;
+      w.persist();
       o.close();
       w.toast(`${GIFTS[g].name}, for this run`);
     });
@@ -392,16 +582,16 @@ function giftCard(w: World) {
 function endCard(w: World, won: boolean, extra: string) {
   if (!run) return;
   run.over = true;
+  dropSaved(w.save);
   closeCards();
   const o = overlay('wild_end');
   const cleared = run.found.size;
   const minutes = Math.max(1, Math.round(((w.save.playtime ?? 0) - run.t0) / 60));
   o.say(won ? 'The Morning Gate is passed' : 'The run ends', 'font-family:Cinzel,Georgia,serif;color:#f6dea0;font-size:calc(22px*var(--fs-k,1))');
   o.say(`${cleared} of 9 rooms cleared · ${run.kills} foes · about ${minutes} min${run.heat ? ` · heat ${run.heat}` : ''}${extra ? ` · ${extra}` : ''}`);
+  if (run.grades.length) o.say(`Grades: ${run.grades.map((g) => RANKS[g]).join(' ')}`, 'font-size:calc(14px*var(--fs-k,1));color:#f6dea0;letter-spacing:.08em');
   if (run.ranked) {
-    const secs = Math.max(1, Math.round((w.save.playtime ?? 0) - run.t0));
-    const { place } = recordRun({ rounds: cleared, kills: run.kills, time: secs, level: w.save.level, total: 9, done: won }, 'wilds');
-    w.save.flags.wild_day_best = Math.max(Number(w.save.flags.wild_day_best ?? 0), cleared + (won ? 1 : 0));
+    const place = rank(w, { found: cleared, kills: run.kills, t0: run.t0, ranked: true }, won);
     o.say(place ? `Today's Wilderness, ranked: place ${place} on this device's board.` : 'Today\'s Wilderness, ranked: not on the board this time.', 'font-size:calc(14px*var(--fs-k,1));color:#f6dea0');
   } else if (run.daily) o.say('Today\'s Wilderness again: only the day\'s first run is ranked.');
   o.say(won ? 'What the run earned is yours: the silver, the experience and the gear.' : 'The manna and the Strands are lost; the silver and experience earned stay.');
@@ -417,7 +607,7 @@ function endCard(w: World, won: boolean, extra: string) {
 /** Back to where the run began, whole. */
 function leave(w: World) {
   const ret = run?.ret ?? { room: 'sanctuary', spawn: 'start' };
-  clear();
+  clear(w);
   w.save.hp = -1;
   w.save.balm = w.save.balmMax;
   w.goTo(ROOMS[ret.room] ? ret.room : 'sanctuary', ret.spawn);
@@ -426,6 +616,10 @@ function leave(w: World) {
 /** The hero fell in the run (World.update). */
 export function wildDeath(w: World) {
   if (!run) return;
+  // Over at once: an app closed before the end card cannot take the run up again.
+  run.over = true;
+  dropSaved(w.save);
+  w.persist();
   w.time.delayedCall(1600, () => endCard(w, false, ''));
 }
 
@@ -438,6 +632,8 @@ export function wildBossDown(w: World) {
   G.inCutscene = false; G.camera.focus = null;
   G.ui.cinematicBars(false); G.ui.bossBar(null);
   for (const e of W.ents) if ((e as { isFoe?: boolean }).isFoe || (e as { team?: string }).team === 'enemy') e.remove = true;
+  // Over at once, so the gate cannot be passed (and paid) twice by closing the app before the end card.
+  run.over = true;
   const silver = Math.round((150 + 15 * w.save.level) * (1 + 0.2 * run.heat));
   w.save.silver += silver;
   // The Refiner's Fire: the heat passed is kept, and a first pass pays.

@@ -45,6 +45,7 @@ import { valorTab } from './valor';
 import { titleOf } from '../game/valor';
 import { GEAR_SETS } from '../game/progression';
 import { LEGENDS, legendOf, imprintCost, imprintable, imprint } from '../game/legendary';
+import { perkOf } from '../game/perks';
 import { bestiaryPanes, bestiaryCount } from './bestiary';
 import { controllerBox, cancelPadCapture } from './controller';
 import { openTouchEditor } from './touchEditor';
@@ -378,13 +379,18 @@ function rarityStyle(r: number) {
 }
 
 function itemName(it: ItemInst) {
-  return ITEMS[it.id].name + (it.lootPower ? ` · Power ${it.lootPower}` : '') + (it.trialTier ? ` · Ascension ${it.trialTier}` : '') + (it.plus ? ` +${it.plus}` : '') + (it.legend && LEGENDS[it.legend] ? ` ✦ ${LEGENDS[it.legend].name}` : '');
+  return ITEMS[it.id].name + (it.lootPower ? ` · Power ${it.lootPower}` : '') + (it.trialTier ? ` · Ascension ${it.trialTier}` : '') + (it.plus ? ` +${it.plus}` : '') + (it.legend && LEGENDS[it.legend] ? ` ✦ ${LEGENDS[it.legend].name}` : '') + (perkOf(it) ? ` ◆ ${perkOf(it)!.name}` : '');
 }
 
 /** A piece's Legendary Power, as the item cards show it. */
 export function legendLine(it: ItemInst) {
   const l = legendOf(it);
   return l ? h('p', { class: 'legend-line', style: `color:${l.color}`, 'data-k': 'legend_line' }, h('b', null, `✦ ${l.name}: `), l.desc) : null;
+}
+/** A piece's hero line (game/perks.ts), as the item cards show it. */
+export function perkLine(it: ItemInst) {
+  const p = perkOf(it);
+  return p ? h('p', { class: 'perk-line', style: `color:${p.color}`, 'data-k': 'perk_line' }, h('b', null, `◆ ${p.name}: `), p.desc) : null;
 }
 
 function modLines(m: Partial<Record<ModKey, number>>, cmp?: Partial<Record<ModKey, number>>) {
@@ -433,6 +439,7 @@ function equipmentTab() {
       h('div', null, modLines(mods, !isEq && eq ? itemMods(eq) : undefined)),
       isEq ? null : ifEquipped(sel.uid),
       legendLine(sel),
+      perkLine(sel),
       h('p', { class: 'muted', style: 'margin:8px 0 0' }, base.desc),
       base.set ? h('div', { class: 'set-detail' },
         h('b', { style: `color:${GEAR_SETS[base.set].color}` }, `${GEAR_SETS[base.set].name} · ${G.d.sets[base.set]}/3 equipped`),
@@ -1121,6 +1128,7 @@ function settingsTab() {
       row('Colour vision', 'Shifts the colours you cannot tell apart into ones you can, across the game and its menus: Protanopia and Deuteranopia (red–green), Tritanopia (blue–yellow).', seg(st.colorVision ?? 'off', [['off', 'Off'], ['protanopia', 'Protanopia'], ['deuteranopia', 'Deuteranopia'], ['tritanopia', 'Tritanopia']], (v) => { st.colorVision = v; applyColorVision(); }, 'color_vision')),
       row('Screen shake', '', seg(st.shake, [['full', 'Full'], ['reduced', 'Reduced'], ['off', 'Off']], (v) => (st.shake = v), 'sh')),
       row('Reduce flashes', 'Softens bright full-screen flashes.', toggle(st.reduceFlashes, (v) => (st.reduceFlashes = v), 'rf')),
+      currentBuild().startsWith('phaser-') ? row('Forgiving rolls', 'Every roll stays untouchable for its whole length. Off: a roll rolled straight into another is safe only for its first moments, so mashing Dodge leaves an opening.', toggle(st.forgivingRolls === true, (v) => (st.forgivingRolls = v), 'forgiving_rolls')) : null,
       row('Lighting', 'Dramatic: dark rooms go properly dark, lit by torches, your weapon, arrows and spells. Balanced: as before. Subtle: lighter rooms.', seg(st.lighting, [['dramatic', 'Dramatic'], ['balanced', 'Balanced'], ['subtle', 'Subtle']], (v) => (st.lighting = v), 'lighting')),
       row('Shadow allies', 'Foes slain in the Shadow Mantle or the Sovereign form rise to fight beside you for half a minute. Off: no Echo appears unless you call it.', toggle(st.shadowAllies, (v) => (st.shadowAllies = v), 'shadow_allies')),
       row('Damage numbers', '', toggle(st.dmgNumbers, (v) => (st.dmgNumbers = v), 'dn')),
@@ -1442,7 +1450,7 @@ function imprintPane() {
   if (!imprintSel || !codex.includes(imprintSel)) imprintSel = codex[0];
   const sel = imprintSel, l = LEGENDS[sel];
   const powers = h('div', { class: 'modes', style: 'margin:6px 0;flex-wrap:wrap' }, codex.map((k) => btn(`✦ ${LEGENDS[k].name}`, () => { imprintSel = k; confirmKey = null; renderAny(); }, 'btn small' + (k === sel ? ' primary' : ''), { 'data-k': 'codex_' + k, style: `color:${k === sel ? '' : LEGENDS[k].color}` })));
-  const who = l.hero === 'both' ? 'Elior\'s or Tirzah\'s gear' : l.hero === 'tirzah' ? 'Tirzah\'s gear' : 'Elior\'s gear';
+  const who = l.hero === 'both' ? 'any hero\'s gear' : l.hero === 'tirzah' ? 'Tirzah\'s gear' : l.hero === 'uri' ? 'Elior\'s kinds of gear (it acts while Uri wears it)' : l.hero === 'barak' ? 'Elior\'s kinds of gear (it acts while Barak wears it)' : 'Elior\'s gear';
   const pieces = imprintable(s, sel).sort((a, b) => Number(isWorn(s, b.uid)) - Number(isWorn(s, a.uid)) || b.rarity - a.rarity);
   const rows = pieces.map((it) => {
     const c = imprintCost(it), key = 'imp_' + it.uid, arm = confirmKey === key;
