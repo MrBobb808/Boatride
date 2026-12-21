@@ -176,7 +176,8 @@ export class Player {
   private hook: { f: FoeLike | null; phase: 'throw' | 'yank' | 'fly' | 'reel' | 'set'; cx: number; cy: number; T: number } = { f: null, phase: 'throw', cx: 0, cy: 0, T: 0.1 };
   /** The hook-ring in the chain's grip (game/waymarks.ts), if any: it carries him to the footing it is set over. */
   private ring: Ring | null = null;
-  get onRing() { return this.ring; }
+  /** Only while he hangs by it: whatever else takes him over (a transformation, the super, a scene) has let it go. */
+  get onRing() { return this.state === 'hook' ? this.ring : null; }
   private hitSeg = -1;
   private swung = false;
   phantomN = 0;
@@ -280,7 +281,7 @@ export class Player {
   /** To the next hero, or to `to` when it is given. */
   switchHero(to?: PlayableHero) {
     // On a ring he lets go first: the next hero falls free of it.
-    if (this.ring && this.switchCd <= 0 && !G.paused && !G.inCutscene) this.dropRing();
+    if (this.onRing && this.switchCd <= 0 && !G.paused && !G.inCutscene) this.dropRing();
     if (this.switchCd > 0 || G.paused || G.inCutscene || this.dead || !['free', 'swim'].includes(this.state)) { this.w.toast('Switch after the current move.'); return false; }
     // Each hero has her own maximum; the health left carries over (capped), so a switch never heals.
     const next = to ?? this.nextHero;
@@ -356,6 +357,7 @@ export class Player {
   beginRoll(full: number, len: number) { return this.rolls.begin(full, len, settings.forgivingRolls === true); }
 
   placeAt(x: number, feet: number, face = this.face) {
+    this.dropRing();
     this.body.reset(x, feet - 17);
     this.face = face;
     this.state = this.water.swimming ? 'swim' : 'free';
@@ -533,7 +535,7 @@ export class Player {
       case 'lightning': this.updateBarak(dt); break;
       case 'bolt': this.updateBolt(); break;
       case 'attack': this.updateAttack(actionDt); break;
-      case 'hook': if (this.ring) this.updateRing(dt); else this.updateHook(); break;
+      case 'hook': if (this.onRing) this.updateRing(dt); else this.updateHook(); break;
       case 'charge': {
         b.setVelocityX(b.velocity.x * 0.8);
         if (Math.abs(c.axis) > 0.3) this.face = Math.sign(c.axis);
@@ -683,7 +685,7 @@ export class Player {
 
   private toFree() {
     this.state = this.water.swimming ? 'swim' : 'free';
-    this.st = 0;
+    this.st = 0; this.ring = null;
     this.slash.setVisible(false);
   }
 
@@ -1426,6 +1428,7 @@ export class Player {
     const h = this.hook, b = this.body;
     this.state = 'hook'; this.st = 0; this.hookCd = HOOK_CD;
     this.face = Math.sign(f.x - this.x) || this.face;
+    this.ring = null;
     h.f = f; h.phase = 'throw'; h.cx = this.x + this.face * 9; h.cy = this.feet - 31;
     h.T = Phaser.Math.Clamp(Math.hypot(f.x - this.x, f.box.centerY - this.y) / HOOK_SPEED, 0.07, 0.28);
     this.queued = this.heavyQueued = this.chainQueued = false;

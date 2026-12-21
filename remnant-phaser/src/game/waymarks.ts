@@ -366,6 +366,7 @@ export class Waymarks {
     }
     const t = this.clock, a = held ?? this.aimed;
     let near: Ring | null = null;
+    const view = this.w.cameras.main.worldView;
     for (const r of this.rings) {
       r.iron.setTexture(r === a ? 'wm-ring-lit' : 'wm-ring').setAngle(r === held ? 0 : Math.sin(t * 1.7 + r.x) * 5);
       if (Math.abs(r.x - p.x) < 130 && p.feet > r.landY + 8 && p.feet - r.y < 240) near = r;
@@ -386,6 +387,8 @@ export class Waymarks {
       this.ticks.setPosition(r.x, r.y).setScale(on ? 1 + Math.sin(t * 6.4) * 0.07 : 1.15).setAlpha(on ? 0.95 : 0.35);
     }
     if (near && !held && !p.canChain && p.formT <= 0) this.hint = hasChains(this.w.save) ? "An iron ring. Elior's chains could catch it." : 'An iron ring, hung high. A thrown chain might catch it.';
+    // The one who can catch it, where the screen is too narrow to show it from the ledge (upright, on a phone).
+    else if (near && !held && !this.aimed && p.canChain && (near.x < view.x || near.x > view.right || near.y < view.y)) this.hint = 'An iron ring hangs just out of sight. Leap toward it, then {chain}: the chain will catch it.';
   }
 
   private updateVents(dt: number) {

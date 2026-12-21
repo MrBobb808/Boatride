@@ -4,7 +4,7 @@
 //
 // Every secret has a waymark and a second way in, and none is in a plain jump's reach (about four rows and a half):
 //   the ring's    from the ledge near by, the Eagle Plume's second jump and an air dash;
-//   the vent's    from a ledge near by, the Eagle Plume (and, for two of them, an air dash);
+//   the vent's    the same from a ledge near by; a well-timed air dash is enough for two (the Kiln, the Ember Hollow);
 //   the wall's    any hero's blows, or the Trumpet.
 // Kept light: the save and the home screen may read it. Heights are measured in scripts/waymarks.mjs.
 import { ROOMS } from '../shared';
@@ -44,8 +44,9 @@ export const secretByChest = (chest: string) => SECRETS.find((s) => chestOf(s) =
 export const secretsOf = (ch: number) => SECRETS.filter((s) => s.ch === ch);
 export const secretFound = (s: PhaserSave, id: string) => !!s.secretsFound?.includes(id);
 export const secretCount = (s: PhaserSave, ch: number) => secretsOf(ch).filter((x) => secretFound(s, x.id)).length;
-/** The Chapters page's few words for a chapter that hides rooms: " · Secrets 1/3". */
-export const secretNote = (s: PhaserSave, ch: number) => { const n = secretsOf(ch).length; return n ? ` · Secrets ${secretCount(s, ch)}/${n}` : ''; };
+/** The Chapters page's few words for a chapter that hides rooms: " · Hidden rooms 1/3". Never "secrets" or "caches":
+ * these chapters count three or more hidden caches of their own (CH2_SECRETS and the like). */
+export const secretNote = (s: PhaserSave, ch: number) => { const n = secretsOf(ch).length; return n ? ` · Hidden rooms ${secretCount(s, ch)}/${n}` : ''; };
 
 /** Marks a secret found. False if it was already: it never pays twice. */
 export function findSecret(s: PhaserSave, id: string) {
@@ -106,7 +107,7 @@ export function patchSecrets() {
 
   // ---------------------------------------------------------------- II: the brickworks' chimney (vent)
   // A brick flue hangs from the roof beside the western kiln, whose hot breath climbs to its mouth. The second way: from
-  // the kiln loft up to a hoist board, then the Plume's two jumps and an air dash across.
+  // the kiln loft up to a hoist board, then an air dash across (the Plume makes it easy).
   put('brickworks', 29, 1, 10, 8, 'B');
   put('brickworks', 15, 8, 3, 1, '=');
   addWaymarks('brickworks', { t: 'vent', id: 'hid_kiln', x: 25, y: 27, w: 3, h: 21 });
@@ -173,7 +174,7 @@ export function patchSecrets() {
 
   // ---------------------------------------------------------------- XIV: the shaft Under the Cloud (vent)
   // The mountain breathes from the bottom of its shaft, under an eave again. The second way: the Plume from the ledge
-  // across the shaft's mouth. A step is cut in the shaft, which had no way out for one who fell.
+  // across the shaft's mouth, or an air dash from the ones further back. A step is cut in the shaft, which had no way out for one who fell.
   put('gog_ascent', 58, 11, 4, 1, '#');
   put('gog_ascent', 56, 29, 2, 1, '=');
   addWaymarks('gog_ascent', { t: 'vent', id: 'hid_ember', x: 58, y: 35, w: 4, h: 22 });

@@ -5,11 +5,11 @@
 // its top and nobody else; the wall and its room look, read on the map and block as stone until three blows (any
 // hero's) bring it down, and stay open after. No hero ever ends inside stone.
 // Then the hidden rooms of Chapters II, X and XIV (src/game/secrets.ts): no plain jump reaches one, from any footing near
-// it; every hero gets in by the second way; each is entered by its waymark, pays once, shows on the map and in the
+// it (and which two an air dash alone does); every hero gets in by the second way; each is entered by its waymark, pays once, shows on the map and in the
 // Chapters page's count only when found; and the guide never leads to one. Run after `npm run build`.
 import { chromium, devices } from '@playwright/test';
 import assert from 'node:assert/strict';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { serve } from './serve.mjs';
 
 const { base, close } = await serve();
@@ -82,6 +82,10 @@ const open = async (ctx, quality = 'low') => {
   return page;
 };
 
+/** The keepsakes' names and lines (src/game/secrets.ts), and a find's. */
+const KEPT = [...(await readFile(new URL('../src/game/secrets.ts', import.meta.url), 'utf8')).matchAll(/id: 'keep_\w+', name: '((?:\\'|[^'])+)', desc: '((?:\\'|[^'])+)'/g)].map((m) => [m[1], m[2]].map((x) => x.replace(/\\'/g, "'")));
+assert.equal(KEPT.length, 4);
+KEPT.push([KEPT[0][0], "Hidden room 3 of 3 in this chapter · It has a place in Remnant's Rest"]);
 const shot = async (page, path) => { await page.evaluate(() => T.show()); await page.screenshot({ path }); };
 
 try {
@@ -165,6 +169,27 @@ try {
   for (const k of ['hurtEnd', 'jumpEnd', 'dodgeEnd', 'swEnd', 'setEnd']) assert.ok(cut[k].ground && cut[k].gravity > 1000, `${k}: back on his feet (${JSON.stringify(cut[k])})`);
   assert.equal(cut.stuck, 0, 'never in stone');
   console.log('Ring: a blow, Jump, Dodge, a switch, another hero and a door each let go cleanly');
+
+  // ---- and whatever else takes him off it: the transformation, the super, an exchange of places. The ring is let go for
+  // good: it lights again, and the next throw at a foe goes to the foe
+  const taken = await E(() => {
+    const w = T.w, out = {}, M = w.waymarks; let p = w.player;
+    for (const how of ['transform', 'ultimate', 'exchange']) {
+      T.go(); T.hero('elior'); p = w.player; p.mantleT = p.formT = 0; w.save.mantle = 100; w.save.rally = 100; w.classic.duel = false;
+      T.put(14, 34); T.tap('chain'); T.until(() => p.hook.phase === 'reel', 40); T.step(4); const on = p.onRing?.id;
+      if (how === 'exchange') p.placeAt(12 * 16 + 8, 34 * 16); else T.tap(how);
+      const state = p.state, ring = p.onRing?.id ?? null; T.step(40); T.until(() => p.state === 'free' && p.onGround, 400); T.step(12);
+      const a = T.at(), again = M.aimed?.id ?? null, ready = M.ready;
+      // No placing by hand from here: he throws from where it left him.
+      p.face = 1; p.hookCd = 0; const f = w.classic.spawnEnemy('husk', p.x + 150, 34 * 16); f.hp = f.maxHp = 1e7; f.think = function () { this.body.vx = 0; }; T.step(4); const hp = f.hp; T.tap('chain'); const thrown = T.at(); T.until(() => p.state !== 'hook', 120); T.step(20);
+      out[how] = { on, state, ring, row: a.row, again, ready, thrown: thrown.state, at: thrown.ring, hit: f.hp < hp, end: T.at().row }; f.remove = true; T.step(3);
+    }
+    p.mantleT = p.formT = 0; w.save.mantle = w.save.rally = 0; T.go(); return { ...out, stuck: T.stuck };
+  });
+  for (const [how, state] of [['transform', 'transform'], ['ultimate', 'scripted'], ['exchange', 'free']])
+    assert.deepEqual(taken[how], { on: 't_crook', state, ring: null, row: 34, again: 't_crook', ready: true, thrown: 'hook', at: null, hit: true, end: 34 }, `${how}: the ring is let go, lights again, and the next throw takes the foe (${JSON.stringify(taken[how])})`);
+  assert.equal(taken.stuck, 0, 'never in stone');
+  console.log('Ring: the transformation, the super and an exchange let go too; it lights again, and the next throw takes a foe');
 
   // ---- the chains are Elior's, and must have been won
   const others = await E(() => {
@@ -312,7 +337,7 @@ try {
 
   // ---- no plain jump reaches one: from every ledge near by, running, walking off or stepping back under, at an even
   // pace and at the fastest the heroes can run
-  const near = plan.filter((s) => s.mark !== 'crack');
+  const near = plan.filter((s) => s.mark !== 'crack'), DASHED = ['hid_kiln', 'hid_ember'];
   for (const s of near) {
     const r = await H((s) => {
       const w = T.w, m = s.m, d = m.dir, lip = d > 0 ? m.x : m.x + m.w - 1; T.stage(s.parent); T.hero('elior'); T.plume(false);
@@ -324,13 +349,21 @@ try {
         const x = lip - d * (k + 1); if ((y === floor && (x - own) * d >= 0) || x < 1 || x >= w.gw - 1 || !solid(x, y) || solid(x, y - 1) || solid(x, y - 2)) continue;
         const edge = !solid(x + d, y) || solid(x + d, y - 1); if (edge || (k % 4 === 0)) starts.push([x, y]);
       }
-      const base = w.eliorD.speed, out = { starts: starts.length, tries: 0, into: [] };
+      const base = w.eliorD.speed, out = { starts: starts.length, places: starts, tries: 0, into: [] };
       for (const speed of [base, 1.35]) { w.eliorD.speed = speed; for (const [x, y] of starts) for (const way of [{}, { walk: true }, { back: 5 }, { back: 12, walk: true }]) { const run = solid(x - d * 2, y) && !solid(x - d * 2, y - 1) && !way.back ? 2 : 0; out.tries++; if (T.leap({ col: x - d * run, row: y, edge: x, dir: d, m, id: s.id, ...way })) out.into.push([x, y, speed, way]); } }
       w.refreshStats(); return { ...out, stuck: T.stuck };
     }, s);
     assert.ok(r.starts >= 2 && r.tries >= 16, `${s.id}: places to try from (${JSON.stringify(r)})`);
     assert.deepEqual(r.into, [], `${s.id}: no plain jump reaches it (${JSON.stringify(r)})`);
-    console.log(`${s.id}: ${r.tries} plain leaps from ${r.starts} footings near it, none in`);
+    // One air dash, which every hero has from the start, does for the Kiln and the Ember Hollow if it is well timed; the
+    // others ask the Plume as well.
+    const dash = await H(([s, starts]) => {
+      const w = T.w, d = s.m.dir, out = { tries: 0, into: [] };
+      for (const [x, y] of starts) for (const walk of [false, true]) for (const v3 of [-190, -110, -30, 60, 150, 240, 330, 420]) { const run = w.tileAt(x - d * 2, y) !== 0 && w.tileAt(x - d * 2, y - 1) === 0 ? 2 : 0; out.tries++; if (T.leap({ col: x - d * run, row: y, edge: x, dir: d, m: s.m, id: s.id, walk, v3 })) out.into.push([x, y, walk, v3]); }
+      return { ...out, stuck: T.stuck };
+    }, [s, r.places]);
+    assert.deepEqual([dash.into.length > 0, dash.stuck], [DASHED.includes(s.id), 0], `${s.id}: ${DASHED.includes(s.id) ? 'an air dash alone gets in' : 'an air dash alone does not'} (${JSON.stringify(dash)})`);
+    console.log(`${s.id}: ${r.tries} plain leaps from ${r.starts} footings near it, none in; with an air dash ${dash.into.length} of ${dash.tries}`);
   }
 
   // ---- the second way: the Eagle Plume (and an air dash where the gap asks it), by every hero
@@ -366,8 +399,8 @@ try {
   });
   const names = { 2: 'II', 10: 'X', 14: 'XIV' }, FROM = { hid_kiln: [26, 27], hid_gallery: [66, 15], hid_lookout: [92, 18], hid_scrolls: [10, 24], hid_cleft: [57, 24], hid_ember: [59, 35], hid_names: [46, 32], hid_cellar: [3, 20], hid_press: [48, 22] };
   const seen = { 2: 0, 10: 0, 14: 0 };
-  assert.match(await H(() => T.note(2)), /Secrets 0\/3/, 'the Chapters page counts them from nothing');
-  assert.doesNotMatch(await H(() => T.note(3)), /Secrets/, 'a chapter without them says nothing of it');
+  assert.match(await H(() => T.note(2)), /Hidden rooms 0\/3/, 'the Chapters page counts them from nothing');
+  assert.doesNotMatch(await H(() => T.note(3)), /Hidden rooms/, 'a chapter without them says nothing of it');
   for (const s of plan) {
     const before = await H(async (s) => { const w = T.w; w.goTo = T.goTo; w.loadRoom(s.parent, 'start'); T.calm(); return { map: await T.map(), mouth: w.waymarks.mouths.map((m) => m.img.visible), sealed: w.room.rows[s.m.y + 1][s.m.x] === '#' }; }, s);
     assert.deepEqual([before.mouth, before.sealed], [[s.mark !== 'crack'], s.mark === 'crack'], `${s.id}: ${s.mark === 'crack' ? 'nothing shows but the cracks' : 'its mouth stands open'}`);
@@ -393,7 +426,7 @@ try {
     seen[s.ch]++;
     assert.ok(paid.opened && paid.found.includes(s.id), `${s.id}: opened and found (${JSON.stringify(paid)})`);
     assert.deepEqual([paid.now[0] - inside.was[0], paid.now[1] - inside.was[1], paid.slots - inside.slots0], [s.gift === 'legend' ? 1 : 0, s.gift === 'legend' ? 0 : 1, s.gift === 'page' ? 1 : 0], `${s.id}: its ${s.gift} is in the pack (${JSON.stringify(paid)})`);
-    assert.match(paid.note, new RegExp(`Secrets ${seen[s.ch]}/3`), `the Chapters page counts it (${paid.note})`);
+    assert.match(paid.note, new RegExp(`Hidden rooms ${seen[s.ch]}/3`), `the Chapters page counts it (${paid.note})`);
     assert.equal(inside.mapped.n, before.map.n + 1, `${s.id}: on the map once entered, and not before (${JSON.stringify([before.map, inside.mapped])})`);
     assert.equal(inside.mapped.text.match(/Explored: (\d+)%/)[1] * 1 >= before.map.text.match(/Explored: (\d+)%/)[1] * 1, true, 'and never counted against the chapter\'s rooms');
     // Out by the door he came in by, onto the parent's floor, and not straight back in.
@@ -402,12 +435,21 @@ try {
     // Again, on a replay of the chapter: open, empty, and nothing paid.
     const again = await H((s) => { const w = T.w, sv = w.save; sv.replay = s.ch; w.loadRoom(s.id, 'start'); T.calm(); const inv = sv.inventory.length, silver = sv.silver, keys = sv.keyItems.length, chest = w.classic.ents.find((e) => e.idKey === s.id + '_cache'); chest.interact(); w.secretOpened(s.id + '_cache', 0, 0); T.step(200); const r = { replay: sv.replay, open: chest.open, same: [sv.inventory.length - inv, sv.silver - silver, sv.keyItems.length - keys], found: sv.secretsFound.filter((x) => x === s.id).length }; delete sv.replay; return r; }, s);
     assert.deepEqual(again, { replay: s.ch, open: true, same: [0, 0, 0], found: 1 }, `${s.id}: found once, paid once, on a replay too`);
-    console.log(`${s.id}: in by its ${s.mark}, a ${s.gift}, Secrets ${seen[s.ch]}/3, out, and nothing on a second look`);
+    console.log(`${s.id}: in by its ${s.mark}, a ${s.gift}, Hidden rooms ${seen[s.ch]}/3, out, and nothing on a second look`);
   }
 
   // A journey with every slot open already finds a legendary piece under the Page.
   const under = await H(() => { const w = T.w, sv = w.save, keys = sv.keyItems.slice(), found = sv.secretsFound.slice(); sv.keyItems = [...keys.filter((k) => !k.startsWith('psalter_')), 'psalter_1', 'psalter_2', 'psalter_3', 'psalter_4']; sv.secretsFound = []; const n = sv.inventory.filter((i) => i.legend).length; w.secretOpened('hid_kiln_cache', w.player.x, w.player.feet); const out = { slots: window.__remnant.psalms.slots(sv), page: sv.keyItems.includes('psalter_5'), legend: sv.inventory.filter((i) => i.legend).length - n }; sv.keyItems = keys; sv.secretsFound = found; return out; });
   assert.deepEqual(under, { slots: 7, page: true, legend: 1 }, 'the slots stay at seven, and the Page still pays');
+  // So does any other found last: the Storm Prince's, beside his own piece, and Chapter I's in its chest.
+  const last = await H(() => {
+    const w = T.w, sv = w.save, keys = sv.keyItems.slice(), toast = w.toast, legends = () => sv.inventory.filter((i) => i.legend).length, out = {}; let said = []; w.toast = (t) => { said.push(t); toast.call(w, t); };
+    const spoils = (pages) => { sv.keyItems = [...keys.filter((k) => !k.startsWith('psalter_')), ...pages]; delete sv.flags.tz_spoils_storm_prince; delete sv.flags.lg_spoils_storm_prince; said = []; const n = legends(); w.bossSpoils('storm_prince'); return { slots: window.__remnant.psalms.slots(sv), page: sv.keyItems.includes('psalter_4'), legends: legends() - n, more: said.some((t) => /one more Psalm can be worn/.test(t)), under: said.some((t) => /Psalter Page.*legendary piece/.test(t)) }; };
+    out.fourth = spoils(['psalter_1', 'psalter_2', 'psalter_3']); out.fifth = spoils(['psalter_1', 'psalter_2', 'psalter_3', 'psalter_5']);
+    sv.keyItems = [...keys.filter((k) => !k.startsWith('psalter_')), 'psalter_2', 'psalter_3', 'psalter_4', 'psalter_5']; let n = legends(); w.collect({ item: 'psalter_1' }); out.chest = legends() - n; n = legends(); w.collect({ item: 'psalter_1' }); out.twice = legends() - n;
+    w.toast = toast; sv.keyItems = keys; return out;
+  });
+  assert.deepEqual(last, { fourth: { slots: 7, page: true, legends: 1, more: true, under: false }, fifth: { slots: 7, page: true, legends: 2, more: false, under: true }, chest: 1, twice: 0 }, 'whichever Page is found last pays a legendary piece, and says so');
 
   // ---- a cracked wall's second way: the Trumpet, blown before it
   for (const s of plan.filter((x) => x.mark === 'crack')) {
@@ -438,8 +480,14 @@ try {
   const rest = await H(() => { const w = T.w; w.loadRoom('remnant_rest', 'start'); T.calm(); T.put(123, 18); T.step(20); const i = w.interactables.find((i) => i.label === 'Look'); const has = !!i; i?.use(); w.save.keyItems = w.save.keyItems.filter((k) => !k.startsWith('keep_')); w.loadRoom('remnant_rest', 'start'); const bare = w.interactables.some((i) => i.label === 'Look'); w.save.keyItems.push('keep_mould', 'keep_jar', 'keep_lamp', 'keep_bell'); w.loadRoom('remnant_rest', 'start'); T.calm(); T.put(121, 18); T.step(40); return { has, bare }; });
   assert.deepEqual(rest, { has: true, bare: false }, 'the keeping stone stands once there is something to keep');
   await shot(hid, 'qa/secret-rest.png');
-  const shaft = await H(() => { const w = T.w; T.stage('gog_ascent'); T.hero('elior'); T.plume(true); const c = w.controls, hop = (col, row) => { T.put(col, row); c.setTouch('jump', true); T.step(4); T.until(() => w.player.body.velocity.y > -40, 60); c.setTouch('jump', false); T.step(); c.setTouch('jump', true); T.step(3); T.until(() => w.player.body.velocity.y > -20, 60); c.setTouch('jump', false); T.until(() => w.player.onGround, 120); return w.player.feet / 16; }; return [hop(56, 35), hop(57, 29)]; });
-  assert.equal(shaft[0], 29, `one who falls in the shaft can climb out by the step (${JSON.stringify(shaft)})`);
+  const shaft = await H(() => {
+    const w = T.w, c = w.controls, out = {}; T.stage('gog_ascent'); T.plume(true);
+    // Two jumps from where he stands; `steer` once he is off the floor.
+    const hop = (steer) => { T.until(() => w.player.onGround && w.player.state === 'free', 60); c.setTouch('jump', true); T.step(4); T.until(() => w.player.body.velocity.y > -40, 60); c.setTouch('jump', false); T.step(); c.setTouch('jump', true); c.setTouchAxis(steer, 0); T.step(3); T.until(() => w.player.body.velocity.y > -20, 60); c.setTouch('jump', false); T.until(() => w.player.onGround, 120); c.setTouchAxis(0, 0); T.step(8); return w.player.feet / 16; };
+    for (const h of ['elior', 'tirzah', 'uri', 'barak']) { T.hero(h); T.put(56, 35); out[h] = [hop(0), hop(-1)]; }
+    return { out, stuck: T.stuck };
+  });
+  assert.deepEqual(shaft, { out: { elior: [29, 24], tirzah: [29, 24], uri: [29, 24], barak: [29, 24] }, stuck: 0 }, `one who falls in the shaft climbs out: to the step, and from the step over the rim (${JSON.stringify(shaft)})`);
 
   // ---- the save: kept, repaired as it loads, and never paid again
   const kept = await H(() => { const w = T.w; w.goTo = T.goTo; w.loadRoom('hid_press', 'start'); w.persist(); const k = 'remnant-phaser.save.v2', s = JSON.parse(localStorage.getItem(k)), n = s.secretsFound.length; s.secretsFound = ['hid_kiln', 'hid_kiln', 'nonsense', 7]; s.opened = s.opened.filter((x) => x !== 'hid_names_cache'); return { n, raw: JSON.stringify(s) }; });
@@ -461,8 +509,14 @@ try {
   for (const [name, view] of [['side', { width: 874, height: 402 }], ['up', { width: 402, height: 874 }]]) {
     const phone = await open(await browser.newContext({ ...devices['iPhone 13'], viewport: view }), 'medium');
     await phone.evaluate(() => { const w = T.w, f = w.save.flags; for (const k of ['ending_done', 'ch2_intro', 'ch2_done', 'ch10_intro', 'ch10_done', 'ch14_intro', 'ch14_done']) f[k] = true; w.save.defeated = ['marshal', 'grecia_prince', 'gog_prince']; });
+    // What the stone and the finds say fits the screen, whichever way up.
+    const wide = await phone.evaluate((names) => { const w = T.w, hud = window.__remnant.game.scene.getScene('hud'); return names.map(([t, d]) => { w.banner(t.toUpperCase(), d); const b = hud.bannerBox.getBounds(); return [t, +(b.left / hud.scale.width).toFixed(3), +(b.right / hud.scale.width).toFixed(3)]; }); }, KEPT);
+    for (const [t, l, r] of wide) assert.ok(l >= 0.02 && r <= 0.98, `${name}: "${t}" fits (${l} to ${r} of the width)`);
     // Upright, a phone shows four tiles to a side: a leap off the ledge brings each ring into view, and the chain takes it.
     if (name === 'up') for (const [id, room, col, row, floor] of [['hid_gallery', 'hall_of_tongues', 69, 15, 9], ['hid_lookout', 'stormwall_cliffs', 94, 18, 12], ['hid_cleft', 'steep_places', 61, 24, 19]]) {
+      // Off the screen from the ledge itself: he is told, and told what to press; the others are told whose it is.
+      const told = await phone.evaluate(([room, col, row]) => { const w = T.w; w.loadRoom(room, 'start'); for (const e of w.classic.ents) if (e.isFoe) e.remove = true; T.hero('elior'); T.put(col, row, 1); T.step(60); const hud = window.__remnant.game.scene.getScene('hud'), out = { lit: w.waymarks.aimed?.id ?? null, hint: w.waymarks.hint, text: hud.hintText.text }; T.hero('tirzah'); T.step(10); out.hers = w.waymarks.hint; T.hero('elior'); return out; }, [room, col, row]);
+      assert.ok(told.lit === null && /out of sight/.test(told.hint) && /then HOOK/.test(told.text) && /Elior's chains/.test(told.hers), `upright: ${id}'s ring is told of from its ledge (${JSON.stringify(told)})`);
       const got = await phone.evaluate(([room, col, row]) => { const w = T.w, c = w.controls; w.loadRoom(room, 'start'); for (const e of w.classic.ents) if (e.isFoe) e.remove = true; T.hero('elior'); T.put(col - 1, row, 1); T.step(60); c.setTouchAxis(1, 0); T.until(() => w.player.x >= col * 16 + 8, 60); c.setTouch('jump', true); T.step(3); T.until(() => w.waymarks.ready || w.player.onGround, 60); const lit = w.waymarks.aimed?.id ?? null; c.setTouch('jump', false); c.setTouchAxis(0, 0); T.tap('chain'); T.until(() => !w.player.onRing, 120); T.until(() => w.player.onGround, 60); return { lit, row: w.player.feet / 16 }; }, [room, col, row]);
       assert.deepEqual(got, { lit: id, row: floor }, `upright: a leap lights ${id}'s ring, and the chain lands him by its mouth`);
     }
@@ -474,7 +528,7 @@ try {
     }
     await phone.context().close();
   }
-  console.log('Phone: sideways each ring is in view from its footing; upright a leap toward it brings it in, and the chain takes it');
+  console.log('Phone: every banner fits; sideways each ring is in view from its footing; upright a leap toward it brings it in, and the chain takes it');
 
   assert.deepEqual(errors, [], 'no page errors');
   console.log('phaser waymarks: all checks passed');

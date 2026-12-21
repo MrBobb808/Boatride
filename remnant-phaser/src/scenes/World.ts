@@ -1128,7 +1128,13 @@ export class World extends Phaser.Scene implements WorldApi {
       this.toast(`${ITEMS[l.mat]?.name ?? l.mat}${(l.n ?? 1) > 1 ? ' ×' + l.n : ''}`);
     } else if (l.item && ITEMS[l.item]) {
       const base = ITEMS[l.item];
-      if (base.slot === 'key') { if (!s.keyItems.includes(l.item)) s.keyItems.push(l.item); this.toast(base.name); return; }
+      if (base.slot === 'key') {
+        const spare = l.item.startsWith('psalter_') && !s.keyItems.includes(l.item) && slots(s) >= MAX_SLOTS;
+        if (!s.keyItems.includes(l.item)) s.keyItems.push(l.item);
+        this.toast(base.name);
+        if (spare) this.pieceUnder(this.player.x, this.player.feet - 12, 2600);
+        return;
+      }
       const it = makeItem(l.item, (l.rarity ?? base.rarity) as Rarity);
       it.isNew = true;
       if (l.power) it.lootPower = l.power;
@@ -1492,23 +1498,24 @@ export class World extends Phaser.Scene implements WorldApi {
   secretOpened(chest: string, x: number, y: number) {
     const s = secretByChest(chest);
     if (!s || !findSecret(this.save, s.id)) return;
-    const n = secretCount(this.save, s.ch), of = secretsOf(s.ch).length, count = `Secret ${n} of ${of} in this chapter`;
-    // With every Psalm slot open already, a Page would change nothing: a legendary piece lies under it.
-    const spare = s.gift === 'page' && slots(this.save) >= MAX_SLOTS;
+    const n = secretCount(this.save, s.ch), of = secretsOf(s.ch).length, count = `Hidden room ${n} of ${of} in this chapter`;
+    const spare = slots(this.save) >= MAX_SLOTS;
     if (s.item) {
       this.collect({ item: s.item });
       const k = KEEPSAKES.find((q) => q.id === s.item);
       if (k) this.banner(k.name.toUpperCase(), `${count} · It has a place in Remnant's Rest`);
       else this.banner('A PSALTER PAGE', spare ? count : `${count} · One more Psalm can be worn`);
     }
-    if (s.gift === 'legend' || spare) {
-      const at = this.gearDepth(), hers = this.player.hero === 'tirzah';
-      const l = rollPerk(legendary(this.save, hers ? archerDrop(this.save, at.chapter, 'boss') : rollGear(3, at)), this.player.hero);
-      this.collect(l);
-      if (!spare) this.banner('A HIDDEN CACHE', count);
-      this.time.delayedCall(2600, () => { if (this.player) this.legendDropped(x, y - 12, l); });
-    }
+    if (s.gift === 'legend') { this.banner('A HIDDEN ROOM', count); this.pieceUnder(x, y - 12, 2600); }
     this.persist();
+  }
+  /** A legendary piece for the hero in play, shown after `delay` ms: a hidden room's cache, and whatever Psalter Page is
+   * found with every Psalm slot open already, which would change nothing by itself. */
+  private pieceUnder(x: number, y: number, delay: number) {
+    const at = this.gearDepth(), hers = this.player.hero === 'tirzah';
+    const l = rollPerk(legendary(this.save, hers ? archerDrop(this.save, at.chapter, 'boss') : rollGear(3, at)), this.player.hero);
+    this.collect(l);
+    this.time.delayedCall(delay, () => { if (this.player) this.legendDropped(x, y, l); });
   }
 
   /** The chapter's last boss, fallen under the Fire: the chapter is refined. (A Crown's fall reaches here by its own
@@ -1549,9 +1556,13 @@ export class World extends Phaser.Scene implements WorldApi {
     this.save.flags[flag] = true;
     this.collect(rollPerk(archerDrop(this.save, this.gearDepth().chapter, 'boss'), 'tirzah'));
     // Each boss leaves its Psalm; two also leave a Psalter Page.
-    const g = grantForBoss(this.save, key);
+    const full = slots(this.save) >= MAX_SLOTS, g = grantForBoss(this.save, key);
     if (g.psalm) this.time.delayedCall(1200, () => this.hud.banner(g.psalm!.name.toUpperCase(), `${g.psalm!.desc} · Menu → Psalms`));
-    if (g.page) this.toast('A Psalter Page · one more Psalm can be worn');
+    if (g.page) {
+      this.toast(full ? 'A Psalter Page · every Psalm slot is open already, and a legendary piece lay under it' : 'A Psalter Page · one more Psalm can be worn');
+      // After the boss's own piece and the Psalm have had their banners.
+      if (full) this.pieceUnder(this.player.x, this.player.feet - 20, 6800);
+    }
     // Two of her keepsakes are won, once, from particular foes.
     const keep = key && ARCHER_KEEPSAKES[key];
     if (keep && !this.save.inventory.some((i) => i.id === keep)) this.collect({ item: keep });

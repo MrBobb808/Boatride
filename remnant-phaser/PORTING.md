@@ -578,7 +578,7 @@ The roadmap's Big swing B, in two steps: the mechanics here, and the hidden room
   - `ring`: `x, y` the ring, `to` the footing. Keep it one to three columns off the footing's edge, three rows over it, and within ten rows of the ground it is thrown from: a ring lights only in view, and a phone held sideways sees no higher. A chain is drawn to a ceiling within ten rows, else a crook standing on the footing.
   - `vent`: `w` columns from `x`, rising `h` rows. A ceiling over it ends it lower. He hovers with his feet at the top, so put the shelf's row a little below it, beside the column.
   - `crack`: the wall, and `hides`, the room behind as rows of the tile legend. The original's rows must be solid there. A light or decor inside takes `cond: 'wm_<id>'`; a `secret` chest needs nothing. Not in `temple_hall` or `upper_gallery`, whose story answers any wall that breaks.
-- **The hook-ring** (`Player`, state `'hook'`, phases throw, reel, set): `Waymarks.aim` takes the nearest ring in the chain's range and sight whose whole way (up to it, across, down) his body fits, so what is lit always lands. A foe in the chain's reach keeps the chain, unless Up is held. He moves by velocity only, so the physics step stops him at walls as ever.
+- **The hook-ring** (`Player`, state `'hook'`, phases throw, reel, set): `Waymarks.aim` takes the nearest ring in the chain's range and sight whose whole way (up to it, across, down) his body fits, so what is lit always lands. A foe in the chain's reach keeps the chain, unless Up is held. `Player.onRing` holds only in state `'hook'`, so whatever takes him over (a transformation, the super, an exchange) lets go. Where the screen is too narrow to show a ring from its ledge, a hint tells Elior to leap for it. He moves by velocity only, so the physics step stops him at walls as ever.
 - **The vent:** lift is velocity too, capped by a spring to the top of the column; it costs no breath of the Updraft, which is whole when he leaves.
 - **The cracked wall:** `Waymarks.sync` writes this journey's rows into `ROOMS` as a room loads (closed or fallen, by its flag or `broken:<room>`), so the map and the picture agree, and another save slot finds its walls whole. `load` then carves the hidden room into the live grid behind the wall. `artGrid` is the grid the room is painted from and the lamps are placed by. The Trumpet still breaks one. `RoomArt.repaint` bakes only the pieces a fallen wall touches; Trumpet walls use it too (they kept their picture until the next visit before).
   - `mouth`: the opening of a hidden room, painted dark toward the way it leads (`dir`); behind a cracked wall it shows once the wall has fallen. `hide()` in secrets.ts adds it.
@@ -590,18 +590,19 @@ The roadmap's Big swing B, in two steps: the mechanics here, and the hidden room
 
 | Room | Reached from | Mark | Second way in | Keeps |
 |---|---|---|---|---|
-| The Cold Kiln | the Brickworks | vent | the hoist board over the kiln loft, the Plume and an air dash | a Psalter Page (a legendary piece as well if every slot is open) |
+| The Cold Kiln | the Brickworks | vent | the hoist board over the kiln loft and an air dash (the Plume widens the timing) | a Psalter Page |
 | The Unfinished Gallery | the Hall of Tongues | ring | the archers' ledge, the Plume and an air dash | a legendary cache |
 | The Bricklayers' Rest | the First Course | cracked wall | the Trumpet | the Brickmaker's Mould |
 | The Keepers' Lookout | the Stormwall Cliffs | ring | the last ledge, the Plume and an air dash | a legendary cache |
 | The Dry Scriptorium | the Drowned Library | vent | a broken shelf, the Plume and an air dash | the Dry Jar |
 | The Lamp-Keepers' Cellar | the Harbour of Chittim | cracked wall | the Trumpet | the Harbour Lamp |
 | The Cleft of the Rock | the Steep Places | ring | the ledge below, the Plume and an air dash | a legendary cache |
-| The Ember Hollow | Under the Cloud | vent | the ledge across the shaft, the Plume | a legendary cache |
+| The Ember Hollow | Under the Cloud | vent | the ledge across the shaft and the Plume, or an air dash alone from the ledges further back | a legendary cache |
 | The Old Winepress | the Watchtower Hill | cracked wall | the Trumpet | the Vintage Bell |
 
 - **Placing one:** a plain jump rises about 3.9 rows (4.7 with the vault onto a ledge) and the Plume's two about 7 (7.8). Keep a mouth's floor at least six rows over any footing under it, or the gap past seven tiles. Where higher ground stands over a mouth, give it an eave four tiles wide, or a hero falling past steers in. A window under an eave wants to be four rows high (the Cleft's), or the second way asks too fine a timing. Upright, a phone sees four tiles to a side: a ring must come into view within a leap of its ledge.
-- **Off the chapters' lists:** `chapterOf` knows them (`CH2_ROOM_IDS`, `CH14_ROOM_IDS`, `FallenChapter.hidden`), so foes, gear, replays and the fall's altar follow the chapter. `RoomDef.secret` keeps them off the map and out of "Explored" until entered.
+- **Off the chapters' lists:** `chapterOf` knows them (`CH2_ROOM_IDS`, `CH14_ROOM_IDS`, `FallenChapter.hidden`), so foes, gear, replays and the fall's altar follow the chapter. `RoomDef.secret` keeps them off the map until entered, and out of "Explored" always.
+- **Counted apart:** "Hidden rooms n/3" on the Chapters page and in the find's banner. These chapters have "hidden caches" of their own (`CH2_SECRETS`, Chapter X's `caches`, `CH14_SECRETS`), in chests of the same look, so the rooms are never called secrets or caches in the game's text.
 - **Paid once:** opening the cache adds its id to the optional `PhaserSave.secretsFound`; `settleSecrets` drops unknown ids and puts back any whose chest is in `opened`. The gift goes straight to the pack, not onto the floor.
 - The shaft Under the Cloud had no way out for a hero who fell to its foot (eleven rows); a one-way step at row 29 gives the Plume one.
 
@@ -612,7 +613,7 @@ Verified by `scripts/waymarks.mjs`: the mechanics in a room it adds at run time 
 POLISH_PLAN §12d. The owner chose: 3 slots growing to 7, Psalms from bosses, and effects for combat, movement, and the Echoes and partner. Data and rules are in `src/game/psalms.ts`; the menu is `src/game/psalmsMenu.ts` (a Psalms section after Tirzah's, through `addMenuSection`).
 
 - **One Psalm per boss**, granted with its spoils (`World.bossSpoils` → `grantForBoss`). Saves that beat bosses before Psalms existed receive them on load (`syncPsalms`: the spoils flag, `defeated_*`, or the story flag in `BEATEN`). Every hero wears the same Psalms: the stat ones are folded into each hero's own numbers (`psalmStats`, from `World.refreshStats` for Elior and `World.heroD` for the others), and the blow ones ride Tirzah's arrows and dagger, Uri's fire and Barak's lightning through `src/game/psalmBlows.ts` (`psalmEdge` before the blow, `psalmLanded` after). The Psalms page dims one that does nothing for the hero in play, with why (`psalmIdle`: for Uri, the Banner, the Cleansing and the Watch, since no Echo or partner comes out for him); the Wilderness wells do not offer those. They are saved as the optional `PhaserSave.psalms` (`owned`, `worn`).
-- **Slots:** 3, plus one per Psalter Page (key items `psalter_1`–`psalter_5`, registered at startup by `registerPsalms`), up to 7, so any four fill them. The Pages:
+- **Slots:** 3, plus one per Psalter Page (key items `psalter_1`–`psalter_5`, registered at startup by `registerPsalms`), up to 7, so any four fill them; the one found last, wherever it was, has a legendary piece under it (`World.pieceUnder`). The Pages:
   - two hide in secret chests (the cistern's and the Ashen Road's far roof), and one in Chapter II's Cold Kiln (Waymarks, above);
   - two come from bosses (the Crimson Marshal and the Storm Prince).
 - **Effects** (`wears(save, id)` where each applies):

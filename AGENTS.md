@@ -457,11 +457,12 @@ Never ship files from `art/incoming/` directly.
   `scripts/waymarks.mjs`.
 - **Hidden rooms (Phaser build):** `remnant-phaser/src/game/secrets.ts` (`SECRETS`, `patchSecrets` at startup): nine
   small rooms `hid_*`, three each in Chapters II, X and XIV, each past a mouth cut in a shared room behind one waymark
-  (a ring, a vent, a cracked wall) with a second way in for any hero (the Eagle Plume, with an air dash where the gap
-  asks it; the Trumpet) and out of a plain jump's reach. They hold four legendary caches, four keepsakes (the keeping
+  (a ring, a vent, a cracked wall) with a second way in for any hero (the Eagle Plume and an air dash; for the Kiln and
+  the Ember Hollow a well-timed air dash alone; the Trumpet) and out of a plain jump's reach. They hold four legendary caches, four keepsakes (the keeping
   stone in Remnant's Rest, `src/game/keepsakes.ts`) and a Psalter Page (`World.secretOpened`). Found ones are
-  `PhaserSave.secretsFound` (optional, `settleSecrets`), paid once, counted on the Chapters page (`secretNote`).
-  `RoomDef.secret` keeps a room off the map and out of the explored count until entered; each is a dead end, so the
+  `PhaserSave.secretsFound` (optional, `settleSecrets`), paid once, counted on the Chapters page as "Hidden rooms n/3"
+  (`secretNote`; the chapters' own "hidden caches" are another count). `RoomDef.secret` keeps a room off the map until
+  entered and out of the explored count always; each is a dead end, so the
   guide never leads to one. Verified by `scripts/waymarks.mjs`.
 - **Psalms (Phaser build):** `remnant-phaser/src/game/psalms.ts`: one per boss,
   worn in 3–7 slots (Psalter Pages), changing combat, movement and the

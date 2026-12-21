@@ -558,7 +558,7 @@ export class Hud extends Phaser.Scene {
       attack: ['STRIKE', 'J', '□ / X'], jump: ['JUMP', 'Space', '✕ / A'], dodge: ['DODGE', 'L', '○ / B'], interact: ['the context button', 'F', 'D-pad ↑'],
       heavy: ['a held STRIKE', 'K', '△ / Y'], parry: ['PARRY', 'I', 'L1'], heal: ['BALM', 'H', 'D-pad ↓'],
       skill1: [namesOfSkills[0], 'Q', 'R1'], skill2: [namesOfSkills[1], 'E', 'L2'], skill3: [namesOfSkills[2], 'R', 'R2'],
-      left: ['the stick', 'A / ←', 'the stick'], right: ['the stick', 'D / →', 'the stick'], down: ['the stick down', 'S / ↓', 'down'], up: ['the stick up', 'W / ↑', 'up'],
+      left: ['the stick', 'A / ←', 'the stick'], right: ['the stick', 'D / →', 'the stick'], chain: ['HOOK', 'Y', '↓ + △ / Y'], down: ['the stick down', 'S / ↓', 'down'], up: ['the stick up', 'W / ↑', 'up'],
     };
     const i = dev === 'touch' ? 0 : dev === 'keyboard' ? 1 : 2;
     return text.replace(/\{(\w+)\}/g, (_m, a: string) => names[a]?.[i] ?? a);
@@ -577,7 +577,10 @@ export class Hud extends Phaser.Scene {
     const k = this.k, { width: W, height: H } = this.scale;
     this.bannerBox?.destroy();
     const a = this.add.text(0, 0, title, { fontFamily: 'Cinzel, Georgia, serif', fontSize: `${Math.min(46, W / k / 14) * k}px`, color: '#f6dea0', fontStyle: 'bold', stroke: '#07050a', strokeThickness: 4 * k }).setOrigin(0.5).setLetterSpacing(6 * k);
-    const b = this.add.text(0, 30 * k, sub, { fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: `${15 * k}px`, color: BONE, stroke: '#07050a', strokeThickness: 3 * k }).setOrigin(0.5);
+    // Never past the screen's sides: a long title is drawn smaller, a long line under it wraps (and grows downward).
+    const room = W - (24 + safe.left + safe.right) * k;
+    if (a.width > room) a.setScale(room / a.width);
+    const b = this.add.text(0, 20 * k, sub, { align: 'center', wordWrap: { width: Math.min(room, 640 * k) }, fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: `${15 * k}px`, color: BONE, stroke: '#07050a', strokeThickness: 3 * k }).setOrigin(0.5, 0);
     const box = (this.bannerBox = this.add.container(W / 2, H * 0.32, [a, b]).setAlpha(0));
     this.tweens.add({ targets: box, alpha: 1, duration: 400, yoyo: true, hold: 2200, onComplete: () => box.destroy() });
   }

@@ -39,7 +39,8 @@ export const PSALM = Object.fromEntries(PSALMS.map((p) => [p.id, p])) as Record<
 export const PAGE_CHESTS: Record<string, string> = { cistern_chest: 'psalter_1', road_far_roof: 'psalter_2' };
 export const PAGE_BOSSES: Record<string, string> = { marshal: 'psalter_3', storm_prince: 'psalter_4' };
 export const BASE_SLOTS = 3, MAX_SLOTS = 7;
-/** One Page more than the slots can grow: any four fill them. */
+/** One Page more than the slots can grow: any four fill them, and the one found last has a legendary piece under it
+ * (World.pieceUnder), wherever it was. */
 export const PAGES = 5;
 
 /** Story flags that mark a boss beaten in saves from before Psalms (the rewards flag came later). */
@@ -52,7 +53,7 @@ export function registerPsalms() {
   ready = true;
   for (let n = 1; n <= PAGES; n++) {
     const id = `psalter_${n}`;
-    ITEMS[id] = { id, name: 'Psalter Page', slot: 'key', rarity: 4, icon: 'book', value: 0, desc: 'A leaf of an old psalter. You can keep one Psalm more (Menu → Psalms).' } as (typeof ITEMS)[string];
+    ITEMS[id] = { id, name: 'Psalter Page', slot: 'key', rarity: 4, icon: 'book', value: 0, desc: `A leaf of an old psalter. Each opens room for one Psalm more, up to ${MAX_SLOTS} (Menu → Psalms).` } as (typeof ITEMS)[string];
   }
   for (const r of Object.values(ROOMS)) for (const e of r.ents) if (e.t === 'chest' && PAGE_CHESTS[e.id] && !e.loot.some((l) => l.item === PAGE_CHESTS[e.id])) e.loot.push({ item: PAGE_CHESTS[e.id] });
 }
