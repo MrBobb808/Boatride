@@ -38,10 +38,12 @@ export type NpcKind = 'azriel' | 'mara' | 'tobiah' | 'ilan' | 'dov' | 'regent' |
 export interface Loot {
   item?: string;
   rarity?: number;
-  /** Gear Power (ItemInst.lootPower): Tirzah's drops scale with her level. */
+  /** Gear Power (ItemInst.lootPower): a drop's grows with the hero's level and the chapter (game/loot.ts). */
   power?: number;
   /** A Legendary Power for the piece (game/legendary.ts). */
   legend?: string;
+  /** A hero line for the piece (game/perks.ts). */
+  perk?: string;
   mat?: string;
   n?: number;
   silver?: number;

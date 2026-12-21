@@ -7,10 +7,11 @@ import { loadSave, newSave, writeSave, gainXp, stats, type PhaserSave } from '..
 import { settleDay } from '../game/day';
 import { shareButton } from '../../../remnant/src/ui/share';
 import { BOARD, MUTATORS, NIGHT_STAGES, hordeOf, rank, costOf, buy, boardBonus, activeMuts, mutsOpen, toggleMut, mutBonus, embersFor, MUT_OPEN, dayHorde, dayRunUsed, recordDayRun, DAY_EMBERS, type MutId } from '../game/horde/board';
-import { archerStats, archerGainXp, archerDrop, newArcher } from '../game/archer';
+import { archerStats, archerGainXp, archerDrop, newArcher, heroLevelOf } from '../game/archer';
 import { makeItem, type Derived } from '../../../remnant/src/game/state';
 import { ITEMS, type Rarity } from '../../../remnant/src/game/data';
 import { rollGear } from '../../../remnant/src/game/loot';
+import { rollPerk } from '../game/gearPerks';
 import { legendary, LEGENDS } from '../../../remnant/src/game/legendary';
 import type { Loot } from '../../../remnant/src/game/tiles';
 import { dpr } from '../game/screen';
@@ -314,7 +315,9 @@ export class Horde extends Phaser.Scene {
     this.pickups.gather();
     const tier = Math.min(4, 1 + Math.floor(this.stage / 2));
     // A monarch's spoil always carries a Legendary Power (game/legendary.ts), banked with the run.
-    const spoil = legendary(this.save, Math.random() < (this.heroId === 'tirzah' ? 0.6 : 0.35) ? archerDrop(this.save, Math.min(10, this.stage + 1), 'boss') : rollGear(tier));
+    // Its Power follows the hero in play's level and the stage, as a chapter (stage 1 is Chapter II's depth).
+    const at = { level: heroLevelOf(this.save, this.heroId), chapter: Math.min(14, this.stage + 1) };
+    const spoil = rollPerk(legendary(this.save, Math.random() < (this.heroId === 'tirzah' ? 0.6 : 0.35) ? archerDrop(this.save, at.chapter, 'boss') : rollGear(tier, at)), this.heroId);
     this.loot.push(spoil);
     this.silver += Math.round(40 * this.stage * this.fortune);
     // A broken crown evolves a ready weapon too, and grants a redraw and a banish.
@@ -983,6 +986,7 @@ export class Horde extends Phaser.Scene {
       it.isNew = true;
       if (l.power) it.lootPower = l.power;
       if (l.legend) it.legend = l.legend;
+      if (l.perk) it.perk = l.perk;
       s.inventory.push(it);
     }
     const rec = hordeOf(s), fresh = this.stage > rec.best;

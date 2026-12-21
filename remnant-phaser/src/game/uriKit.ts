@@ -32,6 +32,7 @@ import { actionAtlas, actionFrame, ACTION_CELL, ACTION_FOOT } from './actionArt'
 import { URI_SKILLS, URI_SKILL_IDS, uriSkillOpen, type UriSkillId } from './abilities';
 import { shadowGate } from '../../../remnant/src/game/finishers';
 import { G } from '../../../remnant/src/game/ctx';
+import { perkCount } from './gearPerks';
 
 // No shadows rise while he fights.
 shadowGate.allowed = () => (G.save as { playableHero?: string } | undefined)?.playableHero !== 'uri';
@@ -630,8 +631,8 @@ export class UriKit {
     this.cometT = Math.max(0, this.cometT - dt);
     // Heat cools once he stops landing blows.
     this.heatRest += dt;
-    const banked = this.rank('u_banked') ? 1 : 0;
-    if (this.heatRest > HEAT_REST * (1 + banked * 0.5) && this.heat > 0) this.heat = Math.max(0, this.heat - HEAT_COOL * dt * (this.heatTier === 3 ? 0.5 : 1) * (banked ? 2 / 3 : 1));
+    const banked = this.rank('u_banked') ? 1 : 0, kept = Math.pow(0.8, perkCount(this.w.save, 'uri', 'banked'));
+    if (this.heatRest > HEAT_REST * (1 + banked * 0.5) && this.heat > 0) this.heat = Math.max(0, this.heat - HEAT_COOL * dt * (this.heatTier === 3 ? 0.5 : 1) * (banked ? 2 / 3 : 1) * kept);
     for (const [f, sc] of this.scorch) { sc.t -= dt; if (sc.t <= 0 || !f.alive) this.scorch.delete(f); }
     this.updateUpdraft(dt);
     this.drawHeat(dt);

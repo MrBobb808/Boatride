@@ -3,6 +3,7 @@ import { fx } from '../../../remnant/src/render/fx';
 import { settings } from '../classic/shim/settings';
 import type { Player } from './player';
 import type { FoeLike, WorldApi } from './types';
+import { perkCount } from './gearPerks';
 export { barakFrame } from './barakArt';
 
 /**
@@ -49,7 +50,9 @@ export function barakStrike(w: WorldApi, p: Player, id: BarakMoveId, beast: bool
   w.strikeLamps({ x: p.face > 0 ? p.x : p.x - range, y: p.feet - 40, w: range, h: 32 });
   if (m.kind === 'area') return zapArea(w, p, m, range, power);
   // `leaps` is how many foes in all: a jab finds one (two in the Beast, whose claws arc on); the chains one more.
-  const leaps = (m.kind === 'jab' ? 1 : m.leaps + r('b_leap')) + (beast ? 1 : 0);
+  // A Forked piece (game/gearPerks.ts) adds a leap to Chain Lightning, two at most.
+  const forked = m.kind === 'chain' ? Math.min(2, perkCount(w.save, 'barak', 'forked')) : 0;
+  const leaps = (m.kind === 'jab' ? 1 : m.leaps + r('b_leap') + forked) + (beast ? 1 : 0);
   w.playEffect(m.kind === 'chain' ? 'thunder' : 'swing', { vol: m.kind === 'chain' ? (id === 'thunderhead' ? 0.6 : 0.45) : 0.65 });
   return discharge(w, p, { range, power, leaps, poise: m.poise, hop: (id === 'thunderhead' ? 120 : 84) * (m.kind === 'chain' && r('b_leap') ? 1.2 : 1), keep: r('b_fork') ? 0.8 : 0.65 });
 }

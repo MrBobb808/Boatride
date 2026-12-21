@@ -264,6 +264,16 @@ Never ship files from `art/incoming/` directly.
   chests sometimes, foes rarely; the Horde's monarchs and every fifth Trial wave too. Breaking one down writes its
   power into the Codex (`SaveData.codex`); Dov's Imprint tab puts a learned power on other gear. The effects are the
   Phaser build's (`remnant-phaser/src/game/legends.ts`). Verified by `remnant-phaser/scripts/legends.mjs`.
+- **Gear that keeps pace:** `game/loot.ts` (`rollGear(minBoost, at?)`): with a depth (`GearDepth`: the hero in play's
+  level and the chapter) a drop's Power is `gearPower` (Tirzah's `archerLootPower` is the same numbers), the pool widens
+  with the chapter (plain pieces only, never a keepsake), rarity rises a step at VI and XI and reaches Covenant from VII.
+  Without one it is the original's roll. The Phaser build passes `World.gearDepth()` (the room's chapter; the Trial's
+  arena counts five rounds a chapter, the Wilderness the furthest chapter reached) and the Horde's stage + 1; the
+  shared Trial's round prize does too. Uri's and Barak's own levels set what falls for them. Hero lines
+  (`game/perks.ts`, `ItemInst.perk`, optional): an Epic or better drop sometimes carries one that only one kit reads
+  (`remnant-phaser/src/game/gearPerks.ts`: Forked, Chain Lightning leaps once more, two at most; Banked, Uri's Heat
+  cools a fifth slower; Keen, Tirzah's piercing shot passes one more foe). Ilan's store stocks to XIV (prices never
+  fall past X). Verified by `remnant-phaser/scripts/gear-pace.mjs`.
 - **Trials of Valor and the daily challenge:** `game/valor.ts` holds the
   trophies (a boss trophy and a flawless title/cape per boss) and
   `game/daily.ts` one seeded ten-wave Trial run per day with its own board.
