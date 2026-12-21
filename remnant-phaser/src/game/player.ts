@@ -1687,7 +1687,10 @@ export class Player {
     // Coasting out of a lunge is not a stride: run only on real speed or a held direction.
     // A frame the bodies did not step on (or a hit-stop) is not a halt: only standing still a moment ends the stride.
     const travel=Math.abs(this.x-this.visualX);
-    if(travel>.02&&travel<24)this.stillT=0;else this.stillT+=dt;
+    // A jump past what the speed could cover in this frame's steps is a placement, not a stride. The bodies step the
+    // whole of a slow frame while dt is capped at 1/30 s, so a long frame at full speed is still a stride.
+    const pw=this.w.sc.physics?.world,stepped=pw?pw.stepsLastFrame/pw.fps:0;
+    if(travel>.02&&travel<Math.max(24,vx*Math.max(dt,stepped)*2))this.stillT=0;else this.stillT+=dt;
     const moving=this.stillT<.04&&(vx>18||Math.abs(this.w.controls.axis)>.2);
     this.visualX=this.x;
     if(ground&&!this.wasGrounded&&this.lastVy>80&&!this.water.swimming){this.landT=.14;this.sqV-=Math.min(5,this.lastVy/110);}

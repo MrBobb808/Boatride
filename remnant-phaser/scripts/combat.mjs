@@ -78,7 +78,8 @@ try {
   const heavy = beforeHeavy - (await foeHp(page));
   assert.equal(charge.st, 'charge');
   assert.equal(charge.lvl, 2, 'held a second: full charge');
-  assert.ok(heavy > Math.min(...taps) * 3, `a full heavy blow (${heavy}) out-hits a tap (${taps})`);
+  // Every blow rolls ±8% (player.ts), so a heavy about 3.4 taps strong can land as little as 2.9 of the smallest tap.
+  assert.ok(heavy > Math.min(...taps) * 2.7, `a full heavy blow (${heavy}) out-hits a tap (${taps})`);
   console.log(`Heavy: taps of ${taps.join(', ')}; a full charge on K hit for ${heavy}`);
 
   // Holding the attack button charges too (as on touch).
