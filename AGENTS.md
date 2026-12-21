@@ -370,6 +370,13 @@ Never ship files from `art/incoming/` directly.
   still). The fighter atlases carry link frames (`a>b:i` in `game/actionArt.ts`) so a chained cut, the first stride, a
   stop and a turn at speed (`skid`) flow instead of snapping to the stance; a new chain or branch adds its pair to
   `linkPairs`. See PORTING.md, "Motion that flows". Verified by `scripts/animation-motion.mjs`.
+- **Swift (Phaser build):** the fast roguelite overhaul (`remnant-phaser/POLISH_PLAN.md` §22). Phase 1, the feel, in
+  every mode and for every hero (`remnant-phaser/src/game/swift.ts`, `SWIFT`): full run in a few frames on the ground
+  and in the air (top speed and jump height unchanged, so the gated ledges stay gated), a roll that cancels any blow
+  from its first frame (the parry still waits for the cancel point) and rolls on into another after 0.2 s, the vault
+  onto a ledge within 13 px of the feet (`Player.vault`), and the rally (`Rally`, `Player.rallyHit`): a foe's blow
+  shows as a warm band on the health bar that every blow landed through `World.heroHit` wins back in part; it holds
+  1 s, then drains over 3 s; hazards and guarded blows leave none. Verified by `scripts/swift.mjs`.
 - **Performance (Phaser build):** measure before changing anything (POLISH_PLAN §19 phase 6): `scripts/perf.mjs`
   profiles the busiest scenes headless, and Settings → Show frame rate (`src/game/perfMeter.ts`) reads the frame and
   the script's share of it on the iPhone itself (headless Chromium's GPU is software, so only the device can say

@@ -35,6 +35,7 @@ import { runBlessings } from '../../../remnant/src/game/blessings';
 import type { HeroPowers } from '../classic/hero';
 import { Dawn, STAB_T } from './dawn';
 import { wears } from './psalms';
+import { SWIFT, Rally } from './swift';
 
 export const GRAV = 1500;
 const MAX_FALL = 560;
@@ -184,6 +185,9 @@ export class Player {
   private hitDone = new Set<object>();
   private invuln = 0;
   private dodgeCd = 0;
+  /** Swift: health a blow took that striking back wins again, and ledges vaulted (for the checks). */
+  readonly rally = new Rally();
+  vaults = 0;
   /** The Unshorn's Cloud Step: its cooldown and the two clones it leaves striking. */
   private cloudCd = 0;
   /** When the last impact frame flashed (the playtime clock). */
@@ -357,6 +361,7 @@ export class Player {
     this.vigilParryCd = Math.max(0, this.vigilParryCd - dt);
     this.invuln = Math.max(0, this.invuln - dt);
     this.dodgeCd = Math.max(0, this.dodgeCd - dt);
+    this.rally.update(dt);
     this.hookCd = Math.max(0, this.hookCd - dt);
     this.cloudCd = Math.max(0, this.cloudCd - dt);
     this.stepClones(dt);
@@ -428,9 +433,12 @@ export class Player {
       case 'free': {
         const ax = c.axis;
         const beastSpeed = this.hero === 'barak' && this.mantleT > 0 ? 1.75 : 1;
-        const accel = this.onGround ? 1400 : 900;
+        const accel = this.onGround ? SWIFT.groundAccel : SWIFT.airAccel;
+        // Swift turns are near instant, so the planted foot is read from the speed before the turn.
+        if (this.onGround && this.hero !== 'barak' && Math.abs(ax) > 0.2 && ax * b.velocity.x < 0 && Math.abs(b.velocity.x) > 45) this.skidT = SKID_T;
         b.setVelocityX(Phaser.Math.Linear(b.velocity.x, ax * RUN * beastSpeed * Math.min(MAX_RUN, this.w.d.speed * (this.hero === 'barak' ? 1.22 : 1) * (this.formT > 0 ? 1.3 : this.mantleT > 0 ? 1.25 : 1)), Math.min(1, (accel * dt) / RUN)));
         if (Math.abs(ax) > 0.2) this.face = Math.sign(ax);
+        if (!this.onGround && Math.abs(ax) > 0.2 && b.velocity.y > -200 && (ax > 0 ? b.blocked.right : b.blocked.left) && this.vault(Math.sign(ax))) break;
         if (this.jumpBuf > 0 && c.down('down') && this.onGround && this.standingOnOneWay()) {
           this.dropT = 0.25;
           this.jumpBuf = 0;
@@ -527,6 +535,8 @@ export class Player {
         if (this.hero === 'barak') stormHit(this.w, this, 'dash', this.stormHits);
         b.setVelocityX(this.face * DODGE_V * (this.hero === 'barak' ? (this.mantleT > 0 ? 1.9 : 1.22) : 1) * (this.combatStyle === 'wraith' ? 1.2 : 1) * (1 - (this.st / DODGE_T) * 0.5));
         if (c.pressed('attack') && this.st > 0.08) { if (this.hero === 'barak') this.startBarak('flashjab'); else this.startMove(this.moves.dash); }
+        // Swift: a roll rolls on into another.
+        else if (c.pressed('dodge') && this.st >= SWIFT.rollCd && this.onGround) this.startDodge();
         else if (this.st >= DODGE_T) { this.sinceDodge = 0; this.toFree(); }
         break;
       case 'airdash':
@@ -903,6 +913,8 @@ export class Player {
       if (this.st >= m.end) this.toFree();
       return;
     }
+    // Swift: his blows roll away from their first frame, as Elior's do.
+    if (c.pressed('dodge') && this.defence()) return;
     b.setVelocityX(b.velocity.x * (this.barakMove === 'flashjab' ? 0.9 : 0.82));
     if (this.barakMove === 'palm' && b.velocity.y > 40) b.setVelocityY(40);
     // Chain Lightning held: it gathers at his hands until Heavy is let go; long enough, and it is the Thunderhead.
@@ -998,6 +1010,8 @@ export class Player {
     }
     if (c.pressed('dodge') && this.formT > 0 && this.cloudStep()) return;
     if (c.pressed('dodge') && this.recentHit > 0 && this.canPhantom()) { this.startPhantom(); return; }
+    // Swift: any swing rolls away from its first frame; the parry still waits for the cancel point.
+    if (c.pressed('dodge') && this.defence()) return;
     if (u >= a.cancel && this.defence()) return;
     if (u >= a.cancel) {
       // The chains answer out of any swing: sword into chains, and chains into each other.
@@ -1087,7 +1101,7 @@ export class Player {
     this.w.legends?.onDodge();
     this.state = 'dodge';
     this.st = 0;
-    this.dodgeCd = 0.45;
+    this.dodgeCd = SWIFT.rollCd;
     const ax = this.w.controls.axis;
     if (Math.abs(ax) > 0.2) this.face = Math.sign(ax);
     this.slash.setVisible(false);
@@ -1559,13 +1573,17 @@ export class Player {
     this.styleMeter.hurt();
     this.bow.cancel(); this.flame.cancel();
     this.w.playEffect('hurt');
+    const before = this.hp;
     this.hp = Math.max(this.deathless ? 1 : 0, this.hp - dmg);
+    // Swift: a foe's blow (not a hazard's, not one turned by the guard) can be won back by striking.
+    if (!h.hazard) this.rally.wound(before - this.hp);
     this.sinceHurt = 0;
     this.w.floatText(this.x, this.body.top - 6, String(dmg), '#ff6a6a');
     this.invuln = 0.9;
     this.slash.setVisible(false);
     const dir = h.dir || -this.face;
     if (this.hp <= 0) {
+      this.rally.clear();
       this.w.playEffect('death');
       this.state = 'dead';
       this.st = 0;
@@ -1583,6 +1601,32 @@ export class Player {
     this.maxHp = this.w.d.maxHp;
     this.maxCe = this.w.d.maxCe;
     this.hp = this.maxHp;
+    this.rally.clear();
+  }
+
+  /** Swift: a blow landed for `damage` wins back some of the health a foe took (World.heroHit). */
+  rallyHit(damage: number) {
+    if (this.dead) return;
+    const g = this.rally.win(damage, this.maxHp, this.maxHp - this.hp);
+    if (g > 0) this.hp = Math.min(this.maxHp, this.hp + g);
+  }
+
+  /** Swift: in the air against a wall whose top is just above the feet, step up onto it. */
+  private vault(dir: number) {
+    const b = this.body, feet = this.feet;
+    const tx = Math.floor((dir > 0 ? b.right + 2 : b.left - 2) / TILE);
+    for (let r = Math.floor((feet - SWIFT.vault) / TILE); r <= Math.floor((feet - 1) / TILE); r++) {
+      const top = r * TILE;
+      if (top >= feet || feet - top > SWIFT.vault) continue;
+      if (!isSolid(this.w.tileAt(tx, r)) || isSolid(this.w.tileAt(tx, r - 1))) continue;
+      const x = dir > 0 ? tx * TILE + 8 : (tx + 1) * TILE - 8;
+      if (!this.canPlace(x, top)) continue;
+      this.placeAt(x, top, dir);
+      this.body.setVelocityX(dir * RUN * 0.8);
+      this.vaults++;
+      return true;
+    }
+    return false;
   }
 
   private barakPose(clip: string, progress: number) {
