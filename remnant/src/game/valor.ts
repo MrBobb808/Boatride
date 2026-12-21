@@ -75,6 +75,10 @@ export const CAPES: Record<string, CapeLook> = {
   dawn: { name: 'First Light', c: '#b8502a', trim: '#fff1c4' },
   harvest: { name: 'Harvest Gold', c: '#8a6a1a', trim: '#3a2410' },
   frostfall: { name: 'Frostfall', c: '#c8d8e8', trim: '#3a5a8a' },
+  // The Wilderness's heats, first passed at 1, 3 and 5 (the Phaser build's game/wilderness/heat.ts).
+  wild_sand: { name: 'Wilderness Sand', c: '#b89a64', trim: '#5a3e1e' },
+  wild_pillar: { name: 'Pillar of Fire', c: '#5a1e0a', trim: '#ffb04a' },
+  wild_refined: { name: 'Refined Gold', c: '#c8a03a', trim: '#fff6dc' },
   // Dyed cloth from Ilan's store (game/economy.ts).
   saffron: { name: 'Saffron Pilgrim', c: '#a8701a', trim: '#fff1c4' },
   indigo: { name: 'Indigo of Tyre', c: '#22245c', trim: '#d9b25a' },

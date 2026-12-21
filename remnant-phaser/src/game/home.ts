@@ -408,7 +408,7 @@ export class Home {
       { id: 'horde', name: 'The Horde', line: 'Top-down endless stages with Elior, Tirzah, Uri and Barak.', accent: '#ff7a4a',
         status: horde ? `Best stage ${horde}` : 'Endless stages', go: () => this.h.horde() },
       { id: 'wilds', name: 'The Wilderness', line: 'A run through rooms made new each time: manna, Strands, wells, a boss at the gate.', accent: '#e8c27a',
-        status: `${flags.wild_wins ? `${flags.wild_wins} gates passed` : flags.wild_best ? `Deepest: room ${flags.wild_best}` : 'Rooms made new each run'}${s?.wild?.learned.length ? ` · ${s.wild.learned.length} Patterns` : ''}`, locked: !s ? noJourney : trialOpen ? undefined : relic, go: () => this.h.play('wilds') },
+        status: `${flags.wild_wins ? `${flags.wild_wins} gates passed` : flags.wild_best ? `Deepest: room ${flags.wild_best}` : 'Rooms made new each run'}${s?.wild?.learned.length ? ` · ${s.wild.learned.length} Patterns` : ''}${s?.wild?.heat ? ` · heat ${s.wild.heat} passed` : ''}`, locked: !s ? noJourney : trialOpen ? undefined : relic, go: () => this.h.play('wilds') },
       { id: 'trial', name: 'Trial of the Remnant', line: 'Endless rounds of foes; the way past level 100.', accent: '#7ac8ff',
         status: trialBest > 0 ? `Best round ${trialBest}` : 'Start at round 1', locked: !s ? noJourney : trialOpen ? undefined : relic, go: () => this.h.play('trial') },
       { id: 'extreme', name: 'Extreme Survival', line: 'The Trial made brutal: deeper, tougher, no blessings.', accent: '#ff4a5a',

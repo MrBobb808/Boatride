@@ -79,7 +79,7 @@ import { FIRES, FINAL_BOSS, TIER_NAME, firesOn, setFires, heatOf, fireMult, tier
 import { pushLayer, popLayer } from '../../../remnant/src/ui/dom';
 import { planRun } from '../game/wilderness/gen';
 import * as wildPatterns from '../game/wilderness/patterns';
-import { isWild, startWilds, leftWilds, enteredWild, wildFoeDied, collectWild, wildDeath, wildBossDown, withStrands, wildState, wildRevive } from '../game/wilderness/run';
+import { isWild, startWilds, leftWilds, enteredWild, wildFoeDied, collectWild, wildDeath, wildBossDown, withStrands, wildState, wildRevive, wildsCard } from '../game/wilderness/run';
 import { chapterReplay } from '../../../remnant/src/ui/chapters';
 import { travelToChapter, trainingOpen, startTraining, startExtreme, startBossRush, rushOpen } from '../../../remnant/src/game/chapters';
 import type { HomeMode } from '../game/home';
@@ -291,7 +291,7 @@ export class World extends Phaser.Scene implements WorldApi {
         archer: { archerStats, archerDrop, archerGainXp, learnArcher, allocateArcher, trank, newArcher, keepReason },
         psalms: { grantForBoss, syncPsalms, wears, ...psalmApi },
         normalsFrom, phys,
-        wilds: { start: (seed?: number) => startWilds(this, seed), state: wildState, plan: planRun, patterns: wildPatterns },
+        wilds: { start: (seed?: number, o?: { heat?: number; daily?: boolean }) => startWilds(this, seed, o), card: () => wildsCard(this), state: wildState, plan: planRun, patterns: wildPatterns },
       };
     }
   }
@@ -1028,7 +1028,7 @@ export class World extends Phaser.Scene implements WorldApi {
         case 'gauntlet': if (trainingOpen()) startTraining(1, true); else page(); break;
         case 'extreme': if (trainingOpen()) startExtreme(); else page(); break;
         case 'rush': if (rushOpen()) startBossRush(); else page(); break;
-        case 'wilds': if (trainingOpen()) startWilds(this); else page(); break;
+        case 'wilds': if (trainingOpen()) wildsCard(this); else page(); break;
         case 'dayboss': {
           // The day's boss: its chapter replayed under the day's condition, straight to its door.
           const b = dayBoss(this.save), arena = b && Object.values(ROOMS).find((r) => r.ents.some((e) => e.t === 'boss' && e.k === b.key));

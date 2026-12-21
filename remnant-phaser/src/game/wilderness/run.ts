@@ -18,6 +18,9 @@ import { bossScale } from '../../../../remnant/src/game/difficulty';
 import { trialXpUnit } from '../../../../remnant/src/game/data';
 import { PSALMS, runWorn, wears, type PsalmId } from '../psalms';
 import { planRun, type Plan } from './gen';
+import { HEATS, heatMult, fasting, furnace, openHeat, sealHeat, sealedHeat } from './heat';
+import { recordRun } from '../../../../remnant/src/game/board';
+import { dayKey, daySeed } from '../../../../remnant/src/game/daily';
 import { GIFTS, STEPS, STEP_IDS, LEARN_PRICE, wildSave, giftsKnown, psalmPool, unknownPatterns, stepRank, stepPrice, patternName, patternLine, type GiftId } from './patterns';
 
 export type StrandKind = 'zeal' | 'wisdom' | 'endurance';
@@ -40,6 +43,8 @@ interface Run {
   /** Phase 3: the gift the run began with, Patterns carried (lost unless learned), spare Balm vials, whether the
    * Serpent has turned back a fall, and the wells whose Psalm was taken or redrawn. */
   gift: GiftId | null; carried: string[]; vials: number; revived: boolean; took: Set<string>; redrawn: Set<string>;
+  /** Phase 4: the Refiner's Fire it runs under, and whether it is Today's Wilderness (ranked: the day's first). */
+  heat: number; daily: boolean; ranked: boolean;
 }
 let run: Run | null = null;
 
@@ -47,7 +52,7 @@ export const isWild = (id: string) => id.startsWith('wild_');
 /** For the checks and the HUD: the run under way, if any. */
 export function wildState() {
   if (!run) return null;
-  return { seed: run.seed, i: run.i, rooms: run.plan.ids.length, stop: run.plan.stops[run.i], ids: run.plan.ids, manna: run.manna, strands: { ...run.strands }, psalms: [...runWorn], kills: run.kills, bossKey: run.bossKey, over: run.over, gift: run.gift, carried: [...run.carried], vials: run.vials, revived: run.revived };
+  return { seed: run.seed, i: run.i, rooms: run.plan.ids.length, stop: run.plan.stops[run.i], ids: run.plan.ids, manna: run.manna, strands: { ...run.strands }, psalms: [...runWorn], kills: run.kills, bossKey: run.bossKey, over: run.over, gift: run.gift, carried: [...run.carried], vials: run.vials, revived: run.revived, heat: run.heat, daily: run.daily, ranked: run.ranked };
 }
 
 /** The Strands carried, folded into a hero's numbers (World.d). Cached per base so per-frame reads stay cheap. */
@@ -65,9 +70,20 @@ export function withStrands(d: Derived): Derived {
 /** Zeal's share of the hero's blow, taken back out where the run must not grow with it (the boss's size). */
 const zealMult = () => (run ? 1 + 0.15 * run.strands.zeal : 1);
 
-/** Begin a run from wherever the hero stands. */
-export function startWilds(w: World, seed = (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0) {
+/** Today's Wilderness: the same rooms for everyone on the date. */
+export const daySeedWild = (key = dayKey()) => (daySeed(key) ^ 0x5eed1e) >>> 0;
+export const dayRanked = (w: World) => w.save.flags.wild_day_run !== dayKey();
+
+/** Begin a run from wherever the hero stands: under a heat (up to the one open), or as Today's Wilderness. */
+export function startWilds(w: World, seed = (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0, o: { heat?: number; daily?: boolean } = {}) {
   if (run && !run.over) return false;
+  const daily = !!o.daily, heat = daily ? 0 : Math.max(0, Math.min(openHeat(w.save), Math.floor(o.heat ?? 0)));
+  const ranked = daily && dayRanked(w);
+  if (daily) {
+    seed = daySeedWild();
+    w.save.flags.wild_day_run = dayKey();
+    w.save.flags.wild_day_runs = Number(w.save.flags.wild_day_runs ?? 0) + 1;
+  }
   const ret = run?.ret ?? { room: isWild(w.save.room) ? 'sanctuary' : w.save.room, spawn: w.save.spawn ?? 'start' };
   clear();
   const plan = planRun(seed);
@@ -75,7 +91,7 @@ export function startWilds(w: World, seed = (Date.now() ^ Math.floor(Math.random
   const beaten = rushRoster(w.save.defeated ?? []);
   run = { seed, plan, i: 0, manna: 0, strands: { zeal: 0, wisdom: 0, endurance: 0 }, version: 1, ret, kills: 0, t0: w.save.playtime ?? 0,
     found: new Set(), drawn: new Set(), bossKey: beaten.length ? beaten[seed % beaten.length] : 'idol', over: false,
-    gift: null, carried: [], vials: stepRank(w.save, 'vial'), revived: false, took: new Set(), redrawn: new Set() };
+    gift: null, carried: [], vials: fasting(heat) ? 0 : stepRank(w.save, 'vial'), revived: false, took: new Set(), redrawn: new Set(), heat, daily, ranked };
   // A Cord Begun: the run begins with a Strand for each rank.
   const first: StrandKind[] = ['zeal', 'endurance', 'wisdom'];
   for (let n = 0; n < stepRank(w.save, 'strand'); n++) run.strands[first[n % 3]]++;
@@ -131,12 +147,13 @@ export function enteredWild(w: World, id: string) {
     w.toast(`The manna kept ${run.manna > 1 ? `(${run.manna})` : ''} "bred worms, and stank" (Exodus 16:20, KJV).`);
     run.manna = 0;
   }
-  if (i === 0 || run.plan.lands[i - 1] !== land) w.toast(land.name);
+  if (i === 0 || run.plan.lands[i - 1] !== land) w.toast(`${land.name}${run.heat ? ` · heat ${run.heat}` : ''}${run.daily ? ' · Today\'s Wilderness' : ''}`);
   w.refreshStats();
   if (stop === 'fight') {
     // Each land deeper is harder; the foes are already matched to the hero (might.ts), and pay as the Trial does.
     const depth = run.plan.stops.slice(0, i).filter((s) => s === 'fight').length;
-    const hp = 1 + 0.12 * depth, dmg = 1 + 0.06 * depth, xp = Math.max(1, Math.round(trialXpUnit(w.save.level) * 0.012 * (1 + 0.1 * depth)));
+    const fire = heatMult(run.heat);
+    const hp = (1 + 0.12 * depth) * fire.hp, dmg = (1 + 0.06 * depth) * fire.dmg, xp = Math.max(1, Math.round(trialXpUnit(w.save.level) * 0.012 * (1 + 0.1 * depth)));
     for (const e of w.classic.ents) {
       const f = e as typeof e & { isFoe?: boolean; hp: number; maxHp: number; dmg?: number; xpOverride?: number | null; purifiable?: boolean };
       if (!f.isFoe) continue;
@@ -146,16 +163,18 @@ export function enteredWild(w: World, id: string) {
       f.purifiable = false;
     }
   } else if (stop === 'rest') {
-    w.player.heal();
-    w.save.balm = w.save.balmMax;
-    w.toast('A well in the wilderness · health and Balm restored');
+    // The Furnace heals only half; Fasting restores no Balm.
+    const p = w.player;
+    if (furnace(run.heat)) p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * 0.5)); else p.heal();
+    if (!fasting(run.heat)) w.save.balm = w.save.balmMax;
+    w.toast(`A well in the wilderness · ${furnace(run.heat) ? 'half your health' : 'health'}${fasting(run.heat) ? ' restored; no Balm under Fasting' : ' and Balm restored'}`);
     w.time.delayedCall(700, () => { if (run && run.plan.ids[run.i] === id && !run.drawn.has(id)) wellCard(w, id); });
   } else if (stop === 'boss') {
     w.time.delayedCall(1100, () => {
       if (!run || run.plan.ids[run.i] !== id || w.player.dead) return;
       w.player.placeAt(14 * 16 + 8, 18 * 16, 1);
-      const d = w.d, s = bossScale(), z = zealMult();
-      rushBoss(run.bossKey, Math.max(1800, (d.atk / z) * d.meleeMult * 65) * s.hp * 1.15, Math.max(10, d.maxHp * 0.1) * s.dmg);
+      const d = w.d, s = bossScale(), z = zealMult(), fire = heatMult(run.heat), stand = furnace(run.heat) ? 1.25 : 1;
+      rushBoss(run.bossKey, Math.max(1800, (d.atk / z) * d.meleeMult * 65) * s.hp * 1.15 * fire.hp * stand, Math.max(10, d.maxHp * 0.1) * s.dmg * fire.dmg * stand);
       w.toast(`The Morning Gate: ${rushName(run.bossKey)}`);
     });
   }
@@ -177,6 +196,7 @@ export function wildFoeDied(w: World, x: number, y: number, elite: boolean) {
   const left = w.classic.ents.some((e) => (e as { isFoe?: boolean }).isFoe && !e.remove && (e as { hp?: number }).hp! > 0);
   if (left) return;
   run.found.add(id);
+  w.save.flags.wild_rooms = Number(w.save.flags.wild_rooms ?? 0) + 1;
   const kinds: StrandKind[] = ['zeal', 'wisdom', 'endurance'];
   w.classic.spawnLoot(x, y - 10, [{ strand: kinds[(run.seed + run.i) % 3] }]);
   if (run.gift === 'rock') { w.player.hp = Math.min(w.player.maxHp, w.player.hp + Math.round(w.player.maxHp * 0.15)); w.floatText(w.player.x, w.player.feet - 52, 'WATER FROM THE ROCK', '#9fd8ff'); }
@@ -317,6 +337,27 @@ function wellCard(w: World, id: string) {
   draw();
 }
 
+/** The home card's way in: a run under any heat open, or Today's Wilderness. */
+export function wildsCard(w: World) {
+  if (run && !run.over) return;
+  if (document.querySelector('[data-k=wild_start]')) return;
+  const o = overlay('wild_start');
+  o.say('The Wilderness', 'font-family:Cinzel,Georgia,serif;color:#f6dea0;font-size:calc(20px*var(--fs-k,1))');
+  o.say('Rooms made new each run: manna, Strands, wells, a boss at the Morning Gate.');
+  const top = openHeat(w.save), best = sealedHeat(w.save);
+  o.button('wild_run_0', 'A run', () => { o.close(); startWilds(w); });
+  for (let h = 1; h <= top; h++) {
+    o.button(`wild_run_${h}`, `Heat ${h}: ${HEATS[h - 1].name} · ${HEATS[h - 1].line}${h > 1 ? ' With every heat below it.' : ''}${h <= best ? ' (passed)' : ''}`, () => { o.close(); startWilds(w, undefined, { heat: h }); });
+  }
+  if (top < HEATS.length) o.say(`Pass the Morning Gate at heat ${top} to open heat ${top + 1}.`);
+  const ranked = dayRanked(w);
+  o.button('wild_daily', `Today's Wilderness: the same rooms for everyone today${ranked ? ' · your first run today is ranked' : ' · already run today (not ranked)'}`, () => { o.close(); startWilds(w, undefined, { daily: true }); });
+  o.button('wild_not_now', 'Not now', o.close);
+  document.body.appendChild(o.root);
+  pushLayer({ el: o.root, onBack: o.close });
+  (o.root.querySelector('button') as HTMLElement | null)?.focus();
+}
+
 /** A Pattern is learned: kept in the save, out of the run's hands. */
 function learn(w: World, pid: string) {
   const s = wildSave(w.save);
@@ -356,10 +397,17 @@ function endCard(w: World, won: boolean, extra: string) {
   const cleared = run.found.size;
   const minutes = Math.max(1, Math.round(((w.save.playtime ?? 0) - run.t0) / 60));
   o.say(won ? 'The Morning Gate is passed' : 'The run ends', 'font-family:Cinzel,Georgia,serif;color:#f6dea0;font-size:calc(22px*var(--fs-k,1))');
-  o.say(`${cleared} of 9 rooms cleared · ${run.kills} foes · about ${minutes} min${extra ? ` · ${extra}` : ''}`);
+  o.say(`${cleared} of 9 rooms cleared · ${run.kills} foes · about ${minutes} min${run.heat ? ` · heat ${run.heat}` : ''}${extra ? ` · ${extra}` : ''}`);
+  if (run.ranked) {
+    const secs = Math.max(1, Math.round((w.save.playtime ?? 0) - run.t0));
+    const { place } = recordRun({ rounds: cleared, kills: run.kills, time: secs, level: w.save.level, total: 9, done: won }, 'wilds');
+    w.save.flags.wild_day_best = Math.max(Number(w.save.flags.wild_day_best ?? 0), cleared + (won ? 1 : 0));
+    o.say(place ? `Today's Wilderness, ranked: place ${place} on this device's board.` : 'Today\'s Wilderness, ranked: not on the board this time.', 'font-size:calc(14px*var(--fs-k,1));color:#f6dea0');
+  } else if (run.daily) o.say('Today\'s Wilderness again: only the day\'s first run is ranked.');
   o.say(won ? 'What the run earned is yours: the silver, the experience and the gear.' : 'The manna and the Strands are lost; the silver and experience earned stay.');
   if (run.carried.length) o.say(`Lost unlearned: ${run.carried.map(patternName).join(', ')}. A Pattern is kept only once it is learned at a well.`);
-  o.button('wild_again', 'Again: a new run', () => { o.close(); startWilds(w); });
+  const heat = run.heat;
+  o.button('wild_again', heat ? `Again: a new run at heat ${heat}` : 'Again: a new run', () => { o.close(); startWilds(w, undefined, { heat }); });
   o.button('wild_leave', 'Leave the Wilderness', () => { o.close(); leave(w); });
   document.body.appendChild(o.root);
   pushLayer({ el: o.root, onBack: () => { o.close(); leave(w); } });
@@ -390,8 +438,10 @@ export function wildBossDown(w: World) {
   G.inCutscene = false; G.camera.focus = null;
   G.ui.cinematicBars(false); G.ui.bossBar(null);
   for (const e of W.ents) if ((e as { isFoe?: boolean }).isFoe || (e as { team?: string }).team === 'enemy') e.remove = true;
-  const silver = 150 + 15 * w.save.level;
+  const silver = Math.round((150 + 15 * w.save.level) * (1 + 0.2 * run.heat));
   w.save.silver += silver;
+  // The Refiner's Fire: the heat passed is kept, and a first pass pays.
+  const sealed = run.heat ? sealHeat(w.save, run.heat) : [];
   w.save.flags.wild_wins = Number(w.save.flags.wild_wins ?? 0) + 1;
   w.collect(w.gearDrop(true));
   // The Gate's own Pattern is learned at once: no well lies past it.
@@ -399,5 +449,5 @@ export function wildBossDown(w: World) {
   const gate = left.length ? left[run.seed % left.length] : null;
   if (gate) learn(w, gate);
   w.persist();
-  w.time.delayedCall(1400, () => endCard(w, true, `${silver} silver${gate ? ` · learned ${patternName(gate)}` : ''}`));
+  w.time.delayedCall(1400, () => endCard(w, true, `${silver} silver${gate ? ` · learned ${patternName(gate)}` : ''}${sealed.length ? ` · heat ${run!.heat} passed for the first time: ${sealed.join(', ')}` : ''}`));
 }

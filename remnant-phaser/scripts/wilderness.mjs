@@ -173,6 +173,76 @@ try {
   await settled(start.room);
   console.log(`Patterns: ${pid} found at a land's end and learned at the well; A Second Jar bought and drunk; two Strands and the Serpent at a new run's start, which turned back one fall`);
 
+  // ---- the Refiner's Fire on a run (phase 4): heat 1 opens first; passing it seals it, pays a cape and opens heat 2
+  await E(() => { window.__remnant.world.save.wild.learned = []; delete window.__remnant.world.save.wild.heat; });
+  await E(() => window.__remnant.world.goTo('sanctuary', 'start'));
+  await settled('sanctuary');
+  await E(() => window.__remnant.wilds.card());
+  await page.waitForFunction(() => document.querySelector('[data-k=wild_start]'), null, { timeout: 10000 });
+  const card = await E(() => ({ h1: !!document.querySelector('[data-k=wild_run_1]'), h2: !!document.querySelector('[data-k=wild_run_2]'), daily: document.querySelector('[data-k=wild_daily]')?.textContent ?? '' }));
+  assert.ok(card.h1 && !card.h2 && /ranked/.test(card.daily), `the card offers heat 1 alone and Today's Wilderness (${JSON.stringify(card)})`);
+  await page.screenshot({ path: 'qa/wilderness-heat-card.png' });
+  await page.click('[data-k=wild_not_now]');
+  const foeHp = async (heat) => {
+    await E((h) => window.__remnant.wilds.start(4242, { heat: h }), heat);
+    await settled();
+    const r = await E(() => ({ heat: window.__remnant.wilds.state().heat, hp: window.__remnant.world.classic.ents.filter((e) => e.isFoe).map((e) => e.maxHp) }));
+    return r;
+  };
+  const cold = await foeHp(0);
+  await E(() => window.__remnant.world.goTo('sanctuary', 'start'));
+  await settled('sanctuary');
+  const hot = await foeHp(1);
+  assert.equal(hot.heat, 1, 'the run runs at heat 1');
+  assert.ok(hot.hp.length === cold.hp.length && hot.hp.every((v, i) => Math.abs(v / cold.hp[i] - 1.4) < 0.05), `Tried Metal: foes have 40% more health (${JSON.stringify({ cold, hot })})`);
+  await E(() => window.__remnant.world.goTo(window.__remnant.wilds.state().ids[12], 'left'));
+  await page.waitForFunction(() => window.__remnant.world.classic.boss, null, { timeout: 20000 });
+  await E(() => { const c = window.__remnant.world.classic; c.onBossDefeated(c.boss); });
+  await page.waitForFunction(() => document.querySelector('[data-k=wild_end]'), null, { timeout: 20000 });
+  const sealed = await E(() => ({ text: document.querySelector('[data-k=wild_end]').textContent, heat: window.__remnant.world.save.wild.heat, capes: window.__remnant.world.save.store?.capes ?? [], again: document.querySelector('[data-k=wild_again]').textContent }));
+  assert.ok(sealed.heat === 1 && sealed.capes.includes('wild_sand') && /first time/.test(sealed.text) && /heat 1/.test(sealed.again), `heat 1 passed is kept and pays its cape (${JSON.stringify(sealed)})`);
+  await page.click('[data-k=wild_leave]');
+  await settled(start.room);
+  await E(() => window.__remnant.wilds.card());
+  await page.waitForFunction(() => document.querySelector('[data-k=wild_start]'), null, { timeout: 10000 });
+  assert.ok(await E(() => !!document.querySelector('[data-k=wild_run_2]') && !document.querySelector('[data-k=wild_run_3]')), 'heat 2 opens, and no further');
+  await page.click('[data-k=wild_not_now]');
+
+  // ---- Fasting (heat 3): no spare vial, and the well restores no Balm
+  await E(() => { const w = window.__remnant.world.save.wild; w.heat = 2; w.vial = 1; w.learned = []; });
+  await E(() => window.__remnant.wilds.start(4242, { heat: 3 }));
+  await settled();
+  const fast = await E(() => window.__remnant.wilds.state());
+  assert.ok(fast.heat === 3 && fast.vials === 0, `the spare vial is sealed under Fasting (${JSON.stringify(fast)})`);
+  await E(() => { const w = window.__remnant.world; w.save.balm = 0; w.goTo(window.__remnant.wilds.state().ids[3], 'left'); });
+  await page.waitForFunction(() => document.querySelector('[data-k=wild_well]'), null, { timeout: 20000 });
+  assert.equal(await E(() => window.__remnant.world.save.balm), 0, 'the well restores no Balm under Fasting');
+  await page.click('[data-k=wild_go_on]');
+  await E(() => window.__remnant.world.goTo('sanctuary', 'start'));
+  await settled('sanctuary');
+  console.log('Heat: Tried Metal ×1.4 on every foe; heat 1 passed pays Wilderness Sand and opens heat 2; Fasting seals the vial and the well\'s Balm');
+
+  // ---- Today's Wilderness: the date's seed, the day's first run ranked on its own board
+  await E(() => { window.__remnant.world.save.wild.learned = []; return window.__remnant.wilds.start(1, { daily: true }); });
+  await settled();
+  const day1 = await E(() => window.__remnant.wilds.state());
+  assert.ok(day1.daily && day1.ranked && day1.heat === 0 && day1.seed !== 1, `today's run takes the date's seed and is ranked (${JSON.stringify(day1)})`);
+  await E(() => { const p = window.__remnant.world.player; p.invuln = 0; p.hurt({ dmg: 1e6, dir: 1 }); });
+  await page.waitForFunction(() => document.querySelector('[data-k=wild_end]'), null, { timeout: 20000 });
+  const ranked = await E(() => ({ text: document.querySelector('[data-k=wild_end]').textContent, board: JSON.parse(localStorage.getItem('remnant.wilds-board.v1') ?? 'null'), runs: window.__remnant.world.save.flags.wild_day_runs }));
+  assert.ok(/ranked: place 1/.test(ranked.text) && ranked.board?.length === 1 && ranked.runs === 1, `the ranked run is on the board (${JSON.stringify(ranked)})`);
+  await page.click('[data-k=wild_leave]');
+  await settled(start.room);
+  await E(() => window.__remnant.wilds.start(2, { daily: true }));
+  await settled();
+  const day2 = await E(() => window.__remnant.wilds.state());
+  assert.ok(day2.seed === day1.seed && !day2.ranked, `the same rooms again, unranked (${JSON.stringify(day2)})`);
+  await E(() => window.__remnant.world.goTo('sanctuary', 'start'));
+  await settled('sanctuary');
+  const counted = await E(() => { const f = window.__remnant.world.save.flags; return { rooms: f.wild_rooms, day: f.wild_day_runs, gates: f.wild_wins }; });
+  assert.ok(counted.rooms >= 1 && counted.day === 2 && counted.gates === 2, `the Day's calls can read the Wilderness (${JSON.stringify(counted)})`);
+  console.log(`Today's Wilderness: seed ${day1.seed}, the first run ranked (place 1), the second the same rooms unranked`);
+
   // ---- walking out of the run some other way ends it
   await E(() => window.__remnant.wilds.start(99));
   await settled();
