@@ -21,6 +21,8 @@ export interface WildRunSave {
   heat: number; daily: boolean; ranked: boolean; day: string; kills: number; t0: number;
   /** Where the run began (the journey's own room never moves), and the Morning Gate's boss. */
   ret: { room: string; spawn: string }; boss: string;
+  /** Style that pays: each fight room's grade so far (a style rank, 0–6). Optional: older saved runs have none. */
+  grades?: number[];
 }
 /** A run's rooms: three lands of three fights and a well, then the gate (gen.ts). */
 export const RUN_ROOMS = 13;
@@ -72,4 +74,5 @@ export function settleRun(w: WildSave) {
   r.kills = int(r.kills, 0, 1e7);
   r.t0 = Number.isFinite(Number(r.t0)) && Number(r.t0) >= 0 ? Number(r.t0) : 0;
   r.boss = word(r.boss, /^[a-z0-9_]+$/) ? r.boss! : 'idol';
+  r.grades = Array.isArray(r.grades) ? r.grades.slice(0, RUN_ROOMS).map((g) => int(g, 0, 6)) : [];
 }

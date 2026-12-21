@@ -19,15 +19,25 @@ export const SWIFT = {
   rallyMin: 0.04,
 };
 
+/**
+ * The Close Call: a roll (or a dash that stands for one) whose untouchable frames meet a foe's blow. A short slow-down
+ * (none with Reduce motion or Screen shake off), the Rally band refilled, and the next blow within `window` seconds
+ * lands `counter` times harder. One per `cd` seconds, so a blow that lingers over the roll counts once.
+ */
+export const CLOSE_CALL = { slow: 0.25, scale: 0.4, window: 0.8, counter: 1.5, cd: 0.6 };
+
 /** Health a blow took that striking back can win again (the pale band on the health bar). */
 export class Rally {
   pool = 0;
+  /** The band as it stood before draining (what a Close Call refills it to). */
+  private full = 0;
   private hold = 0;
   private rate = 0;
 
   wound(lost: number) {
     if (lost <= 0) return;
     this.pool += lost;
+    this.full = this.pool;
     this.hold = SWIFT.rallyHold;
     this.rate = this.pool / SWIFT.rallyDrain;
   }
@@ -36,15 +46,26 @@ export class Rally {
     if (this.pool <= 0) return;
     if (this.hold > 0) { this.hold -= dt; return; }
     this.pool = Math.max(0, this.pool - this.rate * dt);
+    // Drained away entirely, it is gone: a later Close Call does not bring back an old wound.
+    if (this.pool <= 0) this.full = 0;
   }
 
-  /** A blow landed for `damage`: how much health comes back, at most `room`. */
-  win(damage: number, maxHp: number, room: number) {
+  /** A blow landed for `damage`: how much health comes back, at most `room`. `k` is the style rank's pay. */
+  win(damage: number, maxHp: number, room: number, k = 1) {
     if (this.pool <= 0 || room <= 0) return 0;
-    const g = Math.min(this.pool, room, Math.max(maxHp * SWIFT.rallyMin, damage * SWIFT.rallyShare));
+    const g = Math.min(this.pool, room, Math.max(maxHp * SWIFT.rallyMin, damage * SWIFT.rallyShare) * k);
     this.pool -= g;
+    this.full = Math.max(0, this.full - g);
     return g;
   }
 
-  clear() { this.pool = this.hold = this.rate = 0; }
+  /** A Close Call: what has drained of the band still showing comes back, and it holds again. */
+  refill() {
+    if (this.full <= 0) return;
+    this.pool = this.full;
+    this.hold = SWIFT.rallyHold;
+    this.rate = this.pool / SWIFT.rallyDrain;
+  }
+
+  clear() { this.pool = this.full = this.hold = this.rate = 0; }
 }

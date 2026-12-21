@@ -1239,6 +1239,24 @@ the next and pays a cape. A seeded daily run with its own board (`game/board.ts`
   passed (`wild_wins`): two daily calls and a weekly one in a new `wilds` group, paid in radiant cores like the
   Trial's. Verified by `scripts/wilderness.mjs`.
 
+**Style that pays · BUILT** (roadmap "Next up" 5; `swift.ts`, `style.ts`, `player.ts`, `wilderness/run.ts`).
+- *The Close Call.* A foe's blow that meets the untouchable frames of a roll (the air dash, Uri's Flame Dash and the
+  Lightning Step count) is a Close Call (`Player.evaded`, from `Player.hurt` and the classic `takeHit`): the world
+  slows to 0.4 for a quarter second (not with the system's Reduce motion or Screen shake off), the Rally band comes
+  back to what it was before it drained (`Rally.refill`; a band already gone stays gone), and the next blow landed
+  within 0.8 s lands half again harder (`Player.counterMult`, in `power()` and Uri's own; `rallyHit` spends it). Once
+  in 0.6 s, so a blow that lingers over the roll counts once. "CLOSE CALL" floats over the hero.
+- *The rank pays.* Each style rank above D wins back 10% more of the Rally per blow and fills the form's gauge 6%
+  faster (`STYLE_PAY`, `rallyPay`, `gaugePay`: ×1.6 and ×1.36 at SSS). Uri's casts are each their own move to the
+  meter (fireball, bolt, wave, Great Fireball, palm, pillar, ring, geyser, meteor, Supernova, Combust, dash, updraft;
+  burning ground alone feeds nothing), and Barak's storm abilities and Flash Step join his moves'.
+- *Graded rooms.* Each Wilderness fight room is graded by the best rank of a blow landed in it (`StyleMeter.peak`,
+  cleared as the room loads). Below A it drops its own Strand as before; at A or better a card offers three Strands
+  (`strandOffer`: the room's own first, the other two in an order from the run's seed and the room, so Today's
+  Wilderness offers everyone the same) to choose one, two at SSS. Leaving the card unchosen gives the room's own. The
+  end card lists the grades. A best grade per boss in Valor waits (it needs its own page in Valor).
+- Verified by `scripts/style-pays.mjs`.
+
 **Phase 5, depth.** More chunks per biome, branching exits (two doors to two different biomes), secret walls, the
 genre's timed and cursed chests, and art made for the run (the rest's keeper, the wells, Strand and Pattern icons):
 see `art/REQUESTS.md` when they are asked for.

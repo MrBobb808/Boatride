@@ -391,7 +391,12 @@ Never ship files from `art/incoming/` directly.
   from its first frame (the parry still waits for the cancel point) and rolls on into another after 0.2 s, the vault
   onto a ledge within 13 px of the feet (`Player.vault`), and the rally (`Rally`, `Player.rallyHit`): a foe's blow
   shows as a warm band on the health bar that every blow landed through `World.heroHit` wins back in part; it holds
-  1 s, then drains over 3 s; hazards and guarded blows leave none. Verified by `scripts/swift.mjs`.
+  1 s, then drains over 3 s; hazards and guarded blows leave none. Verified by `scripts/swift.mjs`. Style that pays
+  (§22): a foe's blow through a roll's untouchable frames (the air dash, Uri's Flame Dash and the Lightning Step too)
+  is a Close Call (`Player.evaded`, `CLOSE_CALL`): a short slow-down (none with Reduce motion or Screen shake off), the
+  Rally band refilled and the next blow within 0.8 s ×1.5. Each style rank (`style.ts`, `STYLE_PAY`) wins back more
+  of the Rally and fills the form's gauge faster (×1.6 and ×1.36 at SSS); Uri's casts and Barak's storm moves each
+  count as their own move. Verified by `scripts/style-pays.mjs`.
 - **Performance (Phaser build):** measure before changing anything (POLISH_PLAN §19 phase 6): `scripts/perf.mjs`
   profiles the busiest scenes headless, and Settings → Show frame rate (`src/game/perfMeter.ts`) reads the frame and
   the script's share of it on the iPhone itself (headless Chromium's GPU is software, so only the device can say
@@ -553,7 +558,10 @@ Never ship files from `art/incoming/` directly.
   seed, its day's first run ranked on the `'wilds'` board (`game/board.ts`), and the Day counts rooms, Today's runs and
   gates passed. A run is kept in the save as it changes (`PhaserSave.wild.run`, `stashWild` from `World.persist`; its rooms
   made again from the seed): after the app is closed the card offers Resume run (at the door of the room it was in) or
-  Abandon it (ended as a fall would); a ranked run stays ranked only on its own date (`resumeWilds`, `abandonWilds`). Verified by `scripts/wilderness.mjs`.
+  Abandon it (ended as a fall would); a ranked run stays ranked only on its own date (`resumeWilds`, `abandonWilds`).
+  Each fight room is graded by the best style rank of a blow landed in it: at A or better a card offers
+  three Strands in an order from the seed and the room (`strandOffer`), one chosen, two at SSS; below A the room's own
+  drops (`scripts/style-pays.mjs`). Verified by `scripts/wilderness.mjs`.
 - **Home screen (Phaser build):** `remnant-phaser/src/scenes/Title.ts` and
   `src/game/home.ts`: the journey card (Continue / New journey / Begin, with chips for level, silver and chapters) and a
   card per game mode (Chapters, the Watch, the Horde, the Trial, Extreme

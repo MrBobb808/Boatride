@@ -296,6 +296,13 @@ Phase 1 of the fast roguelite overhaul (POLISH_PLAN §22), for every hero in eve
 - **The rally** (`Rally`, `Player.rallyHit`): `hurt` adds what a foe's blow took (not a hazard's, not a guarded one);
   `World.heroHit` gives back the larger of 30% of the blow's damage and 4% of the health, from the pool. It holds 1 s,
   then drains over 3 s; death and `heal` clear it. The Hud draws it as a warm band after the health.
+- **Style that pays** (POLISH_PLAN §22): `Player.evading` (a roll's, the air dash's, the Flame Dash's or the Lightning
+  Step's untouchable frames) turns a foe's blow refused by `hurt` or the classic `PlayerView.takeHit` into a Close Call
+  (`Player.evaded`, `CLOSE_CALL`): `slowTime(0.25, 0.4)` unless Reduce motion (the media query) or Screen shake is off,
+  `Rally.refill`, and `closeCallT` (the counter: `counterMult` in `power()` and `UriKit.power`, spent in `rallyHit`).
+  `rallyHit` scales the win by `rallyPay(rank)`; `HeroPowers.onHit` scales `mantleGain` by `gaugePay(rank)`. `UriKit`
+  notes each cast as its own move (`move`, `SHOT_MOVE`); `stormHit` notes Barak's storm moves. Verified by
+  `scripts/style-pays.mjs`.
 
 ## Dramatic lighting
 
@@ -666,6 +673,10 @@ The run mode of the fast roguelite overhaul (POLISH_PLAN §22 phase 2). Two modu
   board; no pay). Every ending drops it: `clear`, the end card, and at once on a fall (`wildDeath`) or the gate's fall
   (`wildBossDown`), so closing the app on the end card cannot take a run up again. The journey's `save.room` is
   untouched; the run is inside the journey's save, so backups carry it.
+- Graded rooms: `enteredWild` clears `styleMeter.peak` in a fight room; `wildFoeDied` grades the clear by it
+  (`run.grades`). Below `GRADE_CHOICE` (A) the room's own Strand drops (`strandOffer(seed, i)[0]`, as before); at A or
+  better `gradeCard` (`data-k` `wild_grade_<kind>`) offers the three, two kept at SSS; back gives the room's own.
+  `wilds.state()` reports `grades` and the room's `offer`; a saved run keeps them (`WildRunSave.grades`, optional). Verified by `scripts/style-pays.mjs`.
 
 
 `src/scenes/Title.ts` with `src/game/home.ts`. The canvas keeps the glow, rising embers and Elior idling behind the wordmark (his action atlas, placed on the DOM's `.hm-stage` box); the rest is DOM (`hm-` classes). The journey card shows the chapter, room, level, silver and chapters complete, with Continue and New journey (a second tap when every slot is full), or Begin, plus any live-game slots to bring over. Under it, **Game modes**: a card each for Chapters, the Watch, the Horde, the Trial of the Remnant, Extreme Survival, the Boss Gauntlet, the Boss Rush and the Daily Challenge, with its record, or, when locked, what opens it (the shared checks run against the save through `withSave`). A card for a journey mode starts the world with `{ mode }`; `World.startMode` waits for the room to settle, then enters the Trial, the Gauntlet, Extreme Survival or the Rush, or opens the Chapters page (Chapters, the Daily Challenge). Upright the cards sit two to a row under the journey; sideways the journey takes a left column and the cards four to a row, without their sentences, so all eight fit. `data-k` hooks: `title_first`, `title_second`, `title_live_<i>`, `title_<mode>`. Verified by `scripts/home.mjs`.
