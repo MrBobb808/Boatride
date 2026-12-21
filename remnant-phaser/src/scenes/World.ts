@@ -32,7 +32,7 @@ import { rollGear, reachedChapter, trialChapter, gearPower, gearRarityCap, type 
 import { PERKS } from '../../../remnant/src/game/perks';
 import { rollPerk, perkCount, recountPerks } from '../game/gearPerks';
 import { barakStrike } from '../game/barak';
-import type { Loot } from '../../../remnant/src/game/tiles';
+import type { Loot, EnemyKind } from '../../../remnant/src/game/tiles';
 import { haptic } from '../../../remnant/src/core/haptics';
 import { LEGENDS, LEGEND_CHANCE, legendary, setLegendWearer } from '../../../remnant/src/game/legendary';
 import { catchUpXp } from '../../../remnant/src/game/curve';
@@ -80,6 +80,7 @@ import { GuideTrail } from '../game/guideTrail';
 import { Legends } from '../game/legends';
 import { Awakening } from '../game/awakening';
 import { setMightLevel, setFire } from '../../../remnant/src/game/might';
+import { MARKS, marksFor, rollMark, markFoe, markElite, markRoom, marksHost, fireLines, STONE, WARD_GAP, LINE, type MarkId } from '../../../remnant/src/game/affixes';
 import { foeTokens, clearTokens } from '../../../remnant/src/game/foeTokens';
 import { FIRES, FINAL_BOSS, TIER_NAME, firesOn, setFires, heatOf, fireMult, tierOf, sealOf, refine, type FireId } from '../game/fire';
 import { pushLayer, popLayer } from '../../../remnant/src/ui/dom';
@@ -228,6 +229,8 @@ export class World extends Phaser.Scene implements WorldApi {
     this.classic = new ClassicLayer(this);
     // Attack tokens (the shared game/foeTokens.ts): none while a boss, native or classic, is fought.
     foeTokens.exempt = () => !!(this.boss?.fighting || (this.cboss && this.cboss.state !== 'dormant') || this.classic.bossActive);
+    // Extreme Survival marks its elites here (the original edition leaves them plain).
+    marksHost.extreme = true;
     this.art = new RoomArt(this);
     this.visuals = new Visuals(this);
     this.guideTrail = new GuideTrail(this);
@@ -305,6 +308,8 @@ export class World extends Phaser.Scene implements WorldApi {
         archer: { archerStats, archerDrop, archerGainXp, learnArcher, allocateArcher, trank, newArcher, keepReason },
         psalms: { grantForBoss, syncPsalms, wears, ...psalmApi },
         normalsFrom, phys, foeTokens,
+        // Marks (the shared game/affixes.ts): marks.spawn('warded', 'soldier') sets a marked elite before the hero.
+        marks: { MARKS, marksFor, rollMark, markFoe, markElite, markRoom, fireLines, STONE, WARD_GAP, LINE, spawn: (id?: MarkId, kind: EnemyKind = 'soldier', x = this.player.x + this.player.face * 110, y = this.player.feet) => { const e = this.classic.spawnEnemy(kind, x, y); markElite(e, id ?? rollMark(Math.random, kind)); return e; } },
         wilds: { start: (seed?: number, o?: { heat?: number; daily?: boolean }) => startWilds(this, seed, o), card: () => wildsCard(this), state: wildState, resume: () => resumeWilds(this), abandon: () => abandonWilds(this), saved: () => this.save.wild?.run ?? null, plan: planRun, patterns: wildPatterns },
         gear: { ITEMS, rollGear, gearPower, gearRarityCap, reachedChapter, trialChapter, rollPerk, perkCount, recountPerks, PERKS, itemMods, makeItem, barakStrike, storeChapter, priceScale, storeOffers },
       };
@@ -434,6 +439,8 @@ export class World extends Phaser.Scene implements WorldApi {
     // Arcade's tile collider only while the physics core has not loaded (game/phys.ts steps the bodies otherwise).
     if (!phys.stepping) this.colliders.push(this.physics.add.collider(this.player.rect, this.layer, undefined, (_o, t) => this.passable(t as Phaser.Tilemaps.Tile, this.player.dropT > 0), this));
     for (const e of r.ents) this.spawnEnt(e);
+    // The Fire's Elites Marked: a few of the room's own foes, made elite and given a Mark.
+    if (burning && firesOn(this.save).includes('marked')) markRoom(this.classic.ents, Math.random);
     barProps(this, (o) => this.roomObjs.push(o), (i) => this.interactables.push(i), (label) => { this.interactables = this.interactables.filter((i) => i.label !== label); });
     if (this.classic.storyEnabled && id === 'covenant_chamber' && !this.save.flags.relic_taken) this.classic.addRelic();
     this.raiseShades(id);

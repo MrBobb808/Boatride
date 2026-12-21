@@ -22,6 +22,8 @@ export interface Blow {
 export interface FoeLike {
   alive: boolean;
   hp?: number;
+  /** An elite's Mark (the shared game/affixes.ts), if it carries one. */
+  readonly mark?: import('../../../remnant/src/game/affixes').MarkId | null;
   removed: boolean;
   box: Phaser.Geom.Rectangle;
   x: number;

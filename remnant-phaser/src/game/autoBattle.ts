@@ -25,6 +25,9 @@ const REACH: Record<string, { reach: number; keep: number }> = {
   tirzah: { reach: 190, keep: 70 },
 };
 
+/** At arm's length, for a foe only close blows answer. */
+const CLOSE = { reach: 24, keep: 0 };
+
 /** States in which a press would be lost or would break something under way. */
 const BUSY = new Set(['dodge', 'airdash', 'hurt', 'transform', 'scripted', 'bolt', 'dead', 'heal', 'execute', 'phantom', 'swim']);
 
@@ -91,7 +94,10 @@ export class AutoPilot {
     const free = !BUSY.has(p.state);
     if (!foe) { this.idle(dt, p); return; }
 
-    const r = REACH[p.hero] ?? REACH.elior;
+    // A warded foe turns shots aside, and stone skin barely feels Tirzah's quick arrows (her dagger's kick cracks it):
+    // those two go in to arm's length for them.
+    const close = foe.mark === 'warded' || (foe.mark === 'stone' && p.hero === 'tirzah');
+    const r = close ? CLOSE : REACH[p.hero] ?? REACH.elior;
     const dx = foe.box.centerX - p.x, ax = Math.abs(dx), dir = Math.sign(dx) || p.face;
     const above = foe.box.bottom < p.feet - 36 && ax < 90;
     const edge = Math.max(0, ax - foe.box.width / 2);

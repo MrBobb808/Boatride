@@ -20,6 +20,7 @@ import type { EnemyKind } from './tiles';
 import { lighting } from '../render/lighting';
 import { shakeScale } from '../core/settings';
 import { foeTokens, askToken, giveBack } from './foeTokens';
+import { tickMark, markHit, markFalls, drawMark, type MarkState } from './affixes';
 
 /** States in which a foe is still walking up, hovering, keeping off or getting up: a token held through them has not
  * begun a swing, so it goes back after a moment or to a nearer foe (game/foeTokens.ts). Any other state is a wind-up
@@ -265,6 +266,9 @@ export abstract class Enemy extends Entity {
   tokenT = 0;
   tokenBegun = false;
   private tokenState = '';
+  /** An elite's Mark (game/affixes.ts), and how many rallies quicken this foe. */
+  mark: MarkState | null = null;
+  rallied = 0;
 
   constructor(kind: EnemyKind, x: number, y: number, w: number, h: number, elite: string | null) {
     super(x, y, w, h);
@@ -378,6 +382,7 @@ export abstract class Enemy extends Entity {
       }
       return;
     }
+    if (this.mark) tickMark(this, dt);
     if (this.staggered > 0) {
       if (token) giveBack(this);
       this.staggered -= dt;
@@ -452,6 +457,11 @@ export abstract class Enemy extends Entity {
       }
       return true;
     }
+    if (this.mark) {
+      const bites = markHit(this, h);
+      if (!bites) return false;
+      h = bites;
+    }
     // The Bestiary's hunter's mark: a kind slain often takes more from Elior's side.
     let dmg = h.kind === 'hazard' ? h.dmg : h.dmg * (1 + huntBonus(G.save?.bestiary, this.kind));
     this.aggro = true;
@@ -465,7 +475,7 @@ export abstract class Enemy extends Entity {
     this.impactForce = h.heavy ? 1 : 0.45;
     const px = h.px ?? this.cx - sign(h.dir || 1) * this.body.w * 0.3;
     const py = h.py ?? this.cy - 4;
-    fx.number(this.x, this.y - this.body.h - 6, dmg, h.crit);
+    fx.number(this.x, this.y - this.body.h - 6, dmg, h.crit && !h.shrug, h.shrug ? '#a8a29a' : undefined);
     fx.hitSparks(px, py, h.dir || 1, h.crit ? '#ffe08a' : '#fff1c4', h.kind === 'echo' ? 5 : h.heavy ? 12 : 8, h.heavy || h.crit ? 1.25 : 1);
     fx.veilBurst(px, py, 4, 0.5);
     sfx(h.crit ? 'crit' : h.heavy ? 'hitHeavy' : 'hit', { pan: G.world.pan(this.x), pitch: rand(0.9, 1.1) });
@@ -480,7 +490,7 @@ export abstract class Enemy extends Entity {
       this.poiseDelay = 1.2;
       if (this.poise <= 0) {
         this.stagger();
-      } else if (!this.superArmor || h.heavy) {
+      } else if ((!this.superArmor && !h.shrug) || h.heavy) {
         this.flinch(h);
       }
     }
@@ -533,6 +543,7 @@ export abstract class Enemy extends Entity {
   die(_h?: HitInfo) {
     if (this.dying) return;
     giveBack(this);
+    if (this.mark) markFalls(this);
     this.dying = true;
     this.deathT = 0;
     this.staggered = 0;
@@ -621,11 +632,12 @@ export abstract class Enemy extends Entity {
       return;
     }
     // compact health bar
-    if ((this.hpBarT > 0 || this.elite) && !G.world.bossActive) {
+    if (this.mark) drawMark(ctx, this);
+    if ((this.hpBarT > 0 || this.elite || this.mark) && !G.world.bossActive) {
       const w = Math.max(18, this.body.w * 1.6), x = this.x - w / 2, y = this.y - this.body.h - 10;
       ctx.fillStyle = 'rgba(8,6,12,0.75)';
       ctx.fillRect(x - 0.6, y - 0.6, w + 1.2, 3.2);
-      ctx.fillStyle = this.elite ? '#d04a6a' : '#b03a4a';
+      ctx.fillStyle = this.elite || this.mark ? '#d04a6a' : '#b03a4a';
       ctx.fillRect(x, y, w * (this.hp / this.maxHp), 2);
       if (this.maxPoise > 20) {
         ctx.fillStyle = '#e8d8a8';

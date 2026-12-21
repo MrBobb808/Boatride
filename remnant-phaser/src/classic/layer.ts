@@ -334,6 +334,7 @@ class FoeView implements FoeLike {
   constructor(private L: ClassicLayer, readonly e: Entity) {}
   get removed() { return this.e.remove; }
   get kind() { return (this.e as Enemy).kind; }
+  get mark() { return (this.e as Enemy).mark?.id ?? null; }
   get hp() { return this.e.hp; }
   get alive() {
     const e = this.e;

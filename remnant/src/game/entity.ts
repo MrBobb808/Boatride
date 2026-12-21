@@ -30,6 +30,12 @@ export interface HitInfo {
   dot?: boolean;
   /** What made the blow, for a target that cares (the Phaser build's chains say 'chain'). */
   tag?: string;
+  /** Counted as heavy in its hero's hands, or the last of a chain: it cracks stone skin (game/affixes.ts). */
+  cracks?: boolean;
+  /** Stone skin shrugged it: it does not make the foe flinch. */
+  shrug?: boolean;
+  /** Set by a warded foe that turned the blow aside, for the shot that dealt it. */
+  turned?: boolean;
 }
 
 let nextId = 1;

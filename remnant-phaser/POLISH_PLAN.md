@@ -1264,7 +1264,16 @@ the next and pays a cape. A seeded daily run with its own board (`game/board.ts`
   end card lists the grades. A best grade per boss in Valor waits (it needs its own page in Valor).
 - Verified by `scripts/style-pays.mjs`.
 
-**Phase 5, depth.** More chunks per biome, branching exits (two doors to two different biomes), secret walls, the
+**Phase 5, depth.** *Marks · BUILT* (roadmap big swing A, first half; the shared `game/affixes.ts`). Four visible traits on
+elites, each asking for a different answer: Warded (shots and casts from more than 72 px are turned aside; close in),
+Stone-skinned (a quick blow does a quarter until a heavy one, or a chain's last, cracks it for 5 s), Kindled (each swing
+leaves a line of fire that smoulders 0.6 s and burns 1.5 s; jump it or roll through) and Rallying (foes near it a quarter
+faster; its fall unsteadies them). Every hero has an answer to each. A pip of its own shape over the foe, one line the
+first time each is met. Only on elites that leave no Echo and carry no story name. In Extreme Survival from round 6 (two
+standing at most), in the Refiner's Fire as Elites Marked (heat 1), and by `?debug`. Verified by `scripts/marks.mjs`. The
+Wilderness takes them with its forks, next.
+
+Still to come: more chunks per biome, branching exits (two doors to two different biomes), secret walls, the
 genre's timed and cursed chests, and art made for the run (the rest's keeper, the wells, Strand and Pattern icons):
 see `art/REQUESTS.md` when they are asked for.
 
