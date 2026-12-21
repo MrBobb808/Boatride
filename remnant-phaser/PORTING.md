@@ -280,6 +280,23 @@ Found by filming each hero frame by frame at 60 and 120 Hz (`scripts/animation-m
 - **Barak** (`barakFrame`): his two stride poses now alternate twice a cycle (they were held half a cycle each and read
   as a slide), and his one standing pose breathes by a hair of height. A real run needs art: see `art/REQUESTS.md`.
 
+## Swift: the feel (21 December 2026)
+
+Phase 1 of the fast roguelite overhaul (POLISH_PLAN §22), for every hero in every mode. The numbers are `SWIFT` in
+`src/game/swift.ts`; `scripts/swift.mjs` checks them frame by frame at 60 fps.
+
+- **Control:** run acceleration 4500 on the ground and 2600 in the air (it was 1400 and 900): about 90% of a run in a
+  tenth of a second, and a turn as quick. `RUN` and `JUMP_V` are untouched; the Chapter I pilot's gates depend on them.
+  The turn's planted foot (`skid`) is now read in the free state from the speed before the turn, since the turn is
+  over in a frame or two.
+- **The roll:** any swing (and Barak's moves, not the Thunder Drop) rolls away from its first frame
+  (`updateAttack`, `updateBarak`); the parry still waits for the cancel point. A roll rolls on into another after 0.2 s.
+- **The vault** (`Player.vault`): in the air, pressed into a wall whose top is within 13 px of the feet and not rising
+  fast, he is placed on top. A four-tile wall is a vault; a five-tile one (the pilot's loft) is not.
+- **The rally** (`Rally`, `Player.rallyHit`): `hurt` adds what a foe's blow took (not a hazard's, not a guarded one);
+  `World.heroHit` gives back the larger of 30% of the blow's damage and 4% of the health, from the pool. It holds 1 s,
+  then drains over 3 s; death and `heal` clear it. The Hud draws it as a warm band after the health.
+
 ## Dramatic lighting
 
 POLISH_PLAN §11b; the owner chose dramatic.

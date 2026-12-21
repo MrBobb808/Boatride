@@ -1144,6 +1144,66 @@ text size, reduced flashes and shake, and boss difficulty; it had no colour filt
 game), Phaser's World3D (the game draws no 3D). Effekseer's effects and Laigter's normal maps remain good later steps
 for the art pipeline (§19, `art/tools`).
 
+## 22. Swift: a fast roguelite overhaul (the owner's ask of 21 December 2026)
+
+"Rebuild the mechanics based on Dead Cells on the App Store. Use that game as inspiration, the movement, the
+mechanics, etc. Do an overhaul while still maintaining all the different characters and the abilities and all those
+other systems. But I want the game to play like that game."
+
+The inspiration is the fast action roguelite: a hero who answers the stick at once, rolls through anything, cancels
+any blow into a roll, wins back lost health by striking back at once, and plays in runs of linked rooms that change
+every time, between rests where what the run earned buys what the next runs can find. The mechanics are the genre's;
+every name, place, character, look and line here is the game's own (Exodus and Deuteronomy give the run its words),
+and no level, art or music of any other game is used. Every hero (Elior, Tirzah, Uri, Barak), their kits, forms,
+abilities, Echoes, gear, Psalms and every mode stay; the overhaul changes how they move and what a run is.
+
+**Phase 1, the feel (all modes) · BUILT.** `src/game/swift.ts`, `player.ts`.
+- *Ground and air control.* The hero reaches full run in about a twentieth of a second and stops as fast; turning is
+  instant; the air answers nearly as well as the ground. Top run speed and jump height are unchanged, so every gap and
+  every gated ledge (the Plume's loft, the far roof) stays as it was designed.
+- *The roll.* Dodge rolls through foes and their blows, untouchable for all but its last few frames, and can be
+  chained after 0.2 s (it was 0.45). Any blow, from its first frame, cancels into the roll; the parry still waits for
+  the blow's cancel point.
+- *The vault.* Running into a ledge whose top is within 13 px of the feet (a jump that just fell short) lifts the
+  hero onto it, as the genre forgives a near miss. It never reaches what a full jump cannot: the gated ledges stay
+  gated.
+- *The rally.* Health a blow takes is not all gone: for a moment it shows as a pale band on the health bar, and every
+  blow the hero lands in that moment (any hero, any weapon: `World.heroHit`) wins part of it back. It holds for 1 s,
+  then drains over 3 s. Hazards and blocked blows leave no band.
+- Verified by `scripts/swift.mjs`; `scripts/ch1-pilot.mjs` keeps proving the gates.
+
+**Phase 2, the Wilderness (a run mode).** A home card and Chapters entry. A run is a chain of rooms built at its start
+from hand-made chunks (`game/wilderness/`: chunk templates stitched into a room grid, foes rolled by depth and
+biome), dressed with the chapters' own art (Ashen Village, Shinar, the Valley, Dura, Babylon, the Fallen Crowns, the
+coast). Three biomes of three or four rooms each, a rest between them, and a chapter boss at the end (the Rush's
+fights, matched to the hero). Every hero can run it, with every kit and form. Rooms are new each run; nothing in them
+touches the story (no story flags, no quests, no visited rooms on the map).
+- *Manna* (Exodus 16): foes drop it; it is spent at the next rest or lost, since manna kept "bred worms, and stank"
+  (Exodus 16:20, KJV). Death ends the run and loses what is carried.
+- *The rests* (the wells of the Wilderness): Balm is refilled; one Psalm of three is chosen and worn for the run; manna
+  is spent on Patterns (below).
+- *Strands* (three colours, "a threefold cord is not quickly broken", Ecclesiastes 4:12, KJV): Zeal (blows), Wisdom
+  (abilities, arrows, fire, lightning) and Endurance (health). Found in rooms; each raises health a little and its
+  colour's damage a lot, for the run.
+- *The run's finds:* chests and elite foes give run-only powers (the Legendary Powers, drafted one of three) and gear
+  rolls for the run.
+- *The Morning Gate:* each biome's exit opens a side door if reached before its time; behind it, a cache.
+
+**Phase 3, Patterns (what runs unlock).** Elite foes and bosses drop Patterns: a power, a Psalm or a starting gift not
+yet in the run's pool. A Pattern is learned at a rest for manna and stays learned for every later run
+(`PhaserSave.wild`, optional). Permanent steps bought the same way: a second Balm vial for runs, a Strand to start
+with, a reroll at the rests.
+
+**Phase 4, heat and the daily run.** The Refiner's Fire (heat 1–5, `fire.ts`) applies to runs: each heat sealed opens
+the next and pays a cape. A seeded daily run with its own board (`game/board.ts`), and the Day's calls count runs.
+
+**Phase 5, depth.** More chunks per biome, branching exits (two doors to two different biomes), secret walls, the
+genre's timed and cursed chests, and art made for the run (the rest's keeper, the wells, Strand and Pattern icons):
+see `art/REQUESTS.md` when they are asked for.
+
+**Saves:** every new field is optional (`PhaserSave.wild`); a run in progress is kept (its seed, room, carried manna)
+so a closed app resumes it; nothing earned in the journey is taken by a run.
+
 ## 10. Questions for the owner
 
 Answered: the archer stays **Tirzah**, and Wings of the Morning **shares** the Mantle's gauge.

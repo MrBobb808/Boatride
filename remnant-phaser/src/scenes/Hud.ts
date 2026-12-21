@@ -257,6 +257,9 @@ export class Hud extends Phaser.Scene {
     this.hpGhost = f > this.hpGhost ? f : Phaser.Math.Linear(this.hpGhost, f, 0.04);
     g.fillStyle(0x0a070c, 0.85).fillRect(hx - k, hy - k, hw + 2 * k, hh + 2 * k);
     g.fillStyle(0xf0d8c0, 0.5).fillRect(hx, hy, hw * this.hpGhost, hh);
+    // Swift's rally: what striking back can still win, a warm band past the health.
+    const rf = Phaser.Math.Clamp(p.rally.pool / p.maxHp, 0, 1 - f);
+    if (rf > 0) g.fillStyle(0xf0a050, 0.85).fillRect(hx + hw * f, hy, hw * rf, hh);
     g.fillStyle(0xb02a36, 1).fillRect(hx, hy, hw * f, hh);
     g.fillStyle(0xe05060, 1).fillRect(hx, hy, hw * f, 2 * k);
     g.lineStyle(k, 0xe2b85a, 0.7).strokeRect(hx - k, hy - k, hw + 2 * k, hh + 2 * k);

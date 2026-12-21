@@ -77,3 +77,4 @@ auto-battle.mjs
 phys.mjs
 lens-fx.mjs
 color-vision.mjs
+swift.mjs
