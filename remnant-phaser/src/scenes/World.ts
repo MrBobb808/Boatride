@@ -256,11 +256,14 @@ export class World extends Phaser.Scene implements WorldApi {
     {
       const pw = this.physics.world, step = pw.update.bind(pw);
       pw.setFPS(PHYS_FPS);
+      // The plugin took its own reference to `update` when the scene started: let go of it, then hand it this one.
+      this.physics.disableUpdate();
       pw.update = (time: number, delta: number) => {
         if (FIXED_STEP) return step(time, 1000 / 60);
         const ms = (1000 / PHYS_FPS) * pw.timeScale, k = Math.round(delta / ms);
         step(time, k >= 1 && Math.abs(delta - k * ms) < ms * 0.06 ? k * ms + 1e-6 : delta);
       };
+      this.physics.enableUpdate();
     }
     this.feedback = new Feedback(this);
     this.partner = new Partner(this);
