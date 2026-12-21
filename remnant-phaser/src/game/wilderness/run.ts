@@ -16,7 +16,7 @@ import { rushBoss } from '../../../../remnant/src/game/gauntlet';
 import { rushRoster, rushName } from '../../../../remnant/src/game/rushKeys';
 import { bossScale } from '../../../../remnant/src/game/difficulty';
 import { trialXpUnit } from '../../../../remnant/src/game/data';
-import { PSALMS, runWorn, wears, type PsalmId } from '../psalms';
+import { PSALMS, runWorn, wears, psalmIdle, type PsalmId } from '../psalms';
 import { planRun, type Plan } from './gen';
 import { HEATS, heatMult, fasting, furnace, openHeat, sealHeat, sealedHeat } from './heat';
 import { recordRun } from '../../../../remnant/src/game/board';
@@ -273,8 +273,9 @@ function wellCard(w: World, id: string) {
     o.box.replaceChildren();
     o.say('A Well in the Wilderness', 'font-family:Cinzel,Georgia,serif;color:#f6dea0;font-size:calc(20px*var(--fs-k,1))');
     o.say(`Manna carried: ${r.manna}. Strands: ${(Object.keys(STRANDS) as StrandKind[]).map((k) => `${STRANDS[k].name} ${r.strands[k]}`).join(', ')}.`);
-    // The Psalm: three from the pool the Patterns have opened.
-    const choices = psalmPool(w.save).filter((p) => !wears(w.save, p.id));
+    // The Psalm: three from the pool the Patterns have opened, none that would do nothing for the hero in play.
+    const hero = w.save.playableHero ?? 'elior';
+    const choices = psalmPool(w.save).filter((p) => !wears(w.save, p.id) && !psalmIdle(hero, p.id));
     const picks: PsalmId[] = [];
     const off = r.redrawn.has(id) ? 5 : 0;
     for (let n = 0; n < 3 && choices.length; n++) picks.push(choices.splice((r.seed + r.i * 7 + n * 13 + off) % choices.length, 1)[0].id);

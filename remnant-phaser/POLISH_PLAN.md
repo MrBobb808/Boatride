@@ -521,6 +521,15 @@ seven worn; bosses always drop one, elites often, chests sometimes, foes rarely;
 - **The effects** (`src/game/legends.ts`): hooked from Elior's blows, parry, dodge and plunge (`player.ts`) and her
   arrows and dagger (`bow.ts`); pooled strikes, fire patches, seeking bolts and the swords; all damage goes through
   `FoeLike.hit` so it lands on every kind of foe and boss.
+- **Every hero's build counts** (Next up #2 of the next-level roadmap, `scripts/legends.mjs`): `Legends.refresh` reads
+  the hero in play's gear, Uri's and Barak's from their own kits, and Elior's powers on their pieces act where their
+  blows reach the hooks. Four powers of their own: Uri's Coals of Juniper (a Combust leaves three patches of coals) and
+  Kindled Heart (Heat cools half as fast and holds at Warm); Barak's Returning Bolt (Chain Lightning leaps back to its
+  first foe) and Field of Static (four seconds of shocks where the Thunder Drop lands). Drops of Elior's kinds roll the
+  fighting hero's powers, and the Chronicle's piece a hero the player uses. The Psalms are every hero's: the stat
+  ones fold into each hero's numbers, the blow ones (Broken Idol, Swarm, Balance, Hunt, Refiner) ride Tirzah's, Uri's
+  and Barak's blows (`psalmBlows.ts`), the Open Gate and the Wind reach Uri's Flame Dash, and the Psalms page dims
+  what still does nothing for the hero in play (for Uri, the Echoes' two and the Watch).
 
 ## 15. Design pass: pacing, threat and impact (5 November 2026)
 The owner asked for a world-class designer's look at the gameplay, the pacing and the speed, and for whatever it

@@ -552,7 +552,7 @@ Verified by `scripts/ch1-pilot.mjs`.
 
 POLISH_PLAN §12d. The owner chose: 3 slots growing to 7, Psalms from bosses, and effects for combat, movement, and the Echoes and partner. Data and rules are in `src/game/psalms.ts`; the menu is `src/game/psalmsMenu.ts` (a Psalms section after Tirzah's, through `addMenuSection`).
 
-- **One Psalm per boss**, granted with its spoils (`World.bossSpoils` → `grantForBoss`). Saves that beat bosses before Psalms existed receive them on load (`syncPsalms`: the spoils flag, `defeated_*`, or the story flag in `BEATEN`). Both heroes wear the same Psalms. They are saved as the optional `PhaserSave.psalms` (`owned`, `worn`).
+- **One Psalm per boss**, granted with its spoils (`World.bossSpoils` → `grantForBoss`). Saves that beat bosses before Psalms existed receive them on load (`syncPsalms`: the spoils flag, `defeated_*`, or the story flag in `BEATEN`). Every hero wears the same Psalms: the stat ones are folded into each hero's own numbers (`psalmStats`, from `World.refreshStats` for Elior and `World.heroD` for the others), and the blow ones ride Tirzah's arrows and dagger, Uri's fire and Barak's lightning through `src/game/psalmBlows.ts` (`psalmEdge` before the blow, `psalmLanded` after). The Psalms page dims one that does nothing for the hero in play, with why (`psalmIdle`: for Uri, the Banner, the Cleansing and the Watch, since no Echo or partner comes out for him); the Wilderness wells do not offer those. They are saved as the optional `PhaserSave.psalms` (`owned`, `worn`).
 - **Slots:** 3, plus one per Psalter Page (key items `psalter_1`–`psalter_4`, registered at startup by `registerPsalms`), up to 7. The Pages:
   - two hide in secret chests (the cistern's and the Ashen Road's far roof);
   - two come from bosses (the Crimson Marshal and the Storm Prince).
@@ -560,18 +560,18 @@ POLISH_PLAN §12d. The owner chose: 3 slots growing to 7, Psalms from bosses, an
 
   | Kind | Psalm | Cost | Effect | Where it applies |
   |---|---|---|---|---|
-  | Movement | Open Gate | 2 | a second air dash | `Player.airDashes` |
+  | Movement | Open Gate | 2 | a second air dash | `Player.airDashes`; Uri's second Flame Dash in `UriKit.update` |
   | Movement | Four Winds | 3 | a third air jump, with the Eagle Plume | `Player.airJumpCount` |
-  | Movement | Wind | 2 | the air dash lasts 0.28 s, not 0.2 | — |
+  | Movement | Wind | 2 | the air dash lasts 0.28 s, not 0.2 | `Player` (airdash); Uri's air Flame Dash ×1.4 (`UriKit.dodge`) |
   | Echoes | Banner | 2 | Echo damage ×1.25 | `World.refreshStats` |
   | Echoes | Cleansing | 2 | Echo health ×1.3 | `World.refreshStats` |
   | Echoes | Watch | 2 | the partner revives twice a room | `partner.ts` |
-  | Combat | Broken Idol | 1 | heavy poise ×1.4 | — |
-  | Combat | Swarm | 2 | a combo's third blow looses the Word's wave (`World.lightWave`) | — |
+  | Combat | Broken Idol | 1 | heavy poise ×1.4 | `Player.strike`; `psalmEdge` for the others (her kick and heavy shots, Uri's heavy fire, Barak's chains of three or more, Arc Burst, Rising Volt and Thunder Drop) |
+  | Combat | Swarm | 2 | a combo's third blow strikes twice | `Player.strike`; `psalmLanded` (her kick, Uri's searing bolt, Barak's Arc Burst) |
   | Combat | Furnace | 1 | a perfect parry heals 8% | — |
-  | Combat | Balance | 1 | a critical blow returns 6 Energy | — |
-  | Combat | Hunt | 2 | a parried attacker takes ×1.5 for 4 s | marked through the parry source's `ent`, timed on the player's clock |
-  | Combat | Refiner | 2 | a perfect parry makes the next three blows critical | `Player.psalmCrits` |
+  | Combat | Balance | 1 | a critical blow returns 6 Energy | `Player.strike`; `psalmLanded` |
+  | Combat | Hunt | 2 | a parried attacker takes ×1.5 for 4 s | marked through the parry source's `ent`, timed on the player's clock; `psalmEdge` |
+  | Combat | Refiner | 2 | a perfect parry makes the next three blows critical | `Player.psalmCrits`; `psalmEdge` (burning-ground ticks spend none) |
 
 Verified by `scripts/psalms.mjs`.
 
@@ -719,10 +719,11 @@ POLISH_PLAN §14a. The table, drops and Codex rules are shared (`remnant/src/gam
 
 - **Data:** `ItemInst.legend` (one power per piece), `Loot.legend`, `SaveData.codex`; all optional. Item names end in `✦ <power>`, and the item cards (`legendLine` in the shared menus, Tirzah's gear page) say what it does.
 - **Drops:** `World.gearDrop` (elites `LEGEND_CHANCE.elite`, foes `.foe`), chests (`.chest`), `World.bossSpoils` (once a boss, flag `lg_spoils_<key>`; every time in the Trial arena; never in the boss rush), the Horde's monarch spoil (`Horde.bossFell`, banked with the run) and the Trial's wave prize (`grantWaveLoot`: every fifth wave, and 15% of the others). A dropped one calls `World.legendDropped` from the classic layer's `spawnLoot`.
-- **Effects:** `Legends.onHit` (his blows, her dagger), `onArrow` (her arrows), `onParry`, `onDodge` (and her Dawnstep), `onSlam` (a plunge's landing), `kill` (Brimstone, also for foes the powers fell). `Legends.refresh` reads the fighting hero's worn gear (`wornLegends`) on every stat refresh and twice a second. Pools: 24 queued strikes, 18 fire patches, 14 seeking bolts, three swords; `clear()` on leaving a room.
+- **Effects:** `Legends.onHit` (his blows, her dagger, Barak's lightning), `onArrow` (her arrows), `onParry`, `onDodge` (and her Dawnstep, Uri's Flame Dash), `onSlam` (a plunge's landing), `kill` (Brimstone, also for foes the powers or Uri's fire fell), and Uri's and Barak's own: `onCombust` (Coals of Juniper: three patches of coals), `onChain` (the Returning Bolt: Chain Lightning's last foe leaps back to its first, from `discharge` in `barak.ts`) and `onDrop` (the Field of Static: four seconds of shocks where the Thunder Drop landed). Kindled Heart is read by `UriKit.update` (Heat cools half as fast, with a floor at Warm once reached). `Legends.refresh` reads the hero in play's worn gear (`wornLegends`; Uri's and Barak's from their kits) on every stat refresh and twice a second. Pools: 24 queued strikes, 24 fire patches, 14 seeking bolts, three swords, one static field; `clear()` on leaving a room.
+- **Whose powers:** `legendsFor(hero)` is what drops for a hero; `legendActsFor` what acts (Uri and Barak, in Elior's kinds of gear, also carry his). `World` and `Horde` set `setLegendWearer` so a drop of Elior's kinds rolls the fighting hero's powers (`dropHero`); the shared Trial prize uses it too. Uri's and Barak's powers imprint onto Elior's kinds of gear.
 - **Codex:** `sellItem` and `dismantleItem` call `learnLegend`; Dov's Imprint tab is `imprintPane` in the shared menus.
 
-Verified by `scripts/legends.mjs`: a boss's drop and its moment, the elite and foe rates, each of Elior's eight and Tirzah's six powers firing from its hook and wounding foes, his powers asleep while she fights, dismantling into the Codex, Dov's imprint for silver and shards, and the save keeping both.
+Verified by `scripts/legends.mjs`: a boss's drop and its moment, the elite and foe rates, each of Elior's eight and Tirzah's six powers firing from its hook and wounding foes, his powers asleep while she fights, a power on Barak's own helm acting for Barak, Uri's and Barak's four from their real moves, drops and the Chronicle's piece rolling for Barak, the blow Psalms on Uri's, Barak's and Tirzah's blows, the Bucklers on Barak, the Psalms page's dimming, dismantling into the Codex, Dov's imprint for silver and shards, and the save keeping both.
 
 ## The Unshorn
 

@@ -7,17 +7,20 @@ import { wornLegends } from '../../../remnant/src/game/legendary';
 import type { PlayableHero } from './style';
 import type { FoeLike, WorldApi } from './types';
 
-/** What the powers need from the hero. */
+/** What the powers need from the hero. Uri's and Barak's own powers (Coals, Kindled Heart, the Returning Bolt, the
+ * Field of Static) hang on hooks their kits call: onCombust, onChain, onDrop; uriKit.ts reads Kindled Heart itself. */
 interface Hero { x: number; y: number; feet: number; face: number; hero: PlayableHero; dead: boolean; power(): number }
 
 /** A strike queued a moment ahead: a falling star, a pillar, a rain arrow. */
 interface Strike { t: number; on: boolean; kind: 'star' | 'pillar' | 'rain' | 'brim'; x: number; y: number; mult: number }
-/** A patch of the Chariot's road of fire. */
-interface Fire { t: number; x: number; y: number; tick: number }
+/** A patch of the Chariot's road of fire, or of Uri's coals. */
+interface Fire { t: number; x: number; y: number; tick: number; r: number; mult: number; css: string }
 /** A seeking bolt: the Hawk's split arrows, its spirit, the Wind Volley. */
 interface Bolt { on: boolean; x: number; y: number; vx: number; vy: number; t: number; target: FoeLike | null; hops: number; mult: number; css: string; img: Phaser.GameObjects.Image; glow: Phaser.GameObjects.Image; hit: Set<FoeLike> }
 
 const hex = (c: string) => parseInt(c.slice(1, 7), 16);
+/** How far Barak's field of static reaches from where he landed. */
+const FIELD_R = 64;
 
 export class Legends {
   /** The powers in play: the fighting hero's worn gear. */
@@ -26,7 +29,9 @@ export class Legends {
   readonly tally: Record<string, number> = {};
   private refreshT = 0;
   private strikes: Strike[] = Array.from({ length: 24 }, () => ({ t: 0, on: false, kind: 'star' as const, x: 0, y: 0, mult: 0 }));
-  private fires: Fire[] = Array.from({ length: 18 }, () => ({ t: 0, x: 0, y: 0, tick: 0 }));
+  private fires: Fire[] = Array.from({ length: 24 }, () => ({ t: 0, x: 0, y: 0, tick: 0, r: 16, mult: 0.3, css: '#ff9a3a' }));
+  /** Barak's field of static where a Thunder Drop landed. */
+  private field = { t: 0, x: 0, y: 0, tick: 0, spark: 0 };
   private bolts: Bolt[] = [];
   private swords: Phaser.GameObjects.Image[] = [];
   private swordGlow: Phaser.GameObjects.Image[] = [];
@@ -60,8 +65,14 @@ export class Legends {
     this.refresh();
   }
 
-  /** The powers worn now (after gear changes, a switch, a pickup). */
-  refresh() { const p = this.hero(); if (p && this.w.save) wornLegends(this.w.save, p.hero === 'tirzah' ? 'tirzah' : 'elior', this.on); } // Uri fights in Elior's gear
+  /** The powers worn now (after gear changes, a switch, a pickup): the gear of the hero in play, Uri's and Barak's
+   * their own kits' (game/heroKit.ts). */
+  refresh() {
+    const p = this.hero(), s = this.w.save;
+    if (!p || !s) return;
+    const h = p.hero;
+    wornLegends(s, h, this.on, h === 'uri' || h === 'barak' ? s.kits?.[h]?.equipment ?? {} : undefined);
+  }
   has(id: string) { return this.on.has(id); }
   private count(id: string) { this.tally[id] = (this.tally[id] ?? 0) + 1; }
 
@@ -153,6 +164,34 @@ export class Legends {
     for (let i = 0; i < 6; i++) { const side = i % 2 ? 1 : -1, d = 34 + Math.floor(i / 2) * 42; this.queue('star', x + side * d, feet, 0.1 + i * 0.07, 1.2); }
   }
 
+  /** Uri's Combust: the Coals of Juniper are left where it burst. */
+  onCombust(x: number, feet: number) {
+    if (!this.has('coals')) return;
+    this.count('coals');
+    fx.embers(x, feet - 6, 24, '#ff7a2a', 18);
+    for (let i = -1; i <= 1; i++) this.fire(x + i * 26, feet, 3.2, 20, 0.35, '#ff7a2a');
+  }
+
+  /** Barak's Chain Lightning reached its last foe: the Returning Bolt leaps back to the first. */
+  onChain(first: FoeLike, last: FoeLike) {
+    if (!this.has('returning_arc') || first === last || !first.alive) return;
+    this.count('returning_arc');
+    this.bolt(last.x, last.box.centerY, first.x, first.box.centerY);
+    fx.hitSparks(first.x, first.box.centerY, Math.sign(first.x - last.x) || 1, '#bff0ff', 10);
+    this.w.flashLight?.(first.x, first.box.centerY, 110, '#8fdcff', 0.25);
+    this.w.playEffect('thunder', { x: first.x, vol: 0.45, pitch: 1.3 });
+    this.smite(first, 0.9, Math.sign(first.x - last.x) || 1);
+  }
+
+  /** Barak's Thunder Drop landed: the Field of Static. */
+  onDrop(x: number, feet: number) {
+    if (!this.has('static_field')) return;
+    this.count('static_field');
+    const fd = this.field;
+    fd.t = 4; fd.x = x; fd.y = feet; fd.tick = 0.15; fd.spark = 0;
+    fx.ring(x, feet - 4, 10, FIELD_R + 10, '#bff0ff', 0.4, 4, 0.3);
+  }
+
   /** A foe fell to the hero or a power: Brimstone. The burst comes a beat later (so a chain cascades, and no blast
    * runs inside another's loop over the foes). */
   kill(f: FoeLike) {
@@ -231,6 +270,12 @@ export class Legends {
     for (let i = 0; i < 10; i++) this.queue('rain', f.x + (Math.random() - 0.5) * 90, f.box.bottom, 0.15 + i * 0.07, 0.4);
   }
 
+  /** A burning patch on the floor (the Chariot's road, Uri's coals). */
+  private fire(x: number, y: number, t: number, r: number, mult: number, css: string) {
+    const f = this.fires.find((o) => o.t <= 0) ?? this.fires.reduce((a, o) => (o.t < a.t ? o : a));
+    f.t = t; f.x = x; f.y = y; f.tick = 0; f.r = r; f.mult = mult; f.css = css;
+  }
+
   private queue(kind: Strike['kind'], x: number, y: number, delay: number, mult: number) {
     const s = this.strikes.find((o) => !o.on);
     if (!s) return;
@@ -302,16 +347,31 @@ export class Legends {
       this.roadT -= dt; this.roadDrop -= dt;
       if (this.roadDrop <= 0) {
         this.roadDrop = 0.05;
-        const f = this.fires.find((o) => o.t <= 0) ?? this.fires[0];
-        f.t = 1.8; f.x = p.x; f.y = p.feet; f.tick = 0;
+        this.fire(p.x, p.feet, 1.8, 16, 0.3, '#ff9a3a');
         fx.column(p.x, p.feet, 22, 46, '#ff9a3a', 0.4);
       }
     }
     for (const f of this.fires) {
       if (f.t <= 0) continue;
       f.t -= dt; f.tick -= dt;
-      if (Math.random() < dt * 22) fx.spawn(PK.Flame, f.x + (Math.random() - 0.5) * 14, f.y - 2, (Math.random() - 0.5) * 10, -40 - Math.random() * 40, 0.5, 4, 1, Math.random() < 0.5 ? '#ff9a3a' : '#ffcf6b', -30);
-      if (f.tick <= 0) { f.tick = 0.25; this.blast(f.x, f.y - 12, 16, 0.3, { kx: 10, ky: -20, poise: 4 }); }
+      if (Math.random() < dt * 22) fx.spawn(PK.Flame, f.x + (Math.random() - 0.5) * f.r, f.y - 2, (Math.random() - 0.5) * 10, -40 - Math.random() * 40, 0.5, 4, 1, Math.random() < 0.5 ? f.css : '#ffcf6b', -30);
+      if (f.tick <= 0) { f.tick = 0.25; this.blast(f.x, f.y - 12, f.r, f.mult, { kx: 10, ky: -20, poise: 4 }); }
+    }
+
+    // Barak's field of static: it shocks what stands in it a few times a second.
+    const fd = this.field;
+    if (fd.t > 0) {
+      fd.t -= dt; fd.tick -= dt; fd.spark -= dt;
+      if (fd.spark <= 0) {
+        fd.spark = 0.07;
+        const a = (Math.random() - 0.5) * FIELD_R * 2, b = a + (Math.random() - 0.5) * 30;
+        fx.streak(fd.x + a, fd.y - 2 - Math.random() * 10, fd.x + b, fd.y - 4 - Math.random() * 16, Math.random() < 0.5 ? '#bff0ff' : '#ffffff', 0.12, 2);
+      }
+      if (fd.tick <= 0) {
+        fd.tick = 0.3;
+        fx.ring(fd.x, fd.y - 4, 8, FIELD_R, '#8fdcff', 0.25, 2, 0.3);
+        if (this.blast(fd.x, fd.y - 14, FIELD_R, 0.3, { kx: 15, ky: -30, poise: 8 })) this.w.playEffect('thunder', { x: fd.x, vol: 0.25, pitch: 1.6 });
+      }
     }
 
     // The swords of Gideon circle the hero.
@@ -379,7 +439,7 @@ export class Legends {
     for (const s of this.strikes) s.on = false;
     for (const f of this.fires) f.t = 0;
     for (const b of this.bolts) { b.on = false; b.img.setVisible(false); b.glow.setVisible(false); }
-    this.swordsT = 0; this.wind.t = 0; this.roadT = 0;
+    this.swordsT = 0; this.wind.t = 0; this.roadT = 0; this.field.t = 0;
     for (const s of this.swords) s.setVisible(false); for (const g of this.swordGlow) g.setVisible(false);
     this.swordHit.clear();
   }

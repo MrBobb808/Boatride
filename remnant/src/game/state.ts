@@ -9,7 +9,7 @@ import {
 } from './data';
 import { uid, randInt, rand } from '../core/math';
 import { runBlessings } from './blessings';
-import { rollLegend, gearHero } from './legendary';
+import { rollLegend, dropHero } from './legendary';
 import { ASCENDANT_LOOT, lootScale, waveLootPower, sovereignDamage, softGrowth, trainingBonus } from './balance';
 import { masteryRank, migrateProgression, contractPrize, contractWins, type GearSetId, type ContractId, type ProgressionData } from './progression';
 import { migrateValor, type ValorSave } from './valor';
@@ -396,7 +396,7 @@ export function grantWaveLoot(s: SaveData, wave: number, random = Math.random): 
     item.affixes.push({ key: a.key, v: Math.round(a.min + (a.max - a.min) * Math.min(1, Math.max(0, random()))) });
   }
   // Every fifth wave (a boss wave) the piece carries a Legendary Power; now and then another does too.
-  if (wave % 5 === 0 || random() < 0.15) item.legend = rollLegend(s, gearHero(item.id), random);
+  if (wave % 5 === 0 || random() < 0.15) item.legend = rollLegend(s, dropHero(item.id), random);
   s.inventory.push(item);
   return item;
 }

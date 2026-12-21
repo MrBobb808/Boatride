@@ -1,7 +1,11 @@
 // Legendary Powers (shared game/legendary.ts, effects in src/game/legends.ts): a boss always leaves a legendary
 // piece with its pillar of light and name card, elites often do; every power on worn gear fires from its hook and
 // wounds foes (Elior's eight, Tirzah's six); only the fighting hero's gear counts; breaking a piece down writes its
-// power into the Codex, and Dov imprints a learned power onto another piece. Run after `npm run build`.
+// power into the Codex, and Dov imprints a learned power onto another piece. Every hero's build counts: a power on
+// Barak's own gear acts for Barak, Uri's and Barak's own powers (Coals of Juniper, Kindled Heart, the Returning Bolt,
+// the Field of Static) work from their real moves, drops and the Chronicle's pieces roll for the hero in play, the
+// melee Psalms ride Uri's fire, Barak's lightning and Tirzah's dagger (src/game/psalmBlows.ts), and the Psalms page
+// dims the ones that do nothing for the hero in play. Run after `npm run build`.
 import { chromium } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
@@ -107,6 +111,174 @@ try {
     assert.ok(r.on && r.fired > 0 && r.hurt > 0, `Tirzah's ${id} fires on ${act} and wounds foes (${JSON.stringify(r)})`);
   }
   console.log(`Tirzah: ${TIRZAH.map(([id]) => id).join(', ')} each fire and wound foes`);
+
+  // ---- every hero's build counts: Uri and Barak read their own kits' gear
+  const fresh = async () => {
+    await E(page, () => { const w = window.__remnant.world; w.loadRoom('groves_of_baal', 'start'); });
+    await until(page, () => !window.__remnant.world.transitioning && window.__remnant.world.foes().filter((f) => f.alive).length >= 6);
+    await page.waitForTimeout(600);
+  };
+  // As the hero, wearing `id` on his own helm (or none); the room's foes gathered `gap` apart on his right.
+  const as = (hero, id, gap = 26) => E(page, ({ hero, id, gap }) => {
+    const w = window.__remnant.world, s = w.save, p = w.player;
+    p.switchCd = 0; p.state = 'free'; p.switchHero(hero);
+    const k = s.kits[hero];
+    s.inventory = s.inventory.filter((i) => i.uid !== 'lg_kit');
+    if (id) { s.inventory.push({ uid: 'lg_kit', id: 'iron_cap', rarity: 4, plus: 0, affixes: [], legend: id }); k.equipment.helm = 'lg_kit'; } else delete k.equipment.helm;
+    w.legends.refresh();
+    p.face = 1;
+    w.classic.ents.filter((e) => e.isFoe && !e.dying).slice(0, 6).forEach((e, i) => { e.x = p.x + 30 + i * gap; e.y = p.feet; e.vx = 0; e.vy = 0; });
+    return { hero: p.hero, on: [...w.legends.on] };
+  }, { hero, id, gap });
+  const hpOf = () => E(page, () => window.__remnant.world.foes().filter((f) => f.alive).slice(0, 6).reduce((n, f) => n + (f.hp ?? 0), 0));
+  const tally = (id) => E(page, (id) => window.__remnant.world.legends.tally[id] ?? 0, id);
+
+  // A power of Elior's kind on Barak's own helm acts for Barak; Elior's own helm sleeps while Barak fights.
+  await fresh();
+  await E(page, () => { const s = window.__remnant.world.save; s.inventory.push({ uid: 'lg_his', id: 'iron_cap', rarity: 4, plus: 0, affixes: [], legend: 'samson' }); s.equipment.helm = 'lg_his'; });
+  const worn = await as('barak', 'pillar');
+  assert.ok(worn.hero === 'barak' && worn.on.includes('pillar') && !worn.on.includes('samson'), `Barak's own gear's power acts, Elior's sleeps (${JSON.stringify(worn)})`);
+  const p0 = await tally('pillar'), h0 = await hpOf();
+  await E(page, () => window.__remnant.world.player.startBarak('burst'));
+  await page.waitForTimeout(1200);
+  const p1 = await tally('pillar'), h1 = await hpOf();
+  assert.ok(p1 > p0 && h1 < h0, `the Pillar of Fire on Barak's helm rises from his Arc Burst (${p0} → ${p1}, foes ${h0} → ${h1})`);
+  console.log("Barak: a power on his own gear acts for him (the Pillar from his Arc Burst); Elior's helm sleeps");
+
+  // Barak's own: the Returning Bolt from a real Chain Lightning, the Field of Static from a real Thunder Drop.
+  await fresh();
+  const arc = await as('barak', 'returning_arc', 40);
+  assert.ok(arc.on.includes('returning_arc'), `the Returning Bolt is worn (${JSON.stringify(arc)})`);
+  const r0 = await tally('returning_arc');
+  await E(page, () => window.__remnant.world.player.startBarak('chain'));
+  await page.waitForTimeout(700);
+  assert.ok((await tally('returning_arc')) > r0, 'Chain Lightning leapt back to its first foe');
+  await fresh();
+  await as('barak', 'static_field', 14);
+  const s0 = await tally('static_field');
+  await E(page, () => window.__remnant.world.player.startBarak('drop'));
+  await page.waitForTimeout(300);
+  const fieldHp = await hpOf();
+  await page.waitForTimeout(1800);
+  const fieldHp2 = await hpOf();
+  assert.ok((await tally('static_field')) > s0 && fieldHp2 < fieldHp, `the Thunder Drop left a field of static that kept shocking (${fieldHp} → ${fieldHp2})`);
+  console.log(`Barak's own: the Returning Bolt, the Field of Static (${Math.round(fieldHp - fieldHp2)} after the drop)`);
+
+  // Uri's own: Coals of Juniper from a real Combust, and the Kindled Heart's slower cooling with a floor at Warm.
+  await fresh();
+  await as('uri', 'coals', 18);
+  const c0 = await tally('coals');
+  await E(page, () => { const w = window.__remnant.world, f = w.foes().find((o) => o.alive); w.player.flame.combust(f); });
+  assert.ok((await tally('coals')) > c0, "Uri's Combust left the Coals of Juniper");
+  await fresh();
+  await as('uri', 'coals', 18);
+  const coalHp = await hpOf();
+  await E(page, () => { const w = window.__remnant.world, f = w.foes().find((o) => o.alive); w.legends.onCombust(f.x, f.box.bottom); });
+  await page.waitForTimeout(1500);
+  assert.ok((await hpOf()) < coalHp, 'the coals burn the foes standing in them');
+  // Cooling from 42 with no foe near: plain, it falls through Warm; kindled, it cools and then holds at Warm.
+  const cool = async (id) => {
+    await as('uri', id);
+    return E(page, async () => {
+      const w = window.__remnant.world, k = w.player.flame;
+      w.classic.ents.filter((e) => e.isFoe).forEach((e) => { e.x = 4000; });
+      k.heat = 42; k.heatRest = 10;
+      for (let i = 0; i < 80 && k.heat >= 30; i++) await new Promise((r) => setTimeout(r, 100));
+      return k.heat;
+    });
+  };
+  const plain = await cool(null), kindled = await cool('kindled');
+  assert.ok(plain < 35 && kindled >= 35 && kindled < 42, `Kindled Heart: Heat cools to Warm (${kindled.toFixed(1)}) and holds where it would have fallen through (${plain.toFixed(1)})`);
+  console.log(`Uri's own: Coals of Juniper from his Combust; Kindled Heart keeps him Warm (${plain.toFixed(0)} → ${kindled.toFixed(0)})`);
+
+  // Drops roll for the hero in play: Elior's kinds of gear carry Barak's powers (or Brimstone) while he fights; the
+  // Chronicle's legendary piece rolls for a hero the player uses.
+  const rolls = await E(page, () => {
+    const w = window.__remnant.world, s = w.save, p = w.player;
+    p.switchCd = 0; p.state = 'free'; p.switchHero('barak');
+    const seen = new Set();
+    for (let i = 0; i < 1500; i++) { const l = w.gearDrop(true); if (l.legend) seen.add(l.legend); }
+    const day = new Set(), inv = s.inventory.length;
+    for (let i = 0; i < 60; i++) window.__remnant.day.giveLegend(s, Math.random);
+    for (const it of s.inventory.splice(inv)) day.add(it.legend);
+    return { seen: [...seen], day: [...day] };
+  });
+  const barakSet = ['returning_arc', 'static_field', 'brimstone'];
+  assert.ok(rolls.seen.some((k) => k === 'returning_arc' || k === 'static_field'), `Barak's powers drop while he fights (${rolls.seen})`);
+  // (Her share of the drops is her own gear, with her powers.)
+  assert.ok(rolls.seen.every((k) => barakSet.includes(k) || ['hawk_split', 'falling_star', 'arrow_rain', 'hawk_spirit', 'wind_volley'].includes(k)), `none of Elior's or Uri's drop for him (${rolls.seen})`);
+  assert.ok(rolls.day.some((k) => k === 'returning_arc' || k === 'static_field'), `the Chronicle's legendary can be Barak's (${rolls.day})`);
+  console.log(`Drops for Barak: ${rolls.seen.join(', ')}; the Chronicle's: ${rolls.day.join(', ')}`);
+
+  // ---- the melee Psalms ride every hero's blows
+  await fresh();
+  const ps = await E(page, async () => {
+    const w = window.__remnant.world, s = w.save, P = window.__remnant.psalms, p = w.player, T = P.tally;
+    for (const n of [1, 2, 3, 4]) if (!s.keyItems.includes(`psalter_${n}`)) s.keyItems.push(`psalter_${n}`);
+    for (const b of ['idol', 'locust_king', 'weigher', 'beast_monarch']) P.grantForBoss(s, b);
+    s.psalms.worn = [];
+    for (const id of ['broken_idol', 'swarm', 'balance']) P.wear(s, id);
+    w.refreshStats();
+    const t0 = { ...T };
+    // Uri: a heavy blow of his fire breaks guards faster; a marked foe takes the Hunt's share; a readied crit is spent.
+    p.switchCd = 0; p.state = 'free'; p.switchHero('uri');
+    const foes = w.foes().filter((f) => f.alive);
+    const f = foes.find((o) => !['knight', 'undying', 'bulwark'].includes(o.kind)) ?? foes[0];
+    (f.e ?? f).psalmMarkT = p.clock + 4;
+    p.psalmCrits = 2;
+    const ce0 = s.ce = 0;
+    p.flame.strike(f, 1, 1, 1, true);
+    const uri = { idol: T.idol - t0.idol, hunt: T.hunt - t0.hunt, refiner: T.refiner - t0.refiner, balance: T.balance - t0.balance, crits: p.psalmCrits, ce: s.ce - ce0 };
+    // Barak: the Arc Burst, the Spark String's third blow, strikes twice under the Swarm.
+    p.switchCd = 0; p.state = 'free'; p.switchHero('barak');
+    p.face = 1;
+    w.classic.ents.filter((e) => e.isFoe && !e.dying).slice(0, 4).forEach((e, i) => { e.x = p.x + 24 + i * 10; e.y = p.feet; e.vx = 0; });
+    const t1 = { ...T };
+    p.startBarak('burst');
+    for (let i = 0; i < 30 && T.swarm === t1.swarm; i++) await new Promise((r) => setTimeout(r, 100));
+    const barak = { swarm: T.swarm - t1.swarm, idol: T.idol - t1.idol };
+    // Tirzah: her dagger's kick is the third of her string.
+    p.switchCd = 0; p.state = 'free'; p.switchHero('tirzah');
+    w.classic.ents.filter((e) => e.isFoe && !e.dying).slice(0, 4).forEach((e, i) => { e.x = p.x + 16 + i * 6; e.y = p.feet; e.vx = 0; });
+    const t2 = { ...T };
+    p.bow.dagger = 3; p.bow.daggerStrike({ mul: 1, stagger: 1, kx: 60, ky: -40, poise: 20 });
+    const tirzah = { swarm: T.swarm - t2.swarm, idol: T.idol - t2.idol };
+    p.switchCd = 0; p.state = 'free'; p.switchHero('elior');
+    return { uri, barak, tirzah };
+  });
+  assert.ok(ps.uri.idol > 0 && ps.uri.hunt > 0 && ps.uri.refiner > 0 && ps.uri.crits === 1 && ps.uri.balance > 0 && ps.uri.ce >= 6, `the Broken Idol, the Hunt, the Refiner and the Balance ride Uri's fire (${JSON.stringify(ps.uri)})`);
+  assert.ok(ps.barak.swarm > 0 && ps.barak.idol > 0, `the Swarm strikes Barak's Arc Burst twice, and the Broken Idol rides it (${JSON.stringify(ps.barak)})`);
+  assert.ok(ps.tirzah.swarm > 0 && ps.tirzah.idol > 0, `the Swarm and the Broken Idol ride Tirzah's kick (${JSON.stringify(ps.tirzah)})`);
+  console.log(`Psalms: on Uri's fire ${JSON.stringify(ps.uri)}, Barak's Arc Burst ${JSON.stringify(ps.barak)}, Tirzah's kick ${JSON.stringify(ps.tirzah)}`);
+
+  // The stat Psalms are every hero's: the Bucklers raise Barak's health as they raise Elior's.
+  const buck = await E(page, () => {
+    const w = window.__remnant.world, s = w.save, P = window.__remnant.psalms, p = w.player;
+    p.switchCd = 0; p.state = 'free'; p.switchHero('barak');
+    s.psalms.worn = []; w.refreshStats();
+    const before = w.d.maxHp;
+    P.grantForBoss(s, 'meshech_tubal'); P.wear(s, 'bucklers'); w.refreshStats();
+    const after = w.d.maxHp;
+    P.takeOff(s, 'bucklers'); w.refreshStats();
+    return { before, after };
+  });
+  assert.ok(buck.after > buck.before * 1.1, `the Psalm of the Bucklers raises Barak's health too (${JSON.stringify(buck)})`);
+
+  // The Psalms page dims what does nothing for the hero in play: the Echoes' Psalms for Uri, nothing for Barak.
+  const dim = async (hero) => {
+    await E(page, (hero) => { const w = window.__remnant.world, p = w.player; p.switchCd = 0; p.state = 'free'; p.switchHero(hero); window.__remnant.G.ui.openMenu('psalms'); }, hero);
+    await until(page, () => !!document.querySelector('[data-k="psalm_banner"]'));
+    const r = await E(page, () => Object.fromEntries([...document.querySelectorAll('[data-k^="psalm_"]')].map((el) => [el.dataset.k.slice(6), el.dataset.idle === '1'])));
+    await page.screenshot({ path: `qa/legend-psalms-${hero}.png` });
+    await page.keyboard.press('Escape');
+    await until(page, () => !document.querySelector('#ui .menu'));
+    return r;
+  };
+  const uriDim = await dim('uri'), barakDim = await dim('barak');
+  assert.ok(uriDim.banner && uriDim.cleansing && uriDim.watch && !uriDim.broken_idol && !uriDim.open_gate, `Uri's page dims the Echoes' Psalms and the partner's, not the others (${JSON.stringify(uriDim)})`);
+  assert.ok(Object.values(barakDim).every((v) => !v), `nothing is dimmed for Barak (${JSON.stringify(barakDim)})`);
+  console.log('Psalms page: dims the Banner, the Cleansing and the Watch for Uri; nothing for Barak');
+  await E(page, () => { const w = window.__remnant.world, p = w.player; p.switchCd = 0; p.state = 'free'; p.switchHero('elior'); });
 
   // ---- the Codex: breaking a piece down teaches its power; Dov imprints it onto another
   await E(page, () => {

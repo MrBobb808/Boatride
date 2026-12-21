@@ -259,11 +259,16 @@ Never ship files from `art/incoming/` directly.
   - Tirzah's gear (bows, quivers, daggers, hoods, garbs, amulets, charms) lives in the same `ITEMS` table with her own `ArcherSlot`s; Elior's `SLOTS` never take it. Her level, points, tree and gear are the optional `SaveData.archer`, used only by the Phaser build (`remnant-phaser/src/game/archer.ts`); `isWorn` covers both heroes.
   - Dov's Reforge tab (`game/reforge.ts`): re-rolls one rolled line of a piece within its own range for silver and Relic Shards, shows where the line sits and the chance of a better roll, and never makes a line worse. Verified by `remnant-phaser/scripts/reforge.mjs`.
   - Verified by `remnant-phaser/scripts/economy.mjs`.
-- **Legendary Powers:** `game/legendary.ts` holds thirteen powers carried one per gear piece (`ItemInst.legend`):
-  seven for Elior, five for Tirzah, Brimstone for either. Bosses always drop a legendary piece, elites often,
-  chests sometimes, foes rarely; the Horde's monarchs and every fifth Trial wave too. Breaking one down writes its
-  power into the Codex (`SaveData.codex`); Dov's Imprint tab puts a learned power on other gear. The effects are the
-  Phaser build's (`remnant-phaser/src/game/legends.ts`). Verified by `remnant-phaser/scripts/legends.mjs`.
+- **Legendary Powers:** `game/legendary.ts` holds seventeen powers carried one per gear piece (`ItemInst.legend`):
+  seven for Elior, five for Tirzah, two each for Uri and Barak (Phaser build: Coals of Juniper, Kindled Heart; the
+  Returning Bolt, the Field of Static), Brimstone for any hero. Uri and Barak wear Elior's kinds of gear (their own
+  pieces, `PhaserSave.kits`), and his powers act for them too where their blows reach the same hooks
+  (`legendActsFor`). Only the hero in play's worn gear counts. Bosses always drop a legendary piece, elites often,
+  chests sometimes, foes rarely; the Horde's monarchs and every fifth Trial wave too; a drop of Elior's kinds rolls
+  Uri's or Barak's powers while he fights (`setLegendWearer`, `dropHero`), and the Chronicle's piece rolls for a hero
+  the player uses (`giveLegend` in `day.ts`). Breaking one down writes its power into the Codex (`SaveData.codex`);
+  Dov's Imprint tab puts a learned power on other gear. The effects are the Phaser build's
+  (`remnant-phaser/src/game/legends.ts`). Verified by `remnant-phaser/scripts/legends.mjs`.
 - **Trials of Valor and the daily challenge:** `game/valor.ts` holds the
   trophies (a boss trophy and a flawless title/cape per boss) and
   `game/daily.ts` one seeded ten-wave Trial run per day with its own board.
@@ -418,7 +423,9 @@ Never ship files from `art/incoming/` directly.
   makes headless tests measure jumps at 60 fps.
 - **Psalms (Phaser build):** `remnant-phaser/src/game/psalms.ts`: one per boss,
   worn in 3–7 slots (Psalter Pages), changing combat, movement and the
-  Echoes; `PhaserSave.psalms`. See PORTING.md.
+  Echoes; `PhaserSave.psalms`. Every hero wears them: the stat Psalms fold into each hero's numbers (`psalmStats`), the
+  blow Psalms ride Tirzah's, Uri's and Barak's blows (`src/game/psalmBlows.ts`), and the Psalms page dims one that does
+  nothing for the hero in play (`psalmIdle`; the wells' draft skips it). See PORTING.md.
 - **The Unshorn (Phaser build):** Elior's third transformation, after Samson (Judges 16:22, 16:28): a long mane and
   a tail of living fire (he stays human), bare-handed centre-line punches where every blow lands with weight
   (`FISTS` in `game/weapons.ts`; `Player.punchImpact`). It awakens in the King of the North's fight
