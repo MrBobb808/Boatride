@@ -24,6 +24,18 @@ try {
   const state = await E(() => { const ph = window.__remnant.phys, w = window.__remnant.world; return { backend: ph.backend, stepping: ph.stepping, error: ph.error, colliders: w.colliders.length }; });
   assert.deepEqual(state, { backend: 'wasm', stepping: true, error: '', colliders: 0 }, `the WebAssembly core runs the room (${JSON.stringify(state)})`);
 
+  // ---- the World's own stepping drives the bodies (World.create): under ?fixedstep a frame is 1/60 s whatever it took.
+  // Phaser binds `update` before create runs, so this once ran Phaser's own and never the World's.
+  const steps = await E(() => {
+    const { world: w, game } = window.__remnant, pw = w.physics.world, out = [];
+    game.loop.stop(); let now = game.loop.time, n = 0; const count = () => n++;
+    pw.on('worldstep', count);
+    for (const f of [1, 1, 3, 6, 1]) { n = 0; game.step(now += f * 1000 / 60, f * 1000 / 60); out.push(n); }
+    pw.off('worldstep', count); game.loop.start(game.loop.callback);
+    return out;
+  });
+  assert.deepEqual(steps, [2, 2, 2, 2, 2], `two physics steps a frame, however long the frame (${steps})`);
+
   // ---- the same answers as the JS rules
   const par = await E(() => window.__remnant.phys.parity(60000, 11));
   assert.ok(par.ok, `WebAssembly and JS agree (${JSON.stringify(par)})`);
