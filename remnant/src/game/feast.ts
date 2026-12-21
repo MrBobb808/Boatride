@@ -682,6 +682,8 @@ export class Scribe extends Enemy {
     return !W.solidAt(x, this.y - 6) && !W.solidAt(x, this.y - 26) && x > 20 && x < W.grid.w * TILE - 20;
   }
 
+  /** Writing a line, or holding it before it looses. */
+  aiming() { return this.state === 'write' || this.state === 'hold'; }
   think(dt: number) {
     const b = this.body;
     this.wardCd -= dt;

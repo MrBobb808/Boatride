@@ -31,12 +31,16 @@ import { icon } from '../../../remnant/src/ui/icons';
 import { guidePoint } from '../../../remnant/src/game/guide';
 import { showHint } from '../game/guideHint';
 import { G } from '../classic/shim/ctx';
+import { TELL } from '../game/tells';
+import type { Entity } from '../../../remnant/src/game/entity';
 import { audio } from '../classic/shim/audio';
 import { input } from '../classic/shim/input';
 import { songs } from '../../../remnant/src/audio/songs';
 import { wildVials } from '../game/wilderness/run';
 
 const GOLD = '#e2b85a', BONE = '#ddd4c6';
+/** At most this many threat pips at once (Hud.drawThreatPips). */
+const MAX_PIPS = 6;
 
 /** This frame's HUD boxes in screen pixels, [x, y, w, h] (zero when absent), for layout checks. */
 export const hudBoxes = { column: [0, 0, 0, 0], boss: [0, 0, 0, 0] };
@@ -103,6 +107,13 @@ export class Hud extends Phaser.Scene {
   private guideChip?: Phaser.GameObjects.Text;
   /** The arrow at the screen's edge when the objective is out of view. */
   private guideArrow?: Phaser.GameObjects.Graphics;
+  /** Pips at the screen's edge toward foes winding up a shot out of view (drawn into one Graphics, no allocation). */
+  private threatG?: Phaser.GameObjects.Graphics;
+  /** The pips drawn this frame and where (screen px, x then y), for the checks. */
+  pipCount = 0;
+  readonly pipXY = new Float32Array(2 * MAX_PIPS);
+  /** Where a point off screen meets the edge of the view, from its centre (toEdge). */
+  private readonly edgeAt = { x: 0, y: 0, ang: 0 };
   private powerText!: Phaser.GameObjects.Text;
   /** The Echo command wheel (the original's ui/ui.ts openWheel): open while it is shown, and the world waits. */
   wheelOpen = false;
@@ -123,7 +134,7 @@ export class Hud extends Phaser.Scene {
   create() {
     this.world.controls.flush();
     // Phaser reuses this scene after Continue and rotation, but destroys its objects.
-    this.skillTexts = []; this.skillIcons = []; this.toasts = []; this.bannerBox = this.guideText = this.guideChip = this.guideArrow = this.wheelBox = undefined;
+    this.skillTexts = []; this.skillIcons = []; this.toasts = []; this.bannerBox = this.guideText = this.guideChip = this.guideArrow = this.threatG = this.wheelBox = undefined; this.pipCount = 0;
     this.wheelItems = []; this.wheelOpen = false; this.wheelSel = this.wheelNavT = 0;
     this.interactLabel = this.coachAction = null;
     this.hpGhost = this.bossGhost = 1; this.barsAmt = 0; this.pausePointer = -1;
@@ -164,6 +175,7 @@ export class Hud extends Phaser.Scene {
     chip.on('pointerout', () => chip.setData('pid', -1));
     chip.on('pointerup', (pt: Phaser.Input.Pointer) => { const ok = chip.getData('pid') === pt.id; chip.setData('pid', -1); if (ok && !G.inCutscene) showHint(); });
     this.guideArrow = this.add.graphics().setDepth(5);
+    this.threatG = this.add.graphics().setDepth(5);
     for (const [button,run] of [[this.heroBtn,()=>{if(this.world.player.switchHero())this.world.persist();}], [this.styleBtn,()=>this.openWheel('heroes')], [this.autoBtn,()=>{this.world.toggleAuto();}]] as const) {
       button.on('pointerdown',(p:Phaser.Input.Pointer)=>{if(p.wasTouch)input.setDevice('touch');button.setData('pid',p.id);});
       button.on('pointerout',()=>button.setData('pid',-1));
@@ -242,6 +254,7 @@ export class Hud extends Phaser.Scene {
     const chipText = guide ? `${guide.point.x > p.x + 8 ? '→' : guide.point.x < p.x - 8 ? '←' : guide.point.y < p.feet - 40 ? '↑' : '↓'} ${guide.target.label}` : 'What now?';
     this.guideChip!.setText(`${chipText}   ${w.controls.device === 'keyboard' ? '[O]' : 'ⓘ'}`).setVisible(story && settings.guide !== false && !w.classic.bossActive);
     this.drawGuideArrow(w, guide);
+    this.drawThreatPips(w);
     const x0 = (12 + safe.left) * k, y0 = (10 + safe.top) * k;
     const g = this.bars.clear();
     // The level badge: a gold-edged diamond.
@@ -407,18 +420,55 @@ export class Hud extends Phaser.Scene {
     const g = this.guideArrow!;
     g.clear();
     if (!guide || !settings.guide || G.inCutscene || w.classic.bossActive || this.paused) return;
-    const cam = w.cameras.main, v = cam.worldView, W = this.scale.width, H = this.scale.height, k = this.k;
-    const sx = (guide.point.x - v.x) * cam.zoom, sy = (guide.point.y - 30 - v.y) * cam.zoom, m = 30 * k;
-    if (sx > m && sx < W - m && sy > m && sy < H - m) return;
-    const cx = W / 2, cy = H / 2, ang = Math.atan2(sy - cy, sx - cx);
-    const hw = W / 2 - m - Math.max(safe.left, safe.right) * k, hh = H / 2 - m - Math.max(safe.top, safe.bottom) * k - 20 * k;
-    const d = Math.min(hw / Math.max(0.001, Math.abs(Math.cos(ang))), hh / Math.max(0.001, Math.abs(Math.sin(ang))));
-    const ax = cx + Math.cos(ang) * d, ay = cy + Math.sin(ang) * d, pulse = 0.75 + Math.sin(this.time.now / 200) * 0.25;
+    const cam = w.cameras.main, v = cam.worldView, k = this.k;
+    if (!this.toEdge((guide.point.x - v.x) * cam.zoom, (guide.point.y - 30 - v.y) * cam.zoom, 30 * k)) return;
+    const { x: ax, y: ay, ang } = this.edgeAt, pulse = 0.75 + Math.sin(this.time.now / 200) * 0.25;
     const c = Math.cos(ang), sn = Math.sin(ang), pt = (fx: number, fy: number) => [ax + (fx * c - fy * sn) * k, ay + (fx * sn + fy * c) * k] as const;
     g.fillStyle(0xffcf6b, 0.22 * pulse).fillCircle(ax, ay, 20 * k);
     const [x1, y1] = pt(13, 0), [x2, y2] = pt(-7, -9), [x3, y3] = pt(-2, 0), [x4, y4] = pt(-7, 9);
     g.fillStyle(0xffe6a8, 0.65 + pulse * 0.35).lineStyle(1.4 * k, 0x3a2806, 1);
     g.beginPath().moveTo(x1, y1).lineTo(x2, y2).lineTo(x3, y3).lineTo(x4, y4).closePath().fillPath().strokePath();
+  }
+
+  /** A point on screen (sx, sy) more than `m` outside the view's inner margin: where the way to it meets the edge (into edgeAt). */
+  private toEdge(sx: number, sy: number, m: number) {
+    const W = this.scale.width, H = this.scale.height, k = this.k;
+    if (sx > m && sx < W - m && sy > m && sy < H - m) return false;
+    const cx = W / 2, cy = H / 2, ang = Math.atan2(sy - cy, sx - cx);
+    const hw = W / 2 - m - Math.max(safe.left, safe.right) * k, hh = H / 2 - m - Math.max(safe.top, safe.bottom) * k - 20 * k;
+    const d = Math.min(hw / Math.max(0.001, Math.abs(Math.cos(ang))), hh / Math.max(0.001, Math.abs(Math.sin(ang))));
+    this.edgeAt.x = cx + Math.cos(ang) * d; this.edgeAt.y = cy + Math.sin(ang) * d; this.edgeAt.ang = ang;
+    return true;
+  }
+
+  /**
+   * A foe out of view winding up a shot (an archer's draw, a Sapper's pot, a Fire-Priest's cast, a Scribe's line, a
+   * Carrier's swell, a Wisp's orb): a pip at the screen's edge pointing at it. A shape, not only a colour, so it reads
+   * under the colour-vision filters: a dark-edged wedge toward the foe with a bar of light across its back.
+   */
+  private drawThreatPips(w: World) {
+    const g = this.threatG!;
+    g.clear();
+    this.pipCount = 0;
+    if (G.inCutscene || this.paused || w.player.dead) return;
+    const ents = w.classic.ents, cam = w.cameras.main, v = cam.worldView, k = this.k;
+    const pulse = 0.7 + Math.sin(this.time.now / 90) * 0.3;
+    for (let i = 0; i < ents.length && this.pipCount < MAX_PIPS; i++) {
+      const e = ents[i] as Entity & { aiming?: () => boolean };
+      if (!e.isFoe || e.dying || e.remove || !e.aiming?.()) continue;
+      const sx = (e.x - v.x) * cam.zoom, sy = (e.y - e.body.h * 0.6 - v.y) * cam.zoom;
+      if (sx > 0 && sx < this.scale.width && sy > 0 && sy < this.scale.height) continue;
+      if (!this.toEdge(sx, sy, 22 * k)) continue;
+      const { x, y, ang } = this.edgeAt, c = Math.cos(ang), sn = Math.sin(ang);
+      // The wedge: its point toward the foe, 11 px out, 7 either side.
+      const tx = x + c * 11 * k, ty = y + sn * 11 * k, lx = x - sn * 7 * k - c * 3 * k, ly = y + c * 7 * k - sn * 3 * k, rx = x + sn * 7 * k - c * 3 * k, ry = y - c * 7 * k - sn * 3 * k;
+      g.fillStyle(TELL.dodge, 0.18 * pulse).fillCircle(x, y, 15 * k);
+      g.fillStyle(TELL.dodge, 0.7 + 0.3 * pulse).lineStyle(1.6 * k, 0x16060a, 1);
+      g.fillTriangle(tx, ty, lx, ly, rx, ry).strokeTriangle(tx, ty, lx, ly, rx, ry);
+      g.lineStyle(2 * k, 0xfff1d0, 0.9).lineBetween(lx + c * 2 * k, ly + sn * 2 * k, rx + c * 2 * k, ry + sn * 2 * k);
+      this.pipXY[this.pipCount * 2] = x; this.pipXY[this.pipCount * 2 + 1] = y;
+      this.pipCount++;
+    }
   }
 
   private drawBoss(w: World, touch: boolean, colRight: number) {

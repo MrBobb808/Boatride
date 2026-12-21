@@ -598,6 +598,8 @@ export class Carrier extends Enemy {
     return n;
   }
 
+  /** Swelling to loose a swarm. */
+  aiming() { return this.state === 'swell'; }
   think(dt: number) {
     const b = this.body;
     this.bashCd = Math.max(0, this.bashCd - dt);

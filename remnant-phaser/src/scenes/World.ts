@@ -75,6 +75,7 @@ import { GuideTrail } from '../game/guideTrail';
 import { Legends } from '../game/legends';
 import { Awakening } from '../game/awakening';
 import { setMightLevel, setFire } from '../../../remnant/src/game/might';
+import { foeTokens } from '../../../remnant/src/game/foeTokens';
 import { FIRES, FINAL_BOSS, TIER_NAME, firesOn, setFires, heatOf, fireMult, tierOf, sealOf, refine, type FireId } from '../game/fire';
 import { pushLayer, popLayer } from '../../../remnant/src/ui/dom';
 import { planRun } from '../game/wilderness/gen';
@@ -219,6 +220,8 @@ export class World extends Phaser.Scene implements WorldApi {
     frameFreeFollow(this, 0.14, 0.12);
     smoothShake(this);
     this.classic = new ClassicLayer(this);
+    // Attack tokens (the shared game/foeTokens.ts): none while a boss, native or classic, is fought.
+    foeTokens.exempt = () => !!(this.boss?.fighting || (this.cboss && this.cboss.state !== 'dormant') || this.classic.bossActive);
     this.art = new RoomArt(this);
     this.visuals = new Visuals(this);
     this.guideTrail = new GuideTrail(this);
@@ -290,7 +293,7 @@ export class World extends Phaser.Scene implements WorldApi {
         hud: hudBoxes, audio, music, songs, settings, offlineReady, Proj,
         archer: { archerStats, archerDrop, archerGainXp, learnArcher, allocateArcher, trank, newArcher, keepReason },
         psalms: { grantForBoss, syncPsalms, wears, ...psalmApi },
-        normalsFrom, phys,
+        normalsFrom, phys, foeTokens,
         wilds: { start: (seed?: number, o?: { heat?: number; daily?: boolean }) => startWilds(this, seed, o), card: () => wildsCard(this), state: wildState, plan: planRun, patterns: wildPatterns },
       };
     }

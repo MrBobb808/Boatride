@@ -1,6 +1,7 @@
 // Swift (POLISH_PLAN §22 phase 1): full run in a few frames, the roll that cancels any swing and rolls on into
 // another, the vault onto a ledge just out of a jump's reach (and not one a whole tile higher), and the rally:
-// a foe's blow can be won back by striking, a hazard's cannot, and what is not won back drains away.
+// a foe's blow can be won back by striking, a hazard's cannot, and what is not won back drains away. The honest roll:
+// a roll mashed into another is safe only for its first moments (Settings → Forgiving rolls keeps it whole).
 // Driven frame by frame at 60 fps on a flat fixture. Run after `npm run build`.
 import { chromium } from '@playwright/test';
 import assert from 'node:assert/strict';
@@ -63,6 +64,36 @@ try {
   assert.ok(roll.again === 'dodge' && roll.after < roll.before && roll.after < 0.05, `a roll rolls on into another (${JSON.stringify(roll)})`);
   assert.equal(roll.end, 'free', 'and ends');
 
+  // ---- the honest roll: the first is safe for most of its length, a roll rolled into another only for its first
+  // moments, a third shorter still; 0.6 s without rolling makes the next fresh; Forgiving rolls keeps them all whole
+  const honest = await E(() => {
+    const { world: w, settings } = window.__remnant, p = w.player;
+    const until = (t) => { for (let i = 0; i < 40 && p.state === 'dodge' && p.st < t; i++) window.step(1); return p.state === 'dodge' && !p.vulnerable; };
+    const chain = () => {
+      window.reset(300); window.step(60);
+      window.tap('dodge'); const r = { first: until(0.25), n1: p.rolls.n };
+      until(0.21); window.tap('dodge'); r.n2 = p.rolls.n; r.secondEarly = until(0.06); r.secondLate = until(0.16);
+      until(0.21); window.tap('dodge'); r.n3 = p.rolls.n; r.thirdEarly = until(0.03); r.thirdLate = until(0.09);
+      window.step(40 + 36); window.tap('dodge'); r.fresh = until(0.25); r.n4 = p.rolls.n;
+      window.step(40);
+      return r;
+    };
+    settings.forgivingRolls = false; const strict = chain();
+    settings.forgivingRolls = true; const kind = chain();
+    settings.forgivingRolls = false;
+    // Uri's Flame Dash and the Lightning Step take their windows from the same chain.
+    window.step(60); const dash = [p.beginRoll(0.24, 0.22), p.beginRoll(0.24, 0.22), p.beginRoll(0.24, 0.22)];
+    return { strict, kind, dash };
+  });
+  const st = honest.strict;
+  assert.ok(st.first && st.n1 === 0, `the first roll is untouchable to its end (${JSON.stringify(honest)})`);
+  assert.ok(st.n2 === 1 && st.secondEarly && !st.secondLate, `a chained roll is safe only for its first moments (${JSON.stringify(honest)})`);
+  assert.ok(st.n3 === 2 && st.thirdEarly && !st.thirdLate, `a third in a row for less (${JSON.stringify(honest)})`);
+  assert.ok(st.fresh && st.n4 === 0, `0.6 s without rolling makes the next roll fresh (${JSON.stringify(honest)})`);
+  const kd = honest.kind;
+  assert.ok(kd.first && kd.secondLate && kd.thirdLate && kd.fresh, `Forgiving rolls keeps every roll whole (${JSON.stringify(honest)})`);
+  assert.ok(honest.dash[0] === 0.24 && honest.dash[1] <= 0.12 && honest.dash[2] < honest.dash[1], `the Flame Dash chains as honestly (${JSON.stringify(honest)})`);
+
   // ---- the vault: a wall a few px above the jump's top is stepped onto; one a tile higher is not
   const vault = (rows) => E((rows) => {
     const w = window.__remnant.world, p = w.player, c = w.controls, f = window.floorRow;
@@ -103,7 +134,7 @@ try {
   assert.equal(rally.hazard, 0, 'a hazard leaves no rally');
 
   assert.deepEqual(errors, []);
-  console.log('Swift: a run in a few frames, the roll cancel and chain, the vault, the rally');
+  console.log('Swift: a run in a few frames, the roll cancel and chain, the honest roll, the vault, the rally');
 } finally {
   await browser.close();
   close();

@@ -312,7 +312,8 @@ export class UriKit {
     p.face = this.dir;
     this.cast = 'dash'; this.t = 0; p.state = 'flame';
     this.dashCd = DASH_CD; this.trailX = p.x; this.dashHit.clear();
-    p.grantInvuln(this.fused ? 0.3 : 0.24);
+    // Chained, the dash is as honest as a roll (swift.ts).
+    p.grantInvuln(p.beginRoll(this.fused ? 0.3 : 0.24, this.fused ? 0.3 : CAST.dash.t));
     this.tally.dashes++;
     this.w.playEffect('dash'); this.w.playEffect('flame', { x: p.x, vol: 0.6 });
     this.w.legends?.onDodge();

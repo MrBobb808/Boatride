@@ -9,6 +9,13 @@ export const SWIFT = {
   airAccel: 2600,
   /** A roll can be rolled again this long after it began. */
   rollCd: 0.2,
+  /**
+   * The honest roll: a roll begun within `rollChain` s of the last one ending is a chained roll, safe only for its
+   * first `rollSafe[1]` s, and a third in a row for `rollSafe[2]`, so mashing Dodge leaves frames a blow can land in.
+   * The first roll keeps its whole window. Settings → Accessibility → Forgiving rolls keeps every roll whole.
+   */
+  rollSafe: [0.28, 0.12, 0.06] as readonly number[],
+  rollChain: 0.6,
   /** A ledge top this close above the feet (px), met in the air, is stepped onto. A jump's apex falls short of a loft by 18. */
   vault: 13,
   /** The rally: health a blow took can be won back by striking. It holds, then drains. */
@@ -18,6 +25,23 @@ export const SWIFT = {
   rallyShare: 0.3,
   rallyMin: 0.04,
 };
+
+/** How many rolls (or Flame Dashes, or Lightning Steps) in a row, and how safe the next one is. */
+export class RollChain {
+  /** 0 for a fresh roll, 1 for the second in a row, 2 for the third and on. */
+  n = 0;
+  /** Time since the last roll ended (negative while it lasts). */
+  idle = 99;
+
+  update(dt: number) { this.idle += dt; }
+
+  /** A roll of `len` s begins: how long it is untouchable, `full` when fresh (or forgiving). */
+  begin(full: number, len: number, forgiving = false) {
+    this.n = this.idle < SWIFT.rollChain ? Math.min(this.n + 1, SWIFT.rollSafe.length - 1) : 0;
+    this.idle = -len;
+    return forgiving || this.n === 0 ? full : Math.min(full, SWIFT.rollSafe[this.n]);
+  }
+}
 
 /** Health a blow took that striking back can win again (the pale band on the health bar). */
 export class Rally {
