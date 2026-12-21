@@ -12,6 +12,8 @@ const SLOT = { seraphs: 0, hallowed: 1, crescent: 2, fire: 3, storm: 4, blade: 5
 const ZAP_PASSES: [number, number, number][] = [[4, 0x5fbfff, 0.55], [1.6, 0xf0ffff, 1]];
 /** The foes one bolt has struck, reused from bolt to bolt. */
 const STRUCK: Foe[] = [];
+/** How far Barak reaches for the first foe of a bolt, and for a monarch that stands spent. */
+const BOLT = 190;
 
 interface Anim { img: Phaser.GameObjects.Image; t: number; dur: number; f0: number; n: number; follow: boolean; ox: number; oy: number; a0: number }
 /** A bolt from above: its flicker, and the damage it carries when it lands. */
@@ -117,7 +119,7 @@ export class Arsenal {
     const set = (s: number) => this.t.set(id, this.cd(s));
     if (id === 'blade') {
       const R = 48 * area * (lv >= 3 ? 1.25 : 1);
-      const f = h.swarm.nearest(x, y, R + 34);
+      const f = this.spent(x, y, R + 30) ?? h.swarm.nearest(x, y, R + 34);
       if (!f) { this.t.set(id, 0.05); return; }
       set(0.9);
       // Every fourth cut (third from the fifth upgrade, every other in the Mantle) is a Phantom chain instead.
@@ -141,11 +143,12 @@ export class Arsenal {
       if (evo) cut(a + Math.PI, 0.4, 1.6);
     } else if (id === 'bow') {
       const evo = this.evolved.has('bow'), n = 1 + (lv >= 2 ? 1 : 0) + (lv >= 5 ? 1 : 0) + h.plenty + (h.hero.form ? 2 : 0) + (evo ? 2 : 0);
-      const targets: Foe[] = [];
+      const targets: { x: number; y: number }[] = [], king = this.spent(x, y, 300);
       h.swarm.near(x, y, 320, (f) => { targets.push(f); return targets.length >= 24; });
+      targets.sort((a, b) => (a.x - x) ** 2 + (a.y - y) ** 2 - ((b.x - x) ** 2 + (b.y - y) ** 2));
+      if (king) targets.unshift(king);
       if (!targets.length) { this.t.set(id, 0.05); return; }
       set(0.78);
-      targets.sort((a, b) => (a.x - x) ** 2 + (a.y - y) ** 2 - ((b.x - x) ** 2 + (b.y - y) ** 2));
       h.hero.look(targets[0].x - x);
       h.hero.play('bowRelease', 0.26);
       const dmg = 9 * (lv >= 4 ? 1.25 : 1), pierce = evo ? 99 : 1 + (lv >= 3 ? 1 : 0) + (h.hero.form ? 2 : 0);
@@ -158,7 +161,8 @@ export class Arsenal {
       h.sfx('bowRelease', 0.4);
     } else if (id === 'flame') {
       const crown = h.hero.form, evo = this.evolved.has('flame'), n = 1 + (lv >= 2 ? 1 : 0) + (lv >= 5 ? 1 : 0) + h.plenty + (crown ? 2 : 0) + (evo ? 1 : 0);
-      const targets = this.targets(300, n);
+      const targets: { x: number; y: number }[] = this.targets(300, n), king = this.spent(x, y, 240);
+      if (king) targets.unshift(king);
       if (!targets.length) { this.t.set(id, 0.05); return; }
       set(1.0);
       h.hero.look(targets[0].x - x);
@@ -191,12 +195,12 @@ export class Arsenal {
     } else if (id === 'spark') {
       // Barak's Chain Lightning: a bolt to the nearest foe that leaps on to the next, weaker with each leap.
       const evo = this.evolved.has('spark'), form = h.hero.form;
-      const first = h.swarm.nearest(x, y, 190);
-      if (!first && !(h.boss && (h.boss.x - x) ** 2 + (h.boss.y - y) ** 2 < 190 * 190)) { this.t.set(id, 0.05); return; }
+      const first = this.spent(x, y, BOLT) ?? h.swarm.nearest(x, y, BOLT);
+      if (!first) { this.t.set(id, 0.05); return; }
       set(evo ? 0.55 : 1.05);
       const leaps = 2 + (lv >= 2 ? 1 : 0) + (lv >= 5 ? 2 : 0) + h.plenty + (form ? 2 : 0) + (evo ? 2 : 0);
       const bolts = evo ? 3 : lv >= 4 ? 2 : 1, dmg = 13 * (lv >= 3 ? 1.25 : 1), stun = lv >= 6 || evo;
-      h.hero.look((first ? first.x : h.boss!.x) - x);
+      h.hero.look(first.x - x);
       h.hero.play('arc', 0.32);
       for (let c = 0; c < bolts; c++) this.later(0.05 + c * 0.08, () => this.lightning(h.hero.x + h.hero.face * 10, h.hero.y - 20, leaps, dmg, stun, evo ? 130 : 100, c > 0));
       // The Tempest Beast rides his own lightning: once the bolt has leapt, he is where it ended.
@@ -248,14 +252,18 @@ export class Arsenal {
 
   /**
    * One bolt of Barak's lightning from (x, y): to the nearest foe, then leaping to the nearest not yet struck by this
-   * bolt, each leap a fifth weaker. A later bolt of the same volley prefers foes the first passed by.
+   * bolt, each leap a fifth weaker. A later bolt of the same volley prefers foes the first passed by. A monarch that
+   * stands spent is struck first, and the bolt leaps on from it.
    */
   lightning(x: number, y: number, leaps: number, dmg: number, stun: boolean, reach = 100, other = false) {
     const h = this.h, now = h.time.now / 1000;
     STRUCK.length = 0;
-    let px = x, py = y, f = h.swarm.nearest(x, y, 190, (o) => other && o.hitBy[SLOT.spark] > now);
-    if (!f && other) f = h.swarm.nearest(x, y, 190);
-    let left = leaps + 1, power = dmg;
+    const b = h.boss, king = this.spent(x, y, BOLT);
+    let px = x, py = y, left = leaps + 1, power = dmg;
+    if (king && b && h.bossHit(b.x, b.y - 30, 1, power * 1.4, true)) { this.zap(px, py, b.x, b.y - 30); px = b.x; py = b.y - 30; left--; power *= 0.8; }
+    const from = king ? reach : BOLT;
+    let f = h.swarm.nearest(px, py, from, (o) => other && o.hitBy[SLOT.spark] > now);
+    if (!f && other) f = h.swarm.nearest(px, py, from);
     while (f && left-- > 0) {
       const hit: Foe = f;
       hit.hitBy[SLOT.spark] = now + 0.3;
@@ -267,9 +275,10 @@ export class Arsenal {
       px = hit.x; py = hit.y - 12; power *= 0.8;
       f = h.swarm.nearest(px, py, reach, (o) => STRUCK.includes(o));
     }
+    // The Beast does not ride away from an opening.
+    if (king) return;
     if (STRUCK.length) { const end = STRUCK[STRUCK.length - 1]; this.boltEnd.x = end.x; this.boltEnd.y = end.y; this.boltEnd.ok = true; }
     // The monarch draws the bolt's last leap.
-    const b = h.boss;
     if (b && b.alive && (b.x - px) ** 2 + (b.y - 30 - py) ** 2 < (reach + 60) ** 2 && h.bossHit(b.x, b.y - 30, 1, power * 1.4, true)) this.zap(px, py, b.x, b.y - 30);
   }
 
@@ -280,6 +289,8 @@ export class Arsenal {
     const h = this.h, e = this.boltEnd;
     if (!e.ok) return;
     e.ok = false;
+    // He stays in an altar's ring he is holding.
+    if (h.event.holding) return;
     const x0 = h.hero.x, y0 = h.hero.y, side = e.x >= x0 ? -1 : 1, x1 = e.x + side * 16, y1 = e.y;
     if (Math.hypot(x1 - x0, y1 - y0) < 24) return;
     for (let i = 0; i < 4; i++) h.hero.ghost(x0 + (x1 - x0) * (i / 4), y0 + (y1 - y0) * (i / 4), 0.2 + i * 0.05);
@@ -439,6 +450,18 @@ export class Arsenal {
     }
   }
 
+  /**
+   * The monarch while it stands spent within `r` of (x, y) (or, with no foe about, whatever it is doing): the heroes'
+   * own weapons go for it then, so an opening is worth walking into. Its chest, as an aim.
+   */
+  private spent(x: number, y: number, r: number): { x: number; y: number } | null {
+    const h = this.h, b = h.boss;
+    if (!b?.alive || (b.x - x) ** 2 + (b.y - 24 - y) ** 2 > r * r || !(b.open || !h.swarm.nearest(x, y, r))) return null;
+    this.king.x = b.x; this.king.y = b.y - 16;
+    return this.king;
+  }
+  private readonly king = { x: 0, y: 0 };
+
   /** Up to `n` foes nearest the hero within `r`, nearest first. */
   targets(r: number, n: number): Foe[] {
     const h = this.h, x = h.hero.x, y = h.hero.y, out: Foe[] = [];
@@ -531,6 +554,8 @@ export class Arsenal {
       h.sfx('teleport', 0.25); h.sfx(last ? 'swingHeavy' : 'swing', 0.45);
       if (last) { h.impact(tx, ty - 14, 1.2); h.tagWindow(); }
     }));
+    // Holding the altar's ring, he comes back to where he stood: his own blade never takes him out of it.
+    if (h.event.holding) { const x0 = h.hero.x, y0 = h.hero.y; this.later(step * seq.length, () => { h.hero.ghost(); h.hero.x = x0; h.hero.y = y0; }); }
     return true;
   }
 

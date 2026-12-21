@@ -493,6 +493,39 @@ The three gameplay recommendations the owner chose to build.
 - **Rerolls and banishes:** three of each per run, one more of each per monarch broken. A reroll draws the three
   cards again; a banish strikes a card's upgrade from the run.
 
+### 13e. The monarchs' own fights (shipped: `scripts/horde.mjs`, `auto-battle.mjs`)
+Until 21 December 2026 the three monarchs shared one move order and one change at half health. Now each has its own.
+- **Varkhos, the hunt:** he marks lanes on the ground and bounds along them, two or three in a chain; close, he rakes.
+- **Morvane, the pestilence:** spore clouds take the ground away for a few seconds; she walks the hero down with more
+  of them behind her.
+- **Azkar, the cinders:** rings of fire with one gap to walk or dash through, furrows of fire, ground that erupts.
+- **Three phases** (half and a fifth of health, notched on its bar): the second varies the pattern, the third opens
+  with a last move of its own, named on screen: the Last Chase, the Closing Marsh, the Crown of Embers.
+- **An opening after every move:** it kneels in a closing gold ring, takes a quarter more, and the heroes' own weapons
+  go for it.
+- **Fair:** every mark can be walked clear of at the plain walk with no dash. Danger is a shape as well as a colour.
+- **AUTO** reads the marks: off the lanes, out of the clouds, through the gap.
+
+### 13f. Something in every stage (shipped: `scripts/horde.mjs`, `horde-board.mjs`)
+One event a stage, 12 to 18 seconds in and over before the monarch; a banner names it, an arrow at the screen's edge
+points to it, and leaving it alone costs nothing. Every three stages hold all three, in an order dealt from a seed:
+the date's for Today's Horde (the same for everyone, moment and place too), the run's own otherwise.
+- **The old altar** (a shrine of twelve stones): eight seconds in its ring for a free level-up card, one stone lit for
+  every twelfth. The horde presses in while it is held; stepping out drains it. Elior's Phantom chains bring him back to
+  it, and the Tempest Beast does not ride out of it.
+- **A caravan of survivors:** a cart, its ass and three people cross in 24 seconds. A third of the horde, and raiders
+  of its own, go for it. Brought through: a chest of 6 + 2 a stage embers and a piece of gear at the run's depth. Alone,
+  it falls. AUTO goes and opens the chest; left lying, it flies home when the monarch falls.
+- **A cursed brazier:** stand at it 1.2 seconds to light it. For 20 seconds every gem is worth double, and three cursed
+  elites come (no chests; their own gems doubled).
+- **Deeds** (NEXT_PLAN D1): three of a kind, over any number of runs, opens a relic to begin a run with, one at a time:
+  Hallowed Ground, the Ring of Light, the Pillar of Fire. It is worth one level-up card and fills one of the four relic
+  places, so the full board's ×1.66 is unchanged. Chosen over new embers sinks: no new numbers to balance.
+- **Measured** (AUTO, a sample of 16 runs each, taken twice, stages 1–3 at a run's usual level): no falls in stages 1
+  and 3 with or without an event; in stage 2, 3 and 5 of 16 with none, 4 and 5 with the altar, 5 and 5 guarding the
+  caravan. In the last sample it held 48 of 48
+  altars and brought 41 of 48 caravans through; left alone, one caravan in 48 got through.
+
 ## 14. Legendary Powers: build-changing loot (owner's answers, 5 November 2026)
 The owner asked what would make the game more compelling to keep playing. After a look at what the most replayed
 action RPGs do (build-changing legendaries, a codex of learned powers, a big drop moment), they chose: build-changing

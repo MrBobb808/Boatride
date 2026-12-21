@@ -26,6 +26,8 @@ export interface Foe {
   animT: number;
   /** Per-weapon re-hit timers (orbs, ground, frost), keyed by weapon slot. */
   hitBy: Float32Array;
+  /** It goes for the caravan while there is one (events.ts), and a cursed brazier's elite (no chest, double gems). */
+  hunts: boolean; cursed: boolean;
 }
 
 export const MAX_FOES = 260;
@@ -36,7 +38,10 @@ export class Swarm {
   readonly list: Foe[] = [];
   /** Live count (the pool keeps the dead). */
   count = 0;
-  private head = new Int32Array(BUCKETS);
+  /** What a third of the horde (and every raider) goes for instead of the hero: the caravan. */
+  prey: { x: number; y: number } | null = null;
+  /** Empty (-1) from the start: a relic can look for foes before the first step has filled it. */
+  private head = new Int32Array(BUCKETS).fill(-1);
   private next = new Int32Array(MAX_FOES);
   private shots: { img: Phaser.GameObjects.Image; x: number; y: number; vx: number; vy: number; t: number; dmg: number }[] = [];
 
@@ -44,7 +49,7 @@ export class Swarm {
     for (let i = 0; i < MAX_FOES; i++) {
       const shadow = h.wl(h.add.image(0, 0, 'hz-shadow').setVisible(false).setAlpha(0.8));
       const img = h.wl(h.add.image(0, 0, 'foes-ashen', 0).setVisible(false));
-      this.list.push({ i, kind: FOES.husk, id: 'husk', img, shadow, x: 0, y: 0, kx: 0, ky: 0, hp: 0, maxHp: 0, dmg: 0, speed: 0, xp: 0, r: 8, mass: 1, alive: false, elite: false, slowT: 0, slowK: 1, flashT: 0, atkT: 0, state: 0, st: 0, dx: 0, dy: 0, face: 1, animT: 0, hitBy: new Float32Array(12) });
+      this.list.push({ i, kind: FOES.husk, id: 'husk', img, shadow, x: 0, y: 0, kx: 0, ky: 0, hp: 0, maxHp: 0, dmg: 0, speed: 0, xp: 0, r: 8, mass: 1, alive: false, elite: false, slowT: 0, slowK: 1, flashT: 0, atkT: 0, state: 0, st: 0, dx: 0, dy: 0, face: 1, animT: 0, hitBy: new Float32Array(12), hunts: false, cursed: false });
     }
     for (let i = 0; i < SHOTS; i++) this.shots.push({ img: h.wl(h.add.image(0, 0, 'hz-shot').setVisible(false).setBlendMode(Phaser.BlendModes.ADD)), x: 0, y: 0, vx: 0, vy: 0, t: -1, dmg: 0 });
   }
@@ -63,6 +68,7 @@ export class Swarm {
     f.alive = true; f.elite = elite; f.slowT = 0; f.slowK = 1; f.flashT = 0;
     f.atkT = 1 + Math.random() * 2; f.state = 0; f.st = 0; f.face = 1; f.animT = Math.random();
     f.hitBy.fill(0);
+    f.hunts = !elite && f.i % 3 === 0; f.cursed = false;
     const scale = k.scale * (elite ? 1.6 : 1);
     f.img.setTexture(k.sheet, k.row * 4).setOrigin(k.ox / (k.cell ?? 96), k.oy / (k.cell ?? 96)).setScale(scale).setVisible(true).setAlpha(1).clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
     if (elite) f.img.setTint(0xffe2a0).setTintMode(Phaser.TintModes.MULTIPLY);
@@ -127,11 +133,12 @@ export class Swarm {
     for (const f of this.list) {
       if (!f.alive) continue;
       const k = f.kind;
-      let dx = hx - f.x, dy = hy - f.y;
+      const prey = this.prey && f.hunts && k.mode !== 'ranged' ? this.prey : null;
+      let dx = (prey ? prey.x : hx) - f.x, dy = (prey ? prey.y : hy) - f.y;
       const d = Math.hypot(dx, dy) || 1;
       dx /= d; dy /= d;
       // A foe left far behind comes back on the far side, ahead of the hero: the field never empties.
-      if (d > far && !f.elite) {
+      if (d > far && !f.elite && !prey) {
         const a = Math.atan2(dy, dx) + (Math.random() - 0.5) * 1.2, rr = Math.max(view.width, view.height) * 0.62;
         f.x = hx + Math.cos(a) * rr; f.y = hy + Math.sin(a) * rr;
         continue;
@@ -160,6 +167,7 @@ export class Swarm {
         const w = Math.sin(h.time.now * 0.004 + f.i) * 0.8;
         mx += -dy * spd * w; my += dx * spd * w;
       }
+      if (prey && d < 14) mx = my = 0;
       f.x += (mx + f.kx) * dt; f.y += (my + f.ky) * dt;
       const decay = Math.exp(-dt * 7);
       f.kx *= decay; f.ky *= decay;
@@ -176,6 +184,7 @@ export class Swarm {
       f.img.setFrame(k.row * 4 + frame).setPosition(Math.round(f.x), Math.round(f.y)).setFlipX(f.face < 0).setDepth(f.y);
       if (f.flashT > 0) f.img.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
       else if (f.slowT > 0) f.img.setTint(0x9fd8ff).setTintMode(Phaser.TintModes.MULTIPLY);
+      else if (f.cursed) f.img.setTint(0xff8ab0).setTintMode(Phaser.TintModes.MULTIPLY);
       else if (f.elite) f.img.setTint(0xffe2a0).setTintMode(Phaser.TintModes.MULTIPLY);
       else f.img.clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
       f.shadow.setPosition(Math.round(f.x), Math.round(f.y) + 1).setDepth(-40000 + f.y * 0.001);
@@ -220,6 +229,13 @@ export class Swarm {
       else if (s.t > 4 || !Phaser.Geom.Rectangle.Contains(view, s.x, s.y) && s.t > 1) s.t = -1;
       if (s.t < 0) s.img.setVisible(false);
     }
+  }
+
+  /** AUTO's look at the shots: how many would be on someone at (x, y) `ahead` seconds from now. */
+  shotRisk(x: number, y: number, ahead: number) {
+    let n = 0;
+    for (const s of this.shots) if (s.t >= 0 && (s.x + s.vx * ahead - x) ** 2 + (s.y + s.vy * ahead - (y - 12)) ** 2 < 225) n++;
+    return n;
   }
 
   /** Shots the hero's dash or a burst wipes away. */
