@@ -16,6 +16,8 @@ export class Controls {
   poll() { input.enabled = true; input.poll(); input.beginStep(); }
   down(a: Action) { return !this.locked && (input.down(a) || (!!this.bot?.on && this.bot.downs.has(a))); }
   pressed(a: Action) { return !this.locked && (input.pressed(a) || (!!this.bot?.on && this.bot.presses.has(a))); }
+  /** A press by the player's own hand (AUTO's never counts): for what only a player means, such as the Echo wheel. */
+  pressedByHand(a: Action) { return !this.locked && input.pressed(a); }
   released(a: Action) { return !this.locked && input.released(a); }
   flush() { input.releaseAll(); }
 }
