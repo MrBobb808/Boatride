@@ -1221,8 +1221,10 @@ the next and pays a cape. A seeded daily run with its own board (`game/board.ts`
 genre's timed and cursed chests, and art made for the run (the rest's keeper, the wells, Strand and Pattern icons):
 see `art/REQUESTS.md` when they are asked for.
 
-**Saves:** every new field is optional (`PhaserSave.wild`); a run in progress is kept (its seed, room, carried manna)
-so a closed app resumes it; nothing earned in the journey is taken by a run.
+**Saves:** every new field is optional (`PhaserSave.wild`); a run in progress is kept (`PhaserSave.wild.run`: its seed,
+room, manna, Strands, Psalms, gift and heat) so a closed app resumes it from the Wilderness card, at the door of that
+room, or abandons it as a fall would; a ranked daily run stays ranked only on its own date. Nothing earned in the
+journey is taken by a run. Done 21 December 2026; verified by `scripts/wilderness.mjs`.
 
 ## 10. Questions for the owner
 

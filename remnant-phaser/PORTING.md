@@ -653,6 +653,19 @@ The run mode of the fast roguelite overhaul (POLISH_PLAN §22 phase 2). Two modu
   heat's multipliers ride `enteredWild`'s foe scaling and the gate's `rushBoss` numbers; Fasting and the Furnace act at
   the well. `sealHeat` keeps the best heat passed and pays each first pass once. Today's run is ranked when
   `flags.wild_day_run` is not today; its end card records it with `recordRun(…, 'wilds')`.
+- A closed app keeps the run (roadmap Next up 1): `World.persist` calls `stashWild` before each write, which keeps the
+  run in memory as `PhaserSave.wild.run` (`WildRunSave`: the seed, the room's index, manna, Strands, the run's Psalms,
+  gift, Patterns carried, vials, the Serpent, the wells' Psalm taken or redrawn and the rooms cleared and wells drawn by
+  index, heat, daily/ranked and the date begun, kills, `t0`, the room the run began in, the gate's boss). It is written
+  as the run changes (each room, a room cleared, a Strand, a Pattern, the well's choices, the gift) and on autosave and
+  hide; `settleRun` clamps it and drops one whose seed, room or way home will not read. A run in memory always wins;
+  one in the save alone is suspended (`suspendedWild`) and left alone by `persist`. `wildsCard` then offers only
+  Resume run (land, room, heat) and Abandon it. `resumeWilds` makes the rooms again with `planRun(seed)` and goes to
+  the door of the room (`left`); a cleared fight room stands empty, a well offers its card again, and a ranked run
+  stays ranked only on the date it began. `abandonWilds` ends it as a fall would (a ranked run of today goes on the
+  board; no pay). Every ending drops it: `clear`, the end card, and at once on a fall (`wildDeath`) or the gate's fall
+  (`wildBossDown`), so closing the app on the end card cannot take a run up again. The journey's `save.room` is
+  untouched; the run is inside the journey's save, so backups carry it.
 
 
 `src/scenes/Title.ts` with `src/game/home.ts`. The canvas keeps the glow, rising embers and Elior idling behind the wordmark (his action atlas, placed on the DOM's `.hm-stage` box); the rest is DOM (`hm-` classes). The journey card shows the chapter, room, level, silver and chapters complete, with Continue and New journey (a second tap when every slot is full), or Begin, plus any live-game slots to bring over. Under it, **Game modes**: a card each for Chapters, the Watch, the Horde, the Trial of the Remnant, Extreme Survival, the Boss Gauntlet, the Boss Rush and the Daily Challenge, with its record, or, when locked, what opens it (the shared checks run against the save through `withSave`). A card for a journey mode starts the world with `{ mode }`; `World.startMode` waits for the room to settle, then enters the Trial, the Gauntlet, Extreme Survival or the Rush, or opens the Chapters page (Chapters, the Daily Challenge). Upright the cards sit two to a row under the journey; sideways the journey takes a left column and the cards four to a row, without their sentences, so all eight fit. `data-k` hooks: `title_first`, `title_second`, `title_live_<i>`, `title_<mode>`. Verified by `scripts/home.mjs`.

@@ -2,7 +2,8 @@
 // plain jump (steps and pit walls three tiles at most, pits three wide); a run is three lands of three fights, a well
 // after each and the Morning Gate; the save's room stays where the run began. Foes drop manna and a cleared room its
 // Strand; the well offers a Psalm worn for the run only and Strands for manna, and manna kept past it is lost; the
-// boss falling ends the run with its pay; a fall ends it with no shade; leaving the run's rooms ends it. Run after
+// boss falling ends the run with its pay; a fall ends it with no shade; leaving the run's rooms ends it; a run the app
+// was closed on is offered again by the card (resumed at its room's door with its numbers, or abandoned). Run after
 // `npm run build`.
 import { chromium } from '@playwright/test';
 import assert from 'node:assert/strict';
@@ -249,6 +250,76 @@ try {
   await E(() => window.__remnant.world.goTo('sanctuary', 'start'));
   await settled('sanctuary');
   assert.equal(await E(() => window.__remnant.wilds.state()), null, 'leaving the run\'s rooms ends it');
+
+  // ---- a closed app keeps the run: the card offers it again, at the door of the room it was in, with its numbers
+  const home = await E(() => { const w = window.__remnant.world; w.save.wild.learned = []; w.save.wild.reroll = 0; return w.save.room; });
+  await E(() => window.__remnant.wilds.start(5150, { heat: 1 }));
+  await settled();
+  await E(() => {
+    const w = window.__remnant.world;
+    for (const e of w.classic.ents.filter((e) => e.isFoe)) { e.hp = 0; e.die(); }
+    for (const d of w.classic.ents.filter((e) => e.loot && (e.loot.manna || e.loot.strand))) { d.remove = true; w.collect(d.loot); }
+    w.collect({ manna: 40 });
+    w.goTo(window.__remnant.wilds.state().ids[3], 'left');
+  });
+  await page.waitForFunction(() => document.querySelector('[data-k=wild_well]'), null, { timeout: 20000 });
+  const kept = await E(() => document.querySelector('[data-k^=wild_psalm_]').dataset.k.slice(11));
+  await page.click(`[data-k=wild_psalm_${kept}]`);
+  await page.click('[data-k=wild_strand_endurance]');
+  const was = await E(() => ({ s: window.__remnant.wilds.state(), saved: window.__remnant.wilds.saved() }));
+  assert.ok(was.saved && was.saved.i === 3 && was.saved.manna === was.s.manna && was.saved.psalms.includes(kept) && was.saved.found.includes(0), `the run is kept in the save as it changes (${JSON.stringify(was.saved)})`);
+  const reload = async () => {
+    await page.goto(base + '?debug&nostory&autostart');
+    await page.waitForFunction(() => window.__remnant?.world?.player?.onGround && !window.__remnant.world.transitioning, null, { timeout: 60000 });
+  };
+  await reload();
+  const woke = await E(() => ({ st: window.__remnant.wilds.state(), room: window.__remnant.world.room.id, save: window.__remnant.world.save.room, stored: JSON.parse(localStorage.getItem('remnant-phaser.save.v2')).wild?.run ?? null, rooms: Object.keys(window.__remnant.rooms).filter((k) => k.startsWith('wild_')).length }));
+  assert.ok(!woke.st && woke.room === home && woke.save === home && woke.rooms === 0, `the app wakes on the journey, where the run began (${JSON.stringify(woke)})`);
+  assert.ok(woke.stored?.seed === 5150 && woke.stored.i === 3, 'the run is in the journey\'s own save (and so in every backup)');
+  await E(() => window.__remnant.wilds.card());
+  await page.waitForFunction(() => document.querySelector('[data-k=wild_resume]'), null, { timeout: 10000 });
+  const offer = await E(() => ({ first: document.querySelector('[data-k=wild_start] button').dataset.k, text: document.querySelector('[data-k=wild_resume]').textContent, abandon: !!document.querySelector('[data-k=wild_abandon]'), fresh: !!document.querySelector('[data-k=wild_run_0]') }));
+  assert.ok(offer.first === 'wild_resume' && /the well · heat 1/.test(offer.text) && offer.abandon && !offer.fresh, `the card offers the run first, with its land, room and heat (${JSON.stringify(offer)})`);
+  await page.screenshot({ path: 'qa/wilderness-resume.png' });
+  await page.click('[data-k=wild_resume]');
+  await page.waitForFunction((id) => window.__remnant.world.room.id === id && !window.__remnant.world.transitioning, was.s.ids[3], { timeout: 20000 });
+  await page.waitForFunction(() => document.querySelector('[data-k=wild_well]'), null, { timeout: 20000 });
+  const back2 = await E((p) => ({ s: window.__remnant.wilds.state(), wears: window.__remnant.psalms.wears(window.__remnant.world.save, p), taken: !document.querySelector('[data-k^=wild_psalm_]'), save: window.__remnant.world.save.room, x: window.__remnant.world.player.x }), kept);
+  for (const k of ['seed', 'i', 'manna', 'heat', 'gift', 'kills']) assert.deepEqual(back2.s[k], was.s[k], `resumed with the same ${k} (${JSON.stringify({ was: was.s, now: back2.s })})`);
+  assert.deepEqual(back2.s.strands, was.s.strands, 'and the same Strands');
+  assert.ok(back2.wears && back2.taken && back2.save === home && back2.x < 80, `the run's Psalm is worn again, the well's Psalm stays taken, the hero is at the door, and the journey's room has not moved (${JSON.stringify(back2)})`);
+  await page.click('[data-k=wild_go_on]');
+  console.log(`Resume: a reload woke on the journey; the card took the run up at the well (heat 1, ${back2.s.manna} manna, ${kept} worn)`);
+
+  // A ranked run taken up on another day goes on unranked; a cleared room stands empty when taken up at its door.
+  await E(() => window.__remnant.world.goTo(window.__remnant.wilds.state().ids[4], 'left'));
+  await settled();
+  await E(() => { const w = window.__remnant.world; for (const e of w.classic.ents.filter((e) => e.isFoe)) { e.hp = 0; e.die(); } for (const d of w.classic.ents.filter((e) => e.loot)) { d.remove = true; w.collect(d.loot); } });
+  await reload();
+  await E(() => { const w = window.__remnant.world, r = w.save.wild.run; r.daily = true; r.ranked = true; r.day = '2000-01-01'; });
+  await E(() => window.__remnant.wilds.card());
+  await page.waitForFunction(() => document.querySelector('[data-k=wild_resume]'), null, { timeout: 10000 });
+  assert.match(await E(() => document.querySelector('[data-k=wild_start]').textContent), /another day: it goes on unranked/);
+  await page.click('[data-k=wild_resume]');
+  await page.waitForFunction((id) => window.__remnant.world.room.id === id && !window.__remnant.world.transitioning, was.s.ids[4], { timeout: 20000 });
+  const later = await E(() => ({ s: window.__remnant.wilds.state(), foes: window.__remnant.world.classic.ents.filter((e) => e.isFoe && !e.remove).length }));
+  assert.ok(later.s.daily && !later.s.ranked && later.foes === 0, `unranked, and the cleared room is empty (${JSON.stringify(later)})`);
+
+  // Abandon: the run ends as a fall would, and the card offers a new one.
+  await reload();
+  const board0 = await E(() => (JSON.parse(localStorage.getItem('remnant.wilds-board.v1') ?? '[]') ?? []).length);
+  await E(() => window.__remnant.wilds.card());
+  await page.waitForFunction(() => document.querySelector('[data-k=wild_abandon]'), null, { timeout: 10000 });
+  await page.click('[data-k=wild_abandon]');
+  await page.waitForFunction(() => document.querySelector('[data-k=wild_run_0]'), null, { timeout: 10000 });
+  const gone = await E(() => ({ saved: window.__remnant.wilds.saved(), stored: JSON.parse(localStorage.getItem('remnant-phaser.save.v2')).wild?.run ?? null, st: window.__remnant.wilds.state(), board: (JSON.parse(localStorage.getItem('remnant.wilds-board.v1') ?? '[]') ?? []).length }));
+  assert.ok(!gone.saved && !gone.stored && !gone.st && gone.board === board0, `abandoning clears the kept run; an unranked run goes on no board (${JSON.stringify(gone)})`);
+  await page.click('[data-k=wild_not_now]');
+  // A kept run that will not read is dropped, and the journey loads all the same.
+  await E(() => { const w = window.__remnant.world; w.save.wild.run = { seed: 'x', i: 99, ret: 5 }; w.persist(); });
+  await reload();
+  assert.equal(await E(() => window.__remnant.wilds.saved()), null, 'a broken kept run is dropped on load');
+  console.log('Resume: a ranked run of another day goes on unranked; a cleared room stands empty; Abandon clears the kept run; a broken one is dropped');
 
   assert.deepEqual(errors, []);
   console.log('Wilderness: rooms made to be crossed, manna and Strands, the well, the gate, the fall, the way out');
