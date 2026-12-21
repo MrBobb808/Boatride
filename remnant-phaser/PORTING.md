@@ -606,7 +606,24 @@ POLISH_PLAN §13a. A scene of its own (`src/scenes/Horde.ts`), entered from the 
 
 Verified by `scripts/horde.mjs`: upright touch (stick, DASH, buttons on screen), auto-weapons, a level-up card, a reroll and a banish, a tag combo, the Trinity, an evolution, the skill, transformation and switch, Uri, his shaman, his prayer and the Crown, a monarch's arrival and fall, stage 2, the landscape reflow, a fall banking the run, and both ways in.
 
-## The home screen
+## The Wilderness (21 December 2026)
+
+The run mode of the fast roguelite overhaul (POLISH_PLAN §22 phase 2). Two modules and small hooks:
+
+- `game/wilderness/gen.ts` (`planRun(seed)`): thirteen `RoomDef`s, `wild_<seed>_<i>`. A fight room is 64–88 tiles
+  wide, 22 high, its ground a column array built from chunks: flat, a step of one to three tiles (rows 14–18), a pit
+  only in the lowest ground (three wide, spikes, three tiles out), one-way ledges, a pillar. The left wall closes the
+  way back; the right edge is the exit. A well is 40 wide and level. The gate is the Trial arena's shape (floor at row
+  18, 56 wide), because `spawnBoss` raises the boss at tile 36 on row 18.
+- `game/wilderness/run.ts`: the run's state lives in the module, not the save. `World.loadRoom` calls `leftWilds` first
+  (any other room ends the run) and `enteredWild` last (foes scaled by depth and paid by `trialXpUnit`, the well, the
+  gate); `World.update` sends a fall to `wildDeath`; `World.collect` and `onFoeDied` carry manna and Strands; the
+  classic layer's `onBossDefeated` asks `host.wildBossFell()` before any spoils or story.
+- In a `wild_*` room the World does not write `save.room`/`spawn`, `visited` or lamps, drops no shade, counts no fall
+  to a boss and never rises at an altar; a replay neither ends nor burns there.
+- Its cards (the well, the end) are DOM layers like Take heart's, centred with auto margins so they scroll from the
+  top on a sideways phone. The home grid sideways is five to a row (nine cards in two rows).
+
 
 `src/scenes/Title.ts` with `src/game/home.ts`. The canvas keeps the glow, rising embers and Elior idling behind the wordmark (his action atlas, placed on the DOM's `.hm-stage` box); the rest is DOM (`hm-` classes). The journey card shows the chapter, room, level, silver and chapters complete, with Continue and New journey (a second tap when every slot is full), or Begin, plus any live-game slots to bring over. Under it, **Game modes**: a card each for Chapters, the Watch, the Horde, the Trial of the Remnant, Extreme Survival, the Boss Gauntlet, the Boss Rush and the Daily Challenge, with its record, or, when locked, what opens it (the shared checks run against the save through `withSave`). A card for a journey mode starts the world with `{ mode }`; `World.startMode` waits for the room to settle, then enters the Trial, the Gauntlet, Extreme Survival or the Rush, or opens the Chapters page (Chapters, the Daily Challenge). Upright the cards sit two to a row under the journey; sideways the journey takes a left column and the cards four to a row, without their sentences, so all eight fit. `data-k` hooks: `title_first`, `title_second`, `title_live_<i>`, `title_<mode>`. Verified by `scripts/home.mjs`.
 

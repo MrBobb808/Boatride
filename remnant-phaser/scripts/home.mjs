@@ -10,7 +10,7 @@ const { base, close } = await serve();
 const browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}) });
 const errors = [];
 const E = (page, fn, arg) => page.evaluate(fn, arg);
-const MODES = ['chapters', 'watch', 'horde', 'trial', 'extreme', 'gauntlet', 'rush', 'daily'];
+const MODES = ['chapters', 'watch', 'horde', 'wilds', 'trial', 'extreme', 'gauntlet', 'rush', 'daily'];
 
 try {
   const ctx = await browser.newContext({ ...devices['iPhone 15 Pro'] });
@@ -28,10 +28,10 @@ try {
   // ---- no journey yet
   await home();
   let c = await cards();
-  // A first visit is not greeted by eight cards: only the modes already open, and a word on the rest.
+  // A first visit is not greeted by nine cards: only the modes already open, and a word on the rest.
   assert.deepEqual(Object.keys(c), ['watch', 'horde'], `a new player sees only the open modes (${Object.keys(c)})`);
   assert.ok(!c.watch.locked && !c.horde.locked, 'the Watch and the Horde need no journey');
-  assert.match(await E(page, () => document.querySelector('[data-k=title_more_modes]')?.textContent ?? ''), /^6 more modes open as the journey goes on/, 'the rest are named as coming');
+  assert.match(await E(page, () => document.querySelector('[data-k=title_more_modes]')?.textContent ?? ''), /^7 more modes open as the journey goes on/, 'the rest are named as coming');
   assert.equal(await E(page, () => document.querySelector('[data-k=title_first]').textContent), 'Begin');
   assert.ok(await fits(), 'no sideways scroll on a phone');
   await page.screenshot({ path: 'qa/home-new.png' });
@@ -45,7 +45,7 @@ try {
   assert.ok(MODES.every((m) => !c[m].locked), `with the relic and two bosses every mode is open (${MODES.filter((m) => c[m].locked)})`);
   assert.deepEqual(Object.keys(c), MODES, 'with the relic every game mode has a card');
   const fresh = await E(page, () => [...document.querySelectorAll('.hm-card.new')].map((b) => b.dataset.k.slice(6)));
-  assert.ok(['trial', 'gauntlet', 'rush', 'daily', 'extreme'].every((m) => fresh.includes(m)) && !fresh.includes('chapters'), `the modes that just opened are marked new (${fresh})`);
+  assert.ok(['wilds', 'trial', 'gauntlet', 'rush', 'daily', 'extreme'].every((m) => fresh.includes(m)) && !fresh.includes('chapters'), `the modes that just opened are marked new (${fresh})`);
   const journey = await E(page, () => document.querySelector('.hm-journey').textContent);
   assert.ok(/Level 30/.test(journey) && /1234 silver/.test(journey) && /Continue/.test(journey), `the journey card shows where it stands (${journey})`);
   assert.ok(/2 bosses ready/.test(c.rush.text), 'the Boss Rush counts the bosses ready');
@@ -71,9 +71,9 @@ try {
   await page.waitForTimeout(500);
   assert.ok(await fits(), 'no sideways scroll on a phone held sideways');
   const cols = await E(page, () => new Set([...document.querySelectorAll('.hm-card')].map((c) => Math.round(c.getBoundingClientRect().left))).size);
-  assert.equal(cols, 4, 'sideways, the modes sit four to a row beside the journey');
+  assert.equal(cols, 5, 'sideways, the modes sit five to a row beside the journey');
   const fold = await E(page, () => Math.max(...[...document.querySelectorAll('.hm-card')].map((c) => c.getBoundingClientRect().bottom)) <= innerHeight);
-  assert.ok(fold, 'sideways, all eight modes are on screen without scrolling');
+  assert.ok(fold, 'sideways, all nine modes are on screen without scrolling');
   await page.screenshot({ path: 'qa/home-landscape.png' });
 
   // ---- the Watch's card goes in

@@ -45,6 +45,9 @@ export interface Loot {
   mat?: string;
   n?: number;
   silver?: number;
+  /** The Phaser build's Wilderness run (remnant-phaser/src/game/wilderness): manna, and a Strand of a colour. */
+  manna?: number;
+  strand?: 'zeal' | 'wisdom' | 'endurance';
 }
 
 export interface Exit {

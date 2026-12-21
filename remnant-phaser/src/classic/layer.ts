@@ -78,6 +78,8 @@ export interface ClassicHost extends WorldApi {
   gearDrop(elite: boolean): Loot;
   /** A boss always leaves Tirzah something fine. */
   bossSpoils(key?: string): void;
+  /** The Wilderness's last boss fell (game/wilderness/run.ts); true when the room is the run's. */
+  wildBossFell?(): boolean;
   /** A legendary piece falls: its pillar of light, chime and name card. */
   legendDropped(x: number, y: number, l: Loot): void;
   /** Lights beyond the room's and Elior's: heroes, forms, arrows, partner, Echoes, flashes. */
@@ -776,6 +778,8 @@ export class ClassicLayer {
   }
   onBossDefeated(b: Entity & { key?: string }) {
     this.bossActive = false;
+    // The Wilderness's Morning Gate: no story, no once-only spoils; the run pays its own way.
+    if (this.host.wildBossFell?.()) return;
     this.host.bossSpoils(b.key ?? 'idol');
     if (!this.storyEnabled) { this.host.onClassicBossDefeated(b.key ?? 'idol'); return; }
     valorTrack.bossDown(b);

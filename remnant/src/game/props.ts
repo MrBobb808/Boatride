@@ -622,6 +622,9 @@ export class Pickup extends Entity {
 
 // ---------------------------------------------------------------- Loot drop
 
+/** The Wilderness's Strands (Phaser build), by colour. */
+const STRAND_COLORS: Record<string, string> = { zeal: '#ff7a4a', wisdom: '#7ab8ff', endurance: '#b8e07a' };
+
 export class Drop extends Entity {
   loot: Loot;
   t = 0;
@@ -633,7 +636,7 @@ export class Drop extends Entity {
     this.body.vy = rand(-260, -160);
     this.layer = 9;
     const r = loot.item ? (loot.rarity ?? ITEMS[loot.item].rarity) : loot.mat ? ITEMS[loot.mat].rarity : 0;
-    this.color = loot.silver ? '#e8e2d0' : RARITY_COLORS[r];
+    this.color = loot.silver ? '#e8e2d0' : loot.manna ? '#f4ecc8' : loot.strand ? STRAND_COLORS[loot.strand] : RARITY_COLORS[r];
   }
   update(dt: number) {
     this.t += dt;
@@ -669,6 +672,14 @@ export class Drop extends Entity {
     ctx.globalCompositeOperation = 'source-over';
     if (this.loot.silver) {
       ellipse(ctx, this.x, y, 2.2, 2.2 * Math.abs(Math.cos(this.t * 6)) + 0.4, 0, '#e8e2d0');
+    } else if (this.loot.manna) {
+      // A small round wafer.
+      ellipse(ctx, this.x, y, 2.6, 1.6, 0, '#f4ecc8');
+    } else if (this.loot.strand) {
+      // A twist of cord: two strokes crossing as it turns.
+      const s = Math.sin(this.t * 4) * 2;
+      limb(ctx, this.x - 2, y - 3, this.x + 2, y + 3, 0.8, 0.8, this.color, null);
+      limb(ctx, this.x + s, y - 3, this.x - s, y + 3, 0.6, 0.6, '#fff6dc', null);
     } else {
       ctx.save();
       ctx.translate(this.x, y);

@@ -77,6 +77,8 @@ import { Awakening } from '../game/awakening';
 import { setMightLevel, setFire } from '../../../remnant/src/game/might';
 import { FIRES, FINAL_BOSS, TIER_NAME, firesOn, setFires, heatOf, fireMult, tierOf, sealOf, refine, type FireId } from '../game/fire';
 import { pushLayer, popLayer } from '../../../remnant/src/ui/dom';
+import { planRun } from '../game/wilderness/gen';
+import { isWild, startWilds, leftWilds, enteredWild, wildFoeDied, collectWild, wildDeath, wildBossDown, withStrands, wildState } from '../game/wilderness/run';
 import { chapterReplay } from '../../../remnant/src/ui/chapters';
 import { travelToChapter, trainingOpen, startTraining, startExtreme, startBossRush, rushOpen } from '../../../remnant/src/game/chapters';
 import type { HomeMode } from '../game/home';
@@ -108,7 +110,8 @@ export class World extends Phaser.Scene implements WorldApi {
   eliorD!: Derived;
   /** The fighting hero's stats: Elior's, or Tirzah's from her own level, gear and tree, worked out again whenever
    * his are replaced. */
-  get d(): Derived {
+  get d(): Derived { return withStrands(this.heroD()); }
+  private heroD(): Derived {
     const base = this.eliorD;
     // Uri and Barak from their own kits: level, stats, gear and tree (game/heroKit.ts).
     const h = this.save?.playableHero;
@@ -287,6 +290,7 @@ export class World extends Phaser.Scene implements WorldApi {
         archer: { archerStats, archerDrop, archerGainXp, learnArcher, allocateArcher, trank, newArcher, keepReason },
         psalms: { grantForBoss, syncPsalms, wears, ...psalmApi },
         normalsFrom, phys,
+        wilds: { start: (seed?: number) => startWilds(this, seed), state: wildState, plan: planRun },
       };
     }
   }
@@ -374,19 +378,21 @@ export class World extends Phaser.Scene implements WorldApi {
     this.clearRoom();
     this.refreshStats();
     this.grantChains();
+    // A Wilderness run ends when the hero goes anywhere else; its rooms keep the save's room where the run began.
+    leftWilds(this, id);
+    const wild = isWild(id);
     const r = (this.room = ROOMS[id]);
     // A replay lasts while the hero is in its chapter (the Trial and the Rest belong to no chapter's story).
-    if (this.save.replay !== undefined && id !== 'trial_arena' && id !== 'remnant_rest' && chapterOf(id) !== this.save.replay) delete this.save.replay;
+    if (this.save.replay !== undefined && id !== 'trial_arena' && id !== 'remnant_rest' && !wild && chapterOf(id) !== this.save.replay) delete this.save.replay;
     // The Refiner's Fire burns only in the chapter being replayed; set before the room's foes are made.
     const r0 = ROOMS[id];
-    const burning = this.save.replay !== undefined && chapterOf(id) === this.save.replay ? fireMult(firesOn(this.save)) : null;
+    const burning = this.save.replay !== undefined && !wild && chapterOf(id) === this.save.replay ? fireMult(firesOn(this.save)) : null;
     // Take heart: a boss that has felled the hero three times, if the offer was taken, is a little lighter.
     const hearted = r0.ents.some((e) => e.t === 'boss' && this.save.flags[`heart_${e.k}`] === 'yes' && !this.save.defeated?.includes(e.k));
     setFire((burning?.hp ?? 1) * (hearted ? HEART.hp : 1), (burning?.dmg ?? 1) * (hearted ? HEART.dmg : 1));
     if (r.music) music.play(r.music);
     this.entrySpawn = r.spawns[spawnName] ? spawnName : r.spawns.start ? 'start' : Object.keys(r.spawns)[0];
-    this.save.room = id;
-    this.save.spawn = this.entrySpawn;
+    if (!wild) { this.save.room = id; this.save.spawn = this.entrySpawn; }
     this.gw = r.w;
     this.gh = r.h;
     this.grid = new Uint8Array(r.w * r.h);
@@ -413,7 +419,7 @@ export class World extends Phaser.Scene implements WorldApi {
     barProps(this, (o) => this.roomObjs.push(o), (i) => this.interactables.push(i), (label) => { this.interactables = this.interactables.filter((i) => i.label !== label); });
     if (this.classic.storyEnabled && id === 'covenant_chamber' && !this.save.flags.relic_taken) this.classic.addRelic();
     this.raiseShades(id);
-    placeLamps(r);
+    if (!wild) placeLamps(r);
     // The Echoes come along through every door, unless they were dismissed.
     // Echoes come along only once called (and until dismissed); they never appear on their own.
     if (this.save.echoes.length && this.save.flags.army_out === true) this.classic.summonEchoes(true);
@@ -424,8 +430,9 @@ export class World extends Phaser.Scene implements WorldApi {
     // Arrive already leading the way the hero faces, not sweeping to it.
     this.leadFace = this.player.face; this.lead = 0; this.leadCamera(2);
     this.hud.roomEntered?.(r);
-    const first = !this.save.visited.includes(id); if (first) this.save.visited.push(id);
+    const first = !wild && !this.save.visited.includes(id); if (first) this.save.visited.push(id);
     this.classic.enter(first);
+    if (wild) enteredWild(this, id);
     this.persist();
   }
 
@@ -722,6 +729,7 @@ export class World extends Phaser.Scene implements WorldApi {
       this.deadT += dt;
       if (!this.deathCounted) { this.deathCounted = true; this.save.deaths++; this.dropShade(); this.fellToBoss(); }
       const R = this.classic.story.ch3.rounds;
+      if (isWild(this.room.id) && !this.classic.deathHandled) { this.classic.deathHandled = true; wildDeath(this); }
       if (this.room.id === 'trial_arena' && R.active && !this.classic.deathHandled) { this.classic.deathHandled = true; this.classic.after(1.8, async () => this.classic.afterRun(await R.onDeath())); }
       if (this.deadT > 1.4 && !this.classic.deathHandled) {
         if (this.classic.storyEnabled) { this.classic.deathHandled = true; void G.ui.death().then(() => this.respawn()); }
@@ -854,7 +862,7 @@ export class World extends Phaser.Scene implements WorldApi {
   /** A fall leaves the silver where it happened, with a shade to hold it (each fall its own). Not in the Trial. */
   private dropShade() {
     const s = this.save as PhaserSave, p = this.player;
-    if (this.room.id === 'trial_arena' || s.silver <= 0) return;
+    if (this.room.id === 'trial_arena' || isWild(this.room.id) || s.silver <= 0) return;
     // Over a pit or spikes, the shade waits a little above where the hero fell.
     const sh = { room: this.room.id, x: Math.round(p.x), y: Math.round(Math.min(p.feet, this.gh * TILE - 20)), silver: s.silver };
     (s.shades ??= []).push(sh);
@@ -877,7 +885,7 @@ export class World extends Phaser.Scene implements WorldApi {
   /** Where a fall rises: the last altar rested at, in this chapter; otherwise this room's doorway. */
   private risePoint() {
     const r = (this.save as PhaserSave).restAt;
-    if (!r || !ROOMS[r.room] || this.room.id === 'trial_arena' || chapterOf(r.room) !== chapterOf(this.room.id)) return null;
+    if (!r || !ROOMS[r.room] || this.room.id === 'trial_arena' || isWild(this.room.id) || chapterOf(r.room) !== chapterOf(this.room.id)) return null;
     return r;
   }
 
@@ -1002,6 +1010,7 @@ export class World extends Phaser.Scene implements WorldApi {
   shockwave(x: number, y: number, r: number, d = 0.6) { this.visuals.shock(x, y, r, d); }
   banner(title: string, sub: string) { this.hud.banner(title, sub); }
   toast(text: string) { this.hud.toast(text); }
+  wildBossFell() { if (!isWild(this.room.id)) return false; wildBossDown(this); return true; }
 
   /** Save and go back to the title. */
   /** Leave the journey (saved where it stands) for the Horde. */
@@ -1018,6 +1027,7 @@ export class World extends Phaser.Scene implements WorldApi {
         case 'gauntlet': if (trainingOpen()) startTraining(1, true); else page(); break;
         case 'extreme': if (trainingOpen()) startExtreme(); else page(); break;
         case 'rush': if (rushOpen()) startBossRush(); else page(); break;
+        case 'wilds': if (trainingOpen()) startWilds(this); else page(); break;
         case 'dayboss': {
           // The day's boss: its chapter replayed under the day's condition, straight to its door.
           const b = dayBoss(this.save), arena = b && Object.values(ROOMS).find((r) => r.ents.some((e) => e.t === 'boss' && e.k === b.key));
@@ -1077,6 +1087,7 @@ export class World extends Phaser.Scene implements WorldApi {
   /** A chest's loot, as the original's world.collect gives it. */
   collect(l: Loot) {
     const s = this.save;
+    if (collectWild(this, l)) return;
     if (l.silver) {
       s.silver += l.silver;
       this.floatText(this.player.x + 10, this.player.feet - 40, `+${l.silver}`, '#e8e2d0');
@@ -1151,7 +1162,7 @@ export class World extends Phaser.Scene implements WorldApi {
    * hard as the player chose unless they take it. */
   private fellToBoss() {
     const key = (this.boss as { key?: string } | null)?.key ?? (this.room.ents.find((e) => e.t === 'boss') as { k?: string } | undefined)?.k;
-    if (!key || !(this.boss?.fighting || this.classic.bossActive) || this.room.id === 'trial_arena') return;
+    if (!key || !(this.boss?.fighting || this.classic.bossActive) || this.room.id === 'trial_arena' || isWild(this.room.id)) return;
     const f = this.save.flags, n = Number(f[`falls_${key}`] ?? 0) + 1;
     f[`falls_${key}`] = n;
     if (n >= 3 && f[`heart_${key}`] === undefined) this.time.delayedCall(2600, () => this.offerHeart(key));
@@ -1490,6 +1501,7 @@ export class World extends Phaser.Scene implements WorldApi {
     this.save.kills++;
     this.save.silver += silver;
     this.giveXp(xp, x, y);
+    wildFoeDied(this, x, y, !!eliteId);
   }
 
   giveXp(xp: number, x = this.player.x, y = this.player.y) {

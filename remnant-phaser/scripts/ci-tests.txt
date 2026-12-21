@@ -58,6 +58,7 @@ chains.mjs
 backup.mjs
 day.mjs
 horde-board.mjs
+wilderness.mjs
 fire.mjs
 watch-tower.mjs
 reforge.mjs
