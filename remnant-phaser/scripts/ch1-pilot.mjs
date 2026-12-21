@@ -36,9 +36,9 @@ const leap = (page, o) => E(page, async (o) => {
   let over = false;
   const wait = async (f, n = 400) => { for (let i = 0; i < n && !f(); i++) { await frame(); top = Math.min(top, p.feet); over ||= p.x >= 54 * 16 && p.x < 61 * 16 && p.feet <= 10 * 16 + 2; } };
   if (o.runTo) { c.setTouchAxis(1, 0); await wait(() => p.x >= o.runTo); }
-  // Let go just before the top and press again: on a phone that is a frame or two; here frames are long.
-  c.setTouch('jump', true); await wait(() => !p.onGround, 30); await wait(() => b.velocity.y > (o.twice ? -170 : -40)); c.setTouch('jump', false);
-  if (o.twice) { await frame(); c.setTouch('jump', true); await frame(); await wait(() => b.velocity.y > (o.dash ? -170 : -40)); c.setTouch('jump', false); }
+  // Let go at the top and press again (`again`: how fast he is moving by then, falling when positive).
+  c.setTouch('jump', true); await wait(() => !p.onGround, 30); await wait(() => b.velocity.y > (o.again ?? -40)); c.setTouch('jump', false);
+  if (o.twice) { await frame(); c.setTouch('jump', true); await frame(); await wait(() => b.velocity.y > -40); c.setTouch('jump', false); }
   if (o.dash) { c.setTouch('dodge', true); await frame(); await frame(); c.setTouch('dodge', false); }
   await wait(() => p.onGround && b.velocity.y >= 0, 600);
   c.setTouchAxis(0, 0);
@@ -98,13 +98,12 @@ try {
   const roof = await leap(page, { twice: true });
   assert.ok(roof.row === 10 && roof.ground, `the second jump reaches the rooftop (${JSON.stringify(roof)})`);
   await stand(page, 37, 10);
-  const short = await leap(page, { runTo: 41.6 * 16, twice: true });
-  assert.ok(!short.over, `two jumps alone never carry over the far roof (${JSON.stringify(short)})`);
+  // The second jump taken late carries furthest: it still falls short.
+  const short = await leap(page, { runTo: 42.4 * 16, twice: true, again: 200 });
+  assert.ok(!short.over && short.row !== 10, `two jumps alone never carry over the far roof (${JSON.stringify(short)})`);
   await stand(page, 37, 10);
   const far = await leap(page, { runTo: 41.6 * 16, twice: true, dash: true });
-  // Headless frames stretch the dash (game timers run on capped time, the physics on real time), so where it lands
-  // proves nothing; being carried over the roof, above it, does.
-  assert.ok(far.over, `two jumps and a dash carry over the far roof (${JSON.stringify(far)})`);
+  assert.ok(far.over && far.ground && far.row === 10 && far.col >= 54, `two jumps and a dash land on the far roof (${JSON.stringify(far)})`);
   await page.screenshot({ path: 'qa/pilot-roof.png' });
   console.log(`Rooftops: near by the second jump; far: ${JSON.stringify(short)} without the dash, ${JSON.stringify(far)} with it`);
 

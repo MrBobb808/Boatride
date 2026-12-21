@@ -3,7 +3,9 @@ import { ITEMS } from './data';
 import type { Loot } from './tiles';
 
 /** Where a drop is found: the hero's level and the chapter (or its equivalent in the Horde and the Trial). */
-export interface GearDepth { level: number; chapter: number }
+export interface GearDepth { level: number; chapter: number;
+  /** The most Power a drop there may carry (the Trial's arena: its round's, `waveLootPower`, so a drop keeps to the wave). */
+  cap?: number }
 
 // The pool widens with the chapter (`from`): plain pieces only, never a story keepsake, and none whose base would
 // outgrow the chapters' trophies once Power and rarity are on it.
@@ -13,8 +15,8 @@ const GEAR_POOL: { id: string; w: number; from: number }[] = [
   { id: 'rusted_greatsword', w: 2, from: 1 }, { id: 'archer_bracers', w: 1, from: 1 }, { id: 'watchman_spear', w: 1, from: 1 }, { id: 'pilgrim_boots', w: 1, from: 1 },
   { id: 'sentinel_helm', w: 2, from: 2 }, { id: 'bulwark_plate', w: 2, from: 2 }, { id: 'sentinel_sigil', w: 1, from: 2 }, { id: 'brickmaker_wraps', w: 2, from: 2 },
   { id: 'tower_greaves', w: 2, from: 2 }, { id: 'pilgrim_band', w: 2, from: 2 }, { id: 'crimson_mantle', w: 2, from: 2 },
-  { id: 'ember_brand', w: 2, from: 3 }, { id: 'frostwake_spear', w: 2, from: 3 }, { id: 'judgment_greatsword', w: 1, from: 5 },
-];
+  { id: 'ember_brand', w: 2, from: 3 }, { id: 'frostwake_spear', w: 2, from: 3 },
+].filter((g) => !ITEMS[g.id]?.unique);
 
 /** The deepest chapter the journey has reached: the one after the last finished. */
 export function reachedChapter(flags: Record<string, unknown>) {
@@ -56,5 +58,5 @@ export function rollGear(minBoost = 0, at?: GearDepth, random = Math.random): Lo
   let boost = roll < 0.6 ? 0 : roll < 0.9 ? 1 : roll < 0.985 ? 2 : 3;
   boost = Math.max(boost, minBoost, at ? Math.floor((ch - 1) / 5) : 0);
   const rarity = Math.min(at ? gearRarityCap(ch) : 4, base + boost);
-  return at ? { item: id, rarity, power: gearPower(at.level, ch) } : { item: id, rarity };
+  return at ? { item: id, rarity, power: Math.min(gearPower(at.level, ch), at.cap ?? Infinity) } : { item: id, rarity };
 }

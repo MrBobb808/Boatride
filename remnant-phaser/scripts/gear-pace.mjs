@@ -78,7 +78,8 @@ try {
     s.playableHero = 'barak'; const barak = w.gearDepth(); s.playableHero = hero;
     return { trial, wild, barak };
   });
-  assert.deepEqual(modes.trial, { level: 80, chapter: 9 }, `round 40 of the Trial drops as Chapter IX (${JSON.stringify(modes.trial)})`);
+  // Its foes grow by the round alone, so a drop's Power keeps to the round's (waveLootPower: 20 + 0.75·80 + 400 + 1.2·40^1.35).
+  assert.deepEqual(modes.trial, { level: 80, chapter: 9, cap: 654 }, `round 40 of the Trial drops as Chapter IX, at most the round's Power (${JSON.stringify(modes.trial)})`);
   assert.equal(modes.wild.chapter, 4, 'the Wilderness drops at the furthest chapter reached');
   assert.equal(modes.barak.level, 60, 'Barak\'s drops follow his own level');
 

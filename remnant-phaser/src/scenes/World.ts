@@ -31,6 +31,7 @@ const psalmApi = { wear, takeOff, slots, used, tally: psalmTally, idle: psalmIdl
 import { addPsalmsMenu } from '../game/psalmsMenu';
 import { addHordeMode } from '../game/horde/entry';
 import { addWatchMode } from '../game/watch/entry';
+import { waveLootPower } from '../../../remnant/src/game/balance';
 import { rollGear, reachedChapter, trialChapter, gearPower, gearRarityCap, type GearDepth } from '../../../remnant/src/game/loot';
 import { PERKS } from '../../../remnant/src/game/perks';
 import { rollPerk, perkCount, recountPerks } from '../game/gearPerks';
@@ -83,12 +84,12 @@ import { GuideTrail } from '../game/guideTrail';
 import { Legends } from '../game/legends';
 import { Awakening } from '../game/awakening';
 import { setMightLevel, setFire } from '../../../remnant/src/game/might';
-import { foeTokens } from '../../../remnant/src/game/foeTokens';
+import { foeTokens, clearTokens } from '../../../remnant/src/game/foeTokens';
 import { FIRES, FINAL_BOSS, TIER_NAME, firesOn, setFires, heatOf, fireMult, tierOf, sealOf, refine, type FireId } from '../game/fire';
 import { pushLayer, popLayer } from '../../../remnant/src/ui/dom';
 import { planRun } from '../game/wilderness/gen';
 import * as wildPatterns from '../game/wilderness/patterns';
-import { isWild, startWilds, leftWilds, enteredWild, wildFoeDied, collectWild, wildDeath, wildBossDown, withStrands, wildState, wildRevive, wildsCard, stashWild, resumeWilds, abandonWilds } from '../game/wilderness/run';
+import { isWild, startWilds, leftWilds, enteredWild, wildFoeDied, collectWild, wildDeath, wildBossDown, withStrands, wildState, wildRevive, wildsCard, stashWild, forgetWild, resumeWilds, abandonWilds } from '../game/wilderness/run';
 import { chapterReplay } from '../../../remnant/src/ui/chapters';
 import { travelToChapter, trainingOpen, startTraining, startExtreme, startBossRush, rushOpen } from '../../../remnant/src/game/chapters';
 import type { HomeMode } from '../game/home';
@@ -262,14 +263,20 @@ export class World extends Phaser.Scene implements WorldApi {
     {
       const pw = this.physics.world, step = pw.update.bind(pw);
       pw.setFPS(PHYS_FPS);
+      // The plugin took its own reference to `update` when the scene started: let go of it, then hand it this one.
+      this.physics.disableUpdate();
       pw.update = (time: number, delta: number) => {
         if (FIXED_STEP) return step(time, 1000 / 60);
         const ms = (1000 / PHYS_FPS) * pw.timeScale, k = Math.round(delta / ms);
         step(time, k >= 1 && Math.abs(delta - k * ms) < ms * 0.06 ? k * ms + 1e-6 : delta);
       };
+      this.physics.enableUpdate();
     }
     this.feedback = new Feedback(this);
     this.partner = new Partner(this);
+    // A Wilderness run outlives no World: kept in the save (persist ran on the way out), let go from memory, so the
+    // next World's first room does not end it and its card offers to take it up again.
+    this.events.once('shutdown', () => { stashWild(this.save); forgetWild(); });
     this.events.once('shutdown', () => { this.feedback.destroy(); this.visuals.destroy(); this.art.destroy(); this.classic.destroy(); this.partner.destroy(); this.legends.destroy(); this.waymarks.destroy(); });
     // The HUD scene starts on the next step; the first room waits for it.
     this.ready = false;
@@ -346,6 +353,8 @@ export class World extends Phaser.Scene implements WorldApi {
 
   private clearRoom() {
     this.visuals.clear();
+    // The last room's foes give back their attack tokens (doors are instant).
+    clearTokens();
     // Uri's fire in flight and on the ground stays in the room it was cast in.
     this.player?.flame.clearRoom();
     this.waymarks.clear();
@@ -1014,7 +1023,7 @@ export class World extends Phaser.Scene implements WorldApi {
     this.classic.add(new Proj('lightwave', p.x + p.face * 14, p.feet - 14, 'player', p.skillPower() * 0.8, { vx: p.face * 380, life: 0.55, w: 18, h: 30, poise: 10 }));
   }
   playEffect(name: string, o: { x?: number; vol?: number; pitch?: number } = {}) { sfx(name, { pan: o.x === undefined ? 0 : this.classic.pan(o.x), vol: o.vol, pitch: o.pitch }); }
-  heroHit(f: FoeLike, damage: number, heavy: boolean, crit = false) { this.player?.rallyHit(damage); const e = this.classic.entityFor(f); if (e) this.classic.hero?.onHit(e, damage, heavy, crit); this.visuals.impact(f.x, f.box.centerY, heavy, crit); if (crit || heavy) this.flashLight(f.x, f.box.centerY, crit ? 120 : 80, '#ffe6a8', 0.2); }
+  heroHit(f: FoeLike, damage: number, heavy: boolean, crit = false, rally = true) { if (rally) this.player?.rallyHit(damage); const e = this.classic.entityFor(f); if (e) this.classic.hero?.onHit(e, damage, heavy, crit); this.visuals.impact(f.x, f.box.centerY, heavy, crit); if (crit || heavy) this.flashLight(f.x, f.box.centerY, crit ? 120 : 80, '#ffe6a8', 0.2); }
 
   // ---------------------------------------------------------------- light (POLISH_PLAN §11b)
 
@@ -1464,8 +1473,10 @@ export class World extends Phaser.Scene implements WorldApi {
    * and the Wilderness by the journey; neither is ever shallower than the furthest chapter reached. */
   gearDepth(): GearDepth {
     const id = this.room.id, reached = reachedChapter(this.save.flags);
-    const chapter = id === 'trial_arena' ? Math.max(reached, trialChapter(this.classic.story.ch3.rounds.round)) : isWild(id) ? reached : chapterOf(id);
-    return { level: heroLevelOf(this.save, this.player?.hero), chapter };
+    const arena = id === 'trial_arena', round = arena ? this.classic.story.ch3.rounds.round : 0, level = heroLevelOf(this.save, this.player?.hero);
+    const chapter = arena ? Math.max(reached, trialChapter(round)) : isWild(id) ? reached : chapterOf(id);
+    // The arena's foes grow by the round alone (might is 1 there), so its drops keep to the round's Power.
+    return arena ? { level, chapter, cap: waveLootPower(level, Math.max(1, round)) } : { level, chapter };
   }
 
   gearDrop(elite: boolean): Loot {

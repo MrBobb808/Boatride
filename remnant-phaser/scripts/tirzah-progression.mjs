@@ -105,8 +105,9 @@ try {
   const drops = await E(page, () => {
     const R = window.__remnant, w = R.world, s = w.save;
     s.archer.level = 10; let mine = 0;
-    const slots = new Set();
-    for (let i = 0; i < 300; i++) { const l = w.gearDrop(false); if (l.power) { mine++; slots.add(l.item); } }
+    // Hers by the slot it is worn in (every hero's drops carry Power now).
+    const slots = new Set(), hers = new Set(['bow', 'quiver', 'dagger', 'hood', 'garb', 'amulet', 'charm']);
+    for (let i = 0; i < 300; i++) { const l = w.gearDrop(false); if (hers.has(R.gear.ITEMS[l.item]?.slot)) { mine++; slots.add(l.item); } }
     const low = R.archer.archerDrop(s, 1, 'foe', () => 0.01), boss = R.archer.archerDrop(s, 9, 'boss', () => 0.01);
     s.archer.level = 50;
     const late = R.archer.archerDrop(s, 9, 'boss', () => 0.01);

@@ -66,7 +66,8 @@ export interface WorldApi {
   lightWave(): void;
   /** A generated sound; `x` pans it by where it is on screen. */
   playEffect(name: string, o?: { x?: number; vol?: number; pitch?: number }): void;
-  heroHit(f: FoeLike, damage: number, heavy: boolean, crit?: boolean): void;
+  /** A hero's blow landed. `rally` false for a light tick (burning ground): it wins back no Rally and spends no Close Call. */
+  heroHit(f: FoeLike, damage: number, heavy: boolean, crit?: boolean, rally?: boolean): void;
   strikeLamps(box: { x: number; y: number; w: number; h: number }): void;
   /** A blow that breaks no lamps (Uri's fire) but chips a cracked wall within `r` of (x, y) (game/waymarks.ts). */
   strikeWalls?(x: number, y: number, r: number): void;

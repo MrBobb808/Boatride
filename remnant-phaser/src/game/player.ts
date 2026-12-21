@@ -322,8 +322,9 @@ export class Player {
   get ce() { return this.w.save.ce; }
   get moves() { return this.formT > 0 ? FISTS : MOVESETS[this.w.d.family]; }
   /** A blow's base: the original's attack from stats and gear, its melee multiplier and the level's power tier. */
-  power() { const d = this.w.d; return d.atk * d.meleeMult * sovereignDamage(heroLevel(this.w.save)) * (this.lion > 0 ? 1.35 : 1) * (this.powers?.multiplier ?? 1) * this.counterMult; }
-  /** A Close Call's counter on every hero's blows (Uri's kit reads it too); spent by the first blow landed (rallyHit). */
+  power() { const d = this.w.d; return d.atk * d.meleeMult * sovereignDamage(heroLevel(this.w.save)) * (this.lion > 0 ? 1.35 : 1) * (this.powers?.multiplier ?? 1); }
+  /** A Close Call's counter: applied where a hero's own blow lands (strike, the bolt, the hook, and psalmEdge for the
+   * kits), and spent by the first blow landed (rallyHit), so a volley or a chain computed ahead carries it once. */
   get counterMult() { return this.closeCallT > 0 ? CLOSE_CALL.counter : 1; }
   /** In a roll's untouchable frames, or a dash that stands for one: the air dash, Uri's Flame Dash, the Lightning Step. */
   get evading() {
@@ -354,7 +355,9 @@ export class Player {
   /** A moment untouchable (an Echo exchange). */
   grantInvuln(t: number) { this.invuln = Math.max(this.invuln, t); }
   /** A roll, Flame Dash or Lightning Step of `len` s begins: how long it is untouchable (`full` unless chained). */
-  beginRoll(full: number, len: number) { return this.rolls.begin(full, len, settings.forgivingRolls === true); }
+  beginRoll(full: number) { return this.rolls.begin(full, settings.forgivingRolls === true); }
+  /** A roll, or a dash that stands for one, is under way (the honest roll counts from when it really ends). */
+  get rolling() { return this.state === 'dodge' || (this.state === 'flame' && this.flame.cast === 'dash') || (this.state === 'bolt' && this.boltKind === 'step'); }
 
   placeAt(x: number, feet: number, face = this.face) {
     this.dropRing();
@@ -411,7 +414,7 @@ export class Player {
     this.invuln = Math.max(0, this.invuln - dt);
     this.dodgeCd = Math.max(0, this.dodgeCd - dt);
     this.rally.update(dt);
-    this.rolls.update(dt);
+    this.rolls.update(dt, this.rolling);
     this.hookCd = Math.max(0, this.hookCd - dt);
     this.cloudCd = Math.max(0, this.cloudCd - dt);
     this.stepClones(dt);
@@ -822,7 +825,7 @@ export class Player {
     this.state = 'bolt'; this.st = 1; this.linger = ''; this.barakQueued = '';
     this.body.setVelocity(0, 0);
     // The Lightning Step is the Beast's dodge, and chained it is as honest as a roll (swift.ts).
-    this.grantInvuln(kind === 'step' ? this.beginRoll(BOLT_HOP.step * n + 0.35, BOLT_HOP.step * n + 0.16) : BOLT_HOP[kind] * n + 0.35);
+    this.grantInvuln(kind === 'step' ? this.beginRoll(BOLT_HOP.step * n + 0.35) : BOLT_HOP[kind] * n + 0.35);
     this.w.playEffect('dash', { vol: 0.6 });
     if (kind === 'storm') {
       this.w.slowTime(BOLT_HOP.storm * n + 0.4, 0.3);
@@ -863,7 +866,7 @@ export class Player {
     this.w.spark(x0, y0, 0x9fe6ff, settings.reduceFlashes ? 3 : 10);
     const mult = (this.boltKind === 'descent' ? 1.7 : this.boltKind === 'storm' ? 1.45 : this.boltKind === 'rush' ? 1.15 : this.boltKind === 'step' ? 1.25 : 1)
       * (this.boltKind === 'storm' || this.boltKind === 'rush' || this.boltKind === 'descent' ? 1 + 0.1 * this.brank('b_storm') : 1);
-    const dir = Math.sign(f.x - this.x) || this.face, dmg = Math.max(1, Math.round(this.power() * mult * (this.mantleT > 0 ? 1.3 : 1))), before = f.hp;
+    const dir = Math.sign(f.x - this.x) || this.face, dmg = Math.max(1, Math.round(this.power() * this.counterMult * mult * (this.mantleT > 0 ? 1.3 : 1))), before = f.hp;
     if (f.hit(dmg, dir, 0.9, false, { poise: 34, ...(this.boltKind === 'pursuit' ? { ky: 380 } : {}) })) {
       this.boltHits++; this.comboHits++;
       this.w.save.bestCombo = Math.max(this.w.save.bestCombo ?? 0, this.comboHits);
@@ -1158,7 +1161,7 @@ export class Player {
     this.state = 'dodge';
     this.st = 0;
     this.dodgeCd = SWIFT.rollCd;
-    this.rollSafeT = this.beginRoll(DODGE_T - 0.04, DODGE_T);
+    this.rollSafeT = this.beginRoll(DODGE_T - 0.04);
     const ax = this.w.controls.axis;
     if (Math.abs(ax) > 0.2) this.face = Math.sign(ax);
     this.slash.setVisible(false);
@@ -1226,7 +1229,8 @@ export class Player {
     this.placeAt(spot.x, spot.y, Math.sign(f.x - spot.x) || this.face);
     this.cloud(this.x, this.feet);
     fx.streak(x0, y0 - 24, this.x, this.feet - 24, '#ffd27a', 0.22, 3);
-    this.grantInvuln(0.35);
+    // The honest roll holds for the Cloud Step too: stepped again and again, its safe frames shorten.
+    this.grantInvuln(this.beginRoll(0.35));
     this.cloudCd = 0.45;
     this.w.playEffect('dash', { x: this.x, pitch: 1.35 }); this.w.playEffect('whoosh', { x: this.x, pitch: 0.8, vol: 0.7 });
     // Two clones: one where he stood, one on the foe's near side.
@@ -1470,7 +1474,7 @@ export class Player {
     b.setVelocity((dx / d) * PULL_SPEED, (dy / d) * PULL_SPEED);
   }
   private hookBite(f: FoeLike) {
-    const h = this.hook, dmg = Math.round(this.power() * HOOK_DMG * Phaser.Math.FloatBetween(0.95, 1.05)), before = f.hp;
+    const h = this.hook, dmg = Math.round(this.power() * this.counterMult * HOOK_DMG * Phaser.Math.FloatBetween(0.95, 1.05)), before = f.hp;
     if (!f.hit(dmg, this.face, 0.3, false, { poise: 40, stun: 0.6, noKnock: true, tag: 'chain' })) { this.endHook(false); return; }
     this.kindle(f);
     dayCount(this.w.save, 'chain_hooks');
@@ -1582,7 +1586,7 @@ export class Player {
       this.hitDone.add(f);
       const counter = this.counterT > 0;
       const ps = this.w.save, d = this.w.d, crit = counter || this.psalmCrits > 0 || Math.random() < d.crit;
-      let dmg = this.power() * this.atk.dmg * this.atkMult * (this.atk.heavy ? d.heavyMult : 1) * Phaser.Math.FloatBetween(0.92, 1.08);
+      let dmg = this.power() * this.counterMult * this.atk.dmg * this.atkMult * (this.atk.heavy ? d.heavyMult : 1) * Phaser.Math.FloatBetween(0.92, 1.08);
       if (crit) dmg *= d.critDmg;
       // The Psalm of the Hunt: a parried foe takes half again as much for a while.
       const marked = (f as { e?: { psalmMarkT?: number } }).e ?? (f as { psalmMarkT?: number });

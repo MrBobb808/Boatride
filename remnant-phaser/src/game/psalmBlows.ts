@@ -6,7 +6,7 @@ import type { PhaserSave } from './save';
 import type { FoeLike } from './types';
 
 /** What these Psalms need from the hero (the Player). */
-interface Hero { clock: number; psalmCrits: number; maxCe: number }
+interface Hero { clock: number; psalmCrits: number; maxCe: number; counterMult: number }
 
 /** For the checks: how often each Psalm has ridden a blow that was not Elior's. */
 export const psalmTally = { hunt: 0, refiner: 0, idol: 0, balance: 0, swarm: 0 };
@@ -23,7 +23,8 @@ export function psalmEdge(s: PhaserSave, p: Hero, f: FoeLike, heavy: boolean, cr
   const marked = ((f as { e?: { psalmMarkT?: number } }).e ?? (f as { psalmMarkT?: number })).psalmMarkT ?? 0;
   const hunt = marked > p.clock, idol = heavy && wears(s, 'broken_idol');
   edge.spent = !light && p.psalmCrits > 0;
-  edge.mult = (hunt ? 1.5 : 1) * (edge.spent && !crit ? critDmg : 1);
+  // A Close Call's counter rides the blow as it lands (World.heroHit spends it), never a light tick.
+  edge.mult = (hunt ? 1.5 : 1) * (edge.spent && !crit ? critDmg : 1) * (light ? 1 : p.counterMult);
   edge.crit = crit || edge.spent;
   edge.poise = (wears(s, 'fetters') ? 1.2 : 1) * (idol ? 1.4 : 1);
   if (hunt) psalmTally.hunt++;
