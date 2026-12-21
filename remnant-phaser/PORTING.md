@@ -291,6 +291,21 @@ Phase 1 of the fast roguelite overhaul (POLISH_PLAN §22), for every hero in eve
   over in a frame or two.
 - **The roll:** any swing (and Barak's moves, not the Thunder Drop) rolls away from its first frame
   (`updateAttack`, `updateBarak`); the parry still waits for the cancel point. A roll rolls on into another after 0.2 s.
+- **The honest roll** (`RollChain`, `Player.beginRoll`, `rollSafeT`): a roll begun within `SWIFT.rollChain` (0.6 s)
+  of the last one's end is untouchable only for `rollSafe[1]` (0.12 s), a third for `rollSafe[2]` (0.06 s); a fresh
+  one keeps 0.28 s. The Flame Dash (`UriKit.dodge`) and the Lightning Step (`startBolt('step')`) take their invuln
+  from the same chain. `settings.forgivingRolls` (both settings files; Accessibility, Phaser build only) keeps them all.
+- **Attack tokens** (shared `remnant/src/game/foeTokens.ts`): the `Enemy` base gates a foe whose `attackCd` has run
+  out and whose target is the hero: `askToken` gives it one of three (two on Normal), or holds its cooldown a little
+  and sets `waiting`, which `walkToward` turns into a short, shifting stand-off. A token goes back when the cooldown
+  starts again, on a stagger or a fall, or 1.2 s after it was taken if no swing began (a nearer foe can take a
+  farther one's). `foeTokens.exempt` is set by `World` (a native or classic boss being fought). It changes the
+  original edition too.
+- **Threat pips** (`Hud.drawThreatPips`): a foe whose `aiming()` is true (the archer's and Sapper's draw, the
+  Fire-Priest's cast and chant, the Scribe's line, the Carrier's swell, the Wisp's orb) and whose centre is out of
+  view gets a red wedge with a light bar at the edge toward it (`toEdge`, shared with the guide arrow); at most six,
+  drawn into one Graphics. New tells take their colours from `src/game/tells.ts` (gold parry, red dodge).
+  `scripts/crowds.mjs` checks the tokens and a pip.
 - **The vault** (`Player.vault`): in the air, pressed into a wall whose top is within 13 px of the feet and not rising
   fast, he is placed on top. A four-tile wall is a vault; a five-tile one (the pilot's loft) is not.
 - **The rally** (`Rally`, `Player.rallyHit`): `hurt` adds what a foe's blow took (not a hazard's, not a guarded one);

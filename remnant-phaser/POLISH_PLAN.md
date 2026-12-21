@@ -1185,7 +1185,14 @@ abilities, Echoes, gear, Psalms and every mode stay; the overhaul changes how th
   every gated ledge (the Plume's loft, the far roof) stays as it was designed.
 - *The roll.* Dodge rolls through foes and their blows, untouchable for all but its last few frames, and can be
   chained after 0.2 s (it was 0.45). Any blow, from its first frame, cancels into the roll; the parry still waits for
-  the blow's cancel point.
+  the blow's cancel point. *The honest roll* (owner's agreement, 21 December 2026): a roll begun within 0.6 s of the
+  last one's end is safe only for its first 0.12 s, a third in a row for 0.06 s, so mashing Dodge leaves an opening;
+  the first keeps its 0.28 s. Uri's Flame Dash and Barak's Lightning Step chain the same way (his Flash Step is his
+  roll). Settings → Accessibility → Forgiving rolls (`settings.forgivingRolls`) keeps every roll whole.
+- *Readable crowds.* At most three foes wind up or strike at the hero at once (two on Normal), the rest hold their
+  swing and keep a short distance (the shared `game/foeTokens.ts`, run by the `Enemy` base); bosses and their adds are
+  exempt. A ranged foe winding up out of view shows a red wedge at that edge of the screen (`Hud.drawThreatPips`).
+  Verified by `scripts/crowds.mjs`. Extreme Survival may want retuning now that its crowds wait their turn.
 - *The vault.* Running into a ledge whose top is within 13 px of the feet (a jump that just fell short) lifts the
   hero onto it, as the genre forgives a near miss. It never reaches what a full jump cannot: the gated ledges stay
   gated.

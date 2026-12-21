@@ -35,7 +35,7 @@ import { runBlessings } from '../../../remnant/src/game/blessings';
 import type { HeroPowers } from '../classic/hero';
 import { Dawn, STAB_T } from './dawn';
 import { wears } from './psalms';
-import { SWIFT, Rally, CLOSE_CALL } from './swift';
+import { SWIFT, Rally, RollChain, CLOSE_CALL } from './swift';
 import { wildVials, useWildVial } from './wilderness/run';
 
 export const GRAV = 1500;
@@ -194,6 +194,9 @@ export class Player {
   private dodgeCd = 0;
   /** Swift: health a blow took that striking back wins again, and ledges vaulted (for the checks). */
   readonly rally = new Rally();
+  /** The honest roll (swift.ts): rolls in a row, and how long the roll under way is untouchable. */
+  readonly rolls = new RollChain();
+  rollSafeT = DODGE_T - 0.04;
   vaults = 0;
   /** The Unshorn's Cloud Step: its cooldown and the two clones it leaves striking. */
   private cloudCd = 0;
@@ -308,7 +311,7 @@ export class Player {
   get y() { return this.body.center.y; }
   get dead() { return this.state === 'dead'; }
   get onGround() { return this.body.blocked.down || this.body.touching.down; }
-  get vulnerable() { return !(this.water.swimming && this.water.dashT > 0.06 && this.water.dashT < 0.28) && this.invuln <= 0 && this.untouchable <= 0 && !['dead', 'phantom', 'execute', 'transform'].includes(this.state) && !(this.state === 'attack' && ['pstrike', 'cross'].includes(this.atk.id) && this.st < 0.12) && !(this.state === 'dodge' && this.st < DODGE_T - 0.04) && !(this.state === 'airdash' && this.st < 0.15); }
+  get vulnerable() { return !(this.water.swimming && this.water.dashT > 0.06 && this.water.dashT < 0.28) && this.invuln <= 0 && this.untouchable <= 0 && !['dead', 'phantom', 'execute', 'transform'].includes(this.state) && !(this.state === 'attack' && ['pstrike', 'cross'].includes(this.atk.id) && this.st < 0.12) && !(this.state === 'dodge' && this.st < this.rollSafeT) && !(this.state === 'airdash' && this.st < 0.15); }
   get ce() { return this.w.save.ce; }
   get moves() { return this.formT > 0 ? FISTS : MOVESETS[this.w.d.family]; }
   /** A blow's base: the original's attack from stats and gear, its melee multiplier and the level's power tier. */
@@ -317,7 +320,8 @@ export class Player {
   get counterMult() { return this.closeCallT > 0 ? CLOSE_CALL.counter : 1; }
   /** In a roll's untouchable frames, or a dash that stands for one: the air dash, Uri's Flame Dash, the Lightning Step. */
   get evading() {
-    return (this.state === 'dodge' && this.st < DODGE_T - 0.04) || (this.state === 'airdash' && this.st < 0.15)
+    // A chained roll's frames are shorter (the honest roll, RollChain): only those count.
+    return (this.state === 'dodge' && this.st < this.rollSafeT) || (this.state === 'airdash' && this.st < 0.15)
       || (this.state === 'flame' && this.flame.cast === 'dash') || (this.state === 'bolt' && this.boltKind === 'step');
   }
   /**
@@ -342,6 +346,8 @@ export class Player {
 
   /** A moment untouchable (an Echo exchange). */
   grantInvuln(t: number) { this.invuln = Math.max(this.invuln, t); }
+  /** A roll, Flame Dash or Lightning Step of `len` s begins: how long it is untouchable (`full` unless chained). */
+  beginRoll(full: number, len: number) { return this.rolls.begin(full, len, settings.forgivingRolls === true); }
 
   placeAt(x: number, feet: number, face = this.face) {
     this.body.reset(x, feet - 17);
@@ -397,6 +403,7 @@ export class Player {
     this.invuln = Math.max(0, this.invuln - dt);
     this.dodgeCd = Math.max(0, this.dodgeCd - dt);
     this.rally.update(dt);
+    this.rolls.update(dt);
     this.hookCd = Math.max(0, this.hookCd - dt);
     this.cloudCd = Math.max(0, this.cloudCd - dt);
     this.stepClones(dt);
@@ -806,7 +813,8 @@ export class Player {
     this.boltKind = kind; this.boltI = 0; this.boltHits = 0;
     this.state = 'bolt'; this.st = 1; this.linger = ''; this.barakQueued = '';
     this.body.setVelocity(0, 0);
-    this.grantInvuln(BOLT_HOP[kind] * n + 0.35);
+    // The Lightning Step is the Beast's dodge, and chained it is as honest as a roll (swift.ts).
+    this.grantInvuln(kind === 'step' ? this.beginRoll(BOLT_HOP.step * n + 0.35, BOLT_HOP.step * n + 0.16) : BOLT_HOP[kind] * n + 0.35);
     this.w.playEffect('dash', { vol: 0.6 });
     if (kind === 'storm') {
       this.w.slowTime(BOLT_HOP.storm * n + 0.4, 0.3);
@@ -1142,6 +1150,7 @@ export class Player {
     this.state = 'dodge';
     this.st = 0;
     this.dodgeCd = SWIFT.rollCd;
+    this.rollSafeT = this.beginRoll(DODGE_T - 0.04, DODGE_T);
     const ax = this.w.controls.axis;
     if (Math.abs(ax) > 0.2) this.face = Math.sign(ax);
     this.slash.setVisible(false);

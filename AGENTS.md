@@ -391,12 +391,21 @@ Never ship files from `art/incoming/` directly.
   from its first frame (the parry still waits for the cancel point) and rolls on into another after 0.2 s, the vault
   onto a ledge within 13 px of the feet (`Player.vault`), and the rally (`Rally`, `Player.rallyHit`): a foe's blow
   shows as a warm band on the health bar that every blow landed through `World.heroHit` wins back in part; it holds
-  1 s, then drains over 3 s; hazards and guarded blows leave none. Verified by `scripts/swift.mjs`. Style that pays
+  1 s, then drains over 3 s; hazards and guarded blows leave none. The honest roll (`RollChain` in swift.ts): a roll
+  begun within 0.6 s of the last one's end is untouchable only for 0.12 s, a third for 0.06 s (the first keeps 0.28 s);
+  the Flame Dash and the Lightning Step chain the same way; Settings → Accessibility → Forgiving rolls
+  (`settings.forgivingRolls`, both settings files) keeps every roll whole. Verified by `scripts/swift.mjs`. Style that pays
   (§22): a foe's blow through a roll's untouchable frames (the air dash, Uri's Flame Dash and the Lightning Step too)
   is a Close Call (`Player.evaded`, `CLOSE_CALL`): a short slow-down (none with Reduce motion or Screen shake off), the
   Rally band refilled and the next blow within 0.8 s ×1.5. Each style rank (`style.ts`, `STYLE_PAY`) wins back more
   of the Rally and fills the form's gauge faster (×1.6 and ×1.36 at SSS); Uri's casts and Barak's storm moves each
   count as their own move. Verified by `scripts/style-pays.mjs`.
+- **Readable crowds:** at most three foes wind up or strike at the hero at once (two on Normal; the shared
+  `remnant/src/game/foeTokens.ts`, run by the `Enemy` base in `game/enemies.ts`, so the original edition too); the rest
+  hold their swing (`waiting`) and keep a short distance. Bosses and their adds are exempt (`foeTokens.exempt`, set by
+  the Phaser World). In the Phaser build a ranged foe winding up out of view (`Enemy.aiming()`) shows a red wedge at
+  the screen's edge (`Hud.drawThreatPips`). New tells take their colours from `src/game/tells.ts`. Verified by
+  `scripts/crowds.mjs`.
 - **Performance (Phaser build):** measure before changing anything (POLISH_PLAN §19 phase 6): `scripts/perf.mjs`
   profiles the busiest scenes headless, and Settings → Show frame rate (`src/game/perfMeter.ts`) reads the frame and
   the script's share of it on the iPhone itself (headless Chromium's GPU is software, so only the device can say

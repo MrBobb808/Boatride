@@ -24,6 +24,8 @@ export interface Settings {
   textSize: 'normal' | 'large' | 'xl' | 'xxl';
   /** Accessibility: a colour correction for colour-blind players (ui/colorVision.ts). Off when absent. */
   colorVision?: 'off' | 'protanopia' | 'deuteranopia' | 'tritanopia';
+  /** Accessibility: every roll keeps its whole untouchable window, chained or not (the Phaser build's swift.ts). Off when absent. */
+  forgivingRolls?: boolean;
   touchScale: number;
   touchOpacity: number;
   leftHanded: boolean;

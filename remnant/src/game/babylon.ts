@@ -857,6 +857,8 @@ export class Priest extends Enemy {
     return !W.solidAt(x, this.y - 6) && !W.solidAt(x, this.y - 26) && x > 20 && x < W.grid.w * TILE - 20;
   }
 
+  /** Raising fire or chanting. */
+  aiming() { return this.state === 'cast' || this.state === 'chant'; }
   think(dt: number) {
     const b = this.body;
     this.blinkCd -= dt;
