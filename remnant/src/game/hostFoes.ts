@@ -8,7 +8,7 @@
 //   where it dies.
 
 import { type HitInfo } from './entity';
-import { Archer, Enemy, CORRUPT, archerStyle } from './enemies';
+import { Archer, CORRUPT, archerStyle } from './enemies';
 import { Knight } from './tanks';
 import { type HumanStyle } from '../render/actors';
 import { glow, poly, ellipse, circle, type Ctx } from '../render/draw';
@@ -18,6 +18,7 @@ import { G } from './ctx';
 import { approach, clamp, rand, sign } from '../core/math';
 import { Proj } from './projectiles';
 import { wallAhead } from './physics';
+import { Rally } from './affixes';
 
 const COAT = '#1c1620', GOLD = '#c8a04a', CRIMSON = '#7a1e22';
 
@@ -169,8 +170,7 @@ export class Rider extends Knight {
 // ---------------------------------------------------------------- Standard-Bearer of the North
 
 export class StandardBearer extends Knight {
-  private rallied = new Set<Enemy>();
-  private auraT = 0;
+  private readonly rally = new Rally(this, true);
   constructor(x: number, y: number, elite: string | null) {
     super(x, y, elite);
     this.retype('standard');
@@ -206,31 +206,14 @@ export class StandardBearer extends Knight {
 
   update(dt: number) {
     super.update(dt);
-    if (this.dying) return;
-    this.auraT -= dt;
-    if (this.auraT > 0) return;
-    this.auraT = 0.4;
-    // The foes about it fight a quarter faster while it stands.
-    for (const e of G.world.ents) {
-      if (!(e instanceof Enemy) || e === this || e.dying || e.remove || e.isBoss) continue;
-      const near = Math.abs(e.x - this.x) < 340 && Math.abs(e.y - this.y) < 160;
-      if (near && !this.rallied.has(e)) { this.rallied.add(e); e.tempo *= 1.25; }
-      else if (!near && this.rallied.has(e)) { this.rallied.delete(e); e.tempo /= 1.25; }
-    }
-    for (const e of [...this.rallied]) if (e.dying || e.remove) this.rallied.delete(e);
+    // The foes about it fight a quarter faster while it stands (the rally game/affixes.ts shares with the Marks).
+    if (!this.dying) this.rally.step(dt);
   }
 
   /** Down, the standard falls: the foes it rallied slow again and waver. */
   die(h?: HitInfo) {
     if (this.dying) return;
-    for (const e of this.rallied) {
-      if (e.dying || e.remove) continue;
-      e.tempo /= 1.25;
-      e.poise = Math.max(0, e.poise - 35);
-      fx.hitSparks(e.x, e.y - 24, 1, '#ff8a6a', 6, 0.8);
-    }
-    if (this.rallied.size) { G.ui.toast('The standard falls: the host wavers', 'good'); sfx('shieldBreak', { pan: G.world.pan(this.x), vol: 0.6 }); }
-    this.rallied.clear();
+    if (this.rally.fall()) { G.ui.toast('The standard falls: the host wavers', 'good'); sfx('shieldBreak', { pan: G.world.pan(this.x), vol: 0.6 }); }
     super.die(h);
   }
 
@@ -250,9 +233,7 @@ export class StandardBearer extends Knight {
     }
     poly(ctx, [hx + f * 7, hy - 52, hx + f * 13, hy - 48, hx + f * 7, hy - 44, hx + f * 4, hy - 48], GOLD);
     // A faint red mark over each foe it is rallying.
-    ctx.globalCompositeOperation = 'lighter';
-    for (const e of this.rallied) glow(ctx, e.x, e.y - 52, 9, '#ff3a3a', 0.35 + Math.sin(G.time * 6) * 0.1);
-    ctx.globalCompositeOperation = 'source-over';
+    this.rally.draw(ctx, false);
   }
 }
 

@@ -25,6 +25,7 @@ import { raiseGuardian, isBrood, isGuardian, type Guardian } from './guardian';
 import { doorProp, chestProp, altarProp, lineProp, barProp, Vent, Wafer, px, ROAD_NAME } from './props';
 import { CURSE_IDS, MAX_CURSES } from './wildSave';
 import { Enemy } from '../../../../remnant/src/game/enemies';
+import { canMark, markElite, markFoe, marksFor, rollMark } from '../../../../remnant/src/game/affixes';
 import { fx } from '../../../../remnant/src/render/fx';
 import type { GuidePoint } from '../../../../remnant/src/game/guide';
 import { GAME_PACE } from '../pace';
@@ -296,11 +297,24 @@ interface RoomNow {
 let room: RoomNow | null = null;
 let guardian: Guardian | null = null;
 
-/**
- * Where an elite's Mark will be rolled: by the run's seed, the room and which elite of the room it is (`roll`, 0 to 1),
- * so everyone on the same road meets the same one. The Marks are the shared game/affixes.ts's to give.
- */
-export function rollEliteMark(_e: Enemy, _roll: number) { /* no Marks yet: an elite is only stronger */ }
+/** A room's own seeded draws, apart from the ones its ground was made with (`salt` keeps each use apart). */
+const roomRng = (seed: number, i: number, salt: number) => rng(seed ^ Math.imul(i + 1, 0xc2b2ae35) ^ Math.imul(salt, 0x27d4eb2f));
+
+/** Marks (the shared game/affixes.ts): every elite of a Den carries one, no two there alike, and from the second land
+ * about half the fights hold one elite more, made from the room's own foes. By the run's seed and the room, so everyone
+ * on the same road meets the same ones. */
+export function rollEliteMarks(seed: number, i: number, stop: Stop, foes: Enemy[]) {
+  const r = roomRng(seed, i, 1), elites = foes.filter((e) => e.elite);
+  let last = '';
+  for (const e of elites) {
+    let id = rollMark(r.next, e.kind);
+    if (id === last) { const others = marksFor(e.kind).filter((m) => m !== last); id = others[Math.floor(r.next() * others.length)] ?? id; }
+    if (markFoe(e, id, true)) last = id;
+  }
+  if (stop !== 'fight' || i < 4 || r.next() >= 0.5) return;
+  const e = r.pick(foes.filter((f) => canMark(f)));
+  if (e) markElite(e, rollMark(r.next, e.kind));
+}
 
 /** A room of the run has loaded (the end of World.loadRoom). */
 export function enteredWild(w: World, id: string) {
@@ -342,7 +356,7 @@ export function enteredWild(w: World, id: string) {
     w.player.styleMeter.peak = 0;
     // Each land deeper is harder; the foes are already matched to the hero (might.ts), and pay as the Trial does.
     const { hp, dmg } = foeMult(i), xp = Math.max(1, Math.round(trialXpUnit(w.save.level) * 0.012 * (1 + 0.1 * depthOf(i))));
-    let elite = 0;
+    const foes: Enemy[] = [];
     for (const e of w.classic.ents) {
       if (!(e instanceof Enemy)) continue;
       e.xpOverride = xp;
@@ -350,8 +364,10 @@ export function enteredWild(w: World, id: string) {
       if (stop === 'guardian') { guardian = raiseGuardian(w, e, land.guardian.name, { hp, dmg }); e.xpOverride = xp * foesAt(depthOf(i)); break; }
       e.maxHp = e.hp = Math.round(e.maxHp * hp);
       e.dmg *= dmg;
-      if (e.elite) { e.name = `Elite ${e.stats.name}`; e.xpOverride = xp * 2; rollEliteMark(e, rng(run.seed ^ Math.imul(i + 1, 0xc2b2ae35) ^ elite++).next()); }
+      if (e.elite) e.name = `Elite ${e.stats.name}`;
+      foes.push(e);
     }
+    if (stop !== 'guardian') { rollEliteMarks(run.seed, i, stop, foes); for (const e of foes) if (e.elite || e.mark) e.xpOverride = xp * 2; }
   } else if (stop === 'rest') {
     // The Furnace heals only half; Fasting and the Broken Cisterns restore no Balm.
     const p = w.player, dry = fasting(run.heat) ? 'under Fasting' : cursed('cisterns') ? 'from Broken Cisterns' : '';
@@ -493,7 +509,7 @@ export function wildFoeDied(w: World, x: number, y: number, elite: boolean, foe?
   // The guardian leaves what the crowd it stands for would have.
   let manna = 0;
   if (lord) for (let n = 0; n <= foesAt(depthOf(i)); n++) manna += mannaRoll(run.seed, i, n) + quail;
-  else manna = (elite ? 5 : mannaRoll(run.seed, i, run.slain)) + quail;
+  else manna = (elite || foe?.mark ? 5 : mannaRoll(run.seed, i, run.slain)) + quail;
   run.slain++;
   w.classic.spawnLoot(x, y, [{ manna: manna * mannaMult() }]);
   const id = w.room.id;

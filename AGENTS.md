@@ -406,6 +406,14 @@ Never ship files from `art/incoming/` directly.
   the Phaser World). In the Phaser build a ranged foe winding up out of view (`Enemy.aiming()`) shows a red wedge at
   the screen's edge (`Hud.drawThreatPips`). New tells take their colours from `src/game/tells.ts`. Verified by
   `scripts/crowds.mjs`.
+- **Marks:** visible traits on elites (`remnant/src/game/affixes.ts`; `markFoe`, `markElite`, `markRoom`, `rollMark(random,
+  kind?)`, one draw of the function given), each a pip of its own shape and named once (`SaveData.coached`). Warded turns
+  aside shots and casts struck from further than `WARD_GAP` (`fromRange` says how that is decided; Uri's Geyser and
+  Pillar come up under it); Stone-skinned takes a quarter of a quick blow until a heavy one or a chain's last cracks it
+  (`HitInfo.cracks`: a new move that its hero counts as heavy must set it); Kindled's swing leaves a pooled line of fire;
+  Rallying is the Standard-Bearer's `Rally`. Refused by bosses, foes that leave an Echo and foes with a story name. Used
+  by Extreme Survival's elites from round 6 (`marksHost.extreme`, set by the Phaser build only), the Fire's Elites
+  Marked and the Wilderness (`rollEliteMarks`); `?debug`: `__remnant.marks.spawn('warded', 'soldier')`. Verified by `remnant-phaser/scripts/marks.mjs`.
 - **Performance (Phaser build):** measure before changing anything (POLISH_PLAN §19 phase 6): `scripts/perf.mjs`
   profiles the busiest scenes headless, and Settings → Show frame rate (`src/game/perfMeter.ts`) reads the frame and
   the script's share of it on the iPhone itself (headless Chromium's GPU is software, so only the device can say
@@ -592,7 +600,7 @@ Never ship files from `art/incoming/` directly.
   at three heights) and the Five Smooth Stones (1 Samuel 17:40, KJV; one stone a foe). Too few hearts: the ordinary
   throw. Verified by `scripts/item-crash.mjs`.
 - **The Refiner's Fire (Phaser build):** `remnant-phaser/src/game/fire.ts` (NEXT_PLAN C1), `PhaserSave.fire`. Replay on
-  the Chapters page first offers conditions worth heat (tougher, fiercer, no Balm); with none it is the ordinary
+  the Chapters page first offers conditions worth heat (tougher, fiercer, no Balm, marked elites in every room); with none it is the ordinary
   replay. They reach foes and bosses through `setFire` in the shared `game/might.ts` (1 and 1 unless a replay burns).
   The chapter's last boss (`FINAL_BOSS`) falling under heat seals it (Refined I/II/III at heat 1/3/5); each tier pays
   once. Verified by `scripts/fire.mjs`.

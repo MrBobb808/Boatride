@@ -1270,7 +1270,7 @@ the next and pays a cape. A seeded daily run with its own board (`game/board.ts`
   a sign and, near by, a line on what is behind it. A fork never offers one kind twice and each kind is left out of one
   fork of the three, so every run offers two of each; the high door leads into another land of the same tier. There is no
   way back. The first fork ever quotes Jeremiah 6:16 (KJV).
-- *Elite Den:* fewer foes, led by an elite (two in the third land; never purified; `rollEliteMark` waits for the Marks),
+- *Elite Den:* fewer foes, led by an elite (two in the third land; never purified, each with a Mark),
   and a chest: a Strand, manna and silver. *Cursed Altar:* a short fight, then a bargain that may be left alone: the Rod
   of Anger (blows +25%), Heaven as Iron (health +25%) or Broken Cisterns (no Balm at the wells) to the run's end, for
   double manna (three times with a second; two at most). *Passage:* no foes; pits, stones, planks, climbs and vents of
@@ -1279,6 +1279,15 @@ the next and pays a cape. A seeded daily run with its own board (`game/board.ts`
   leap or its brood) and a second wind at half health. It bars the way out until it falls, and leaves the land's Pattern.
 - *Fair:* rooms, offers, curses and manna all come from the seed and the doors taken.
 - Verified by `scripts/wilderness-roads.mjs`: four heroes walk to both doors and across the Passages by one plain jump.
+
+**Phase 5, Marks · BUILT** (roadmap Big swing A, first step; the shared `game/affixes.ts`). Four visible traits on
+elites, each asking for a different answer: Warded (shots and casts from more than 72 px are turned aside; close in),
+Stone-skinned (a quick blow does a quarter until a heavy one, or a chain's last, cracks it for 5 s), Kindled (each swing
+leaves a line of fire that smoulders 0.6 s and burns 1.5 s; jump it or roll through) and Rallying (foes near it a quarter
+faster; its fall unsteadies them). Every hero has an answer to each. A pip of its own shape over the foe, one line the
+first time each is met. Only on elites that leave no Echo and carry no story name. In Extreme Survival from round 6 (two
+standing at most), in the Refiner's Fire as Elites Marked (heat 1), and by `?debug`. Verified by `scripts/marks.mjs`. In the
+Wilderness every Den's elites carry one, and from the second land an elite in about half the fights (`rollEliteMarks`).
 
 **Phase 5, what waits.** More chunks per biome, secret walls, the
 genre's timed and cursed chests, and art made for the run (the rest's keeper, the wells, Strand and Pattern icons):

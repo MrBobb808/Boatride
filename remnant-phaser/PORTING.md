@@ -319,6 +319,24 @@ Phase 1 of the fast roguelite overhaul (POLISH_PLAN §22), for every hero in eve
   notes each cast as its own move (`move`, `SHOT_MOVE`); `stormHit` notes Barak's storm moves. Verified by
   `scripts/style-pays.mjs`.
 
+## Marks on elites (21 December 2026)
+
+The shared `remnant/src/game/affixes.ts`; what each Mark does is in AGENTS.md and POLISH_PLAN §22 phase 5.
+
+- **Hooks** in the `Enemy` base: `tickMark` in `update`, `markHit` in `takeHit` (after burns, before the guard: null is
+  "turned aside" and the blow has not landed, so it wins back no Rally, gauge, Heat or style), `markFalls` in `die`,
+  `drawMark` in `drawOverlay`. State is `Enemy.mark`; `FoeLike.mark` shows its id to the heroes and to AUTO.
+- **From range** (`fromRange`): a blade in the hand never is; anything thrown or cast is, when its striker stands more than
+  `WARD_GAP` from the foe's body. `HitInfo.tag` helps: `bolt` (Barak's lightning, struck as a blow but thrown), `under`
+  (Uri's Geyser and Pillar), `ember` (burning ground: turned without a glint).
+- **`HitInfo.cracks`** is what cracks stone, beside `heavy` and `guardBreak`: Elior's heavies, finishers and third blow,
+  the hook; Tirzah's kick, charged, back and knocking arrows; Uri's heavy fire (`strike`'s `heavy`: bolt, wave, open hand,
+  blasts); Barak's Arc Burst, Rising Volt, Thunder Drop, chains and bolts.
+- **The line of fire** waits for the foe's own swing to end (its `attackCd` leaps up), so the attack tokens limit it. Five
+  pooled `FireLine`s; `kind: 'proj'`, so a roll's untouchable frames pass and a Close Call counts.
+- **AUTO** goes to arm's length for a warded foe, and Tirzah for a stone one.
+- `scripts/marks.mjs` checks each hero against each Mark, the rules, the pips, Extreme with AUTO and the Fire.
+
 ## Dramatic lighting
 
 POLISH_PLAN §11b; the owner chose dramatic.

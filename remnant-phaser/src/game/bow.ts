@@ -246,7 +246,7 @@ export class Bow {
         const pe=psalmEdge(this.w.save,this.p,nearest,a.back||a.knock||a.pierce>1,rolled,this.w.d.critDmg),crit=pe.crit,spent=pe.spent,poiseK=pe.poise;
         let damage=a.damage*(rolled&&!a.back?this.w.d.critDmg:1)*pe.mult*(trueAim?sw[2]:1)*this.kit.damageFor(nearest)*tree;
         if(a.finisher&&hp!==undefined&&body&&!body.isBoss&&body.maxHp&&hp<body.maxHp*0.4)damage=Math.max(damage,hp+1);
-        if(nearest.hit(Math.round(damage),Math.sign(a.vx),a.back?3:a.pierce>1?2.5:0.8,crit,{kind:'proj',kx:Math.sign(a.vx)*(a.back||a.knock?140:55),ky:a.spike?260:a.knock?-220:a.back?-60:0,poise:((a.back||a.knock?60:a.pierce>1?24:8)+(precise?(this.r('t_heads')?32:16):0))*poiseK,guardBreak:a.back||a.guard,launch:a.knock})) {
+        if(nearest.hit(Math.round(damage),Math.sign(a.vx),a.back?3:a.pierce>1?2.5:0.8,crit,{kind:'proj',kx:Math.sign(a.vx)*(a.back||a.knock?140:55),ky:a.spike?260:a.knock?-220:a.back?-60:0,poise:((a.back||a.knock?60:a.pierce>1?24:8)+(precise?(this.r('t_heads')?32:16):0))*poiseK,guardBreak:a.back||a.guard,launch:a.knock,cracks:a.back||a.knock||a.pierce>1})) {
           this.w.heroHit(nearest,hp!==undefined&&nearest.hp!==undefined?Math.max(0,hp-nearest.hp):damage,false,crit);
           psalmLanded(this.w.save,this.p,nearest,crit,spent,damage,Math.sign(a.vx)||1,false);
           if(a.back&&!nearest.alive)this.w.finale(nearest.x,nearest.box.centerY,a.finisher?1.2:0.9);
@@ -398,7 +398,7 @@ export class Bow {
       const pe=psalmEdge(this.w.save,p,f,kick,rolled,d.critDmg),crit=pe.crit,spent=pe.spent;
       // Her tree's Keen Dagger sharpens every cut and the kick.
       const dmg=p.power()*h.mul*(1+this.r('t_blade')*0.1)*(rolled?d.critDmg:1)*pe.mult;
-      if(f.hit(Math.round(dmg),p.face,h.stagger,crit,{kind:'melee',kx:p.face*h.kx,ky:h.ky,poise:h.poise*pe.poise})){
+      if(f.hit(Math.round(dmg),p.face,h.stagger,crit,{kind:'melee',kx:p.face*h.kx,ky:h.ky,poise:h.poise*pe.poise,cracks:kick})){
         this.w.heroHit(f,hp!==undefined&&f.hp!==undefined?Math.max(0,hp-f.hp):0,kick,crit);
         psalmLanded(this.w.save,p,f,crit,spent,dmg,p.face,kick);
         this.w.legends?.onHit(f,{crit,heavy:kick,ender:kick});
