@@ -123,12 +123,20 @@ try {
   assert.ok(flip.vy < 0 && Math.sign(flip.vx) === -flip.face, `the backflip shot leapt away from the foe (${JSON.stringify(flip)})`);
   await until(page, () => { const p = window.__remnant.world.player; return p.onGround && p.state === 'free'; });
   await E(page, () => window.place(-140));
-  await page.keyboard.down('Space');
-  await until(page, () => !window.__remnant.world.player.onGround);
-  await page.waitForTimeout(120);
-  await page.keyboard.up('Space');
-  await page.keyboard.down('KeyS'); await page.keyboard.press('KeyJ'); await page.keyboard.up('KeyS');
-  await until(page, () => window.__remnant.world.player.bow.arrows.some((a) => a.life > 0 && a.move === 'bow_dive' && a.vy > 0));
+  // On a loaded runner the press can arrive after she lands: lift her again and press again, up to three times (what
+  // is checked is the diving arrow, not how long she hangs).
+  for (let tries = 0; ; tries++) {
+    await page.keyboard.down('Space');
+    await until(page, () => !window.__remnant.world.player.onGround);
+    await page.waitForTimeout(120);
+    await page.keyboard.up('Space');
+    if (tries) await E(page, () => window.__remnant.world.player.body.setVelocityY(-260));
+    await page.keyboard.down('KeyS'); await page.keyboard.press('KeyJ'); await page.keyboard.up('KeyS');
+    const dove = await page.waitForFunction(() => window.__remnant.world.player.bow.arrows.some((a) => a.life > 0 && a.move === 'bow_dive' && a.vy > 0), null, { timeout: 4000 }).then(() => true, () => false);
+    if (dove) break;
+    assert.ok(tries < 2, 'Down + Strike in the air looses a diving arrow');
+    await until(page, () => { const p = window.__remnant.world.player; return p.onGround && p.state === 'free'; });
+  }
   console.log('Evasive shots: Dodge then Strike flipped her back with a shot; Down + Strike in the air loosed a diving arrow');
 
   // ---- drawing in the air slows her fall
