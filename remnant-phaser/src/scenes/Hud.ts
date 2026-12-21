@@ -36,7 +36,7 @@ import type { Entity } from '../../../remnant/src/game/entity';
 import { audio } from '../classic/shim/audio';
 import { input } from '../classic/shim/input';
 import { songs } from '../../../remnant/src/audio/songs';
-import { wildVials } from '../game/wilderness/run';
+import { wildVials, wildClock } from '../game/wilderness/run';
 
 const GOLD = '#e2b85a', BONE = '#ddd4c6';
 /** At most this many threat pips at once (Hud.drawThreatPips). */
@@ -249,7 +249,7 @@ export class Hud extends Phaser.Scene {
     const guide = settings.guide && !G.inCutscene && !w.classic.bossActive ? guidePoint() : null;
     const rounds = w.classic.story.ch3.rounds;
     if (rounds.active) this.guideText.setText(`${rounds.daily ? 'WAVE' : 'ROUND'} ${rounds.round || 1} · ${rounds.left} remaining${rounds.breakT > 0 ? ' · ' + Math.ceil(rounds.breakT) + 's' : ''}`).setPosition(12 * k, this.scale.height * 0.36);
-    else this.guideText.setText('');
+    else { const t = wildClock() ?? ''; if (this.guideText.text !== t) this.guideText.setText(t).setPosition(12 * k, this.scale.height * 0.36); }
     const story = w.classic.storyEnabled && !rounds.active && !G.inCutscene && !this.paused;
     const chipText = guide ? `${guide.point.x > p.x + 8 ? '→' : guide.point.x < p.x - 8 ? '←' : guide.point.y < p.feet - 40 ? '↑' : '↓'} ${guide.target.label}` : 'What now?';
     this.guideChip!.setText(`${chipText}   ${w.controls.device === 'keyboard' ? '[O]' : 'ⓘ'}`).setVisible(story && settings.guide !== false && !w.classic.bossActive);

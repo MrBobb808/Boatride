@@ -85,11 +85,13 @@ import { FIRES, FINAL_BOSS, TIER_NAME, firesOn, setFires, heatOf, fireMult, tier
 import { pushLayer, popLayer } from '../../../remnant/src/ui/dom';
 import { planRun } from '../game/wilderness/gen';
 import * as wildPatterns from '../game/wilderness/patterns';
-import { isWild, startWilds, leftWilds, enteredWild, wildFoeDied, collectWild, wildDeath, wildBossDown, withStrands, wildState, wildRevive, wildsCard, stashWild, forgetWild, resumeWilds, abandonWilds } from '../game/wilderness/run';
+import { isWild, startWilds, leftWilds, enteredWild, wildFoeDied, collectWild, wildDeath, wildBossDown, withStrands, wildState, wildRevive, wildsCard, stashWild, forgetWild, resumeWilds, abandonWilds, wildTick, wildGuide } from '../game/wilderness/run';
+import { runPage } from '../game/wilderness/card';
+import { setHostMap } from '../../../remnant/src/ui/menus';
 import { chapterReplay } from '../../../remnant/src/ui/chapters';
 import { travelToChapter, trainingOpen, startTraining, startExtreme, startBossRush, rushOpen } from '../../../remnant/src/game/chapters';
 import type { HomeMode } from '../game/home';
-import { guidePoint } from '../../../remnant/src/game/guide';
+import { guidePoint, setHostGuide } from '../../../remnant/src/game/guide';
 import { showHint } from '../game/guideHint';
 import { offlineReady, updatePending, checkForUpdates } from '../game/update';
 import { placeLamps, strikeLamps } from '../../../remnant/src/game/lamps';
@@ -219,6 +221,8 @@ export class World extends Phaser.Scene implements WorldApi {
     addHordeMode(() => this.save, () => this.enterHorde());
     addWatchMode(() => this.save, () => { this.persist(); this.scene.stop('hud'); void startScene(this, 'watch', { from: 'world' }); });
     if (late.length) this.time.delayedCall(2500, () => this.toast(`${late.length === 1 ? 'A Psalm' : `${late.length} Psalms`} from bosses you have beaten · Menu → Psalms`));
+    // In the Wilderness the guide leads through its rooms, and the Map page shows the run's road.
+    setHostGuide(wildGuide); setHostMap(runPage);
     this.controls = new Controls(this);
     this.controls.bot = this.auto;
     // The follow below (0.14, 0.12) blends the same at 60 and 120 Hz, and a shake rolls and settles instead of
@@ -305,7 +309,7 @@ export class World extends Phaser.Scene implements WorldApi {
         archer: { archerStats, archerDrop, archerGainXp, learnArcher, allocateArcher, trank, newArcher, keepReason },
         psalms: { grantForBoss, syncPsalms, wears, ...psalmApi },
         normalsFrom, phys, foeTokens,
-        wilds: { start: (seed?: number, o?: { heat?: number; daily?: boolean }) => startWilds(this, seed, o), card: () => wildsCard(this), state: wildState, resume: () => resumeWilds(this), abandon: () => abandonWilds(this), saved: () => this.save.wild?.run ?? null, plan: planRun, patterns: wildPatterns },
+        wilds: { start: (seed?: number, o?: { heat?: number; daily?: boolean }) => startWilds(this, seed, o), card: () => wildsCard(this), state: wildState, guide: wildGuide, resume: () => resumeWilds(this), abandon: () => abandonWilds(this), saved: () => this.save.wild?.run ?? null, plan: planRun, patterns: wildPatterns },
         gear: { ITEMS, rollGear, gearPower, gearRarityCap, reachedChapter, trialChapter, rollPerk, perkCount, recountPerks, PERKS, itemMods, makeItem, barakStrike, storeChapter, priceScale, storeOffers },
       };
     }
@@ -509,6 +513,11 @@ export class World extends Phaser.Scene implements WorldApi {
     fluid.setVisible(false);
     this.roomObjs.push(this.layer, fluid);
   }
+
+  /** For what a mode sets in a room (game/wilderness/props.ts): gone with the room. */
+  keep(o: Phaser.GameObjects.GameObject) { this.roomObjs.push(o); }
+  addInteract(i: Interactable) { this.interactables.push(i); }
+  dropInteract(label: string) { this.interactables = this.interactables.filter((i) => i.label !== label); }
 
   private spawnEnt(e: EntDef) {
     if ('cond' in e && !this.flag(e.cond)) return;
@@ -716,6 +725,7 @@ export class World extends Phaser.Scene implements WorldApi {
     if (this.auto.on && !this.autoAllowed) { this.auto.toggle(); this.toast('AUTO off'); }
     if (this.auto.on && !G.inCutscene) this.auto.think(dt, this.player, this.save, this.foes());
     this.player.update(dt);
+    wildTick(this, rawDt);
     this.legends.update(dt);
     this.awakening.update(rawDt);
     this.leadCamera(rawDt);
@@ -1523,13 +1533,13 @@ export class World extends Phaser.Scene implements WorldApi {
   partnerRevive() { return (this.partner?.revive() ?? false) || wildRevive(this); }
   turnFall() { return wildRevive(this); }
 
-  onFoeDied(xp: number, silver: number, x: number, y: number, eliteId?: string) {
+  onFoeDied(xp: number, silver: number, x: number, y: number, eliteId?: string, foe?: Enemy) {
     this.partner?.onKill();
     if (eliteId) this.objective(eliteId);
     this.save.kills++;
     this.save.silver += silver;
     this.giveXp(xp, x, y);
-    wildFoeDied(this, x, y, !!eliteId);
+    wildFoeDied(this, x, y, !!eliteId, foe);
   }
 
   giveXp(xp: number, x = this.player.x, y = this.player.y) {

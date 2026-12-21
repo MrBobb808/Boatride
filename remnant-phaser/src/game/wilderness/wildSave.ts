@@ -16,7 +16,7 @@ export interface WildSave {
 export interface WildRunSave {
   seed: number; i: number; manna: number; strands: { zeal: number; wisdom: number; endurance: number };
   psalms: string[]; gift: string | null; carried: string[]; vials: number; revived: boolean;
-  /** Wells whose Psalm was taken or redrawn, rooms whose Strand was found, wells already drawn from. */
+  /** Wells whose Psalm was taken (and Dens whose chest was opened, altars used) or redrawn, rooms whose Strand was found, wells already drawn from. */
   took: number[]; redrawn: number[]; found: number[]; drawn: number[];
   heat: number; daily: boolean; ranked: boolean; day: string; kills: number; t0: number;
   /** Where the run began (the journey's own room never moves), and the Morning Gate's boss. */
@@ -28,9 +28,19 @@ export interface WildRunSave {
   elapsed?: number;
   /** The room just cleared's reward not yet in hand when kept (run.ts `owed`), given when the run is taken up again. */
   owed?: { strand: boolean; pattern: string | null };
+  /** The doors taken, one for each land's fork (0 the low, 1 the high, null not yet). Absent in a run kept before there
+   * were forks: `resumeWilds` finds it a sensible room. */
+  doors?: (number | null)[];
+  /** The Cursed Altars' curses taken, in order (at most two); an altar used is in `took`, as is a Den's opened chest. */
+  curses?: string[];
+  /** A Passage under way: the seconds already spent in it, so closing the app is no way to cross it quicker. */
+  clock?: number;
 }
-/** A run's rooms: three lands of three fights and a well, then the gate (gen.ts). */
+/** A run's rooms: three lands of a fight, a room chosen, a guardian and a well, then the gate (gen.ts). */
 export const RUN_ROOMS = 13;
+/** The curses an altar can offer (run.ts CURSES), and the most a run carries. */
+export const CURSE_IDS = ['rod', 'iron', 'cisterns'] as const;
+export const MAX_CURSES = 2;
 const GIFTS = ['rock', 'quail', 'serpent', 'rod', 'cloud'];
 const PATTERN = /^(psalm|gift):[a-z_]+$/;
 /** Each lasting step's ranks (patterns.ts gives one price per rank). */
@@ -81,6 +91,9 @@ export function settleRun(w: WildSave) {
   r.boss = word(r.boss, /^[a-z0-9_]+$/) ? r.boss! : 'idol';
   r.grades = Array.isArray(r.grades) ? r.grades.slice(0, RUN_ROOMS).map((g) => int(g, 0, 6)) : [];
   if (r.elapsed !== undefined) { const e = Number(r.elapsed); if (Number.isFinite(e) && e >= 0) r.elapsed = Math.min(e, 1e8); else delete r.elapsed; }
+  if (r.doors !== undefined) { const d = r.doors as unknown; if (Array.isArray(d)) r.doors = [0, 1, 2].map((k) => (d[k] === 0 || d[k] === 1 ? d[k] : null)); else delete r.doors; }
+  if (r.curses !== undefined) r.curses = Array.isArray(r.curses) ? [...new Set(r.curses.filter((c) => (CURSE_IDS as readonly string[]).includes(c)))].slice(0, MAX_CURSES) : [];
+  if (r.clock !== undefined) { const c = Number(r.clock); if (Number.isFinite(c) && c > 0) r.clock = Math.min(c, 1e5); else delete r.clock; }
   if (r.owed !== undefined) {
     const o = r.owed as Partial<NonNullable<WildRunSave['owed']>> | null;
     if (!o || typeof o !== 'object') delete r.owed;

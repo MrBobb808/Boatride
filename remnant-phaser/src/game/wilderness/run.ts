@@ -1,12 +1,14 @@
 /**
- * The Wilderness run (POLISH_PLAN §22 phase 2): a chain of rooms made at its start, three lands of three fights with a
- * well after each, then the Morning Gate's boss. Foes drop manna; it buys Strands at the well and is lost if kept past
+ * The Wilderness run (POLISH_PLAN §22 phases 2 and 5): a chain of rooms made at its start, three lands of a fight, a
+ * room chosen at two doors (an Elite Den, a Cursed Altar or a Passage), a guardian and a well, then the Morning Gate's
+ * boss. Foes drop manna; it buys Strands at the well and is lost if kept past
  * it ("it bred worms, and stank", Exodus 16:20, KJV). A Strand is found in each room cleared; each raises health a
  * little and its colour's power a lot. Each well also offers one Psalm of three, worn for the run only. Death ends
  * the run. Nothing of the run is kept but what the hero earned (silver, experience, gear): the save's room stays where
  * the run began, so a reload mid-run wakes there. The run's own state is kept beside it (`PhaserSave.wild.run`,
  * `stashWild`), so the Wilderness card offers to resume it at the door of the room it was in (`resumeWilds`).
  */
+import type Phaser from 'phaser';
 import type { World } from '../../scenes/World';
 import type { Derived } from '../../../../remnant/src/game/state';
 import type { Loot } from '../../../../remnant/src/game/tiles';
@@ -18,7 +20,14 @@ import { rushRoster, rushName } from '../../../../remnant/src/game/rushKeys';
 import { bossScale } from '../../../../remnant/src/game/difficulty';
 import { trialXpUnit } from '../../../../remnant/src/game/data';
 import { PSALMS, runWorn, wears, psalmIdle, type PsalmId } from '../psalms';
-import { planRun, type Plan } from './gen';
+import { planRun, takeDoor, doorTo, isTrial, depthOf, foesAt, prizeAt, rng, BASE, FORK, FORK_SLOTS, START_X, FINISH, type Plan, type Stop, type RoadKind } from './gen';
+import { raiseGuardian, isBrood, isGuardian, type Guardian } from './guardian';
+import { doorProp, chestProp, altarProp, lineProp, barProp, Vent, Wafer, px, ROAD_NAME } from './props';
+import { CURSE_IDS, MAX_CURSES } from './wildSave';
+import { Enemy } from '../../../../remnant/src/game/enemies';
+import { fx } from '../../../../remnant/src/render/fx';
+import type { GuidePoint } from '../../../../remnant/src/game/guide';
+import { GAME_PACE } from '../pace';
 import { HEATS, heatMult, fasting, furnace, openHeat, sealHeat, sealedHeat } from './heat';
 import { recordRun } from '../../../../remnant/src/game/board';
 import { RANKS } from '../style';
@@ -32,6 +41,13 @@ export const STRANDS: Record<StrandKind, { name: string; color: string; line: st
   zeal: { name: 'Zeal', color: '#ff7a4a', line: 'Blows strike 15% harder.' },
   wisdom: { name: 'Wisdom', color: '#7ab8ff', line: 'Abilities strike 25% harder and Covenant Energy returns faster.' },
   endurance: { name: 'Endurance', color: '#b8e07a', line: '12% more health.' },
+};
+/** What a Cursed Altar asks for the rest of the run, for more manna from everything in it (`mannaMult`). */
+export type CurseId = (typeof CURSE_IDS)[number];
+export const CURSES: Record<CurseId, { name: string; line: string; verse: string }> = {
+  rod: { name: 'The Rod of Anger', line: 'Foes\' blows land 25% harder.', verse: '"the rod of mine anger" (Isaiah 10:5, KJV)' },
+  iron: { name: 'Heaven as Iron', line: 'Foes have 25% more health.', verse: '"I will make your heaven as iron" (Leviticus 26:19, KJV)' },
+  cisterns: { name: 'Broken Cisterns', line: 'The wells restore no Balm.', verse: '"broken cisterns, that can hold no water" (Jeremiah 2:13, KJV)' },
 };
 /** Every Strand adds this much health, whatever its colour. */
 const STRAND_HP = 0.04;
@@ -58,6 +74,9 @@ interface Run {
   /** The cleared room's reward not yet in hand (its Strand on the floor or on the grade card, the land's Pattern on
    * the floor): a run taken up again in that room is given it. */
   owed: { strand: boolean; pattern: string | null } | null;
+  /** Phase 5: the door taken at each land's fork (0 the low, 1 the high), the altars' curses carried, the seconds spent
+   * in a Passage not yet crossed (counting from its first line), and the foes slain in this room (which seeds manna). */
+  doors: (number | null)[]; curses: CurseId[]; clock: number; slain: number;
 }
 let run: Run | null = null;
 
@@ -65,7 +84,9 @@ export const isWild = (id: string) => id.startsWith('wild_');
 /** For the checks and the HUD: the run under way, if any. */
 export function wildState() {
   if (!run) return null;
-  return { seed: run.seed, i: run.i, rooms: run.plan.ids.length, stop: run.plan.stops[run.i], ids: run.plan.ids, manna: run.manna, strands: { ...run.strands }, psalms: [...runWorn], kills: run.kills, bossKey: run.bossKey, over: run.over, gift: run.gift, carried: [...run.carried], vials: run.vials, revived: run.revived, heat: run.heat, daily: run.daily, ranked: run.ranked, grades: [...run.grades], offer: strandOffer(run.seed, run.i) };
+  return { seed: run.seed, i: run.i, rooms: run.plan.ids.length, stop: run.plan.stops[run.i], ids: run.plan.ids, manna: run.manna, strands: { ...run.strands }, psalms: [...runWorn], kills: run.kills, bossKey: run.bossKey, over: run.over, gift: run.gift, carried: [...run.carried], vials: run.vials, revived: run.revived, heat: run.heat, daily: run.daily, ranked: run.ranked, grades: [...run.grades], offer: strandOffer(run.seed, run.i),
+    stops: [...run.plan.stops], doors: [...run.doors], curses: [...run.curses], mannaMult: mannaMult(), clock: run.clock, cleared: run.found.has(run.plan.ids[run.i]), land: run.plan.lands[run.i].id,
+    forks: Object.fromEntries(FORK_SLOTS.map((i) => [i, run!.plan.forks[i].map((d) => ({ id: d.id, stop: d.stop, land: d.land.id }))])), curseOffer: curseOffer(), guardian: guardian ? { hp: guardian.e.hp, maxHp: guardian.e.maxHp, kind: guardian.e.kind, title: guardian.title, woken: guardian.woken, raged: guardian.raged, acts: guardian.acts, act: guardian.act, w: guardian.e.body.w, h: guardian.e.body.h } : null };
 }
 
 /** The Strands carried, folded into a hero's numbers (World.d). Cached per base so per-frame reads stay cheap. */
@@ -100,12 +121,12 @@ export function startWilds(w: World, seed = (Date.now() ^ Math.floor(Math.random
   const ret = run?.ret ?? { room: isWild(w.save.room) ? 'sanctuary' : w.save.room, spawn: w.save.spawn ?? 'start' };
   clear(w);
   const plan = planRun(seed);
-  for (const r of plan.rooms) ROOMS[r.id] = r as (typeof ROOMS)[string];
+  for (const r of plan.all) ROOMS[r.id] = r as (typeof ROOMS)[string];
   const beaten = rushRoster(w.save.defeated ?? []);
   run = { seed, plan, i: 0, manna: 0, strands: { zeal: 0, wisdom: 0, endurance: 0 }, version: 1, ret, kills: 0, t0: w.save.playtime ?? 0,
     found: new Set(), drawn: new Set(), bossKey: beaten.length ? beaten[seed % beaten.length] : 'idol', over: false,
     gift: null, carried: [], vials: fasting(heat) ? 0 : stepRank(w.save, 'vial'), revived: false, took: new Set(), redrawn: new Set(), heat, daily, ranked, day: dayKey(), grades: [],
-    entry: { manna: 0, kills: 0 }, owed: null };
+    entry: { manna: 0, kills: 0 }, owed: null, doors: [null, null, null], curses: [], clock: 0, slain: 0 };
   // A Cord Begun: the run begins with a Strand for each rank.
   const first: StrandKind[] = ['zeal', 'endurance', 'wisdom'];
   for (let n = 0; n < stepRank(w.save, 'strand'); n++) run.strands[first[n % 3]]++;
@@ -119,12 +140,12 @@ const offerGift = (w: World) => { if (giftsKnown(w.save).length) w.time.delayedC
 /** The run as the save keeps it: its rooms by index, since `planRun(seed)` makes them again. */
 function snapshot(r: Run, playtime: number): WildRunSave {
   const at = (ids: Set<string>) => [...ids].map((id) => r.plan.ids.indexOf(id)).filter((i) => i >= 0);
-  // In a fight not yet won, what was won in it is not kept: taken up again, every foe of the room stands again.
-  const fresh = r.plan.stops[r.i] === 'fight' && !r.found.has(r.plan.ids[r.i]);
+  // In a room not yet won, what was won in it is not kept: taken up again, every foe of the room stands again.
+  const fresh = isTrial(r.plan.stops[r.i]) && !r.found.has(r.plan.ids[r.i]);
   return { seed: r.seed, i: r.i, manna: fresh ? r.entry.manna : r.manna, strands: { ...r.strands }, psalms: [...runWorn], gift: r.gift, carried: [...r.carried], vials: r.vials,
     revived: r.revived, took: at(r.took), redrawn: at(r.redrawn), found: at(r.found), drawn: at(r.drawn), heat: r.heat, daily: r.daily, ranked: r.ranked,
     day: r.day, kills: fresh ? r.entry.kills : r.kills, t0: r.t0, elapsed: Math.max(0, playtime - r.t0), ret: { ...r.ret }, boss: r.bossKey,
-    grades: [...r.grades], ...(r.owed && (r.owed.strand || r.owed.pattern) ? { owed: { ...r.owed } } : {}) };
+    grades: [...r.grades], doors: [...r.doors], curses: [...r.curses], ...(fresh && r.clock > 0 ? { clock: r.clock } : {}), ...(r.owed && (r.owed.strand || r.owed.pattern) ? { owed: { ...r.owed } } : {}) };
 }
 /** Keep the run under way in the save (World.persist, before each write): a run that has ended is dropped. A suspended
  * run (the app was closed, or the World scene left for the title, the Horde or the Watch: `forgetWild`) is in the save
@@ -138,8 +159,10 @@ export function stashWild(s: PhaserSave) {
  * the next World meets no stale run and the Wilderness card offers to take it up again. */
 export function forgetWild() {
   closeCards();
-  if (run) for (const id of run.plan.ids) delete ROOMS[id];
+  if (run) for (const r of run.plan.all) delete ROOMS[r.id];
   run = null;
+  guardian = null;
+  room = null;
   runWorn.clear();
 }
 /** The run's time so far: the playtime it has been under way, not the time spent elsewhere while it waited. */
@@ -148,12 +171,26 @@ const dropSaved = (s: PhaserSave) => { if (s.wild) delete s.wild.run; };
 /** The run the app was closed on, if one waits. */
 export const suspendedWild = (s: PhaserSave) => (!run || run.over ? s.wild?.run ?? null : null);
 
+/** A saved run's rooms, its doors taken, and where it stands. A run kept before there were forks says nothing of doors:
+ * a room it had cleared at a fork's place counts as the low door's, and one it had not leaves it at the room before,
+ * where the doors stand. */
+function planOf(r: WildRunSave): { plan: Plan; i: number; doors: (number | null)[] } {
+  const plan = planRun(r.seed), old = !r.doors;
+  const doors = FORK_SLOTS.map((slot, k) => r.doors?.[k] ?? (old && (slot < r.i || r.found.includes(slot)) ? 0 : null));
+  doors.forEach((d, k) => { if (d !== null) takeDoor(plan, FORK_SLOTS[k], d); });
+  const k = FORK_SLOTS.indexOf(r.i);
+  return { plan, i: k >= 0 && doors[k] === null ? r.i - 1 : r.i, doors };
+}
+
+/** What a room of the run is called on its cards. */
+function stopName(p: Plan, i: number) {
+  const stop = p.stops[i];
+  return stop === 'rest' ? 'the well' : stop === 'boss' ? 'the Morning Gate' : stop === 'guardian' ? 'the guardian' : stop === 'fight' ? 'the two ways' : `${stop === 'den' ? 'an' : 'a'} ${ROAD_NAME[stop]}`;
+}
 /** Where a run stands, for the card: the land, the room and its heat. */
 function where(r: WildRunSave) {
-  const plan = planRun(r.seed), stop = plan.stops[r.i];
-  const n = plan.stops.slice(0, r.i + 1).filter((x, k) => x === 'fight' && plan.lands[k] === plan.lands[r.i]).length;
-  const room = stop === 'rest' ? 'the well' : stop === 'boss' ? 'the Morning Gate' : `fight ${n} of 3`;
-  return `${plan.lands[r.i].name}, ${room}${r.heat ? ` · heat ${r.heat}` : ''}${r.daily ? ' · Today\'s Wilderness' : ''}`;
+  const { plan, i } = planOf(r);
+  return `${plan.lands[i].name}, ${stopName(plan, i)}${r.heat ? ` · heat ${r.heat}` : ''}${r.daily ? ' · Today\'s Wilderness' : ''}`;
 }
 
 /** Take the run up again where the app left it: its rooms made again from the seed, the hero at the door of the room
@@ -161,25 +198,25 @@ function where(r: WildRunSave) {
 export function resumeWilds(w: World) {
   const r = suspendedWild(w.save);
   if (!r) return false;
-  const plan = planRun(r.seed);
-  if (r.i >= plan.ids.length) { dropSaved(w.save); return false; }
+  const { plan, i, doors } = planOf(r);
+  if (i >= plan.ids.length) { dropSaved(w.save); return false; }
   clear(w, false);
-  for (const room of plan.rooms) ROOMS[room.id] = room as (typeof ROOMS)[string];
+  for (const room of plan.all) ROOMS[room.id] = room as (typeof ROOMS)[string];
   const ids = (xs: number[]) => new Set(xs.map((i) => plan.ids[i]).filter(Boolean));
   const beaten = rushRoster(w.save.defeated ?? []);
   // The way home is where the journey stands now (it may have moved on while the run waited), else where it began.
   const now = w.save.room && ROOMS[w.save.room] && !isWild(w.save.room) ? { room: w.save.room, spawn: w.save.spawn ?? 'start' } : null;
   const playtime = w.save.playtime ?? 0;
-  run = { seed: r.seed, plan, i: r.i, manna: r.manna, strands: { ...r.strands }, version: 1, ret: now ?? (ROOMS[r.ret.room] ? { ...r.ret } : { room: 'sanctuary', spawn: 'start' }),
+  run = { seed: r.seed, plan, i, manna: r.manna, strands: { ...r.strands }, version: 1, ret: now ?? (ROOMS[r.ret.room] ? { ...r.ret } : { room: 'sanctuary', spawn: 'start' }),
     kills: r.kills, t0: playtime - elapsedOf(r, playtime), found: ids(r.found), drawn: ids(r.drawn), bossKey: beaten.includes(r.boss) || !beaten.length ? r.boss : beaten[r.seed % beaten.length], over: false,
     gift: (r.gift as GiftId | null) && r.gift! in GIFTS ? r.gift as GiftId : null, carried: [...r.carried], vials: r.vials, revived: r.revived, took: ids(r.took), redrawn: ids(r.redrawn),
     heat: r.heat, daily: r.daily, ranked: r.ranked && r.day === dayKey(), day: r.day, grades: [...(r.grades ?? [])],
-    entry: { manna: r.manna, kills: r.kills }, owed: r.owed ? { ...r.owed } : null };
+    entry: { manna: r.manna, kills: r.kills }, owed: r.owed ? { ...r.owed } : null, doors, curses: (r.curses ?? []).filter((c): c is CurseId => c in CURSES), clock: r.clock ?? 0, slain: 0 };
   for (const p of r.psalms) if (PSALMS.some((x) => x.id === p)) runWorn.add(p as PsalmId);
   // A well left mid-choice offers its card again; what was taken there stays taken.
-  if (plan.stops[r.i] === 'rest') run.drawn.delete(plan.ids[r.i]);
-  w.goTo(plan.ids[r.i], 'left');
-  if (r.i === 0) offerGift(w);
+  if (plan.stops[i] === 'rest') run.drawn.delete(plan.ids[i]);
+  w.goTo(plan.ids[i], 'left');
+  if (i === 0) offerGift(w);
   return true;
 }
 
@@ -236,17 +273,51 @@ export function leftWilds(w: World, id: string) {
   w.refreshStats();
 }
 
+/** Foes' health and blows, the gate's boss included, from the curses carried. */
+const cursed = (c: CurseId) => !!run?.curses.includes(c);
+const curseHp = () => (cursed('iron') ? 1.25 : 1), curseDmg = () => (cursed('rod') ? 1.25 : 1);
+/** Double the manna for the first curse, threefold for the second. */
+const mannaMult = () => 1 + (run?.curses.length ?? 0);
+/** Manna from the `n`th foe (or wafer) of a room: one, or two for four in ten, by the run's seed, so everyone on the
+ * same road finds the same. */
+const mannaRoll = (seed: number, i: number, n: number) => 1 + (rng(seed ^ Math.imul(i + 1, 0x9e3779b1) ^ Math.imul(n + 1, 0x85ebca6b)).next() < 0.4 ? 1 : 0);
+
+/** The room under foot: what stands in it besides foes, and where its way on is (worked out as it loads). */
+interface RoomNow {
+  labels: Phaser.GameObjects.Text[]; doorX: number;
+  /** The Den's chest or the altar: where it is, and whether it is still to be used. */
+  prize: { x: number; y: number; waits: boolean } | null;
+  /** A Passage's lines (px) and the time of grade A. */
+  start: number; finish: number; par: number;
+  exit: { x: number; y: number };
+  /** The guardian's bar across the way out, until it falls. */
+  bar: { lift: () => void } | null;
+}
+let room: RoomNow | null = null;
+let guardian: Guardian | null = null;
+
+/**
+ * Where an elite's Mark will be rolled: by the run's seed, the room and which elite of the room it is (`roll`, 0 to 1),
+ * so everyone on the same road meets the same one. The Marks are the shared game/affixes.ts's to give.
+ */
+export function rollEliteMark(_e: Enemy, _roll: number) { /* no Marks yet: an elite is only stronger */ }
+
 /** A room of the run has loaded (the end of World.loadRoom). */
 export function enteredWild(w: World, id: string) {
   if (!run) return;
+  guardian = null; room = null;
+  // Through one of a fork's doors: its room is the run's from here on, and the choice is kept.
+  const door = doorTo(run.plan, id);
+  if (door) { takeDoor(run.plan, door.slot, door.side); run.doors[FORK_SLOTS.indexOf(door.slot)] = door.side; }
   const i = run.plan.ids.indexOf(id);
   if (i < 0) return;
   const from = run.i;
   run.i = i;
+  run.slain = 0;
   // A reward left lying in a room walked out of is lost with it, as any pickup is.
-  if (from !== i) run.owed = null;
+  if (from !== i) { run.owed = null; run.clock = 0; }
   best(w, i);
-  const stop = run.plan.stops[i], land = run.plan.lands[i];
+  const stop = run.plan.stops[i], land = run.plan.lands[i], done = run.found.has(id);
   // Manna kept past the well is lost.
   if (from !== i && run.plan.stops[from] === 'rest' && run.manna > 0) {
     w.toast(`The manna kept ${run.manna > 1 ? `(${run.manna})` : ''} "bred worms, and stank" (Exodus 16:20, KJV).`);
@@ -255,7 +326,8 @@ export function enteredWild(w: World, id: string) {
   run.entry = { manna: run.manna, kills: run.kills };
   if (i === 0 || run.plan.lands[i - 1] !== land) w.toast(`${land.name}${run.heat ? ` · heat ${run.heat}` : ''}${run.daily ? ' · Today\'s Wilderness' : ''}`);
   w.refreshStats();
-  if (stop === 'fight' && run.found.has(id)) {
+  furnish(w, id, stop, done);
+  if (isTrial(stop) && done) {
     // A room already cleared (a run taken up again at its door) stands empty: its manna is not paid twice.
     for (const e of w.classic.ents) if ((e as { isFoe?: boolean }).isFoe) e.remove = true;
     // Its reward, if the app closed before it was in hand: the room's own Strand and the land's Pattern.
@@ -264,38 +336,147 @@ export function enteredWild(w: World, id: string) {
     if (owed?.pattern && !run.carried.includes(owed.pattern)) { run.carried.push(owed.pattern); w.toast(`A Pattern kept: ${patternName(owed.pattern)}`); }
     if (owed?.strand) addStrand(w, strandOffer(run.seed, i)[0]);
     if (owed) w.persist();
-  } else if (stop === 'fight') {
+  } else if (isTrial(stop)) {
     // The room's grade counts from here: the best rank of a blow landed in it (a streak carried in counts from its
     // first blow here).
     w.player.styleMeter.peak = 0;
     // Each land deeper is harder; the foes are already matched to the hero (might.ts), and pay as the Trial does.
-    const depth = run.plan.stops.slice(0, i).filter((s) => s === 'fight').length;
-    const fire = heatMult(run.heat);
-    const hp = (1 + 0.12 * depth) * fire.hp, dmg = (1 + 0.06 * depth) * fire.dmg, xp = Math.max(1, Math.round(trialXpUnit(w.save.level) * 0.012 * (1 + 0.1 * depth)));
+    const { hp, dmg } = foeMult(i), xp = Math.max(1, Math.round(trialXpUnit(w.save.level) * 0.012 * (1 + 0.1 * depthOf(i))));
+    let elite = 0;
     for (const e of w.classic.ents) {
-      const f = e as typeof e & { isFoe?: boolean; hp: number; maxHp: number; dmg?: number; xpOverride?: number | null; purifiable?: boolean };
-      if (!f.isFoe) continue;
-      f.maxHp = f.hp = Math.round(f.maxHp * hp);
-      if (typeof f.dmg === 'number') f.dmg *= dmg * (run.gift === 'cloud' ? 0.9 : 1);
-      f.xpOverride = xp;
-      f.purifiable = false;
+      if (!(e instanceof Enemy)) continue;
+      e.xpOverride = xp;
+      e.purifiable = false;
+      if (stop === 'guardian') { guardian = raiseGuardian(w, e, land.guardian.name, { hp, dmg }); e.xpOverride = xp * foesAt(depthOf(i)); break; }
+      e.maxHp = e.hp = Math.round(e.maxHp * hp);
+      e.dmg *= dmg;
+      if (e.elite) { e.name = `Elite ${e.stats.name}`; e.xpOverride = xp * 2; rollEliteMark(e, rng(run.seed ^ Math.imul(i + 1, 0xc2b2ae35) ^ elite++).next()); }
     }
   } else if (stop === 'rest') {
-    // The Furnace heals only half; Fasting restores no Balm.
-    const p = w.player;
+    // The Furnace heals only half; Fasting and the Broken Cisterns restore no Balm.
+    const p = w.player, dry = fasting(run.heat) ? 'under Fasting' : cursed('cisterns') ? 'from Broken Cisterns' : '';
     if (furnace(run.heat)) p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * 0.5)); else p.heal();
-    if (!fasting(run.heat)) w.save.balm = w.save.balmMax;
-    w.toast(`A well in the wilderness · ${furnace(run.heat) ? 'half your health' : 'health'}${fasting(run.heat) ? ' restored; no Balm under Fasting' : ' and Balm restored'}`);
+    if (!dry) w.save.balm = w.save.balmMax;
+    w.toast(`A well in the wilderness · ${furnace(run.heat) ? 'half your health' : 'health'}${dry ? ` restored; no Balm ${dry}` : ' and Balm restored'}`);
     w.time.delayedCall(700, () => { if (run && run.plan.ids[run.i] === id && !run.drawn.has(id)) wellCard(w, id); });
   } else if (stop === 'boss') {
     w.time.delayedCall(1100, () => {
       if (!run || run.plan.ids[run.i] !== id || w.player.dead) return;
       w.player.placeAt(14 * 16 + 8, 18 * 16, 1);
       const d = w.d, s = bossScale(), z = zealMult(), fire = heatMult(run.heat), stand = furnace(run.heat) ? 1.25 : 1;
-      rushBoss(run.bossKey, Math.max(1800, (d.atk / z) * d.meleeMult * 65) * s.hp * 1.15 * fire.hp * stand, Math.max(10, d.maxHp * 0.1) * s.dmg * fire.dmg * stand);
+      rushBoss(run.bossKey, Math.max(1800, (d.atk / z) * d.meleeMult * 65) * s.hp * 1.15 * fire.hp * stand * curseHp(), Math.max(10, d.maxHp * 0.1) * s.dmg * fire.dmg * stand * curseDmg());
       w.toast(`The Morning Gate: ${rushName(run.bossKey)}`);
     });
   }
+}
+
+/** A room's foes over the hero's own measure: by depth, heat, curses and the Pillar of a Cloud. */
+function foeMult(i: number) {
+  const depth = depthOf(i), fire = heatMult(run!.heat);
+  return { hp: (1 + 0.12 * depth) * fire.hp * curseHp(), dmg: (1 + 0.06 * depth) * fire.dmg * curseDmg() * (run!.gift === 'cloud' ? 0.9 : 1) };
+}
+
+/** What stands in a room besides its foes: the fork's doors, a chest, an altar, a Passage's lines, vents and manna. */
+function furnish(w: World, id: string, stop: Stop, done: boolean) {
+  const r = run!, def = r.plan.rooms[r.i], ground = (tx: number) => { let y = 2; while (y < def.h && !'#B'.includes(def.rows[y][tx])) y++; return y * 16; };
+  room = { labels: [], doorX: 0, prize: null, start: 0, finish: 0, par: 0, exit: { x: (def.w - 0.5) * 16, y: ground(def.w - 1) }, bar: null };
+  if (stop === 'fight') {
+    const x = def.w - FORK.wall - 1, feet = BASE * 16, [low, high] = r.plan.forks[r.i + 1];
+    room.doorX = px(x);
+    room.labels.push(doorProp(w, px(x) - 6, feet, low.stop), doorProp(w, px(x) - 6, feet - FORK.rise * 32, high.stop));
+    room.exit = { x: px(x - 5), y: feet };
+  } else if (stop === 'den' || stop === 'altar') {
+    const at = prizeAt(def), x = px(at.x), y = at.y * 16, used = r.took.has(id);
+    const prize = (room.prize = { x, y, waits: !used });
+    if (stop === 'den') {
+      const chest = chestProp(w, x, y, used);
+      if (!used) w.addInteract({ x, y, label: 'Open', use: () => {
+        if (!r.found.has(id)) { w.toast('Its guards still stand: clear the Den first.'); return; }
+        if (r.took.has(id)) return;
+        r.took.add(id); prize.waits = false;
+        chest.open(); w.dropInteract('Open'); w.playEffect('chest', { x });
+        w.spark(x, y - 12, 0xffd27a, 14);
+        // Its hoard is the seed's: a Strand, manna and silver.
+        const manna = (5 + mannaRoll(r.seed, r.i, 91) + mannaRoll(r.seed, r.i, 92)) * mannaMult(), kinds = Object.keys(STRANDS) as StrandKind[];
+        w.collect({ silver: 20 + 3 * w.save.level });
+        w.collect({ manna });
+        addStrand(w, kinds[((r.seed >>> 7) + r.i) % 3], false);
+        w.persist();
+      } });
+    } else {
+      const altar = altarProp(w, x, y, used);
+      if (!used) w.addInteract({ x, y, label: 'Look on the altar', use: () => {
+        if (!r.found.has(id)) { w.toast('Clear the room first.'); return; }
+        altarCard(w, id, () => { prize.waits = false; altar.spend(); w.dropInteract('Look on the altar'); }, () => { prize.waits = false; });
+      } });
+    }
+  } else if (stop === 'guardian') {
+    // The guardian keeps the way out: nobody runs past it.
+    const bar = barProp(w, def.w * 16 - 14, room.exit.y);
+    if (done) { bar.lift(); return; }
+    def.exits = [];
+    room.bar = bar;
+  } else if (stop === 'passage') {
+    const p = r.plan.passages[id];
+    room.start = px(START_X); room.finish = px(def.w - FINISH);
+    // A base run's time from line to line; grade A allows it half as long again (PASS).
+    room.par = (room.finish - room.start) / (142 * GAME_PACE);
+    lineProp(w, room.start, ground(START_X), false); lineProp(w, room.finish, ground(def.w - FINISH), true);
+    room.exit = { x: room.finish, y: ground(def.w - FINISH) };
+    if (done) return;
+    const fire = Math.max(6, w.player.maxHp * 0.07) * foeMult(r.i).dmg;
+    for (const v of p.vents) w.classic.add(new Vent(px(v.x), v.y * 16, v.phase, fire));
+    p.manna.forEach((m, n) => { if (n % 2 === 0 || n < 4) w.classic.add(new Wafer(px(m.x), m.y * 16, (mannaRoll(r.seed, r.i, n) + (r.gift === 'quail' ? 1 : 0)) * mannaMult())); });
+    w.toast(`A Passage: cross it within ${Math.ceil(room.par * PASS[3])} seconds for grade A.`);
+  }
+}
+
+/** A Passage's grades (style ranks D to SSS) by its time over a base run's: SSS first beaten at the last. */
+const PASS = [Infinity, 2.9, 2.2, 1.75, 1.5, 1.3, 1.12];
+export const passGrade = (secs: number, par: number) => { let g = 0; while (g < 6 && secs <= par * PASS[g + 1]) g++; return g; };
+/** The HUD's line while a Passage is crossed, or null. */
+let clockText = '', clockAt = -1;
+export function wildClock(): string | null {
+  if (!run || !room?.finish || run.found.has(run.plan.ids[run.i])) return null;
+  const s = Math.floor(run.clock);
+  if (s !== clockAt) { clockAt = s; const g = passGrade(run.clock, room.par); clockText = `PASSAGE ${s}s · grade ${RANKS[g]}${g ? ` until ${Math.floor(room.par * PASS[g])}s` : ''}`; }
+  return clockText;
+}
+
+/** Each frame of a run (World.update): a Passage's clock and its far line, and the doors' labels as the hero nears. */
+export function wildTick(w: World, dt: number) {
+  if (!run || !room || run.over || !isWild(w.room.id)) return;
+  const p = w.player, id = run.plan.ids[run.i];
+  if (room.labels.length) { const near = Math.abs(p.x - room.doorX) < 250; for (const t of room.labels) if (t.visible !== near) { t.setVisible(near); if (near) firstFork(w); } }
+  if (room.finish && !run.found.has(id) && !p.dead) {
+    if (run.clock > 0 || p.x > room.start) run.clock += dt;
+    if (p.x >= room.finish) {
+      const secs = run.clock, grade = passGrade(secs, room.par);
+      w.floatText(p.x, p.feet - 74, `CROSSED IN ${secs.toFixed(1)}s`, '#8fd0a8');
+      cleared(w, id, grade, p.x, p.feet);
+    }
+  }
+}
+/** The first fork a player ever stands at says what it is. */
+function firstFork(w: World) {
+  if (w.save.flags.wild_fork) return;
+  w.save.flags.wild_fork = true;
+  w.toast('"Stand ye in the ways, and see" (Jeremiah 6:16, KJV). Two doors: choose one; there is no way back.');
+}
+
+/** The way on, for the marker, the edge arrow, the trail of light and the objective chip (game/guide.ts setHostGuide). */
+const goal: GuidePoint = { target: { room: '', x: 0, y: 0, label: '' }, point: { x: 0, y: 0 }, viaExit: false, dir: { x: 1, y: 0 } };
+export function wildGuide(): GuidePoint | null {
+  if (!run || !room || run.over || G.world?.room?.id !== run.plan.ids[run.i]) return null;
+  const stop = run.plan.stops[run.i], done = run.found.has(run.plan.ids[run.i]);
+  if (stop === 'boss') return null;
+  const prize = done && room.prize?.waits ? room.prize : null, foe = stop === 'guardian' && !done && guardian ? guardian.e : null;
+  const at = prize ?? foe ?? room.exit;
+  goal.target.room = run.plan.ids[run.i];
+  goal.target.x = goal.point.x = at.x; goal.target.y = goal.point.y = at.y;
+  goal.target.label = foe ? 'the guardian' : prize ? (stop === 'den' ? 'the chest' : 'the altar') : stop === 'fight' ? 'two doors' : stop === 'passage' && !done ? 'the far line' : 'the way on';
+  goal.viaExit = !prize && !foe;
+  return goal;
 }
 
 /** The best depth reached, for the home card. */
@@ -305,32 +486,88 @@ function best(w: World, i: number) {
 }
 
 /** A foe of the run fell: manna, and the room's Strand once it is clear. */
-export function wildFoeDied(w: World, x: number, y: number, elite: boolean) {
-  if (!run || !isWild(w.room.id)) return;
+export function wildFoeDied(w: World, x: number, y: number, elite: boolean, foe?: Enemy) {
+  if (!run || !isWild(w.room.id) || (foe && isBrood(foe))) return;
   run.kills++;
-  w.classic.spawnLoot(x, y, [{ manna: (elite ? 5 : 1 + (Math.random() < 0.4 ? 1 : 0)) + (run.gift === 'quail' ? 1 : 0) }]);
+  const lord = !!foe && isGuardian(foe), i = run.i, quail = run.gift === 'quail' ? 1 : 0;
+  // The guardian leaves what the crowd it stands for would have.
+  let manna = 0;
+  if (lord) for (let n = 0; n <= foesAt(depthOf(i)); n++) manna += mannaRoll(run.seed, i, n) + quail;
+  else manna = (elite ? 5 : mannaRoll(run.seed, i, run.slain)) + quail;
+  run.slain++;
+  w.classic.spawnLoot(x, y, [{ manna: manna * mannaMult() }]);
   const id = w.room.id;
   if (run.found.has(id)) return;
-  const left = w.classic.ents.some((e) => (e as { isFoe?: boolean }).isFoe && !e.remove && (e as { hp?: number }).hp! > 0);
-  if (left) return;
+  if (lord) for (const e of w.classic.ents) if (isBrood(e) && !e.remove) { e.remove = true; fx.veilBurst(e.cx, e.cy, 8, 0.8); }
+  // Foes only: a swarm loosed by a Carrier is struck like one, but the room does not wait for it.
+  if (w.classic.ents.some((e) => e instanceof Enemy && !e.remove && e.hp > 0)) return;
+  cleared(w, id, Math.max(0, Math.min(6, w.player.styleMeter.peak)), x, y);
+}
+
+/** A room won: counted, graded, and its reward given. A fight's grade is the best style rank reached in it; a
+ * Passage's is its time. At A or better the hero chooses the Strand (two at SSS); below it, the room's own. */
+function cleared(w: World, id: string, grade: number, x: number, y: number) {
+  if (!run) return;
+  const crossed = run.plan.stops[run.i] === 'passage';
   run.found.add(id);
   w.save.flags.wild_rooms = Number(w.save.flags.wild_rooms ?? 0) + 1;
-  // The room's grade: at A or better the hero chooses the Strand (two at SSS); below it, the room's own.
-  const grade = Math.max(0, Math.min(6, w.player.styleMeter.peak));
   run.grades.push(grade);
   w.floatText(w.player.x, w.player.feet - 60, `GRADE ${RANKS[grade]}`, grade >= GRADE_CHOICE ? '#f6dea0' : '#c9bfae', grade >= GRADE_CHOICE);
   const offer = strandOffer(run.seed, run.i);
   run.owed = { strand: true, pattern: null };
-  if (grade >= GRADE_CHOICE) w.time.delayedCall(500, () => gradeCard(w, id, grade, offer));
+  if (grade >= GRADE_CHOICE) w.time.delayedCall(crossed ? 120 : 500, () => gradeCard(w, id, grade, offer));
+  // Whoever has just crossed a Passage is running for the way out: its Strand goes with him.
+  else if (crossed) addStrand(w, offer[0]);
   else w.classic.spawnLoot(x, y - 10, [{ strand: offer[0] }]);
   if (run.gift === 'rock') { w.player.hp = Math.min(w.player.maxHp, w.player.hp + Math.round(w.player.maxHp * 0.15)); w.floatText(w.player.x, w.player.feet - 52, 'WATER FROM THE ROCK', '#9fd8ff'); }
-  // The last fight of a land leaves a Pattern, while any is left to find.
-  if (run.plan.stops[run.i + 1] !== 'fight') {
+  // The guardian leaves the way open, and a Pattern, while any is left to find.
+  if (run.plan.stops[run.i] === 'guardian') {
+    const def = run.plan.rooms[run.i];
+    def.exits = [{ x: def.w - 1, y: 0, w: 1, h: def.h, to: run.plan.ids[run.i + 1], spawn: 'left' }];
+    room?.bar?.lift();
     const left = unknownPatterns(w.save, run.carried);
     if (left.length) { const pattern = left[(run.seed + run.i * 5) % left.length]; run.owed.pattern = pattern; w.classic.spawnLoot(x + 8, y - 10, [{ pattern }]); }
   }
   // The pickups are kept as they are collected; the room cleared is kept now, with what it owes until they are.
   w.persist();
+}
+
+/** The curse an altar here offers: by the seed and the room, passing over any already carried (and the Broken Cisterns
+ * under Fasting, which has dried the wells already); null when two are carried. */
+function curseOffer(): CurseId | null {
+  if (!run || run.plan.stops[run.i] !== 'altar' || run.curses.length >= MAX_CURSES) return null;
+  const from = ((run.seed >>> 5) + run.i * 3) % CURSE_IDS.length;
+  for (let n = 0; n < CURSE_IDS.length; n++) {
+    const c = CURSE_IDS[(from + n) % CURSE_IDS.length];
+    if (!run.curses.includes(c) && !(c === 'cisterns' && fasting(run.heat))) return c;
+  }
+  return null;
+}
+
+/** The Cursed Altar: one curse for the rest of the run, for more manna from everything in it. Leaving it costs nothing. */
+function altarCard(w: World, id: string, taken: () => void, left: () => void) {
+  const c = curseOffer();
+  if (!run || !c || document.querySelector('[data-k=wild_altar]')) return;
+  const o = overlay('wild_altar'), next = mannaMult() + 1;
+  const back = () => { left(); o.close(); };
+  o.say('A Cursed Altar', 'font-family:Cinzel,Georgia,serif;color:#d8b8ff;font-size:calc(20px*var(--fs-k,1))');
+  o.say(`${CURSES[c].name}. ${CURSES[c].line} For the rest of the run.`, 'font-size:calc(15px*var(--fs-k,1));line-height:1.45;color:#ff9a80');
+  o.say(`In return: ${next === 2 ? 'double' : 'three times the'} manna from every foe, chest and Passage, for the rest of the run.`, 'font-size:calc(15px*var(--fs-k,1));line-height:1.45;color:#f4ecc8');
+  o.say(`${CURSES[c].verse}. ${run.curses.length ? `You carry ${CURSES[run.curses[0]].name}; two are the most a run can bear.` : ''}`);
+  o.button('wild_curse_leave', 'Leave it: nothing is lost', back);
+  o.button('wild_curse_take', `Take the curse: ${CURSES[c].line}`, () => {
+    if (!run || run.curses.includes(c)) return;
+    run.curses.push(c);
+    run.took.add(id);
+    taken();
+    w.playEffect('arise', { x: w.player.x, pitch: 0.7 });
+    w.persist();
+    o.close();
+    w.toast(`${CURSES[c].name}: ${CURSES[c].line} Manna ×${mannaMult()} from here on.`);
+  });
+  document.body.appendChild(o.root);
+  pushLayer({ el: o.root, onBack: back });
+  (o.root.querySelector('button') as HTMLElement | null)?.focus();
 }
 
 /** The grade (a style rank, style.ts) from which a cleared room lets the hero choose the Strand: A. At SSS, two. */
@@ -359,7 +596,8 @@ function gradeCard(w: World, id: string, grade: number, offer: StrandKind[]) {
   // Each Strand chosen is kept at once, as a pickup is (a closed app takes the run up again with it).
   const done = () => { if (!chosen.length) { addStrand(w, offer[0]); w.persist(); } o.close(); };
   o.say(`Room cleared · grade ${RANKS[grade]}`, 'font-family:Cinzel,Georgia,serif;color:#f6dea0;font-size:calc(20px*var(--fs-k,1))');
-  o.say(want === 2 ? 'Fought with the highest style: keep two Strands of the three.' : 'Fought with style: choose one Strand of the three.');
+  const how = run.plan.stops[run.i] === 'passage' ? ['Crossed as swiftly as can be', 'Crossed swiftly'] : ['Fought with the highest style', 'Fought with style'];
+  o.say(want === 2 ? `${how[0]}: keep two Strands of the three.` : `${how[1]}: choose one Strand of the three.`);
   for (const k of offer) {
     const b = o.button(`wild_grade_${k}`, `${STRANDS[k].name} · ${STRANDS[k].line}`, () => {
       if (!run || chosen.includes(k)) return;
@@ -395,10 +633,11 @@ export function collectWild(w: World, l: Loot) {
   return false;
 }
 
-function addStrand(w: World, k: StrandKind) {
+/** `own` false for a Strand that is not the room's reward (a chest's): that one may still lie on the floor. */
+function addStrand(w: World, k: StrandKind, own = true) {
   if (!run) return;
   // The room's Strand is in hand (a pickup, the grade card, or given on taking the run up again).
-  if (run.owed) run.owed.strand = false;
+  if (run.owed && own) run.owed.strand = false;
   run.strands[k]++;
   run.version++;
   const before = w.player.maxHp;
@@ -445,7 +684,7 @@ function wellCard(w: World, id: string) {
     if (!r) return;
     o.box.replaceChildren();
     o.say('A Well in the Wilderness', 'font-family:Cinzel,Georgia,serif;color:#f6dea0;font-size:calc(20px*var(--fs-k,1))');
-    o.say(`Manna carried: ${r.manna}. Strands: ${(Object.keys(STRANDS) as StrandKind[]).map((k) => `${STRANDS[k].name} ${r.strands[k]}`).join(', ')}.`);
+    o.say(`Manna carried: ${r.manna}. Strands: ${(Object.keys(STRANDS) as StrandKind[]).map((k) => `${STRANDS[k].name} ${r.strands[k]}`).join(', ')}.${r.curses.length ? ` Curses: ${r.curses.map((c) => CURSES[c].name).join(', ')}.` : ''}`);
     // The Psalm: three from the pool the Patterns have opened, none that would do nothing for the hero in play.
     const hero = w.save.playableHero ?? 'elior';
     const choices = psalmPool(w.save).filter((p) => !wears(w.save, p.id) && !psalmIdle(hero, p.id));
@@ -523,7 +762,7 @@ export function wildsCard(w: World) {
   const kept = suspendedWild(w.save);
   if (kept) {
     const ranked = kept.ranked && kept.day === dayKey();
-    o.say(`A run waits: ${where(kept)}. Manna ${kept.manna}, Strands ${kept.strands.zeal + kept.strands.wisdom + kept.strands.endurance}${kept.gift && kept.gift in GIFTS ? `, ${GIFTS[kept.gift as GiftId].name}` : ''}.${kept.daily ? (ranked ? ' Still ranked today.' : ' Begun on another day: it goes on unranked.') : ''}`);
+    o.say(`A run waits: ${where(kept)}. Manna ${kept.manna}, Strands ${kept.strands.zeal + kept.strands.wisdom + kept.strands.endurance}${kept.gift && kept.gift in GIFTS ? `, ${GIFTS[kept.gift as GiftId].name}` : ''}${kept.curses?.length ? `. Curses: ${kept.curses.map((c) => CURSES[c as CurseId].name).join(', ')}` : ''}.${kept.daily ? (ranked ? ' Still ranked today.' : ' Begun on another day: it goes on unranked.') : ''}`);
     o.button('wild_resume', `Resume run: ${where(kept)}`, () => { o.close(); resumeWilds(w); });
     o.button('wild_abandon', 'Abandon it: the run ends as a fall would', () => { o.close(); abandonWilds(w); wildsCard(w); });
     o.button('wild_not_now', 'Not now', o.close);
@@ -532,7 +771,7 @@ export function wildsCard(w: World) {
     (o.root.querySelector('button') as HTMLElement | null)?.focus();
     return;
   }
-  o.say('Rooms made new each run: manna, Strands, wells, a boss at the Morning Gate.');
+  o.say('Rooms made new each run: manna, Strands, two doors to choose between in each land, its guardian, wells, and a boss at the Morning Gate.');
   const top = openHeat(w.save), best = sealedHeat(w.save);
   o.button('wild_run_0', 'A run', () => { o.close(); startWilds(w); });
   for (let h = 1; h <= top; h++) {
@@ -590,6 +829,7 @@ function endCard(w: World, won: boolean, extra: string) {
   o.say(won ? 'The Morning Gate is passed' : 'The run ends', 'font-family:Cinzel,Georgia,serif;color:#f6dea0;font-size:calc(22px*var(--fs-k,1))');
   o.say(`${cleared} of 9 rooms cleared · ${run.kills} foes · about ${minutes} min${run.heat ? ` · heat ${run.heat}` : ''}${extra ? ` · ${extra}` : ''}`);
   if (run.grades.length) o.say(`Grades: ${run.grades.map((g) => RANKS[g]).join(' ')}`, 'font-size:calc(14px*var(--fs-k,1));color:#f6dea0;letter-spacing:.08em');
+  if (run.curses.length) o.say(`Borne to the end: ${run.curses.map((c) => CURSES[c].name).join(' and ')}.`);
   if (run.ranked) {
     const place = rank(w, { found: cleared, kills: run.kills, t0: run.t0, ranked: true }, won);
     o.say(place ? `Today's Wilderness, ranked: place ${place} on this device's board.` : 'Today\'s Wilderness, ranked: not on the board this time.', 'font-size:calc(14px*var(--fs-k,1));color:#f6dea0');
@@ -647,3 +887,19 @@ export function wildBossDown(w: World) {
   w.persist();
   w.time.delayedCall(1400, () => endCard(w, true, `${silver} silver${gate ? ` · learned ${patternName(gate)}` : ''}${sealed.length ? ` · heat ${run!.heat} passed for the first time: ${sealed.join(', ')}` : ''}`));
 }
+
+/** What the run card shows (card.ts): plain facts of the run under way, or null. */
+export function runView() {
+  if (!run || run.over || !isWild(G.world?.room?.id ?? '')) return null;
+  const r = run, seen = (i: number) => !FORK_SLOTS.includes(i) || r.doors[FORK_SLOTS.indexOf(i)] !== null;
+  let g = 0;
+  return {
+    i: r.i, land: r.plan.lands[r.i].name, now: stopName(r.plan, r.i), heat: r.heat, daily: r.daily, manna: r.manna, mult: mannaMult(),
+    /** Each room in order: its kind (null at a fork not yet chosen), and its grade once won. */
+    road: r.plan.stops.map((stop, i) => ({ stop: seen(i) ? stop : null, land: r.plan.lands[i].name, grade: r.found.has(r.plan.ids[i]) ? RANKS[r.grades[g++] ?? 0] : '', here: i === r.i, past: i < r.i })),
+    strands: (Object.keys(STRANDS) as StrandKind[]).map((k) => ({ ...STRANDS[k], n: r.strands[k] })),
+    curses: r.curses.map((c) => CURSES[c]), gift: r.gift ? GIFTS[r.gift] : null, psalms: [...runWorn].map((p) => PSALMS.find((x) => x.id === p)?.name ?? p), carried: r.carried.map(patternName),
+    fork: r.plan.stops[r.i] === 'fight' ? r.plan.forks[r.i + 1].map((d) => ROAD_NAME[d.stop as RoadKind]) : null,
+  };
+}
+export type RunView = NonNullable<ReturnType<typeof runView>>;

@@ -1223,7 +1223,7 @@ touches the story (no story flags, no quests, no visited rooms on the map).
 yet in the run's pool. A Pattern is learned at a rest for manna and stays learned for every later run
 (`PhaserSave.wild`, optional). Permanent steps bought the same way: a second Balm vial for runs, a Strand to start
 with, a reroll at the rests.
-- As built (`game/wilderness/patterns.ts`): the Wilderness has no elites, so a land's last fight leaves the scroll
+- As built (`game/wilderness/patterns.ts`): the Wilderness has no elites, so a land's guardian leaves the scroll
   and the gate's fall teaches one at once. Sixteen Patterns: the eleven Psalms the wells do not offer at first and
   five gifts, one chosen at a run's start (Water from the Rock, 15% health a room; Quails at Even, a manna more a foe;
   the Serpent of Brass, the first fall turned back; the Rod That Budded, Strands a third cheaper; the Pillar of a Cloud,
@@ -1264,7 +1264,23 @@ the next and pays a cape. A seeded daily run with its own board (`game/board.ts`
   end card lists the grades. A best grade per boss in Valor waits (it needs its own page in Valor).
 - Verified by `scripts/style-pays.mjs`.
 
-**Phase 5, depth.** More chunks per biome, branching exits (two doors to two different biomes), secret walls, the
+**Phase 5, forks and guardians · BUILT** (roadmap Big swing A, second step; `gen.ts`, `run.ts`, `guardian.ts`,
+`props.ts`, `card.ts`). Still thirteen rooms walked, but each land is now a fight, a room chosen, a guardian and a well.
+- *The fork.* A land's first fight ends at two doors, one on the ground and one on a shelf two plain jumps up, each with
+  a sign and, near by, a line on what is behind it. A fork never offers one kind twice and each kind is left out of one
+  fork of the three, so every run offers two of each; the high door leads into another land of the same tier. There is no
+  way back. The first fork ever quotes Jeremiah 6:16 (KJV).
+- *Elite Den:* fewer foes, led by an elite (two in the third land; never purified; `rollEliteMark` waits for the Marks),
+  and a chest: a Strand, manna and silver. *Cursed Altar:* a short fight, then a bargain that may be left alone: the Rod
+  of Anger (blows +25%), Heaven as Iron (health +25%) or Broken Cisterns (no Balm at the wells) to the run's end, for
+  double manna (three times with a second; two at most). *Passage:* no foes; pits, stones, planks, climbs and vents of
+  fire, manna on the way, graded by its time (A within 1.75 of a plain run's).
+- *The guardian:* one huge foe of the land with a boss's bar, a slower, heavier rhythm, its own attack (a tremor, fire, a
+  leap or its brood) and a second wind at half health. It bars the way out until it falls, and leaves the land's Pattern.
+- *Fair:* rooms, offers, curses and manna all come from the seed and the doors taken.
+- Verified by `scripts/wilderness-roads.mjs`: four heroes walk to both doors and across the Passages by one plain jump.
+
+**Phase 5, what waits.** More chunks per biome, secret walls, the
 genre's timed and cursed chests, and art made for the run (the rest's keeper, the wells, Strand and Pattern icons):
 see `art/REQUESTS.md` when they are asked for.
 

@@ -11,6 +11,7 @@ import { openMenu } from '../../../remnant/src/ui/menus';
 import { input } from '../classic/shim/input';
 import { sfx } from '../classic/shim/audio';
 import { G } from '../classic/shim/ctx';
+import { runView } from './wilderness/run';
 
 /** Each chapter's main quests, in story order. */
 const MAIN: Record<number, string[]> = {
@@ -29,6 +30,8 @@ export interface Brief {
 
 /** What the card says: worked out fresh each time it opens. */
 export function brief(): Brief {
+  const run = runView();
+  if (run) return wildBrief(run);
   const s = G.save, here = G.world.room.id;
   const goal = guideRoom() ?? here, n = chapterOf(goal), ch = CHAPTERS.find((c) => c.n === n);
   const open = (id: string) => !!s.quests[id] && !s.quests[id].done;
@@ -43,6 +46,20 @@ export function brief(): Brief {
     where: g ? g.target.label : null,
     route,
     ahead: id?.startsWith('m_crown') ? crownSteps(Number(id.slice(7))) : q ? q.stages.slice(stage + 1) : [],
+  };
+}
+
+/** In the Wilderness: the room under foot, the way on, what is carried, and what is still ahead in this land. */
+function wildBrief(v: NonNullable<ReturnType<typeof runView>>): Brief {
+  const g = guidePoint(), last = Math.floor(v.i / 4) * 4 + 3;
+  const names = { fight: 'Two ways', den: 'the Elite Den', altar: 'the Cursed Altar', passage: 'the Passage', guardian: 'the land\'s guardian', rest: 'the well', boss: 'the Morning Gate' };
+  return {
+    chapter: `${v.land} · room ${v.i + 1} of 13`,
+    quest: v.now[0].toUpperCase() + v.now.slice(1),
+    now: `${v.fork ? `At the far end stand two doors. Low: ${v.fork[0]}. High: ${v.fork[1]}. Choose one; there is no way back.` : v.now.endsWith('Passage') ? 'Cross to the far line. The quicker, the better its grade; fire warns before it burns.' : v.now === 'the guardian' ? 'Fell it for the land\'s Pattern. Watch for the marks on the ground.' : v.now === 'the well' ? 'Rest, spend your manna, and go on.' : 'Clear the room, then go on to the right.'} ${v.curses.length ? `Curses carried: ${v.curses.map((c) => `${c.name} (${c.line})`).join(' ')} Manna ×${v.mult}.` : ''}`.trim(),
+    where: g ? g.target.label : null,
+    route: [],
+    ahead: v.road.slice(v.i + 1, last + 1).map((r) => (r.stop ? names[r.stop] : 'a room of your choosing')),
   };
 }
 
@@ -80,7 +97,7 @@ export function showHint() {
     b.ahead.length ? h('ol', { class: 'hint-ahead' }, b.ahead.map((t) => h('li', null, t))) : null,
     h('p', { class: 'hint-tip' }, 'The trail of light streams toward where you need to go; when the goal is off screen, the arrow at the edge points to it.'),
     h('div', { class: 'row' },
-      btn('Journal', () => { close(); openMenu('quests'); }, 'btn small', { 'data-k': 'guide_journal' }),
+      btn(runView() ? 'The run' : 'Journal', () => { const m = runView() ? 'map' : 'quests'; close(); openMenu(m); }, 'btn small', { 'data-k': 'guide_journal' }),
       btn('Close', () => close(), 'btn primary', { 'data-autofocus': '', 'data-k': 'guide_close' })),
   );
   const layer = h('div', { class: 'layer dim' }, card);

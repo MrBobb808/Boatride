@@ -104,5 +104,5 @@ export interface WorldApi {
   burst(x: number, y: number, kind: number, heavy?: boolean, sheet?: 'vfx-impacts' | 'vfx-unshorn'): void;
   /** The Unshorn's impact frame at the point a fist lands (Visuals.impactFrame). */
   impactFrame(x: number, y: number, big: boolean): void;
-  onFoeDied(xp: number, silver: number, x: number, y: number, eliteId?: string): void;
+  onFoeDied(xp: number, silver: number, x: number, y: number, eliteId?: string, foe?: import('../../../remnant/src/game/enemies').Enemy): void;
 }

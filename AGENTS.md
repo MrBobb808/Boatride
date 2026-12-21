@@ -548,8 +548,9 @@ Never ship files from `art/incoming/` directly.
 - **The Wilderness (Phaser build):** the run mode of the fast roguelite overhaul (POLISH_PLAN §22 phase 2), a home
   card (`wilds`, opened with the Trial). `src/game/wilderness/gen.ts` makes a run's rooms at its start (`planRun`, seeded):
   three lands (one from each tier of `LANDS`, named for the wildernesses of Exodus and Numbers, on the chapters' own
-  biomes and foes) of three fight rooms, each stitched from chunks a plain jump can cross (steps and pit walls three
-  tiles at most), a well after each land, and the Morning Gate (the Boss Rush's boss, `rushBoss`). The rooms go into
+  biomes and foes), each a fight that ends at two doors, the room chosen (an Elite Den, a Cursed Altar or a Passage:
+  `FORK_SLOTS`, `takeDoor`), a guardian (`guardian.ts`) and a well, all stitched from chunks a plain jump can cross
+  (steps and pit walls three tiles at most), and the Morning Gate (the Boss Rush's boss, `rushBoss`). The rooms go into
   `ROOMS` as `wild_*` and are removed when the run ends. `src/game/wilderness/run.ts` is the run: foes deeper hit
   harder and pay as the Trial does; they drop manna (`Loot.manna`) and a cleared room its Strand (`Loot.strand`: Zeal,
   Wisdom, Endurance, folded into every hero's numbers by `withStrands` in `World.d`); a well heals, offers one Psalm of
@@ -557,8 +558,8 @@ Never ship files from `art/incoming/` directly.
   (Exodus 16:20). A run never moves `save.room` (a reload wakes where it began), visits no map, lights no lamps, leaves
   no shade; a fall or the boss's fall ends it with a card (Again / Leave), and walking out by any other way ends it
   (`leftWilds`). The boss's fall skips the story and once-only spoils (`ClassicHost.wildBossFell`). Records:
-  `flags.wild_runs`, `wild_best`, `wild_wins`. Patterns (phase 3, `src/game/wilderness/patterns.ts`): a land's last
-  fight leaves a scroll (a Psalm the wells do not offer yet, or a gift a run can begin with: Water from the Rock, Quails
+  `flags.wild_runs`, `wild_best`, `wild_wins`. Patterns (phase 3, `src/game/wilderness/patterns.ts`): a land's
+  guardian leaves a scroll (a Psalm the wells do not offer yet, or a gift a run can begin with: Water from the Rock, Quails
   at Even, the Serpent of Brass, the Rod That Budded, the Pillar of a Cloud), the gate teaches one; a scroll is learned
   at a well for manna or lost with the run. The wells also sell lasting steps (A Second Jar, A Cord Begun, Another
   Lot). Kept in `PhaserSave.wild` (optional, `wildSave.ts`). Heat (phase 4, `src/game/wilderness/heat.ts`): the mode's
@@ -570,7 +571,11 @@ Never ship files from `art/incoming/` directly.
   Abandon it (ended as a fall would); a ranked run stays ranked only on its own date (`resumeWilds`, `abandonWilds`).
   Each fight room is graded by the best style rank of a blow landed in it: at A or better a card offers
   three Strands in an order from the seed and the room (`strandOffer`), one chosen, two at SSS; below A the room's own
-  drops (`scripts/style-pays.mjs`). Verified by `scripts/wilderness.mjs`.
+  drops (`scripts/style-pays.mjs`). A Passage has no foes and is graded by its time. An altar's curses (`CURSES`, two a
+  run at most) last to the run's end and multiply its manna (`mannaMult`); manna is rolled from the seed, never
+  `Math.random`. The doors taken and the curses are kept (`WildRunSave.doors`, `curses`, optional), and the pause menu's
+  Map page is the run card. Per-room code asks `isTrial(stop)` and `depthOf(i)`, never a count of fights; a room is won
+  only through `cleared()`. Verified by `scripts/wilderness.mjs` and `scripts/wilderness-roads.mjs`.
 - **Home screen (Phaser build):** `remnant-phaser/src/scenes/Title.ts` and
   `src/game/home.ts`: the journey card (Continue / New journey / Begin, with chips for level, silver and chapters) and a
   card per game mode (Chapters, the Watch, the Horde, the Trial, Extreme

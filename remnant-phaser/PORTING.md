@@ -647,12 +647,15 @@ Verified by `scripts/horde.mjs`: upright touch (stick, DASH, buttons on screen),
 
 ## The Wilderness (21 December 2026)
 
-The run mode of the fast roguelite overhaul (POLISH_PLAN §22 phase 2). Two modules and small hooks:
+The run mode of the fast roguelite overhaul (POLISH_PLAN §22 phases 2 to 5). Its modules and small hooks:
 
-- `game/wilderness/gen.ts` (`planRun(seed)`): thirteen `RoomDef`s, `wild_<seed>_<i>`. A fight room is 64–88 tiles
+- `game/wilderness/gen.ts` (`planRun(seed)`): thirteen places, `wild_<seed>_<i>`, and a second room (`…_<i>h`, the high door's) at
+  each of the three `FORK_SLOTS` (1, 5, 9), all made at once from the seed, so no choice changes what another room
+  holds. A fight room is 64–88 tiles
   wide, 22 high, its ground a column array built from chunks: flat, a step of one to three tiles (rows 14–18), a pit
   only in the lowest ground (three wide, spikes, three tiles out), one-way ledges, a pillar. The left wall closes the
-  way back; the right edge is the exit. A well is 40 wide and level. The gate is the Trial arena's shape (floor at row
+  way back; the right edge is the exit (a fork's two doors stand against a wall `FORK.wall`
+  tiles in from it). A well is 40 wide and level. The gate is the Trial arena's shape (floor at row
   18, 56 wide), because `spawnBoss` raises the boss at tile 36 on row 18.
 - `game/wilderness/run.ts`: the run's state lives in the module, not the save. `World.loadRoom` calls `leftWilds` first
   (any other room ends the run) and `enteredWild` last (foes scaled by depth and paid by `trialXpUnit`, the well, the
@@ -663,7 +666,7 @@ The run mode of the fast roguelite overhaul (POLISH_PLAN §22 phase 2). Two modu
 - Its cards (the well, the end) are DOM layers like Take heart's, centred with auto margins so they scroll from the
   top on a sideways phone. The home grid sideways is five to a row (nine cards in two rows).
 - Patterns (phase 3), `game/wilderness/patterns.ts`: sixteen to find, eleven Psalms the wells do not offer at first
-  (`BASE_PSALMS` are the six they do) and five gifts. A land's last fight leaves one as a scroll (`Loot.pattern`), the
+  (`BASE_PSALMS` are the six they do) and five gifts. A land's guardian leaves one as a scroll (`Loot.pattern`), the
   gate teaches one at once; a scroll is carried in the run and learned at a well for `LEARN_PRICE` manna. The lasting
   steps (`STEPS`: a spare Balm vial, Strands to begin with, a second draw of Psalms) are bought there too. Both are kept
   in `PhaserSave.wild` (optional); `wildSave.ts` holds its type and `settleWild`, apart from the tables, so the save's
@@ -692,6 +695,31 @@ The run mode of the fast roguelite overhaul (POLISH_PLAN §22 phase 2). Two modu
   (`run.grades`). Below `GRADE_CHOICE` (A) the room's own Strand drops (`strandOffer(seed, i)[0]`, as before); at A or
   better `gradeCard` (`data-k` `wild_grade_<kind>`) offers the three, two kept at SSS; back gives the room's own.
   `wilds.state()` reports `grades` and the room's `offer`; a saved run keeps them (`WildRunSave.grades`, optional). Verified by `scripts/style-pays.mjs`.
+- Forks and room kinds (phase 5): a land is `fight` (its far end is the fork), the room chosen (`den`, `altar` or
+  `passage`), `guardian`, `rest`. `plan.ids/stops/lands/rooms` are the thirteen walked, the low doors' until
+  `takeDoor(plan, slot, side)`; `enteredWild` calls it when a door's room loads (`doorTo`), so code that reads
+  `stops[i]` always sees the road taken. Use `isTrial(stop)` for "a room to clear" and `depthOf(i)` for how deep, never
+  `=== 'fight'` or a count. `cleared()` is the one place a room is won (counted, graded, paid), by the last foe or by a
+  Passage's far line. Manna is `mannaRoll(seed, room, nth)`, never `Math.random`; everything a run pays is times
+  `mannaMult()`.
+- `game/wilderness/props.ts` draws the doors, signs (`stopSign`, also on the run card), chest, altar and lines, and
+  holds a Passage's `Vent` (one shared `FirePillar` on a clock) and `Wafer`; `World.keep/addInteract/dropInteract` put
+  them in the room. They never touch `save.opened`: a chest opened or an altar used is in the run's `took`.
+- `game/wilderness/guardian.ts`: `raiseGuardian` makes a shared foe huge by wrapping its own instance (`strike`, `draw`,
+  `think`, `flinch`), so the foes' modules are untouched; `Guardian` runs beside it (the bar through `classic.boss`, the
+  second wind, the extra attack and its marks). `GUARDIANS` holds each one's size, health, tempo and attack.
+- `rollEliteMark(e, roll)` in `run.ts` is where an elite's Mark goes, `roll` from the seed, the room and which elite.
+- Saves: `WildRunSave.doors`, `curses` and `clock` (a Passage's seconds), all optional. `planOf(r)` rebuilds the road; a
+  run without `doors` (kept before forks) at a fork's place goes back to the two doors, or stays if it had cleared it.
+- The guide: `setHostGuide(wildGuide)` (shared `guide.ts`) gives the marker, trail, arrow and chip a goal in a run;
+  `setHostMap(runPage)` (shared `menus.ts`) makes the pause menu's Map page the run card (`card.ts`), and the chip's
+  "what now?" card reads the run (`guideHint.ts`). The original edition sets neither. The Phaser build bakes a room as it
+  loads (`RoomArt.load`), not ahead, so a fork needs nothing of the shared `roomPrep.ts`.
+- Balance, measured with AUTO stepped headless (Elior, level 25, no gear, sixteen seeds; rooms AUTO wandered out of
+  left aside): the nine rooms' fighting takes about 340 s against 395 s before, and costs 3.5 of his health bars
+  against 3.6. By land, a first fight takes 23, 36 and 45 s, a Den or an Altar 25, 43 and 67 s, a guardian 23, 37 and
+  44 s. A Passage takes 13 to 18 s run steadily, so a run by two of them is the quicker and the poorer in manna.
+  Verified by `scripts/wilderness-roads.mjs` (its walker is `scripts/wild-bot.mjs`).
 
 
 `src/scenes/Title.ts` with `src/game/home.ts`. The canvas keeps the glow, rising embers and Elior idling behind the wordmark (his action atlas, placed on the DOM's `.hm-stage` box); the rest is DOM (`hm-` classes). The journey card shows the chapter, room, level, silver and chapters complete, with Continue and New journey (a second tap when every slot is full), or Begin, plus any live-game slots to bring over. Under it, **Game modes**: a card each for Chapters, the Watch, the Horde, the Trial of the Remnant, Extreme Survival, the Boss Gauntlet, the Boss Rush and the Daily Challenge, with its record, or, when locked, what opens it (the shared checks run against the save through `withSave`). A card for a journey mode starts the world with `{ mode }`; `World.startMode` waits for the room to settle, then enters the Trial, the Gauntlet, Extreme Survival or the Rush, or opens the Chapters page (Chapters, the Daily Challenge). Upright the cards sit two to a row under the journey; sideways the journey takes a left column and the cards four to a row, without their sentences, so all eight fit. `data-k` hooks: `title_first`, `title_second`, `title_live_<i>`, `title_<mode>`. Verified by `scripts/home.mjs`.

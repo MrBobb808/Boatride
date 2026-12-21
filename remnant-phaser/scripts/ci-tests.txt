@@ -60,6 +60,7 @@ backup.mjs
 day.mjs
 horde-board.mjs
 wilderness.mjs
+wilderness-roads.mjs
 style-pays.mjs
 fire.mjs
 watch-tower.mjs
