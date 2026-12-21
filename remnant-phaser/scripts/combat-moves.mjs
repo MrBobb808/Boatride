@@ -15,7 +15,7 @@ const start = async (options = {}) => {
   const p = await (await browser.newContext({ viewport: { width: 1280, height: 720 }, ...options })).newPage();
   p.on('pageerror', (e) => errors.push(e.message));
   p.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('404')) errors.push(m.text()); });
-  await p.goto(base + '?debug&nostory&autostart&fresh');
+  await p.goto(base + '?debug&nostory&autostart&fresh&fixedstep');
   await until(p, () => window.__remnant?.world?.player);
   return p;
 };
@@ -44,6 +44,37 @@ const setup = async (p, opts = {}) => {
   await until(p, () => window.__remnant.world.player.onGround && window.__remnant.world.player.state === 'free');
 };
 const attack = async (p) => { await p.keyboard.press('KeyJ'); };
+/** Keys pressed on the game's own frames: each step waits for its condition (`a` is the player), then sends its key
+ * events in order (a press is let go on the next frame). A busy runner delivers keys sent from here up to a second late,
+ * long after a jump has landed. Ten seconds of
+ * play (600 frames), not of the clock, is the limit. Resolves once every step has gone; `note` keeps a value from that frame. */
+const keys = async (p, steps) => {
+  await E(p, (steps) => {
+    const w = window.__remnant.world, a = w.player;
+    const send = (code, down) => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, bubbles: true }));
+    const queue = steps.map((s) => ({ ...s, when: new Function('a', `return ${s.when}`), read: s.note && new Function('a', `return ${s.note}`) }));
+    const lift = []; let frame = 0;
+    window.route = { at: 0, done: false, notes: [] };
+    const tick = () => {
+      if (++frame > 600) { window.route.lost = true; w.events.off('postupdate', tick); return; }
+      while (lift.length && lift[0].at <= frame) send(lift.shift().code, false);
+      const s = queue[window.route.at];
+      if (!s) { if (!lift.length) { window.route.done = true; w.events.off('postupdate', tick); } return; }
+      // A key still held must come up before it can be pressed again.
+      if (!s.when(a) || s.press?.some((c) => lift.some((l) => l.code === c))) return;
+      if (s.read) window.route.notes.push(s.read(a));
+      for (const c of s.down ?? []) send(c, true);
+      for (const c of s.press ?? []) { send(c, true); lift.push({ code: c, at: frame + 1 }); }
+      for (const c of s.up ?? []) send(c, false);
+      window.route.at++;
+    };
+    w.events.on('postupdate', tick);
+  }, steps);
+  await p.waitForFunction(() => window.route.done || window.route.lost, null, { timeout: 120000 });
+  const at = await E(p, () => window.route.lost ? window.route.at : -1);
+  assert.equal(at, -1, `the route stopped at step ${at + 1} of ${steps.length}: ${JSON.stringify(steps[at])}`);
+  return E(p, () => window.route.notes);
+};
 const move = (p) => E(p, () => { const a = window.__remnant.world.player; return { state: a.state, id: a.atk.id, combo: a.comboHits, x: a.x, y: a.feet, n: a.phantomN }; });
 
 try {
@@ -61,13 +92,14 @@ try {
 
   // A real pause after the second strike takes the flurry branch.
   await setup(p);
-  await attack(p); await attack(p);
-  await until(p, () => window.__remnant.world.player.state === 'free' && window.__remnant.world.player.linger === 'b2');
-  await until(p, () => window.__remnant.world.player.lingerT < 0.43);
-  await attack(p);
-  await until(p, () => window.__remnant.world.player.atk.id === 'flurry');
-  await until(p, () => window.__remnant.world.player.atk.id === 'flurryEnd');
-  assert.ok((await move(p)).combo >= 3, 'the flurry hits repeatedly');
+  const [hits] = await keys(p, [
+    { when: 'a.onGround', press: ['KeyJ'] },
+    { when: "a.atk.id === 'b1' && a.state === 'attack'", press: ['KeyJ'] },
+    { when: "a.state === 'free' && a.linger === 'b2' && a.lingerT < 0.43", press: ['KeyJ'] },
+    { when: "a.atk.id === 'flurry'" },
+    { when: "a.atk.id === 'flurryEnd'", note: 'a.comboHits' },
+  ]);
+  assert.ok(hits >= 3, `the flurry hits repeatedly (${hits})`);
   console.log('Seventy Times Seven: the delayed input opened the multi-hit flurry and its final lunge');
 
   await setup(p);
@@ -80,35 +112,33 @@ try {
   console.log('Storm of Edges: Heavy during strike three opened the spin');
 
   await setup(p);
-  await p.keyboard.down('KeyL');
-  await until(p, () => window.__remnant.world.player.state === 'dodge' && window.__remnant.world.player.st > 0.08);
-  await p.keyboard.up('KeyL');
-  await attack(p);
-  await until(p, () => window.__remnant.world.player.atk.id === 'dash' && window.__remnant.world.player.state === 'attack');
-  await attack(p);
-  await until(p, () => window.__remnant.world.player.atk.id === 'comet');
-  assert.ok(await E(p, () => window.__remnant.world.player.body.velocity.y < 0), 'Rising Comet carries Elior up');
+  const [rise] = await keys(p, [
+    { when: 'a.onGround', press: ['KeyL'] },
+    { when: "a.state === 'dodge' && a.st > 0.08", press: ['KeyJ'] },
+    { when: "a.atk.id === 'dash' && a.state === 'attack'", press: ['KeyJ'] },
+    { when: "a.atk.id === 'comet'", note: 'a.body.velocity.y' },
+  ]);
+  assert.ok(rise < 0, `Rising Comet carries Elior up (${rise})`);
 
   await setup(p);
-  await p.keyboard.down('Space');
-  await until(p, () => !window.__remnant.world.player.onGround && window.__remnant.world.player.body.velocity.y < 0);
-  await attack(p);
-  await p.keyboard.up('Space');
-  for (const id of ['air1', 'air2', 'air3']) {
-    await until(p, (id) => window.__remnant.world.player.atk.id === id, id);
-    if (id !== 'air3') await attack(p);
-  }
-  await p.keyboard.press('KeyK');
-  await until(p, () => window.__remnant.world.player.atk.id === 'rend');
-  await until(p, () => window.__remnant.world.player.atk.id === 'slam');
+  await keys(p, [
+    { when: 'a.onGround', down: ['Space'] },
+    // Near the top of the jump, where a player strikes: struck off the ground at once, three swings barely fit.
+    { when: '!a.onGround && a.body.velocity.y > -140', press: ['KeyJ'] },
+    { when: "a.atk.id === 'air1'", press: ['KeyJ'] },
+    { when: "a.atk.id === 'air2'", press: ['KeyJ'] },
+    { when: "a.atk.id === 'air3'", press: ['KeyK'], up: ['Space'] },
+    { when: "a.atk.id === 'rend'" },
+    { when: "a.atk.id === 'slam'" },
+  ]);
 
   await setup(p);
-  await p.keyboard.down('Space');
-  await until(p, () => !window.__remnant.world.player.onGround);
-  await p.keyboard.press('KeyL');
-  await until(p, () => window.__remnant.world.player.state === 'airdash');
-  assert.equal(await E(p, () => window.__remnant.world.player.hurt({ dmg: 50, dir: 1 })), false, 'the air dash turns a blow aside');
-  await p.keyboard.up('Space');
+  const [turned] = await keys(p, [
+    { when: 'a.onGround', down: ['Space'] },
+    { when: '!a.onGround', press: ['KeyL'] },
+    { when: "a.state === 'airdash'", note: 'a.hurt({ dmg: 50, dir: 1 })', up: ['Space'] },
+  ]);
+  assert.equal(turned, false, 'the air dash turns a blow aside');
   console.log('Aerial routes: dash → Rising Comet, three air strikes → Rend → landing impact, and an invulnerable air dash');
 
   // After Hollow Knight: a plunge that strikes a foe springs back up with the air dash restored.
@@ -124,11 +154,10 @@ try {
       requestAnimationFrame(watch);
     };
     watch();
+    const key = (code, down) => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, bubbles: true }));
+    key('KeyS', true); key('KeyJ', true); setTimeout(() => { key('KeyJ', false); key('KeyS', false); }, 400);
   });
-  await p.keyboard.down('KeyS');
-  await attack(p);
   await until(p, () => window.pogo);
-  await p.keyboard.up('KeyS');
   const pogo = await E(p, () => window.pogo);
   // Rising is the proof: a plunge that lands slams instead. (On a slow runner the bounce and the floor can share a physics frame.)
   assert.ok(pogo.struck && pogo.state === 'free' && pogo.airDash === 1 && pogo.vy < -150, `a plunge onto a foe bounces back up (${JSON.stringify(pogo)})`);
@@ -136,16 +165,16 @@ try {
 
   // Phantom Steps alternate safe sides, retain their chain, and spend Energy.
   await setup(p, { phantom: true });
-  await attack(p);
-  await until(p, () => window.__remnant.world.player.recentHit > 0);
-  for (let n = 1; n <= 3; n++) {
-    await p.keyboard.press('KeyL');
-    await until(p, (n) => window.__remnant.world.player.phantomN === n && window.__remnant.world.player.atk.id === 'pstrike' && window.__remnant.world.player.state === 'attack', n);
-    await until(p, () => window.__remnant.world.player.recentHit > 0);
-  }
-  await attack(p);
-  await until(p, () => window.__remnant.world.player.atk.id === 'cross');
-  assert.equal((await move(p)).n, 0, 'Judgment Cross consumes the three-step chain');
+  const [crossed] = await keys(p, [
+    { when: 'a.onGround', press: ['KeyJ'] },
+    { when: 'a.recentHit > 0', press: ['KeyL'] },
+    ...[1, 2, 3].flatMap((n) => [
+      { when: `a.phantomN === ${n} && a.atk.id === 'pstrike' && a.state === 'attack'` },
+      { when: 'a.recentHit > 0', press: [n < 3 ? 'KeyL' : 'KeyJ'] },
+    ]),
+    { when: "a.atk.id === 'cross'", note: 'a.phantomN' },
+  ]);
+  assert.equal(crossed, 0, 'Judgment Cross consumes the three-step chain');
   console.log('Phantom Step: three Dodge presses blinked into strikes; J completed Judgment Cross');
 
   // All twelve effects are fired by the selected slot, with their normal costs.

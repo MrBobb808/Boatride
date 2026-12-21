@@ -305,6 +305,46 @@ try {
   const later = await E(() => ({ s: window.__remnant.wilds.state(), foes: window.__remnant.world.classic.ents.filter((e) => e.isFoe && !e.remove).length }));
   assert.ok(later.s.daily && !later.s.ranked && later.foes === 0, `unranked, and the cleared room is empty (${JSON.stringify(later)})`);
 
+  // Leaving the World without a reload (to the title, the Horde, the Watch) keeps the run: the next World offers it.
+  await E(() => { const w = window.__remnant.world; window.oldHero = w.player; w.quitToTitle(); });
+  await page.waitForFunction(() => window.__remnant.game.scene.isActive('title'), null, { timeout: 20000 });
+  await E(() => window.__remnant.game.scene.getScene('title').scene.start('world', { fresh: false }));
+  await page.waitForFunction(() => { const w = window.__remnant.world; return w.player && w.player !== window.oldHero && w.room && !w.transitioning && w.player.onGround; }, null, { timeout: 30000 });
+  const anew = await E(() => ({ saved: window.__remnant.wilds.saved()?.i, st: window.__remnant.wilds.state(), room: window.__remnant.world.room.id }));
+  assert.ok(anew.saved === 4 && !anew.st && !anew.room.startsWith('wild_'), `a run left for the title is still kept, not in memory (${JSON.stringify(anew)})`);
+  await E(() => window.__remnant.wilds.card());
+  await page.waitForFunction(() => document.querySelector('[data-k=wild_resume]'), null, { timeout: 10000 });
+  await page.click('[data-k=wild_resume]');
+  await page.waitForFunction((id) => window.__remnant.world.room.id === id && !window.__remnant.world.transitioning, was.s.ids[4], { timeout: 20000 });
+  // A fight not yet won keeps the manna it was entered with (its foes all stand again); a room cleared with its
+  // Strand still lying on the floor gives it when taken up again.
+  await E(() => window.__remnant.world.goTo(window.__remnant.wilds.state().ids[5], 'left'));
+  await settled();
+  const entry = await E(() => {
+    const w = window.__remnant.world, m0 = window.__remnant.wilds.state().manna;
+    const f = w.classic.ents.find((e) => e.isFoe && !e.remove); f.hp = 0; f.die();
+    w.collect({ manna: 9 }); w.persist();
+    return { m0, saved: window.__remnant.wilds.saved().manna, live: window.__remnant.wilds.state().manna };
+  });
+  assert.ok(entry.live > entry.m0 && entry.saved === entry.m0, `the saved run keeps the manna it entered the fight with (${JSON.stringify(entry)})`);
+  const owed = await E(() => {
+    const w = window.__remnant.world;
+    w.player.styleMeter.peak = 0;
+    for (const e of w.classic.ents.filter((e) => e.isFoe && !e.remove)) { e.hp = 0; e.die(); }
+    w.persist();
+    const st = window.__remnant.wilds.state();
+    return { strands: st.strands.zeal + st.strands.wisdom + st.strands.endurance, saved: window.__remnant.wilds.saved().owed };
+  });
+  assert.ok(owed.saved?.strand, `a cleared room's Strand not yet in hand is kept as owed (${JSON.stringify(owed)})`);
+  await reload();
+  await E(() => window.__remnant.wilds.card());
+  await page.waitForFunction(() => document.querySelector('[data-k=wild_resume]'), null, { timeout: 10000 });
+  await page.click('[data-k=wild_resume]');
+  await page.waitForFunction((id) => window.__remnant.world.room.id === id && !window.__remnant.world.transitioning, was.s.ids[5], { timeout: 20000 });
+  const paid = await E(() => { const st = window.__remnant.wilds.state(); return { strands: st.strands.zeal + st.strands.wisdom + st.strands.endurance, owed: window.__remnant.wilds.saved()?.owed ?? null }; });
+  assert.ok(paid.strands === owed.strands + 1 && !paid.owed, `taken up again, the room gives its Strand (${JSON.stringify({ owed, paid })})`);
+  console.log(`Kept: a run left for the title is offered again; a fight's manna is kept from its entry (${entry.m0}); an owed Strand is given on resume`);
+
   // Abandon: the run ends as a fall would, and the card offers a new one.
   await reload();
   const board0 = await E(() => (JSON.parse(localStorage.getItem('remnant.wilds-board.v1') ?? '[]') ?? []).length);

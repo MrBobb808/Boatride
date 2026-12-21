@@ -21,6 +21,11 @@ import { lighting } from '../render/lighting';
 import { shakeScale } from '../core/settings';
 import { foeTokens, askToken, giveBack } from './foeTokens';
 
+/** States in which a foe is still walking up, hovering, keeping off or getting up: a token held through them has not
+ * begun a swing, so it goes back after a moment or to a nearer foe (game/foeTokens.ts). Any other state is a wind-up
+ * or a blow. */
+const APPROACH = new Set(['idle', 'move', 'chase', 'run', 'walk', 'hover', 'prowl', 'drift', 'stalk', 'shuffle', 'retreat', 'rise', 'down', 'hurt', 'recover', 'stagger', 'land', 'hop', 'death']);
+
 export interface EnemyStats {
   hp: number;
   dmg: number;
@@ -302,7 +307,7 @@ export abstract class Enemy extends Entity {
   }
 
   setState(s: string, clip?: string, blend = 0.08, speed = 1) {
-    this.tokenBegun = true;
+    if (!APPROACH.has(s)) this.tokenBegun = true;
     this.state = s;
     this.st = 0;
     if (clip && this.anim) this.anim.play(clip, blend, true, speed);
@@ -420,7 +425,7 @@ export abstract class Enemy extends Entity {
   /** A token held: given back once the swing is over, or if no swing has begun a moment after taking it. */
   private keepToken(dt: number) {
     this.tokenT += dt;
-    if (this.state !== this.tokenState) this.tokenBegun = true;
+    if (this.state !== this.tokenState && !APPROACH.has(this.state)) this.tokenBegun = true;
     if (this.attackCd > 0 || foeTokens.exempt()) giveBack(this);
     else if ((!this.tokenBegun && this.tokenT > 1.2) || this.tokenT > 4) { giveBack(this); this.attackCd = 0.4; }
   }

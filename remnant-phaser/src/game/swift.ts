@@ -37,15 +37,16 @@ export const CLOSE_CALL = { slow: 0.25, scale: 0.4, window: 0.8, counter: 1.5, c
 export class RollChain {
   /** 0 for a fresh roll, 1 for the second in a row, 2 for the third and on. */
   n = 0;
-  /** Time since the last roll ended (negative while it lasts). */
+  /** Time since the last roll really ended (held at 0 while one lasts, so a roll cut short counts from its cut). */
   idle = 99;
 
-  update(dt: number) { this.idle += dt; }
+  /** `rolling`: a roll, Flame Dash or Lightning Step is under way this frame (Player.rolling). */
+  update(dt: number, rolling = false) { this.idle = rolling ? 0 : this.idle + dt; }
 
-  /** A roll of `len` s begins: how long it is untouchable, `full` when fresh (or forgiving). */
-  begin(full: number, len: number, forgiving = false) {
+  /** A roll begins: how long it is untouchable, `full` when fresh (or forgiving). */
+  begin(full: number, forgiving = false) {
     this.n = this.idle < SWIFT.rollChain ? Math.min(this.n + 1, SWIFT.rollSafe.length - 1) : 0;
-    this.idle = -len;
+    this.idle = 0;
     return forgiving || this.n === 0 ? full : Math.min(full, SWIFT.rollSafe[this.n]);
   }
 }

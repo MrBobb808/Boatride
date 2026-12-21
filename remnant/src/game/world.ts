@@ -22,6 +22,7 @@ import { Entity, type HitInfo } from './entity';
 import { EchoCombinations } from './echoCombos';
 import { runBlessings } from './blessings';
 import { Enemy } from './enemies';
+import { clearTokens } from './foeTokens';
 import { drawFoeSprite } from '../render/creatureSprites';
 import { drawPixelBody, bossPixelFrame } from '../render/bossPixel';
 import { makeEnemy } from './foes';
@@ -143,6 +144,8 @@ export class World {
 
   // ---------------------------------------------------------------- loading
   load(id: string, spawnName: string) {
+    // The last room's foes give back their attack tokens.
+    clearTokens();
     this.story.ch3.rounds.cancelBlessing();
     this.echoCombinations.reset();
     // A fresh load is a new run, including switching save slots.
