@@ -408,6 +408,7 @@ The owner chose this order: phone, death, the pilot, then Psalms.
 ### 12c. The metroidvania pilot: Chapter I (shipped: `scripts/ch1-pilot.mjs`)
 - **An interconnected map:** the village and the temple loop back on themselves, with shortcuts that open from one side.
 - **Locks:** high ledges need the Eagle Plume's double jump, and wide gaps need the air dash. The plume should come early enough to send the player back.
+- **Beyond Chapter I:** the waymarks (`src/game/waymarks.ts`; PORTING.md, "Waymarks"): locks that open to a hero's own movement, not to a flag.
 
 ### 12d. Psalms (shipped: `scripts/psalms.mjs`)
 - **What they are:** equippable, charm-like Psalms that change how you play. Each costs slots from a limited number.

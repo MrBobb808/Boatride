@@ -21,6 +21,8 @@ import type { WorldApi, FoeLike, BossView } from '../game/types';
 import { chapterOf } from '../../../remnant/src/game/rooms';
 import { Shade } from '../game/shade';
 import { barTiles, barProps } from '../game/pilot';
+import { Waymarks } from '../game/waymarks';
+import { addWaymarks, WAYMARKS } from '../game/waymarkData';
 import { grantForBoss, syncPsalms, wears, wear, takeOff, slots, used, psalmStats, psalmIdle } from '../game/psalms';
 import { psalmTally } from '../game/psalmBlows';
 const psalmApi = { wear, takeOff, slots, used, tally: psalmTally, idle: psalmIdle };
@@ -150,6 +152,8 @@ export class World extends Phaser.Scene implements WorldApi {
   classic!: ClassicLayer;
   art!: RoomArt;
   visuals!: Visuals;
+  /** Hook-rings, warm vents and cracked walls (game/waymarks.ts). */
+  waymarks!: Waymarks;
   /** The guide's trail of light toward the objective. */
   guideTrail!: GuideTrail;
   /** The Legendary Powers on the fighting hero's gear (game/legends.ts). */
@@ -227,6 +231,7 @@ export class World extends Phaser.Scene implements WorldApi {
     this.classic = new ClassicLayer(this);
     // Attack tokens (the shared game/foeTokens.ts): none while a boss, native or classic, is fought.
     foeTokens.exempt = () => !!(this.boss?.fighting || (this.cboss && this.cboss.state !== 'dormant') || this.classic.bossActive);
+    this.waymarks = new Waymarks(this);
     this.art = new RoomArt(this);
     this.visuals = new Visuals(this);
     this.guideTrail = new GuideTrail(this);
@@ -263,7 +268,7 @@ export class World extends Phaser.Scene implements WorldApi {
     }
     this.feedback = new Feedback(this);
     this.partner = new Partner(this);
-    this.events.once('shutdown', () => { this.feedback.destroy(); this.visuals.destroy(); this.art.destroy(); this.classic.destroy(); this.partner.destroy(); this.legends.destroy(); });
+    this.events.once('shutdown', () => { this.feedback.destroy(); this.visuals.destroy(); this.art.destroy(); this.classic.destroy(); this.partner.destroy(); this.legends.destroy(); this.waymarks.destroy(); });
     // The HUD scene starts on the next step; the first room waits for it.
     this.ready = false;
     this.scene.launch('hud');
@@ -300,7 +305,7 @@ export class World extends Phaser.Scene implements WorldApi {
         hud: hudBoxes, audio, music, songs, settings, offlineReady, Proj,
         archer: { archerStats, archerDrop, archerGainXp, learnArcher, allocateArcher, trank, newArcher, keepReason },
         psalms: { grantForBoss, syncPsalms, wears, ...psalmApi },
-        normalsFrom, phys, foeTokens,
+        normalsFrom, phys, foeTokens, waymarkData: { WAYMARKS, addWaymarks },
         wilds: { start: (seed?: number, o?: { heat?: number; daily?: boolean }) => startWilds(this, seed, o), card: () => wildsCard(this), state: wildState, resume: () => resumeWilds(this), abandon: () => abandonWilds(this), saved: () => this.save.wild?.run ?? null, plan: planRun, patterns: wildPatterns },
         gear: { ITEMS, rollGear, gearPower, gearRarityCap, reachedChapter, trialChapter, rollPerk, perkCount, recountPerks, PERKS, itemMods, makeItem, barakStrike, storeChapter, priceScale, storeOffers },
       };
@@ -341,6 +346,7 @@ export class World extends Phaser.Scene implements WorldApi {
     this.visuals.clear();
     // Uri's fire in flight and on the ground stays in the room it was cast in.
     this.player?.flame.clearRoom();
+    this.waymarks.clear();
     this.legends.clear();
     this.feedback.clear();
     for (const c of this.colliders) c.destroy();
@@ -403,6 +409,8 @@ export class World extends Phaser.Scene implements WorldApi {
     const hearted = r0.ents.some((e) => e.t === 'boss' && this.save.flags[`heart_${e.k}`] === 'yes' && !this.save.defeated?.includes(e.k));
     setFire((burning?.hp ?? 1) * (hearted ? HEART.hp : 1), (burning?.dmg ?? 1) * (hearted ? HEART.dmg : 1));
     if (r.music) music.play(r.music);
+    // Fallen walls and the rooms behind them stand open in the rows; the rest is whole (game/waymarks.ts).
+    this.waymarks.sync();
     this.entrySpawn = r.spawns[spawnName] ? spawnName : r.spawns.start ? 'start' : Object.keys(r.spawns)[0];
     if (!wild) { this.save.room = id; this.save.spawn = this.entrySpawn; }
     this.gw = r.w;
@@ -414,6 +422,7 @@ export class World extends Phaser.Scene implements WorldApi {
 
     this.classic.load();
     barTiles(this);
+    this.waymarks.load();
     for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) this.grid[y * r.w + x] = this.classic.grid.get(x, y) === T.Gate ? T.Empty : this.classic.grid.get(x, y);
     // The World's grid lives in the physics core's memory, where the hero steps (game/phys.ts).
     this.grid = phys.bindHero(this.grid, r.w, r.h);
@@ -431,7 +440,12 @@ export class World extends Phaser.Scene implements WorldApi {
     barProps(this, (o) => this.roomObjs.push(o), (i) => this.interactables.push(i), (label) => { this.interactables = this.interactables.filter((i) => i.label !== label); });
     if (this.classic.storyEnabled && id === 'covenant_chamber' && !this.save.flags.relic_taken) this.classic.addRelic();
     this.raiseShades(id);
-    if (!wild) placeLamps(r);
+    if (!wild) {
+      // Lamps stand where the eye sees floor: none in a room a cracked wall still hides (nor counted for the trophy).
+      const g = this.classic.grid; this.classic.grid = this.waymarks.artGrid(g);
+      placeLamps(r);
+      this.classic.grid = g;
+    }
     // The Echoes come along through every door, unless they were dismissed.
     // Echoes come along only once called (and until dismissed); they never appear on their own.
     if (this.save.echoes.length && this.save.flags.army_out === true) this.classic.summonEchoes(true);
@@ -710,6 +724,7 @@ export class World extends Phaser.Scene implements WorldApi {
     if (this.auto.on && !this.autoAllowed) { this.auto.toggle(); this.toast('AUTO off'); }
     if (this.auto.on && !G.inCutscene) this.auto.think(dt, this.player, this.save, this.foes());
     this.player.update(dt);
+    this.waymarks.update(dt);
     this.legends.update(dt);
     this.awakening.update(rawDt);
     this.leadCamera(rawDt);
@@ -736,7 +751,7 @@ export class World extends Phaser.Scene implements WorldApi {
     if (!this.player.dead && !G.inCutscene && this.controls.pressed('interact')) { if (original) this.classic.tryInteract(); else near?.use(); }
     // Hints show while Elior walks through their stretch of the room.
     const hint = this.hints.find((h) => this.player.x >= h.x0 && this.player.x <= h.x1);
-    this.hud.setHint(hint?.text ?? null);
+    this.hud.setHint(this.waymarks.hint ?? hint?.text ?? null);
 
     if (this.classic.storyEnabled) valorTick(dt);
     if (this.player.dead) {
@@ -853,6 +868,8 @@ export class World extends Phaser.Scene implements WorldApi {
   goTo(id: string, spawn: string) {
     if (this.transitioning || !ROOMS[id]) return;
     this.transitioning = true;
+    // A ring lets go at a door: he is not carried on through the fade.
+    this.player.dropRing();
     this.save.hp = this.player.hp;
     this.controls.flush();
     const cam = this.cameras.main;
@@ -1018,11 +1035,14 @@ export class World extends Phaser.Scene implements WorldApi {
     // Foes keep a faint, dull glow: dark rooms stay dramatic but every threat can still be read.
     for (const e of this.classic.ents) if (e.isFoe && !e.dying && !e.remove) lighting.add(e.x, e.y - e.body.h / 2, Math.max(34, e.body.w * 0.9), '#c86a5a', e.isBoss ? 0.55 : 0.4, 0);
     this.visuals.atmosphere.lights();
+    this.waymarks.lights(lighting);
     // A shade carries its own violet light, so it can be found in the dark.
     for (const f of this.foeList) if ((f as Shade).shade && f.alive) lighting.add(f.x, f.box.centerY, 80, '#a47cff', 0.8, 0.45);
     for (const f of this.flashes) if (f.t > 0) { f.t -= dt; if (f.t > 0) lighting.add(f.x, f.y, f.r, f.c, 0.95 * (f.t / f.d), 0.9); }
   }
-  strikeLamps(box: { x: number; y: number; w: number; h: number }) { strikeLamps(box); }
+  strikeLamps(box: { x: number; y: number; w: number; h: number }) { strikeLamps(box); this.waymarks.strike(box); }
+  private wallBox = { x: 0, y: 0, w: 0, h: 0 };
+  strikeWalls(x: number, y: number, r: number) { const b = this.wallBox; b.x = x - r; b.y = y - r; b.w = b.h = r * 2; this.waymarks.strike(b); }
   shockwave(x: number, y: number, r: number, d = 0.6) { this.visuals.shock(x, y, r, d); }
   banner(title: string, sub: string) { this.hud.banner(title, sub); }
   toast(text: string) { this.hud.toast(text); }

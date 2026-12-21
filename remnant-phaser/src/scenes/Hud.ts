@@ -326,12 +326,14 @@ export class Hud extends Phaser.Scene {
     this.touchUi.setVisible(touch);
     // Hidden in story scenes, and until an ability is carried.
     this.skillBar.setVisible(!touch && !G.inCutscene && skillSlots(s).some(Boolean));
-    for(const b of this.btns) { if(b.a==='attack')b.t.setText(p.hero==='tirzah'?'SHOOT':p.hero==='uri'?'FIRE':p.hero==='barak'?'JAB':'STRIKE');if(b.a==='heavy')b.t.setText(p.hero==='tirzah'?'DRAW':p.hero==='uri'?'WAVE':p.hero==='barak'?'ARC':'HEAVY');if(b.a==='echo')b.t.setText(p.hero==='uri'?(p.flame.out?'ORC OUT':'ORC'):'ECHOES'); }
+    for(const b of this.btns) { if(b.a==='attack')b.t.setText(p.hero==='tirzah'?'SHOOT':p.hero==='uri'?'FIRE':p.hero==='barak'?'JAB':'STRIKE');if(b.a==='heavy')b.t.setText(p.hero==='tirzah'?'DRAW':p.hero==='uri'?'WAVE':p.hero==='barak'?'ARC':'HEAVY');if(b.a==='chain')b.t.setText(this.world.waymarks.ready?'HOOK':'CHAINS');if(b.a==='echo')b.t.setText(p.hero==='uri'?(p.flame.out?'ORC OUT':'ORC'):'ECHOES'); }
     if (touch) this.drawTouchCooldowns(w); else this.drawSkillBar(w);
     this.updateInteractBtn();
     for (const b of this.btns) {
       b.i.setVisible(b.g.visible).setAlpha(b.fade * (b.behind ? 0.45 : 1)); b.t.setVisible(b.g.visible && b.fade > 0.6 && settings.buttonLabels);
-      b.g.setStrokeStyle(1.5 * k, 0xe2b85a, 0.55);
+      // A hook-ring in the chain's reach rings the CHAINS button in light (its label may be off).
+      const ring = b.a === 'chain' && w.waymarks.ready;
+      b.g.setStrokeStyle((ring ? 3.5 : 1.5) * k, ring ? 0xfff1c8 : 0xe2b85a, ring ? 1 : 0.55);
     }
     const coached = this.btns.find(b => b.a === this.coachAction);
     if (coached && !G.paused && !G.inCutscene) coached.g.setStrokeStyle(3 * k, 0xffe6a8, 0.55 + Math.sin(this.time.now / 140) * 0.4);
@@ -675,7 +677,7 @@ export class Hud extends Phaser.Scene {
         case 'transform': return form && (!smart || p.mantleT > 0 || (s.mantle ?? 0) >= 100);
         case 'ultimate': return !!s.flags.relic_taken && (!smart || s.rally >= 100);
         case 'sub': return (!!s.sub || p.mantleT > 0) && fight;
-        case 'chain': return hasChains(s) && p.hero === 'elior' && p.formT <= 0 && fight;
+        case 'chain': return hasChains(s) && p.hero === 'elior' && p.formT <= 0 && (fight || w.waymarks.ready);
         default: return true;
       }
     };

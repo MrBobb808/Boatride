@@ -175,7 +175,10 @@ Checked in the repository on this date; each is addressed by the phase named.
   `navigator.share`. It is the leaderboard a static site can have: players compare the same seed by sending the card.
 - [ ] **C6. More of the interconnected chapters.** The Chapter I pilot (`pilot.ts`: a loop behind a bar, ledges for the
   Eagle Plume and the air dash) extended to Chapters II–VI: per chapter one loop, one ability-gated shortcut and three
-  hidden rooms with a lore scroll each. Secrets feed C5's count.
+  hidden rooms with a lore scroll each. Secrets feed C5's count. (The mechanics are built, `src/game/waymarks.ts`,
+  `scripts/waymarks.mjs`: hook-rings for the chains, warm vents for Uri's Updraft, cracked walls that hide a room, a
+  secret chest's look. Still to do: the rooms that use them, first in II, X and XIV, each with a second way in, and
+  the count.)
 
 ## Phase D: the other modes, each made to last
 

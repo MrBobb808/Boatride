@@ -35,6 +35,7 @@ import { URI_SKILLS, URI_SKILL_IDS, uriSkillOpen, type UriSkillId } from './abil
 import { shadowGate } from '../../../remnant/src/game/finishers';
 import { G } from '../../../remnant/src/game/ctx';
 import { perkCount } from './gearPerks';
+import { VENT_LIFT } from './waymarkData';
 
 // No shadows rise while he fights.
 shadowGate.allowed = () => (G.save as { playableHero?: string } | undefined)?.playableHero !== 'uri';
@@ -77,6 +78,8 @@ export const SCORCH_MAX = 4;
 const SCORCH_T = 4;
 /** The Updraft's breath of flame per jump (fused, longer). */
 const UPDRAFT_T = 1.4;
+/** Riding a warm vent (game/waymarks.ts): how quickly it takes him up to its speed (px/s²). */
+const VENT_ACCEL = 4200;
 
 export class UriKit {
   private shots: Shot[];
@@ -694,6 +697,7 @@ export class UriKit {
       s.x = nx; s.y = ny;
       if (end) {
         s.life = 0; s.img.setVisible(false).stop();
+        if (isSolid(t as T)) this.w.strikeWalls?.(nx, ny, wave ? 16 : 9);
         if (s.kind === 'great') { this.move = 'great-fireball'; this.explode(s.x, s.y, 60 + 60 * s.pow, s.dmg, 0.7 + 0.5 * s.pow); if (s.pow > 0.5) this.w.shockwave?.(s.x, s.y, 90 + 80 * s.pow, 0.45); this.ignite(s.x - 24, s.y + 20, 3, 0.3, 30); this.ignite(s.x + 24, s.y + 20, 3, 0.3, 30); }
         else if (!wave && !s.hits.size) this.burst(s.x, s.y, 0.32);
         continue;
@@ -723,6 +727,19 @@ export class UriKit {
   /** Hold Jump while falling: a jet of fire under his feet slows the fall and burns what is below. */
   private updateUpdraft(dt: number) {
     const p = this.p, c = this.w.controls;
+    // Over a warm vent the breath of flame is lifted, not only slowed: up its whole column and held at the top, for as
+    // long as he holds Jump. It costs no breath, so he leaves it with a whole Updraft to drift on.
+    const vent = this.here && p.state === 'free' && !p.onGround && !p.water.swimming && c.down('jump') ? this.w.waymarks?.ventAt(p.x, p.feet) : null;
+    if (vent) {
+      const vy = p.body.velocity.y, want = Math.max(-VENT_LIFT, Math.min(90, (vent.top - p.feet) * 7));
+      if (vy > want) p.body.setVelocityY(Math.max(want, vy - VENT_ACCEL * dt));
+      this.updraft = this.fused ? UPDRAFT_T * 1.7 : UPDRAFT_T;
+      this.w.waymarks!.tally.vent += dt;
+      this.jetT -= dt;
+      if (this.jetT <= 0) { this.jetT = 0.045; this.w.spark(p.x + (Math.random() - 0.5) * 12, p.feet + 4, Math.random() < 0.5 ? 0xff8a3a : 0xffe08a, 2); }
+      if ((this.jetBurn -= dt) <= 0) { this.jetBurn = 0.3; this.burst(p.x, p.feet + 12, 0.24); this.w.playEffect('flame', { x: p.x, vol: 0.3, pitch: 1.2 }); }
+      return;
+    }
     const on = this.here && p.state === 'free' && !p.onGround && !p.water.swimming && c.down('jump') && p.body.velocity.y > 40 && this.updraft > 0;
     if (!on) return;
     this.updraft -= dt;

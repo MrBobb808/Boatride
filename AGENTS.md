@@ -445,6 +445,16 @@ Never ship files from `art/incoming/` directly.
   the shared Chapter I rooms at startup (Phaser only): the crypt–cistern loop
   behind a bar, and ledges for the Eagle Plume and the air dash. `?fixedstep`
   makes headless tests measure jumps at 60 fps.
+- **Waymarks (Phaser build):** traversal objects that answer a hero's own movement. They are rows of data
+  (`WAYMARKS`, `addWaymarks` in `remnant-phaser/src/game/waymarkData.ts`, in tiles), made live by
+  `src/game/waymarks.ts` when the room loads. A hook-ring lights (star, corner ticks, the CHAINS button on a phone)
+  when the Sundered Chains can catch it by a clear way in view, and carries Elior to its footing
+  (`Player.startRing`/`updateRing`/`dropRing`); a blow, a door, a switch, Jump or Dodge lets go. A warm vent carries
+  Uri up its column while he holds Jump (`UriKit.updateUpdraft`). A cracked wall falls to three blows of any hero
+  (`Waymarks.strike`, through `strikeLamps`/`strikeWalls`) on Chapter I's own `T.Cracked` tile and `broken:<room>`
+  record, and sets `wm_<id>`; what it `hides` stays stone in the picture, on the map and to the lamps till then.
+  Chests marked `secret` wear their own look (`src/classic/secretChest.ts`). No chapter room has one yet. See
+  PORTING.md. Verified by `scripts/waymarks.mjs`.
 - **Psalms (Phaser build):** `remnant-phaser/src/game/psalms.ts`: one per boss,
   worn in 3–7 slots (Psalter Pages), changing combat, movement and the
   Echoes; `PhaserSave.psalms`. Every hero wears them: the stat Psalms fold into each hero's numbers (`psalmStats`), the

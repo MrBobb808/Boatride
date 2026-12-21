@@ -570,6 +570,21 @@ POLISH_PLAN §12c. `src/game/pilot.ts` patches the shared Chapter I rooms once a
 
 Verified by `scripts/ch1-pilot.mjs`.
 
+## Waymarks
+
+The roadmap's Big swing B, step 1: the mechanics. The rooms of Chapters II, X and XIV that use them are step 2; until then the table is empty and no room has one.
+
+- **The data** (`src/game/waymarkData.ts`): `addWaymarks(room, ...marks)`, called at startup as the pilot's patch is. All in tiles; `y` is the row whose top edge is stood on. One id per mark in the whole game (a wall's id names its flag).
+  - `ring`: `x, y` the ring, `to` the footing. Keep it one to three columns off the footing's edge, three rows over it, and within ten rows of the ground it is thrown from: a ring lights only in view, and a phone held sideways sees no higher. A chain is drawn to a ceiling within ten rows, else a crook standing on the footing.
+  - `vent`: `w` columns from `x`, rising `h` rows. A ceiling over it ends it lower. He hovers with his feet at the top, so put the shelf's row a little below it, beside the column.
+  - `crack`: the wall, and `hides`, the room behind as rows of the tile legend. The original's rows must be solid there. A light or decor inside takes `cond: 'wm_<id>'`; a `secret` chest needs nothing. Not in `temple_hall` or `upper_gallery`, whose story answers any wall that breaks.
+- **The hook-ring** (`Player`, state `'hook'`, phases throw, reel, set): `Waymarks.aim` takes the nearest ring in the chain's range and sight whose whole way (up to it, across, down) his body fits, so what is lit always lands. A foe in the chain's reach keeps the chain, unless Up is held. He moves by velocity only, so the physics step stops him at walls as ever.
+- **The vent:** lift is velocity too, capped by a spring to the top of the column; it costs no breath of the Updraft, which is whole when he leaves.
+- **The cracked wall:** `Waymarks.sync` writes this journey's rows into `ROOMS` as a room loads (closed or fallen, by its flag or `broken:<room>`), so the map and the picture agree, and another save slot finds its walls whole. `load` then carves the hidden room into the live grid behind the wall. `artGrid` is the grid the room is painted from and the lamps are placed by. The Trumpet still breaks one. `RoomArt.repaint` bakes only the pieces a fallen wall touches; Trumpet walls use it too (they kept their picture until the next visit before).
+- No new save field: flags only.
+
+Verified by `scripts/waymarks.mjs`, in a room it adds at run time (`__remnant.waymarkData`).
+
 ## Psalms
 
 POLISH_PLAN §12d. The owner chose: 3 slots growing to 7, Psalms from bosses, and effects for combat, movement, and the Echoes and partner. Data and rules are in `src/game/psalms.ts`; the menu is `src/game/psalmsMenu.ts` (a Psalms section after Tirzah's, through `addMenuSection`).

@@ -68,6 +68,10 @@ export interface WorldApi {
   playEffect(name: string, o?: { x?: number; vol?: number; pitch?: number }): void;
   heroHit(f: FoeLike, damage: number, heavy: boolean, crit?: boolean): void;
   strikeLamps(box: { x: number; y: number; w: number; h: number }): void;
+  /** A blow that breaks no lamps (Uri's fire) but chips a cracked wall within `r` of (x, y) (game/waymarks.ts). */
+  strikeWalls?(x: number, y: number, r: number): void;
+  /** Hook-rings, warm vents and cracked walls (game/waymarks.ts). */
+  waymarks?: import('./waymarks').Waymarks;
   /** Bring a new foe into the room (a boss's adds). */
   addFoe(f: FoeLike): void;
   /** Room width in pixels. */

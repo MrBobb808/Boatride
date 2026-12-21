@@ -25,6 +25,7 @@ import { fx } from '../../../remnant/src/render/fx';
 import { skillRank } from '../../../remnant/src/game/state';
 import { isStormSkill, SKILLS, skillSlots, castSkill, isArcherSkill, archerUnlocked, ARCHER, type AnySkillId } from './abilities';
 import type { WorldApi, Blow, FoeLike } from './types';
+import type { Ring } from './waymarks';
 import { makeSwim, DASH_T, DASH_V } from '../../../remnant/src/game/swim';
 import { SWIM_SPEED, SWIM_ACCEL, FLOAT_DEPTH } from '../../../remnant/src/game/water';
 import { input } from '../../../remnant/src/core/input';
@@ -172,7 +173,10 @@ export class Player {
   hookCd = 0;
   private airChain = false;
   private chainFx: ChainFx;
-  private hook: { f: FoeLike | null; phase: 'throw' | 'yank' | 'fly'; cx: number; cy: number; T: number } = { f: null, phase: 'throw', cx: 0, cy: 0, T: 0.1 };
+  private hook: { f: FoeLike | null; phase: 'throw' | 'yank' | 'fly' | 'reel' | 'set'; cx: number; cy: number; T: number } = { f: null, phase: 'throw', cx: 0, cy: 0, T: 0.1 };
+  /** The hook-ring in the chain's grip (game/waymarks.ts), if any: it carries him to the footing it is set over. */
+  private ring: Ring | null = null;
+  get onRing() { return this.ring; }
   private hitSeg = -1;
   private swung = false;
   phantomN = 0;
@@ -275,6 +279,8 @@ export class Player {
   }
   /** To the next hero, or to `to` when it is given. */
   switchHero(to?: PlayableHero) {
+    // On a ring he lets go first: the next hero falls free of it.
+    if (this.ring && this.switchCd <= 0 && !G.paused && !G.inCutscene) this.dropRing();
     if (this.switchCd > 0 || G.paused || G.inCutscene || this.dead || !['free', 'swim'].includes(this.state)) { this.w.toast('Switch after the current move.'); return false; }
     // Each hero has her own maximum; the health left carries over (capped), so a switch never heals.
     const next = to ?? this.nextHero;
@@ -527,7 +533,7 @@ export class Player {
       case 'lightning': this.updateBarak(dt); break;
       case 'bolt': this.updateBolt(); break;
       case 'attack': this.updateAttack(actionDt); break;
-      case 'hook': this.updateHook(); break;
+      case 'hook': if (this.ring) this.updateRing(dt); else this.updateHook(); break;
       case 'charge': {
         b.setVelocityX(b.velocity.x * 0.8);
         if (Math.abs(c.axis) > 0.3) this.face = Math.sign(c.axis);
@@ -1355,8 +1361,12 @@ export class Player {
   /** The Chain button, or Down + Heavy on any device. Elior's alone, and not in the Unshorn's bare hands. */
   private chainPressed() {
     const c = this.w.controls;
-    return (c.pressed('chain') || (c.pressed('heavy') && c.down('down'))) && this.hero === 'elior' && this.formT <= 0 && !this.water.swimming && hasChains(this.w.save);
+    return (c.pressed('chain') || (c.pressed('heavy') && c.down('down'))) && this.canChain;
   }
+  /** Are the chains in his hands? */
+  get canChain() { return this.hero === 'elior' && this.formT <= 0 && !this.water.swimming && !this.dead && hasChains(this.w.save); }
+  /** Whether a chain press would take a hook-ring now: no foe asks for it, or Up is held to say so. */
+  chainFree() { return this.hookCd <= 0 && (this.w.controls.down('up') || !(this.foeInLash() || this.hookTarget(this.onGround ? HOOK_MIN : 60))); }
   /** Whether the lash already reaches a foe ahead (then there is nothing to hook). */
   private foeInLash() {
     for (const f of this.w.foes()) {
@@ -1386,6 +1396,9 @@ export class Player {
     const L = CHAINS.lash, m = this.moves;
     if (Math.abs(this.w.controls.axis) <= 0.2) this.face = this.swingFacing();
     else this.face = Math.sign(this.w.controls.axis);
+    // A ring in reach, and no foe to throw at (or Up held): the chain takes the ring.
+    const ring = this.chainFree() ? this.w.waymarks?.aim() : null;
+    if (ring) { this.startRing(ring); return true; }
     if (!this.onGround) {
       // Aloft: the hook if a foe is in its reach, else one wheel of fire a leap.
       const t = this.hookCd <= 0 ? this.hookTarget(60) : null;
@@ -1478,6 +1491,75 @@ export class Player {
     this.hook.f = null;
     if (won) this.swapStrikeT = Math.max(this.swapStrikeT, 0.9);
     this.toFree();
+  }
+
+  // ---------------------------------------------------------------- the hook-ring (game/waymarks.ts)
+
+  private startRing(r: Ring) {
+    const h = this.hook, b = this.body;
+    this.state = 'hook'; this.st = 0; this.hookCd = HOOK_CD;
+    this.face = Math.sign(r.x - this.x) || this.face;
+    this.ring = r;
+    h.f = null; h.phase = 'throw'; h.cx = this.x + this.face * 9; h.cy = this.feet - 31;
+    h.T = Phaser.Math.Clamp(Math.hypot(r.x - this.x, r.y - this.y) / HOOK_SPEED, 0.07, 0.28);
+    this.queued = this.heavyQueued = this.chainQueued = false;
+    this.jumpBuf = 0; this.linger = '';
+    this.slash.setVisible(false);
+    b.setVelocity(b.velocity.x * 0.3, Math.min(0, b.velocity.y * 0.3));
+    this.w.playEffect('chainThrow');
+  }
+  /**
+   * The blade flies to the ring and bites; the chain reels him up under it, then he swings over the footing and is let
+   * down onto it. He moves by his body's own velocity, so walls and floors stop him as ever; anything in the way too
+   * long, a blow, a door, a switch, or Jump or Dodge lets go, and he falls free with his air dash and jump whole.
+   */
+  private updateRing(dt: number) {
+    const r = this.ring!, h = this.hook, b = this.body, c = this.w.controls;
+    if (!this.canChain) { this.dropRing(); return; }
+    if (h.phase === 'throw') {
+      b.setVelocity(b.velocity.x * 0.8, 0);
+      const u = Math.min(1, this.st / h.T), hx = this.x + this.face * 9, hy = this.feet - 31;
+      h.cx = hx + (r.x - hx) * u; h.cy = hy + (r.y - hy) * u;
+      if (u < 1) return;
+      h.phase = 'reel'; this.st = 0;
+      this.w.playEffect('chainBite', { x: r.x });
+      this.w.spark(r.x, r.y, 0xffd27a, 8);
+      this.w.flashLight?.(r.x, r.y, 110, '#ffc65a', 0.35);
+      haptic('hit');
+      return;
+    }
+    h.cx = r.x; h.cy = r.y;
+    if (c.pressed('jump')) { this.dropRing(); this.jumpBuf = 0; b.setVelocity(this.face * 90, -JUMP_V * 0.6); return; }
+    if (c.pressed('dodge')) { this.dropRing(); this.defence(); return; }
+    if (h.phase === 'reel') {
+      const dx = r.x - this.x, dy = r.hang - this.feet, d = Math.hypot(dx, dy);
+      if (d < 9) { h.phase = 'set'; this.st = 0; return; }
+      if (this.st > 0.9) { this.dropRing(); return; }
+      // Fast along the chain, easing in at the end of it; never past the ring in one frame.
+      const v = Math.min(PULL_SPEED, 90 + d * 13, d / Math.max(dt, 1 / 120));
+      b.setVelocity((dx / d) * v, (dy / d) * v);
+      return;
+    }
+    // Over the footing: across at the height the ring holds him, then let down.
+    const dx = r.landX - this.x;
+    if (Math.abs(dx) > 5) this.face = Math.sign(dx);
+    if (Math.abs(dx) < 5 || this.st > 0.7) {
+      const there = Math.abs(dx) < 5;
+      this.dropRing();
+      b.setVelocity(there ? 0 : b.velocity.x * 0.3, 60);
+      if (there) { this.w.waymarks!.tally.rings++; this.w.waymarks!.tally.let--; }
+      return;
+    }
+    b.setVelocity(Math.sign(dx) * Math.min(330, 60 + Math.abs(dx) * 12), Phaser.Math.Clamp((r.hang - this.feet) * 12, -200, 200));
+  }
+  /** Let go of the ring, wherever he is on it. */
+  dropRing() {
+    if (!this.ring) return;
+    this.ring = null;
+    this.w.waymarks!.tally.let++;
+    this.hookCd = 0.35;
+    this.airDash = this.airDashes(); this.airJumps = this.airJumpCount();
+    if (this.state === 'hook') this.toFree();
   }
 
   private blade() {
@@ -1620,7 +1702,7 @@ export class Player {
     dmg = Math.max(1, Math.round(dmg));
     valorTrack.hurt(); haptic('hurt'); input.rumble(0.5, 0.2, 120);
     this.styleMeter.hurt();
-    this.bow.cancel(); this.flame.cancel();
+    this.bow.cancel(); this.flame.cancel(); this.dropRing();
     this.w.playEffect('hurt');
     const before = this.hp;
     this.hp = Math.max(this.deathless ? 1 : 0, this.hp - dmg);
@@ -1821,7 +1903,7 @@ export class Player {
     // The chains themselves, drawn live from his hand (the arriving strike is a blade in the fist: no chain out).
     this.zaps.step(dt);
     if (chain && this.atk.id !== CHAINS.arrive.id) this.chainFx.sweep(this.atk.id, u, b.center.x, b.bottom, this.face, dt);
-    else if (this.state === 'hook' && this.hook.f) this.chainFx.line(b.center.x, b.bottom, this.face, this.hook.cx, this.hook.cy, dt);
+    else if (this.state === 'hook' && (this.hook.f || this.ring)) this.chainFx.line(b.center.x, b.bottom, this.face, this.hook.cx, this.hook.cy, dt);
     else this.chainFx.hide();
     this.slash.setVisible(show);
     if (show) {
