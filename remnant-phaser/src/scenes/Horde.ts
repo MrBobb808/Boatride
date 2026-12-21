@@ -21,7 +21,7 @@ import { haptic } from '../../../remnant/src/core/haptics';
 import { input } from '../../../remnant/src/core/input';
 import { shakeScale } from '../classic/shim/settings';
 import { smoothShake, frameFreeFollow, impact, type Tier } from '../game/feel';
-import { BIOMES, HEROES, WEAPONS, EVOLUTIONS, PASSIVES, RELICS, RELIC_SLOTS, stageTime, stageHp, stageDmg, type Biome, type HeroId, type PassiveId, type WeaponId } from '../game/horde/defs';
+import { BIOMES, BOSS_HP, HEROES, WEAPONS, EVOLUTIONS, PASSIVES, RELICS, RELIC_SLOTS, stageTime, stageHp, stageDmg, type Biome, type HeroId, type PassiveId, type WeaponId } from '../game/horde/defs';
 import { Terrain, hordeTextures } from '../game/horde/ground';
 import { Swarm, MAX_FOES, type Foe } from '../game/horde/foes';
 import { HordeHero } from '../game/horde/hero';
@@ -29,7 +29,9 @@ import { Arsenal } from '../game/horde/weapons';
 import { Shaman } from '../game/horde/shaman';
 import { uriOf, uriStats, uriGainXp } from '../game/horde/uri';
 import { kitOf, kitStats, kitGainXp } from '../game/heroKit';
-import { HordeBoss } from '../game/horde/boss';
+import type { HordeBoss } from '../game/horde/boss';
+import { monarch } from '../game/horde/monarchs';
+import { Hazards } from '../game/horde/hazards';
 import { Pickups, type DropKind } from '../game/horde/pickups';
 import { HordeUI, overlay, el, type Act } from '../game/horde/ui';
 import { startScene } from '../game/scenes';
@@ -70,6 +72,8 @@ export class Horde extends Phaser.Scene {
   pickups!: Pickups;
   ui!: HordeUI;
   boss: HordeBoss | null = null;
+  /** What the monarch has marked on the ground (game/horde/hazards.ts). */
+  hazards!: Hazards;
   /** A card is open: the field holds still. */
   overlay: (() => void) | null = null;
   /** The device last used (the stick's resting ring shows only for touch). */
@@ -190,6 +194,9 @@ export class Horde extends Phaser.Scene {
     this.terrain = new Terrain(this, this.worldLayer);
     this.swarm = new Swarm(this);
     this.pickups = new Pickups(this);
+    this.hazards = new Hazards(this);
+    // The scene object outlives a run left mid-fight.
+    this.boss = null;
     this.hero = new HordeHero(this, (o) => this.wl(o), eliorD.family);
     const start = this.save.playableHero;
     this.hero.hero = start === 'tirzah' || start === 'uri' || start === 'barak' ? start : 'elior';
@@ -299,7 +306,7 @@ export class Horde extends Phaser.Scene {
 
   private raiseBoss() {
     const p = this.ring(-30), id = this.biome.boss;
-    this.boss = new HordeBoss(this, id, p.x, p.y, 170 * this.foeHp * (1 + this.stage * 0.08), 13 * this.foeDmg);
+    this.boss = monarch(this, id, p.x, p.y, BOSS_HP[id] * this.foeHp * (1 + this.stage * 0.08), 13 * this.foeDmg);
     this.ui.banners(this.boss.name, `${this.boss.title} · stage ${this.stage}`, 3);
     music.play(id);
     sfx('monarchRoar'); this.shake(0.01, 400); haptic('phase');
@@ -313,7 +320,7 @@ export class Horde extends Phaser.Scene {
     this.slowMo(0.25, 1.2);
     // Every foe on the field falls with it, and every gem flies home.
     for (const f of this.swarm.list) if (f.alive) this.kill(f, false);
-    this.swarm.clearShots(b.x, b.y, 1e5);
+    this.swarm.clearShots(b.x, b.y, 1e5); this.hazards.clear(); this.hazards.update(0);
     this.pickups.gather();
     const tier = Math.min(4, 1 + Math.floor(this.stage / 2));
     // A monarch's spoil always carries a Legendary Power (game/legendary.ts), banked with the run.
@@ -345,9 +352,10 @@ export class Horde extends Phaser.Scene {
     for (const k of Object.keys(this.cds) as Act[]) this.cds[k] = Math.max(0, this.cds[k] - dt);
     this.invuln = Math.max(0, this.invuln - dt);
     if (this.formT > 0) { this.formT -= dt; if (this.formT <= 0) this.endForm(); }
+    let mx = 0, my = 0;
     if (!this.dead) {
       // Moving, except for a moment after a blink and while a Phantom chain carries the hero.
-      let mx = this.ui.mx, my = this.ui.my;
+      mx = this.ui.mx; my = this.ui.my;
       // AUTO steers while the stick rests (a thumb on it takes over at once).
       if (this.auto && !mx && !my) { this.autoSteer(dt); mx = this.autoMx; my = this.autoMy; }
       this.dashT = Math.max(0, this.dashT - dt); this.lockT = Math.max(0, this.lockT - dt); this.impactCd = Math.max(0, this.impactCd - raw);
@@ -358,12 +366,13 @@ export class Horde extends Phaser.Scene {
       this.spawning(dt);
       this.arsenal.update(dt);
     }
-    this.hero.update(dt, this.dead ? 0 : this.ui.mx, this.dead ? 0 : this.ui.my, this.dashT > 0, this.invuln > 0);
+    this.hero.update(dt, mx, my, this.dashT > 0, this.invuln > 0);
     const view = this.cameras.main.worldView;
     this.swarm.update(dt, this.hero.x, this.hero.y, view);
     if (!this.dead) this.touchDamage();
     this.shaman.update(dt);
     this.boss?.update(dt);
+    this.hazards.update(dt);
     if (this.boss && !this.boss.alive) this.bossFell();
     this.pickups.update(dt, this.hero.x, this.hero.y, this.reach);
     this.terrain.update(dt, view);
@@ -400,6 +409,7 @@ export class Horde extends Phaser.Scene {
   private autoMy = 0;
   private autoT = 0;
   private readonly autoDrop = { x: 0, y: 0 };
+  private readonly autoWay = { x: 0, y: 0 };
   toggleAuto() {
     this.auto = !this.auto; this.autoMx = this.autoMy = 0;
     this.ui.toast(this.auto ? 'AUTO on · the hero fights alone' : 'AUTO off');
@@ -426,7 +436,17 @@ export class Horde extends Phaser.Scene {
     }
     if (this.boss?.alive) {
       const dx = hx - this.boss.x, dy = hy - this.boss.y, d2 = dx * dx + dy * dy;
-      if (d2 < 220 * 220) { const w = 4200 / Math.max(64, d2); px += dx * w; py += dy * w; }
+      // The longer it has stood, the more the crowd round it is worth braving: a fight on AUTO always ends.
+      // Elior, whose blade is short, braves it sooner.
+      const bold = 1 + this.boss.age / (this.heroId === 'elior' ? 8 : 20);
+      px /= bold; py /= bold;
+      if (this.boss.open) {
+        // Spent, it cannot harm: in, to where every hero's weapon reaches.
+        const d = Math.sqrt(d2) || 1, k = d > 66 ? 5 * bold : d < 48 ? -1 : 0;
+        px -= (dx / d) * k; py -= (dy / d) * k;
+      } else if (d2 < 130 * 130) { const w = 4200 / Math.max(64, d2); px += dx * w; py += dy * w; }
+      // Not so far off that an opening is over before it is reached.
+      else if (d2 > 170 * 170) { const d = Math.sqrt(d2); px -= (dx / d) * 0.9 * bold; py -= (dy / d) * 0.9 * bold; }
     }
     const crowd = Math.hypot(px, py);
     if (this.pickups.nearest(hx, hy, 280, this.autoDrop)) {
@@ -439,7 +459,15 @@ export class Horde extends Phaser.Scene {
     }
     const n = Math.hypot(px, py);
     // Eased, so the walk turns rather than twitches.
-    const tx = n > 0.05 ? px / n : 0, ty = n > 0.05 ? py / n : 0, k = Math.min(1, dt * 8);
+    let tx = n > 0.05 ? px / n : 0, ty = n > 0.05 ? py / n : 0, k = Math.min(1, dt * 8), caught = 0;
+    // A monarch on the field: off its lanes, out of its clouds, through its rings' gaps (hazards.ts), turning quicker.
+    if (this.boss?.alive) {
+      caught = this.hazards.steer(hx, hy, tx, ty, this.speed, this.autoWay);
+      tx = this.autoWay.x; ty = this.autoWay.y;
+      if (this.hazards.live) k = Math.min(1, dt * 22);
+      // No way on foot: the dash passes through.
+      if (caught > 0 && this.cds.dash <= 0 && this.invuln <= 0) { this.autoMx = tx; this.autoMy = ty; this.ui.pressed.add('dash'); }
+    }
     this.autoMx += (tx - this.autoMx) * k; this.autoMy += (ty - this.autoMy) * k;
     // The buttons, a few times a second.
     if ((this.autoT -= dt) > 0) return;
@@ -484,6 +512,8 @@ export class Horde extends Phaser.Scene {
    */
   private blink() {
     let dx = this.ui.mx, dy = this.ui.my;
+    // AUTO's dash goes the way it was walking.
+    if (this.auto && !dx && !dy) { dx = this.autoMx; dy = this.autoMy; }
     if (Math.hypot(dx, dy) < 0.2) {
       const f = this.heroId === 'tirzah' ? this.swarm.nearest(this.hero.x, this.hero.y, 200) : null;
       if (f) { dx = this.hero.x - f.x; dy = this.hero.y - f.y; } else { dx = this.hero.face; dy = 0; }
@@ -645,9 +675,9 @@ export class Horde extends Phaser.Scene {
     const b = this.boss;
     if (!b || !b.alive || (b.x - x) ** 2 + (b.y - 30 - y) ** 2 > (r + b.r) ** 2) return false;
     const crit = Math.random() < this.crit, dmg = base * this.dmgMult * (crit ? 1.6 : 1);
-    b.hit(dmg);
+    const dealt = b.hit(dmg);
     this.gauge = Math.min(1, this.gauge + dmg / (b.maxHp * 4));
-    if (single || this.numT <= 0) this.number(b.x + (Math.random() - 0.5) * 30, b.y - 60, dmg, crit);
+    if (single || this.numT <= 0) this.number(b.x + (Math.random() - 0.5) * 30, b.y - 60, dealt, crit);
     return true;
   }
 
@@ -672,12 +702,14 @@ export class Horde extends Phaser.Scene {
     this.swarm.near(this.hero.x, this.hero.y - 6, 12, (f) => { this.hurtHero(f.dmg); return true; });
   }
 
+  /** A blow on the hero: true if it landed. */
   hurtHero(dmg: number) {
-    if (this.invuln > 0 || this.dead || this.overlay) return;
+    if (this.invuln > 0 || this.dead || this.overlay) return false;
     this.hp -= dmg * (1 - this.armor);
     this.invuln = 0.55; this.hero.hurtT = 0.2;
     sfx('hurt', { vol: 0.5 }); haptic('hurt'); this.land('small');
     if (this.hp <= 0) this.fall();
+    return true;
   }
 
   private fall() {

@@ -492,6 +492,20 @@ The three gameplay recommendations the owner chose to build.
 - **Rerolls and banishes:** three of each per run, one more of each per monarch broken. A reroll draws the three
   cards again; a banish strikes a card's upgrade from the run.
 
+### 13e. The monarchs' own fights (shipped: `scripts/horde.mjs`, `auto-battle.mjs`)
+Until 21 December 2026 the three monarchs shared one move order and one change at half health. Now each has its own.
+- **Varkhos, the hunt:** he marks lanes on the ground and bounds along them, two or three in a chain; close, he rakes.
+- **Morvane, the pestilence:** spore clouds take the ground away for a few seconds; she walks the hero down with more
+  of them behind her.
+- **Azkar, the cinders:** rings of fire with one gap to walk or dash through, furrows of fire, ground that erupts.
+- **Three phases** (half and a fifth of health, notched on its bar): the second varies the pattern, the third opens
+  with a last move of its own, named on screen: the Last Chase, the Closing Marsh, the Crown of Embers.
+- **An opening after every move:** it kneels in a closing gold ring, takes a quarter more, and the heroes' own weapons
+  go for it.
+- **Fair:** every mark can be walked clear of at the plain walk with no dash. Danger is a shape as well as a colour.
+- **AUTO** reads the marks: off the lanes, out of the clouds, through the gap.
+- Next (roadmap, big swing C, second half): one event in each stage between monarchs.
+
 ## 14. Legendary Powers: build-changing loot (owner's answers, 5 November 2026)
 The owner asked what would make the game more compelling to keep playing. After a look at what the most replayed
 action RPGs do (build-changing legendaries, a codex of learned powers, a big drop moment), they chose: build-changing

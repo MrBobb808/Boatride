@@ -2,7 +2,9 @@
 // (Elior, Tirzah, then Uri with his orc shaman);
 // the weapons strike on their own; a level-up offers three cards, and can be rerolled or a card banished; a switch
 // after a big move is a tag combo, three full gauges the Trinity, and a chest evolves a maxed weapon (§13d); the
-// monarch arrives, falls, and the stage is cleared; sideways, the controls reflow on screen; a fall banks the run into the save; the journey and the title
+// monarch arrives, falls, and the stage is cleared; each monarch's own fight, upright and sideways (every move marked
+// before it strikes and walked clear of at the plain walk, a varied order, three phases, an opening after each move);
+// sideways, the controls reflow on screen; a fall banks the run into the save; the journey and the title
 // both lead in.
 import { chromium } from '@playwright/test';
 import assert from 'node:assert/strict';
@@ -263,6 +265,123 @@ try {
   const label = await t2.evaluate(() => document.querySelector('[data-k=title_horde]')?.textContent);
   assert.ok(label?.startsWith('The Horde'), `the home offers the Horde (${label})`);
   console.log(`Ways in: the journey enters the Horde; the title offers "${label}"`);
+
+  // ---- the monarchs' own fights (src/game/horde/monarchs.ts, hazards.ts), on a clock of the check's own: the loop is
+  // stopped and the scene stepped at 60 a second, with the field empty and the dice seeded, so every run is the same.
+  for (const [vw, vh, how] of [[390, 844, 'upright'], [844, 390, 'sideways']]) {
+    const m = await browser.newPage({ viewport: { width: vw, height: vh } });
+    m.on('pageerror', (e) => errors.push(e.message));
+    await m.goto(base + '?debug&horde&nocamp&fresh');
+    await until(m, () => window.__remnant?.horde?.hero?.sprite, null, 60000);
+    await E(m, () => {
+      const h = window.__remnant.horde, game = window.__remnant.game, D = window.__duel = { hits: 0, first: 0, clock: 0 };
+      game.loop.stop();
+      let seed = 1, t = 1e5;
+      Math.random = () => { seed = (seed + 0x6D2B79F5) | 0; let v = Math.imul(seed ^ (seed >>> 15), 1 | seed); v = (v + Math.imul(v ^ (v >>> 7), 61 | v)) ^ v; return ((v ^ (v >>> 14)) >>> 0) / 4294967296; };
+      h.spawning = () => {}; h.spawnFoe = () => null; h.arsenal.lv.clear(); h.openCleared = () => {};
+      const hurt = h.hurtHero.bind(h);
+      h.hurtHero = (d) => { h.hp = h.maxHp; const landed = hurt(d); if (landed) { D.hits++; D.first ||= D.clock; } return landed; };
+      D.step = (n = 1, draw = false) => { for (let i = 0; i < n; i++) { t += 1000 / 60; D.clock += 1 / 60; if (draw) game.step(t, 1000 / 60); else { h.sys.step(t, 1000 / 60); h.cameras.main.preRender(); } } };
+      /** A monarch (by its stage) in a phase, `d` px from the hero at bearing `a`; nothing else on the field. */
+      D.face = (stage, phase, d, a, dice) => {
+        seed = dice; h.startStage(stage); h.boss?.destroy(); h.boss = null; h.hazards.clear(); h.swarm.clearShots(0, 0, 1e9); h.swarm.clear(); h.pickups.clear();
+        h.hero.x = h.hero.y = 0; h.hero.vx = h.hero.vy = 0; h.invuln = 0; h.dead = false; h.hp = h.maxHp; h.auto = false; h.autoMx = h.autoMy = 0; h.raiseBoss();
+        const b = h.boss; b.x = Math.cos(a) * d; b.y = Math.sin(a) * d; b.phase = phase; b.hp = b.maxHp * [0.9, 0.4, 0.15][phase - 1];
+        D.hits = 0; D.first = 0; D.clock = 0;
+        return b;
+      };
+      /** One move to its end, and every mark it left. `walk`: the hero steps clear at the plain walk (AUTO's way among the
+       * marks, no dash, a quarter second to see each); else he stands where he is. */
+      D.move = (id, stage, phase, d, a, dice, walk) => {
+        const b = D.face(stage, phase, d, a, dice);
+        h.hazards.react = 0.25; h.hazards.lapse = 0; h.auto = walk;
+        b.start(id);
+        while ((b.state === 'act' || h.hazards.live) && D.clock < 14) { h.cds.dash = 9; if (b.state !== 'act') { b.state = 'open'; b.st = 0; } D.step(); }
+        return { hits: D.hits, first: D.first, sec: D.clock };
+      };
+    });
+    const MOVES = { 1: { pounce: 1, rake: 1, cross: 1, chase: 3 }, 2: { ring: 1, quake: 1, furrow: 1, crown: 3 }, 3: { spores: 1, volley: 1, trail: 1, marsh: 3 } };
+    const speed = await E(m, () => window.__remnant.horde.speed);
+    assert.equal(speed, 96, 'measured at the plain walk, no Swift Feet');
+    const read = await E(m, (MOVES) => {
+      const out = [];
+      for (const stage of [1, 2, 3]) for (const [id, from] of Object.entries(MOVES[stage])) for (let ph = from; ph <= 3; ph++) {
+        const at = id === 'rake' ? [45, 75] : [60, 130, 200, 250], row = { id, ph, walked: 0, struckWalking: 0, struckStanding: 0, soonest: 99 };
+        for (const d of at) {
+          for (let i = 0; i < 3; i++) { row.walked++; row.struckWalking += window.__duel.move(id, stage, ph, d, i * 2.1 + d, 100 + i * 37 + d, true).hits; }
+          const still = window.__duel.move(id, stage, ph, d, d, 500 + d, false);
+          row.struckStanding += still.hits; if (still.hits) row.soonest = Math.min(row.soonest, still.first);
+        }
+        out.push(row);
+      }
+      return out;
+    }, MOVES);
+    for (const r of read) {
+      assert.equal(r.struckWalking, 0, `${r.id} (phase ${r.ph}, ${how}) can be walked clear of at the plain walk (${JSON.stringify(r)})`);
+      assert.ok(r.struckStanding > 0, `${r.id} (phase ${r.ph}, ${how}) strikes a hero who stands still`);
+      assert.ok(r.soonest >= 0.75, `${r.id} (phase ${r.ph}, ${how}) is marked before it strikes (${r.soonest.toFixed(2)} s)`);
+    }
+    console.log(`Monarchs, ${how}: ${read.length} moves by phase; ${read.reduce((n, r) => n + r.walked, 0)} walked clear of at 96 px/s with no dash, none struck; standing still is struck by every one, never sooner than ${Math.min(...read.map((r) => r.soonest)).toFixed(2)} s after it is marked`);
+
+    // ---- the moves are chosen, not recited: never the same twice running, and another order with other dice
+    const orders = await E(m, () => [1, 2, 3].map((stage) => [1, 2, 3].map((ph) => [7, 8].map((dice) => {
+      const h = window.__remnant.horde, b = window.__duel.face(stage, ph, 90, 1, dice), seen = [], start = b.start.bind(b);
+      b.start = (id, d) => { seen.push(id); start(id, d); };
+      h.hazards.react = 0.3; h.auto = true;
+      while (seen.length < 10 && window.__duel.clock < 120) { h.cds.dash = 9; window.__duel.step(); }
+      return seen;
+    }))));
+    orders.forEach((byPhase, k) => byPhase.forEach(([one, two], ph) => {
+      const who = `${['Varkhos', 'Azkar', 'Morvane'][k]}, phase ${ph + 1}`;
+      for (const o of [one, two]) {
+        assert.equal(o.length, 10, `${who} keeps fighting`);
+        assert.ok(o.every((id, i) => id !== o[i - 1]), `${who} never makes the same move twice running (${o})`);
+        assert.ok(new Set(o).size >= 3, `${who} has several moves (${o})`);
+      }
+      assert.notDeepEqual(one, two, `${who} has no fixed order (${one})`);
+      if (ph === 2) assert.ok(['chase', 'crown', 'marsh'].includes(one[0]) && one.filter((id) => id === one[0]).length >= 3, `${who} opens with its last move and comes back to it (${one})`);
+      else assert.ok(![...one, ...two].some((id) => ['chase', 'crown', 'marsh'].includes(id)), `${who} keeps its last move back`);
+    }));
+    console.log(`Orders, ${how}: ${orders.map((o) => o[1][0].slice(0, 5).join('-')).join(' | ')}`);
+
+    // ---- its phases and its openings
+    const phases = await E(m, () => {
+      const h = window.__remnant.horde, D = window.__duel;
+      return [1, 2, 3].map((stage) => {
+        const b = D.face(stage, 1, 200, 2, 3), out = {};
+        b.hp = b.maxHp; b.hit(b.maxHp * 0.7); out.floor2 = b.hp / b.maxHp; D.step(); out.phase2 = [b.phase, b.state];
+        D.step(60); b.hit(b.maxHp * 0.9); out.floor3 = b.hp / b.maxHp; D.step(); out.phase3 = b.phase;
+        while (b.state !== 'act' && D.clock < 9) D.step();
+        out.last = b.move; out.said = h.ui.banner.text;
+        while (b.state === 'act' && D.clock < 25) D.step();
+        out.open = b.open; const hp = b.hp; out.dealt = b.hit(b.maxHp * 0.01) / (b.maxHp * 0.01); out.took = (hp - b.hp) / (b.maxHp * 0.01);
+        // Spent, its touch harms no one; walking again, it does.
+        h.hazards.clear(); h.swarm.clearShots(0, 0, 1e9); h.hero.x = b.x; h.hero.y = b.y; h.invuln = 0; D.hits = 0; D.step(20); out.touchOpen = D.hits;
+        while (b.state === 'open') D.step(); h.invuln = 0; h.hero.x = b.x; h.hero.y = b.y; D.step(2); out.touchWalk = D.hits;
+        b.hit(b.maxHp); out.fell = !b.alive; h.hazards.blast(0, 0, 40, 5, 1); D.step(); out.cleared = !h.boss && h.hazards.live === 0;
+        return out;
+      });
+    });
+    phases.forEach((o, k) => {
+      const [last, said] = [['chase', 'THE LAST CHASE'], ['crown', 'THE CROWN OF EMBERS'], ['marsh', 'THE CLOSING MARSH']][k];
+      assert.ok(o.floor2 === 0.5 && o.phase2[0] === 2 && o.phase2[1] === 'roar' && o.floor3 === 0.2 && o.phase3 === 3, `no blow skips a phase; each turn is marked with a roar (${JSON.stringify(o)})`);
+      assert.deepEqual([o.last, o.said], [last, said], 'the third phase opens with the last move, named on screen');
+      assert.ok(o.open && Math.abs(o.dealt - 1.25) < 0.01 && Math.abs(o.took - 1.25) < 0.01, `spent after a move, it takes a quarter more (${JSON.stringify(o)})`);
+      assert.ok(o.touchOpen === 0 && o.touchWalk > 0, `its touch harms only while it is up (${JSON.stringify(o)})`);
+      assert.ok(o.fell && o.cleared, 'it falls, and its marks go with it');
+    });
+    console.log(`Phases, ${how}: turns at half and a fifth of health that no blow skips; ${phases.map((o) => o.said).join(', ')}; openings take 1.25 and touch no one`);
+
+    // ---- what they look like
+    for (const [stage, ph, id, sec, d] of [[1, 2, 'pounce', 0.8, 150], [1, 3, 'chase', 1.9, 150], [2, 2, 'ring', 2, 150], [2, 3, 'crown', 3.1, 150], [3, 2, 'spores', 2.4, 150], [3, 3, 'marsh', 2.4, 150]]) {
+      await E(m, ([stage, ph, id, sec, d]) => { const b = window.__duel.face(stage, ph, d, innerWidth > innerHeight ? 3.4 : 4.2, 11); window.__remnant.horde.auto = id !== 'marsh'; window.__remnant.horde.ui.bannerT = 0; b.start(id); window.__remnant.horde.cds.dash = 9; window.__duel.step(Math.round(sec * 60), true); }, [stage, ph, id, sec, d]);
+      await m.screenshot({ path: `qa/horde-${id}-${how}.png` });
+    }
+    // ---- a run begun again with a monarch on the field starts without it (it once stopped the game)
+    const again = await E(m, () => { const h = window.__remnant.horde; window.__duel.face(1, 1, 200, 1, 1); h.scene.restart(); window.__duel.step(30, true); return { boss: !!h.boss, marks: h.hazards.live, t: h.stageT }; });
+    assert.ok(!again.boss && again.marks === 0 && again.t > 0.2, `Fight again begins afresh (${JSON.stringify(again)})`);
+    await m.close();
+  }
 
   assert.deepEqual(errors, [], 'no page errors');
   console.log('phaser horde: all checks passed');

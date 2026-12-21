@@ -610,9 +610,17 @@ POLISH_PLAN §13a. A scene of its own (`src/scenes/Horde.ts`), entered from the 
   - Surges ring the hero every 30 s; an elite with a chest comes every 34 s.
 - **Stages** (`defs.ts` `BIOMES`): six places in turn (the Ashen Fields, Shinar, the Valley of Bones, the Frozen Wood, the Blighted Marsh, the Foundry Waste), each with its foes, music and monarch.
   - Foe health and harm rise by stage (`stageHp`, `stageDmg`), measured against the run's starting strength, so a strong journey is strong but never untouchable.
-  - The monarch arrives when the stage's time runs out (`boss.ts`): the Fallen Crowns' atlases. It charges along a marked lane, looses rings of fire, slams marked ground and calls its brood, faster below half health.
+  - The monarch arrives when the stage's time runs out: the Fallen Crowns' atlases, each with a fight of its own (below).
   - A fallen monarch takes the field with it, leaves gear, and opens the stage-clear card: onward or leave.
-- **Weapons** (`weapons.ts`), automatic:
+- **The monarchs** (POLISH_PLAN §13e). `boss.ts` is what they share: a walk (faster when left behind, never as fast as a hero), a weighted choice of move by phase and distance (never the same twice running), phases at 50% and 20% of health that no single blow carries it past, and after every move an opening (kneeling in a closing gold ring: it takes ×1.25 and its touch is harmless). `monarchs.ts` is what each does: `begin` lays a move's marks, `act` steps it.
+  - **Varkhos:** `pounce` (a lane that turns with the hero, holds still for 0.66 s, then two bounds in a chain, three from phase 2), `rake` (a sector, close only), `cross` (two lanes laid quickly one on another, run in that order; three from phase 2), last `chase` (five).
+  - **Morvane:** `spores` (pods that land and stay as clouds for 6.5–7.5 s), `volley` (fans of spores), `trail` (she walks him down, clouds behind her), last `marsh` (a ring of clouds with one break, then its middle bursts).
+  - **Azkar:** `ring` (one ring of fire with a gap, a pair from phase 2), `quake` (marked blasts; later a line of them marching out), `furrow` (a lane of fire, then a fan of three), last `crown` (five rings whose gap turns one way). A ring's gap is never set farther round than 60% of what the plain walk covers before it arrives (`Azkar.ring`).
+  - **What they lay** is `hazards.ts`: one pool (lane, blast, sweep, cloud, ring) drawn on one Graphics layer, clouds as pooled images of a baked texture. A new hazard needs its shape in `touches`, which both the blow and AUTO read.
+  - **The rule for numbers:** from when a mark stops moving, 96 px/s and a quarter second to see it must be enough, with no dash. `scripts/horde.mjs` measures every move in every phase, upright and sideways.
+  - **Health:** `BOSS_HP` (defs.ts).
+- **AUTO among the marks** (`Hazards.steer`, called by `Horde.autoSteer` while a monarch stands): sixteen bearings and standing still are walked 1.4 s ahead against `risk`; the way that meets least wins, with a pull toward the next ring's gap and out by a marsh's break. If nothing on foot is clear it dashes. It takes 0.3 s to see a mark (`react`) and misses two in five (`lapse`), so it plays like a fair hand; the checks set `lapse` to 0. It goes in on an opening, and braves the crowd more the longer the fight lasts (`boss.age`).
+- **Weapons** (`weapons.ts`), automatic (the heroes' own go for a monarch that stands spent, or that has no foe near it: `Arsenal.spent`):
   - Elior's Covenant Blade (arcs at the nearest foe) and Tirzah's Dawn Bow (arrows at the nearest foes), each fighting only while its hero does;
   - up to four relics: Ring of Light, Pillar of Fire, Roar of the Lion, Chains of Judgment, Hallowed Ground, Crescent of Light and Crown of Frost.
 
@@ -643,7 +651,7 @@ POLISH_PLAN §13a. A scene of its own (`src/scenes/Horde.ts`), entered from the 
   - **The Crown of Flame:** the shaman merges in (hidden); meteors (+2, wider); a ring of fire at Uri's feet (`crownStep`).
   - **Strength** (`uri.ts`): his own level and XP in the optional `PhaserSave.uri`. `uriStats` scales Elior's numbers by `(uri level + 4) / (Elior's level + 4)`, held between 0.6 and 1.3; `uriGainXp` banks the run's XP to him too, tripled while he is behind Elior.
 
-Verified by `scripts/horde.mjs`: upright touch (stick, DASH, buttons on screen), auto-weapons, a level-up card, a reroll and a banish, a tag combo, the Trinity, an evolution, the skill, transformation and switch, Uri, his shaman, his prayer and the Crown, a monarch's arrival and fall, stage 2, the landscape reflow, a fall banking the run, and both ways in.
+Verified by `scripts/horde.mjs`: upright touch (stick, DASH, buttons on screen), auto-weapons, a level-up card, a reroll and a banish, a tag combo, the Trinity, an evolution, the skill, transformation and switch, Uri, his shaman, his prayer and the Crown, a monarch's arrival and fall, each monarch's own fight (every move marked, walked clear of, varied, in three phases, upright and sideways), stage 2, the landscape reflow, a fall banking the run, and both ways in.
 
 ## The Wilderness (21 December 2026)
 

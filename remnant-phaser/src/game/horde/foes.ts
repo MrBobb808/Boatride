@@ -222,6 +222,13 @@ export class Swarm {
     }
   }
 
+  /** AUTO's look at the shots: how many would be on someone at (x, y) `ahead` seconds from now. */
+  shotRisk(x: number, y: number, ahead: number) {
+    let n = 0;
+    for (const s of this.shots) if (s.t >= 0 && (s.x + s.vx * ahead - x) ** 2 + (s.y + s.vy * ahead - (y - 12)) ** 2 < 225) n++;
+    return n;
+  }
+
   /** Shots the hero's dash or a burst wipes away. */
   clearShots(x: number, y: number, r: number) {
     for (const s of this.shots) if (s.t >= 0 && (s.x - x) ** 2 + (s.y - y) ** 2 < r * r) { s.t = -1; s.img.setVisible(false); }

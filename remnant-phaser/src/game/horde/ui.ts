@@ -202,6 +202,8 @@ export class HordeUI {
       const w = Math.min(bw * 0.8, 420 * k), x = (W - w) / 2, y = this.top + 84 * k;
       g.fillStyle(0x07060a, 0.75).fillRect(x, y, w, 9 * k);
       g.fillStyle(0xe2493a, 1).fillRect(x, y, w * (s.boss.hp / s.boss.max), 9 * k);
+      // Where its phases turn.
+      g.fillStyle(0xfff1c4, 0.9).fillRect(x + w * 0.5 - k, y, 2 * k, 9 * k).fillRect(x + w * 0.2 - k, y, 2 * k, 9 * k);
       g.lineStyle(1, 0xffb9a8, 0.8).strokeRect(x, y, w, 9 * k);
       this.texts.boss.setText(`${s.boss.name} · ${s.boss.title}`).setVisible(true);
     } else this.texts.boss.setVisible(false);

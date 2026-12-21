@@ -1,6 +1,6 @@
 // AUTO in the survival modes (game/autoBattle.ts): the chip shows only in the Trial's arena, P (or the chip) turns it
 // on, and each hero then fights alone through the same buttons a player presses: foes fall with no key held. It stands
-// down outside the arena.
+// down outside the arena. In the Horde it walks, fights and levels alone, and fells each monarch as each hero.
 import { chromium } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
@@ -99,6 +99,45 @@ try {
   await hp.keyboard.press('KeyP');
   await hp.waitForFunction(() => !window.__remnant.horde.auto);
   console.log(`Horde AUTO: walked ${hz[0]} px alone, ${hz[1]} kills, the level-up card chosen by itself`);
+  await hp.close();
+  // The Horde's monarchs under AUTO: each hero against each of the three, with the horde round them and a run's worth of
+  // upgrades, on the check's own clock (sixty steps a second, seeded dice). It reads the marks on the ground, so it
+  // stands and the monarch falls; and it is no perfect hand, so it is struck now and then.
+  const mp = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  mp.on('pageerror', e => errors.push(e.stack));
+  await mp.goto(base + '?debug&horde&nocamp&fresh');
+  await mp.waitForFunction(() => window.__remnant?.horde?.hero?.sprite, null, { timeout: 60000 });
+  await mp.evaluate(() => {
+    const h = window.__remnant.horde, later = window.setTimeout;
+    window.__remnant.game.loop.stop();
+    // AUTO's own card timers are real ones: the check takes the cards itself.
+    window.setTimeout = (fn, ms, ...a) => (ms >= 1000 ? 0 : later(fn, ms, ...a));
+    let seed = 1, t = 1e5;
+    Math.random = () => { seed = (seed + 0x6D2B79F5) | 0; let v = Math.imul(seed ^ (seed >>> 15), 1 | seed); v = (v + Math.imul(v ^ (v >>> 7), 61 | v)) ^ v; return ((v ^ (v >>> 14)) >>> 0) / 4294967296; };
+    const hurt = h.hurtHero.bind(h); let lost = 0, hits = 0, down = false;
+    h.hurtHero = (d) => { const hp = h.hp, landed = hurt(d); if (landed) { lost += (hp - h.hp) / h.maxHp; hits++; } return landed; };
+    h.bossFell = () => { down = true; h.boss.destroy(); h.boss = null; h.hazards.clear(); };
+    window.__fight = (hero, stage, dice) => {
+      seed = dice; h.boss?.destroy(); h.boss = null; h.hazards.clear(); h.swarm.clear(); h.pickups.clear();
+      h.reset(); h.arsenal.lv.clear(); h.arsenal.evolved.clear(); for (const w of ['blade', 'bow', 'flame', 'spark']) h.arsenal.raise(w);
+      h.hero.hero = hero; h.hero.form = false; h.hero.x = h.hero.y = 0; h.shaman.show(hero === 'uri'); h.auto = true; h.invuln = 0;
+      h.startStage(stage); h.pendingLevels = stage * 7 + 2; h.stageT = 200; lost = hits = 0; down = false;
+      let sec = 0;
+      while (!down && !h.dead && sec < 240) {
+        t += 1000 / 60; h.sys.step(t, 1000 / 60); h.cameras.main.preRender();
+        if (h.overlay) document.querySelector('.hz-card')?.click(); else if (h.boss) sec += 1 / 60;
+      }
+      return { hero, stage, down, dead: h.dead, sec: +sec.toFixed(1), lost: +lost.toFixed(2), hits };
+    };
+  });
+  const fights = [];
+  for (const hero of ['elior', 'tirzah', 'uri', 'barak']) for (const stage of [1, 2, 3]) fights.push(await mp.evaluate(([hero, stage]) => window.__fight(hero, stage, stage * 31 + hero.length), [hero, stage]));
+  for (const f of fights) assert.ok(f.down && !f.dead, `AUTO fells the monarch of stage ${f.stage} as ${f.hero} (${JSON.stringify(f)})`);
+  // Before it read the marks, AUTO lost about 42% of its health to a monarch, over the same three stages.
+  const mean = fights.reduce((n, f) => n + f.lost, 0) / fights.length;
+  assert.ok(mean < 0.42, `AUTO survives the monarchs at least as well as before (${mean.toFixed(2)} of its health a fight; ${JSON.stringify(fights)})`);
+  await mp.close();
+  console.log(`Horde AUTO against the monarchs: ${fights.length} of ${fights.length} felled in ${Math.min(...fights.map(f => f.sec))} to ${Math.max(...fights.map(f => f.sec))} s, ${Math.round(mean * 100)}% of its health lost a fight`);
   assert.deepEqual(errors, []);
   console.log('auto battle: chip and P in the Trial only, all four heroes fight alone, a press for one hero never reaches the next (no stalled round), stands down outside the arena; the Horde walks, fights and levels alone');
 } finally { await browser.close(); await close(); }

@@ -117,7 +117,7 @@ export class Arsenal {
     const set = (s: number) => this.t.set(id, this.cd(s));
     if (id === 'blade') {
       const R = 48 * area * (lv >= 3 ? 1.25 : 1);
-      const f = h.swarm.nearest(x, y, R + 34);
+      const f = this.spent(x, y, R + 30) ?? h.swarm.nearest(x, y, R + 34);
       if (!f) { this.t.set(id, 0.05); return; }
       set(0.9);
       // Every fourth cut (third from the fifth upgrade, every other in the Mantle) is a Phantom chain instead.
@@ -141,11 +141,12 @@ export class Arsenal {
       if (evo) cut(a + Math.PI, 0.4, 1.6);
     } else if (id === 'bow') {
       const evo = this.evolved.has('bow'), n = 1 + (lv >= 2 ? 1 : 0) + (lv >= 5 ? 1 : 0) + h.plenty + (h.hero.form ? 2 : 0) + (evo ? 2 : 0);
-      const targets: Foe[] = [];
+      const targets: { x: number; y: number }[] = [], king = this.spent(x, y, 300);
       h.swarm.near(x, y, 320, (f) => { targets.push(f); return targets.length >= 24; });
+      targets.sort((a, b) => (a.x - x) ** 2 + (a.y - y) ** 2 - ((b.x - x) ** 2 + (b.y - y) ** 2));
+      if (king) targets.unshift(king);
       if (!targets.length) { this.t.set(id, 0.05); return; }
       set(0.78);
-      targets.sort((a, b) => (a.x - x) ** 2 + (a.y - y) ** 2 - ((b.x - x) ** 2 + (b.y - y) ** 2));
       h.hero.look(targets[0].x - x);
       h.hero.play('bowRelease', 0.26);
       const dmg = 9 * (lv >= 4 ? 1.25 : 1), pierce = evo ? 99 : 1 + (lv >= 3 ? 1 : 0) + (h.hero.form ? 2 : 0);
@@ -158,7 +159,8 @@ export class Arsenal {
       h.sfx('bowRelease', 0.4);
     } else if (id === 'flame') {
       const crown = h.hero.form, evo = this.evolved.has('flame'), n = 1 + (lv >= 2 ? 1 : 0) + (lv >= 5 ? 1 : 0) + h.plenty + (crown ? 2 : 0) + (evo ? 1 : 0);
-      const targets = this.targets(300, n);
+      const targets: { x: number; y: number }[] = this.targets(300, n), king = this.spent(x, y, 240);
+      if (king) targets.unshift(king);
       if (!targets.length) { this.t.set(id, 0.05); return; }
       set(1.0);
       h.hero.look(targets[0].x - x);
@@ -438,6 +440,18 @@ export class Arsenal {
       h.swarm.near(f.x, f.y, f.r, (e) => { if (e.hitBy[SLOT.fire] > now) return; e.hitBy[SLOT.fire] = now + 0.4; h.damage(e, f.dmg, 0, 0, 0); });
     }
   }
+
+  /**
+   * The monarch while it stands spent within `r` of (x, y) (or, with no foe about, whatever it is doing): the heroes'
+   * own weapons go for it then, so an opening is worth walking into. Its chest, as an aim.
+   */
+  private spent(x: number, y: number, r: number): { x: number; y: number } | null {
+    const h = this.h, b = h.boss;
+    if (!b?.alive || (b.x - x) ** 2 + (b.y - 24 - y) ** 2 > r * r || !(b.open || !h.swarm.nearest(x, y, r))) return null;
+    this.king.x = b.x; this.king.y = b.y - 16;
+    return this.king;
+  }
+  private readonly king = { x: 0, y: 0 };
 
   /** Up to `n` foes nearest the hero within `r`, nearest first. */
   targets(r: number, n: number): Foe[] {
