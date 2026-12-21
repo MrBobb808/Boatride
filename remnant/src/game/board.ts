@@ -17,18 +17,19 @@ export interface RunEntry {
   level: number;
   /** YYYY-MM-DD. */
   date: string;
-  /** Boss Rush only: bosses in the run, and whether it was finished. */
+  /** Boss Rush: bosses in the run, and whether it was finished. Today's Wilderness (the Phaser build): rooms in the
+   * run, and whether the Morning Gate fell. */
   total?: number;
   done?: boolean;
 }
 
-/** Which board: survival (false), the Boss Gauntlet (true), the Boss Rush or Extreme Survival. */
-export type BoardId = boolean | 'rush' | 'extreme';
+/** Which board: survival (false), the Boss Gauntlet (true), the Boss Rush, Extreme Survival or Today's Wilderness. */
+export type BoardId = boolean | 'rush' | 'extreme' | 'wilds';
 
 const KEY = 'remnant.board.v1';
 const KEEP = 20;
 
-const keyOf = (b: BoardId) => b === 'rush' ? 'remnant.rush-board.v1' : b === 'extreme' ? 'remnant.extreme-board.v1' : b ? 'remnant.boss-board.v1' : KEY;
+const keyOf = (b: BoardId) => b === 'rush' ? 'remnant.rush-board.v1' : b === 'extreme' ? 'remnant.extreme-board.v1' : b === 'wilds' ? 'remnant.wilds-board.v1' : b ? 'remnant.boss-board.v1' : KEY;
 
 export function loadBoard(bossOnly: BoardId = false): RunEntry[] {
   try {
@@ -53,7 +54,7 @@ const rushBetter = (a: RunEntry, b: RunEntry) => Number(!!b.done) - Number(!!a.d
 /** Add a ranked run. Returns its place (1 = top), or 0 if it fell off the board. */
 export function recordRun(r: Omit<RunEntry, 'id' | 'name' | 'date'>, bossOnly: BoardId = false): { entry: RunEntry; place: number } {
   const entry: RunEntry = { ...r, id: Date.now(), name: settings.name || 'Elior', date: new Date().toISOString().slice(0, 10) };
-  const list = [...loadBoard(bossOnly), entry].sort(bossOnly === 'rush' ? rushBetter : better).slice(0, KEEP);
+  const list = [...loadBoard(bossOnly), entry].sort(bossOnly === 'rush' || bossOnly === 'wilds' ? rushBetter : better).slice(0, KEEP);
   saveBoard(list, bossOnly);
   if (!bossOnly) void pushBest({ name: entry.name, rounds: entry.rounds, kills: entry.kills, time: Math.round(entry.time), level: entry.level, date: entry.date });
   const i = list.findIndex((e) => e.id === entry.id);

@@ -1201,8 +1201,21 @@ with, a reroll at the rests.
   blows 10% lighter). Learning costs 12 manna. The steps: A Second Jar (a spare vial, 30), A Cord Begun (a Strand to
   begin with, three ranks, 25/40/55), Another Lot (redraw a well's Psalms, 30). Verified by `scripts/wilderness.mjs`.
 
-**Phase 4, heat and the daily run.** The Refiner's Fire (heat 1–5, `fire.ts`) applies to runs: each heat sealed opens
+**Phase 4, heat and the daily run · BUILT.** The Refiner's Fire (heat 1–5, `fire.ts`) applies to runs: each heat sealed opens
 the next and pays a cape. A seeded daily run with its own board (`game/board.ts`), and the Day's calls count runs.
+- As built (`game/wilderness/heat.ts`): the card the Wilderness opens with offers a plain run, every heat up to one
+  past the best passed (`openHeat`), and Today's Wilderness. Each heat adds to the ones below it, named for the
+  Fire's own conditions: Tried Metal (foes ×1.4 health), Hotter Coals (blows ×1.3), Fasting (no Balm at the wells, the
+  spare vial sealed), Seven Times Hotter (a further ×1.3 health, ×1.2 blows) and the Furnace (the wells heal half,
+  the gate's boss a quarter stronger). The boss takes the same multipliers. The Morning Gate passed under heat seals
+  it (`PhaserSave.wild.heat`, the best); a first pass of each heat pays 300 silver a heat, and heats 1, 3 and 5 pay
+  the capes Wilderness Sand, Pillar of Fire and Refined Gold (valor.ts `CAPES`, worn from Valor). A run's silver is
+  20% more a heat, and Again keeps the heat.
+- Today's Wilderness takes the date's seed (`daySeed`, the Daily Challenge's) and no heat; the day's first run is
+  ranked on its own board (`'wilds'`, `remnant.wilds-board.v1`, ordered like the Rush's: the gate passed first, then
+  rooms, then time). The Day counts rooms cleared (`flags.wild_rooms`), Today's runs (`wild_day_runs`) and gates
+  passed (`wild_wins`): two daily calls and a weekly one in a new `wilds` group, paid in radiant cores like the
+  Trial's. Verified by `scripts/wilderness.mjs`.
 
 **Phase 5, depth.** More chunks per biome, branching exits (two doors to two different biomes), secret walls, the
 genre's timed and cursed chests, and art made for the run (the rest's keeper, the wells, Strand and Pattern icons):

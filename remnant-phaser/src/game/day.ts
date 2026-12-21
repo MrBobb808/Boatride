@@ -16,9 +16,9 @@ import { rollLegend } from '../../../remnant/src/game/legendary';
 import { dayKey, weekKey, rollDays } from './watch/daily';
 import type { PhaserSave } from './save';
 
-export type DayTally = 'foes' | 'bosses' | 'trialRounds' | 'dailyRuns' | 'hordeKills' | 'hordeRuns' | 'watchStages' | 'hooks' | 'parries' | 'dayBoss' | 'refined' | 'dayHorde';
+export type DayTally = 'foes' | 'bosses' | 'trialRounds' | 'dailyRuns' | 'hordeKills' | 'hordeRuns' | 'watchStages' | 'hooks' | 'parries' | 'dayBoss' | 'refined' | 'dayHorde' | 'wildRooms' | 'wildDay' | 'wildGates';
 /** Where a call is played (the home screen's button starts it). */
-export type DayMode = 'journey' | 'gauntlet' | 'trial' | 'daily' | 'horde' | 'watch' | 'dayboss' | 'chapters';
+export type DayMode = 'journey' | 'gauntlet' | 'trial' | 'daily' | 'horde' | 'watch' | 'dayboss' | 'chapters' | 'wilds';
 export interface DayCall { id: string; tally: DayTally; goal: number; text: string; mins: number; mode: DayMode; paid?: boolean }
 export interface DaySave {
   day: string; week: string;
@@ -60,9 +60,13 @@ export function tallyNow(s: PhaserSave, id: DayTally): number {
     // Chapters finished under the Refiner's Fire, at any heat (counted by World when the last boss falls).
     case 'refined': return num(f.fire_clears);
     case 'dayHorde': return num(f.day_horde_runs);
+    // The Wilderness counts its own (wilderness/run.ts): rooms cleared, Today's runs, the Morning Gate passed.
+    case 'wildRooms': return num(f.wild_rooms);
+    case 'wildDay': return num(f.wild_day_runs);
+    case 'wildGates': return num(f.wild_wins);
   }
 }
-const ALL: DayTally[] = ['foes', 'bosses', 'trialRounds', 'dailyRuns', 'hordeKills', 'hordeRuns', 'watchStages', 'hooks', 'parries', 'dayBoss', 'refined', 'dayHorde'];
+const ALL: DayTally[] = ['foes', 'bosses', 'trialRounds', 'dailyRuns', 'hordeKills', 'hordeRuns', 'watchStages', 'hooks', 'parries', 'dayBoss', 'refined', 'dayHorde', 'wildRooms', 'wildDay', 'wildGates'];
 const snapshot = (s: PhaserSave) => Object.fromEntries(ALL.map((id) => [id, tallyNow(s, id)])) as Record<DayTally, number>;
 
 // ---------------------------------------------------------------- the calls
@@ -113,6 +117,8 @@ const DAILY: Def[] = [
   { group: 'horde', tally: 'hordeKills', goal: 400, text: 'Fell 400 foes in the Horde', mins: 15, mode: 'horde' },
   { group: 'horde', tally: 'hordeRuns', goal: 1, text: 'Finish a run of the Horde', mins: 15, mode: 'horde' },
   { group: 'horde', tally: 'dayHorde', goal: 1, text: 'Run today\'s Horde (the camp\'s third choice)', mins: 15, mode: 'horde', open: (s) => (s.horde?.runs ?? 0) > 0 },
+  { group: 'wilds', tally: 'wildRooms', goal: 6, text: 'Clear 6 rooms of the Wilderness', mins: 12, mode: 'wilds', open: trialOpen },
+  { group: 'wilds', tally: 'wildDay', goal: 1, text: 'Run today\'s Wilderness', mins: 12, mode: 'wilds', open: trialOpen },
   { group: 'watch', tally: 'watchStages', goal: 20, text: 'Clear 20 stages on the Watch', mins: 10, mode: 'watch' },
 ];
 const WEEKLY: Def[] = [
@@ -122,6 +128,7 @@ const WEEKLY: Def[] = [
   { group: 'daily', tally: 'dailyRuns', goal: 4, text: 'Clear the Daily Challenge on 4 days this week', mins: 0, mode: 'daily', open: trialOpen },
   { group: 'fire', tally: 'refined', goal: 1, text: 'Finish a chapter under the Refiner\'s Fire this week', mins: 0, mode: 'chapters', open: (s) => !!dayBoss(s) },
   { group: 'horde', tally: 'hordeKills', goal: 3000, text: 'Fell 3,000 foes in the Horde this week', mins: 0, mode: 'horde' },
+  { group: 'wilds', tally: 'wildGates', goal: 2, text: 'Pass the Morning Gate twice this week', mins: 0, mode: 'wilds', open: trialOpen },
   { group: 'watch', tally: 'watchStages', goal: 150, text: 'Clear 150 stages on the Watch this week', mins: 0, mode: 'watch' },
 ];
 export const CALLS = 5, WEEKLIES = 3;
@@ -219,7 +226,7 @@ function payCall(s: PhaserSave, c: DayCall, weekly: boolean) {
   s.silver += silverFor(s, k * (c.mode === 'journey' ? 1.5 : 1));
   if (c.mode === 'dayboss' || c.mode === 'chapters') giveLegend(s, Math.random);
   else if (c.mode === 'watch' && s.watch?.daily) s.watch.daily.chests += weekly ? 3 : 1;
-  else if (c.mode === 'trial' || c.mode === 'daily') addMaterial(s, 'radiant_core', k);
+  else if (c.mode === 'trial' || c.mode === 'daily' || c.mode === 'wilds') addMaterial(s, 'radiant_core', k);
   else if (c.mode === 'gauntlet') addMaterial(s, 'covenant_fragment', k);
   else if (c.mode === 'horde') addMaterial(s, 'relic_dust', 2 * k);
 }

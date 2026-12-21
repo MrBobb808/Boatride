@@ -529,7 +529,11 @@ Never ship files from `art/incoming/` directly.
   fight leaves a scroll (a Psalm the wells do not offer yet, or a gift a run can begin with: Water from the Rock, Quails
   at Even, the Serpent of Brass, the Rod That Budded, the Pillar of a Cloud), the gate teaches one; a scroll is learned
   at a well for manna or lost with the run. The wells also sell lasting steps (A Second Jar, A Cord Begun, Another
-  Lot). Kept in `PhaserSave.wild` (optional, `wildSave.ts`). Verified by `scripts/wilderness.mjs`.
+  Lot). Kept in `PhaserSave.wild` (optional, `wildSave.ts`). Heat (phase 4, `src/game/wilderness/heat.ts`): the mode's
+  card offers heats 1–5 (the Refiner's Fire's conditions, each on top of those below), one past the best passed
+  (`PhaserSave.wild.heat`); a first pass pays silver, and heats 1, 3 and 5 a cape. Today's Wilderness is the date's
+  seed, its day's first run ranked on the `'wilds'` board (`game/board.ts`), and the Day counts rooms, Today's runs and
+  gates passed. Verified by `scripts/wilderness.mjs`.
 - **Home screen (Phaser build):** `remnant-phaser/src/scenes/Title.ts` and
   `src/game/home.ts`: the journey card (Continue / New journey / Begin, with chips for level, silver and chapters) and a
   card per game mode (Chapters, the Watch, the Horde, the Trial, Extreme
