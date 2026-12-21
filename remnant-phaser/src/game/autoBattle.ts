@@ -31,7 +31,12 @@ const BUSY = new Set(['dodge', 'airdash', 'hurt', 'transform', 'scripted', 'bolt
 const skillDef = (id: AnySkillId) => (URI_SKILLS as Record<string, { cost: number }>)[id] ?? (ARCHER as Record<string, { cost: number }>)[id] ?? (SKILLS as Record<string, { cost: number }>)[id];
 
 export class AutoPilot {
-  on = false;
+  private live = false;
+  /** Turning it on or off (by the chip, P, or a script) drops the buttons it last chose: they were for then. */
+  get on() { return this.live; }
+  set on(v: boolean) { if (v !== this.live) this.clear(); this.live = v; }
+  /** The hero this step's buttons were chosen for. */
+  private chosenFor = '';
   /** This step's held buttons and fresh presses, and the stick. Read by Controls. */
   readonly downs = new Set<Action>();
   readonly presses = new Set<Action>();
@@ -55,9 +60,14 @@ export class AutoPilot {
 
   clear() { this.downs.clear(); this.presses.clear(); this.axis = 0; this.holdT = 0; }
 
+  /** Called before anything reads this step's buttons: a press chosen for one hero is never read for another (Uri's
+   * Echo press, meant for his orc, would open the Echo wheel for the next hero, and the wheel holds the world). */
+  sync(hero: string) { if (hero !== this.chosenFor) { this.clear(); this.chosenFor = hero; } }
+
   /** One step of the pilot: choose this step's buttons. */
   think(dt: number, p: PilotHero, s: PhaserSave, foes: readonly FoeLike[]) {
     this.presses.clear();
+    this.chosenFor = p.hero;
     if (!this.on || p.dead) { this.downs.clear(); this.axis = 0; return; }
     if (this.fresh) { this.fresh = false; this.lastX = p.x; this.lastHp = p.hp; }
     for (const k of ['swingT', 'skillT', 'healT', 'dodgeT', 'formT'] as const) this[k] = Math.max(0, this[k] - dt);

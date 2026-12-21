@@ -777,7 +777,10 @@ Verified by `scripts/hero-kits.mjs`.
 chip or P hands the fight to `AutoPilot`, which presses buttons through `Controls.bot` (a real stick or key still
 counts first): it goes to the nearest foe at each hero's reach, turns, strings blows, uses the heavy where it pays,
 casts what is ready and paid for, transforms and spends the super, steps away when struck, drinks Balm when low, and
-takes the blessing between waves. It stands down anywhere else. In the Horde (`Horde.auto`, P or the AUTO chip by the
+takes the blessing between waves. It stands down anywhere else. Its presses belong to the hero they were chosen for
+(`AutoPilot.sync`, before anything reads them; turning it on or off drops them too), and only a player's own press opens
+the Echo wheel (`Controls.pressedByHand`): Uri's Echo press for his orc once reached Tirzah after a switch, opened the
+wheel, which holds the world, and a round with none left never ended. In the Horde (`Horde.auto`, P or the AUTO chip by the
 pause button) it steers away from the crowd and to the drops, spends the dash, the skill and the form, chooses the
 level-up card (a weapon or passive first) and goes on after a cleared stage. Verified by `scripts/auto-battle.mjs`.
 

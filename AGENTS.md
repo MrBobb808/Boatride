@@ -489,7 +489,8 @@ Never ship files from `art/incoming/` directly.
   Trial, Extreme, the Gauntlet, the Rush, the Daily Challenge) the AUTO chip or P lets the hero in play fight alone:
   `AutoPilot` presses buttons through `Controls.bot` (real input still counts first), reaches, turns, strings blows,
   casts, transforms, spends the super, dodges, drinks Balm and takes the blessing between waves; it stands down outside
-  the arena. In the Horde (`Horde.auto`, P or the AUTO chip by pause) it steers from the crowd to the drops, spends the
+  the arena. Its presses belong to the hero they were chosen for (`AutoPilot.sync`), and only a player's own press opens
+  the Echo wheel (`Controls.pressedByHand`), which holds the world. In the Horde (`Horde.auto`, P or the AUTO chip by pause) it steers from the crowd to the drops, spends the
   dash, skill and form, chooses level-up cards and goes on after a cleared stage. Verified by
   `remnant-phaser/scripts/auto-battle.mjs`.
 - **The Sundered Chains (Phaser build):** Elior's second weapon (`remnant-phaser/src/game/chains.ts`, POLISH_PLAN

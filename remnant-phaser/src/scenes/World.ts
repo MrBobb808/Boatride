@@ -675,6 +675,7 @@ export class World extends Phaser.Scene implements WorldApi {
     }
     this.controls.locked = false;
     this.controls.poll();
+    this.auto.sync(this.player.hero);
     if (this.transitioning) return;
     if (this.classic.storyEnabled) tickCoach(rawDt);
     // The Echo wheel holds the world while it is up.
@@ -690,7 +691,8 @@ export class World extends Phaser.Scene implements WorldApi {
     if (this.controls.pressed('menu') && !G.inCutscene) { this.hud.togglePause(); return; }
     // Uri has no Echoes or shadows: the Echo button calls his orc, and sends him away.
     if (this.player.hero === 'uri') { if (this.controls.pressed('echo') && !G.inCutscene && !this.player.dead) this.player.flame.toggleOrc(); }
-    else if (this.controls.pressed('echo') && !G.inCutscene && !this.player.dead) { this.hud.openWheel(); return; }
+    // Only a player opens the wheel: it holds the world (a round with none left would never end) and AUTO never shuts it.
+    else if (this.controls.pressedByHand('echo') && !G.inCutscene && !this.player.dead) { this.hud.openWheel(); return; }
     if (this.controls.pressed('switch') && !G.inCutscene && !this.player.dead && this.player.hero !== 'uri') this.classic.squad.switchSupport();
     this.controls.locked = G.inCutscene;
     // AUTO fights only in the survival arena; anywhere else it stands down.
