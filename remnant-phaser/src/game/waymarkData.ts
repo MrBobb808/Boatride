@@ -17,9 +17,11 @@ export interface VentDef { t: 'vent'; id: string; x: number; y: number; w: numbe
  * only clue. Falling sets the flag `wm_<id>`: anything lit or dressed inside takes it as its `cond`; chests need none.
  */
 export interface CrackDef { t: 'crack'; id: string; x: number; y: number; w: number; h: number; hides?: { x: number; y: number; rows: string[] } }
+/** The mouth of a hidden room (game/secrets.ts): the opening, painted dark toward the way it leads (`dir`). */
+export interface MouthDef { t: 'mouth'; id: string; x: number; y: number; w: number; h: number; dir: 1 | -1 }
 /** How fast a vent carries Uri up (px/s). */
 export const VENT_LIFT = 260;
-export type WaymarkDef = RingDef | VentDef | CrackDef;
+export type WaymarkDef = RingDef | VentDef | CrackDef | MouthDef;
 
 /** Every room's marks. */
 export const WAYMARKS: Record<string, WaymarkDef[]> = {};

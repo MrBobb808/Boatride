@@ -5,6 +5,8 @@ export interface FallenChapter {
   hub: string; trail: string; depths: string; side: string; ridge: string; arena: string; rescue: NpcKind;
   objectives: {id: string; flag: string; room: string; name: string}[];
   rewards: string[]; optional: string; caches: string[]; record: string; intro: string[]; challenge: string[]; ending: string[]; tips: string;
+  /** Rooms a host build adds to the chapter (the Phaser build's secrets). */
+  hidden?: string[];
   /** What Tobiah and the rescued survivor say at camp: before the crown falls, and after. */
   voices: { tobiah: [string, string]; rescued: [string, string] };
   /** Later chapters carry their own names and lines; VII–IX fall back to the ones written into the code. */
@@ -94,7 +96,7 @@ export const FALLEN_CHAPTERS: FallenChapter[] = [
     words:{sideQuest:'The Girl Who Kept the Tally',sidePlace:'the Holds of Tarshish above the House of Merchandise',guardWarn:'Clear the fetters\' guards before you break them.',rescueBlock:'Not yet. They count us every hour, and they are counting now. Clear them, and I will come.',rescueThanks:'You are the one from the book. Shira wrote that you would come; I counted the days. Take my tally to Mara. It has the names, and the ship beneath each one.',maraReward:'Every mark in Keziah\'s tally is a person, and she never once wrote a price beside a name. Keep it close. It is worth more than the city was.',recordPlace:'holds',theme:'What can be bought can be burned. The ones who would not be sold are still here.',stay:'Return to the Strand'},
   },
 ];
-export const chapterForRoom = (id: string) => FALLEN_CHAPTERS.find(c => [c.hub,c.trail,c.depths,c.side,c.ridge,c.arena].includes(id));
+export const chapterForRoom = (id: string) => FALLEN_CHAPTERS.find(c => [c.hub,c.trail,c.depths,c.side,c.ridge,c.arena].includes(id)||!!c.hidden?.includes(id));
 export const fallenObjective = (id: string) => FALLEN_CHAPTERS.flatMap(c => c.objectives).find(o => o.id === id);
 const foe = (k: EnemyKind,x:number,y:number,elite?:string,ncond?:string):EntDef => ({t:'enemy',k,x,y,face:-1,elite,ncond});
 

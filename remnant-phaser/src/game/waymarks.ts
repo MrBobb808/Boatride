@@ -15,13 +15,14 @@ import { G } from '../classic/shim/ctx';
 import { sfx } from '../classic/shim/audio';
 import { fx } from '../../../remnant/src/render/fx';
 import { settings } from '../classic/shim/settings';
-import { WAYMARKS, crackFlag, crackOpen, syncRows, type CrackDef, type RingDef, type VentDef } from './waymarkData';
+import { WAYMARKS, crackFlag, crackOpen, syncRows, type CrackDef, type MouthDef, type RingDef, type VentDef } from './waymarkData';
 import { hasChains, hookRange } from './chains';
 import type { World } from '../scenes/World';
 
 /** A ring in play: its middle, how high his feet hang under it, and the footing (x, feet) it sets him on. */
 export interface Ring { id: string; x: number; y: number; hang: number; landX: number; landY: number; art: Phaser.GameObjects.Container; iron: Phaser.GameObjects.Image }
 export interface Vent { id: string; x0: number; x1: number; floor: number; top: number; wisps: Phaser.GameObjects.Image[]; marks: Phaser.GameObjects.Image[]; grate: Phaser.GameObjects.Image }
+interface Mouth { def: MouthDef; img: Phaser.GameObjects.Image }
 interface Crack { def: CrackDef; hp: number; hitCd: number; mote: number; tex: Phaser.Textures.CanvasTexture; img: Phaser.GameObjects.Image }
 
 /** Blows a cracked wall takes, and the least time between two that count (a whirl is not five blows). */
@@ -38,6 +39,7 @@ export class Waymarks {
   rings: Ring[] = [];
   vents: Vent[] = [];
   private cracks: Crack[] = [];
+  private mouths: Mouth[] = [];
   private objs: Phaser.GameObjects.GameObject[] = [];
   /** The ring the chain would catch now (null: none in reach with a clear way), and whether a press would take it
    * rather than a foe. */
@@ -76,13 +78,13 @@ export class Waymarks {
       for (let y = m.y; y < m.y + m.h; y++) for (let x = m.x; x < m.x + m.w; x++) g.set(x, y, T.Cracked);
       this.addCrack(m);
     }
-    for (const m of WAYMARKS[id] ?? []) if (m.t === 'ring') this.addRing(m); else if (m.t === 'vent') this.addVent(m);
+    for (const m of WAYMARKS[id] ?? []) if (m.t === 'ring') this.addRing(m); else if (m.t === 'vent') this.addVent(m); else if (m.t === 'mouth') this.addMouth(m);
   }
 
   clear() {
     for (const o of this.objs) o.destroy();
     for (const c of this.cracks) this.dropCrack(c);
-    this.objs = []; this.rings = []; this.vents = []; this.cracks = [];
+    this.objs = []; this.rings = []; this.vents = []; this.cracks = []; this.mouths = [];
     this.aimed = null; this.ready = false; this.hint = null; this.aimT = 0;
     if (this.star.scene) { this.star.setVisible(false); this.ticks.setVisible(false); this.key.setVisible(false); }
   }
@@ -262,6 +264,7 @@ export class Waymarks {
     this.dropCrack(c);
     this.tally.walls++;
     w.save.flags[crackFlag(d)] = true;
+    for (const m of this.mouths) if (!this.covers(m.def.x * TILE + 1, (m.def.y + 1) * TILE)) m.img.setVisible(true);
     this.sync();
     if (d.hides) this.cover(d.hides.x - 1, d.hides.y - 1, Math.max(...d.hides.rows.map((r) => r.length)) + 2, d.hides.rows.length + 2, before);
     w.art.repaint(Math.min(d.x, d.hides?.x ?? d.x) - 2, Math.min(d.y, d.hides?.y ?? d.y) - 2, Math.max(d.x + d.w, (d.hides?.x ?? 0) + (d.hides?.rows[0].length ?? 0)) + 2, Math.max(d.y + d.h, (d.hides?.y ?? 0) + (d.hides?.rows.length ?? 0)) + 2);
@@ -304,6 +307,35 @@ export class Waymarks {
       return grid.get(x, y);
     };
     return g;
+  }
+
+  // ---------------------------------------------------------------- the mouth of a hidden room
+
+  /** The opening, dark toward the way it leads, with a breath of light from the room beyond. Painted once a visit. */
+  private addMouth(def: MouthDef) {
+    const w = this.w, key = `wm-mouth-${def.id}`, W = def.w * TILE, H = def.h * TILE;
+    if (w.textures.exists(key)) w.textures.remove(key);
+    const tex = w.textures.createCanvas(key, W, H)!, g = tex.getContext(), out = def.dir > 0 ? 0 : W, deep = W - out;
+    const dark = g.createLinearGradient(out, 0, deep, 0);
+    dark.addColorStop(0, 'rgba(7,5,9,0.55)'); dark.addColorStop(0.35, 'rgba(7,5,9,0.93)'); dark.addColorStop(1, '#050407');
+    g.fillStyle = dark; g.fillRect(0, 0, W, H);
+    // Broken stone hanging from its roof and rising from its floor, the same every visit.
+    let s = def.x * 7919 + def.y * 104729;
+    const rnd = () => ((s = (Math.imul(s, 1103515245) + 12345) | 0) >>> 16 & 1023) / 1023;
+    for (let x = 0; x < W; x += 3) {
+      const up = Math.round(1 + rnd() * 4), low = rnd() < 0.4 ? 1 : 0;
+      g.fillStyle = '#0a070c'; g.fillRect(x, 0, 3, up + 1); g.fillRect(x, H - low, 3, low);
+      g.fillStyle = 'rgba(190,176,168,0.28)'; g.fillRect(x, up, 2, 1);
+    }
+    // A lamp somewhere past the bend.
+    const lamp = g.createRadialGradient(deep, H - 14, 1, deep, H - 14, Math.min(W, 46));
+    lamp.addColorStop(0, 'rgba(255,196,120,0.5)'); lamp.addColorStop(0.4, 'rgba(255,150,70,0.16)'); lamp.addColorStop(1, 'rgba(255,150,70,0)');
+    g.fillStyle = lamp; g.fillRect(0, 0, W, H);
+    tex.refresh();
+    const img = w.add.image(def.x * TILE, def.y * TILE, key).setOrigin(0).setDepth(0.6).setVisible(!this.covers(def.x * TILE + 1, (def.y + 1) * TILE));
+    img.once('destroy', () => { if (w.textures.exists(key)) w.textures.remove(key); });
+    this.mouths.push({ def, img });
+    this.objs.push(img);
   }
 
   // ---------------------------------------------------------------- the frame
@@ -387,6 +419,7 @@ export class Waymarks {
     const a = this.w.player.onRing ?? this.aimed;
     for (const r of this.rings) list.add(r.x, r.y, r === a ? 58 : 34, r === a ? '#ffd27a' : '#aebccc', r === a ? 0.9 : 0.45, r === a ? 0.5 : 0);
     for (const v of this.vents) { list.add((v.x0 + v.x1) / 2, v.floor - 6, 34 + (v.x1 - v.x0) * 0.5, '#ff8a3a', 0.7, 0.35); list.add((v.x0 + v.x1) / 2, v.floor - (v.floor - v.top) * 0.5, 44, '#ffb070', 0.22, 0); }
+    for (const m of this.mouths) if (m.img.visible) list.add((m.def.x + (m.def.dir > 0 ? m.def.w - 0.5 : 0.5)) * TILE, (m.def.y + m.def.h - 1) * TILE, 40, '#ffb870', 0.4, 0);
     for (const c of this.cracks) list.add((c.def.x + c.def.w / 2) * TILE, (c.def.y + c.def.h / 2) * TILE, 12 + c.def.h * 8, '#cfe0ff', 0.32, 0);
   }
   /** The air over a vent wavers (visuals.ts's distortion map). */

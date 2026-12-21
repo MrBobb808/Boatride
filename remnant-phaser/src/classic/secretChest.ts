@@ -11,12 +11,13 @@ import { G } from './shim/ctx';
 
 const SILVER = '#8e9ab0', WOOD = '#34331f', DARK = '#0a0806';
 export class SecretChest extends Chest {
-  constructor(x: number, y: number, id: string, loot: Loot[], private covered: () => boolean) { super(x, y, id, loot, true); }
+  constructor(x: number, y: number, id: string, loot: Loot[], private covered: () => boolean, private opened?: (id: string, x: number, y: number) => void) { super(x, y, id, loot, true); }
   prompt() { return this.covered() ? '' : super.prompt(); }
   interact() {
     if (this.open || this.covered()) return;
     super.interact();
     fx.holyBurst(this.x, this.y - 12, 16, 0.9);
+    this.opened?.(this.idKey, this.x, this.y);
   }
   draw(ctx: Ctx) {
     if (this.covered()) return;

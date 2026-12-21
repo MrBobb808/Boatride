@@ -79,6 +79,8 @@ export interface ClassicHost extends WorldApi {
   gearDrop(elite: boolean): Loot;
   /** A boss always leaves Tirzah something fine. */
   bossSpoils(key?: string): void;
+  /** A hidden room's cache was opened (game/secrets.ts). */
+  secretOpened?(chest: string, x: number, y: number): void;
   /** The Wilderness's last boss fell (game/wilderness/run.ts); true when the room is the run's. */
   wildBossFell?(): boolean;
   /** A legendary piece falls: its pillar of light, chime and name card. */
@@ -614,7 +616,7 @@ export class ClassicLayer {
     switch (e.t) {
       case 'npc': this.add(new Npc(e.k, x, y, e.face)); return true;
       case 'altar': this.add(new Altar(x, y, e.id)); return true;
-      case 'chest': this.add(e.secret ? new SecretChest(x, y, e.id, e.loot, () => !!this.host.waymarks?.covers(x, y)) : new Chest(x, y, e.id, e.loot)); return true;
+      case 'chest': this.add(e.secret ? new SecretChest(x, y, e.id, e.loot, () => !!this.host.waymarks?.covers(x, y), (id, cx, cy) => this.host.secretOpened?.(id, cx, cy)) : new Chest(x, y, e.id, e.loot)); return true;
       case 'lore': this.add(new LoreStone(x, y, e.id)); return true;
       case 'shrine': this.add(new Shrine(x, y, e.id, e.grants)); return true;
       case 'pickup': if (!G.save.opened.includes(e.id)) this.add(new Pickup(x, y, e.id, e.loot)); return true;

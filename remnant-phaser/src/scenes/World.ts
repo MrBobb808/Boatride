@@ -21,9 +21,11 @@ import type { WorldApi, FoeLike, BossView } from '../game/types';
 import { chapterOf } from '../../../remnant/src/game/rooms';
 import { Shade } from '../game/shade';
 import { barTiles, barProps } from '../game/pilot';
+import { SECRETS, KEEPSAKES, secretByChest, findSecret, secretCount, secretsOf, secretNote } from '../game/secrets';
+import { keepsakeProps } from '../game/keepsakes';
 import { Waymarks } from '../game/waymarks';
 import { addWaymarks, WAYMARKS } from '../game/waymarkData';
-import { grantForBoss, syncPsalms, wears, wear, takeOff, slots, used, psalmStats, psalmIdle } from '../game/psalms';
+import { grantForBoss, syncPsalms, wears, wear, takeOff, slots, used, psalmStats, psalmIdle, MAX_SLOTS } from '../game/psalms';
 import { psalmTally } from '../game/psalmBlows';
 const psalmApi = { wear, takeOff, slots, used, tally: psalmTally, idle: psalmIdle };
 import { addPsalmsMenu } from '../game/psalmsMenu';
@@ -250,7 +252,7 @@ export class World extends Phaser.Scene implements WorldApi {
       this.time.delayedCall(1200, () => this.toast(heat ? `Chapter ${c.roman} under the Refiner's Fire · heat ${heat}: ${FIRES.filter((f) => on.includes(f.id)).map((f) => f.name).join(', ')}. Fell its last boss to seal it.` : `Replaying Chapter ${c.roman}: its bosses and commanders stand again, matched to your strength. Rewards already won are not given twice.`));
       this.persist();
     });
-    chapterReplay.note = (c) => { const t = tierOf(sealOf(this.save, c.n)); return t ? ` · Refined ${TIER_NAME[t]}` : ''; };
+    chapterReplay.note = (c) => { const t = tierOf(sealOf(this.save, c.n)); return (t ? ` · Refined ${TIER_NAME[t]}` : '') + (c.reached() ? secretNote(this.save, c.n) : ''); };
     // ?fixedstep (tests only): the physics too advances exactly 1/60 s a frame, so jumps and dashes measure as on a
     // 60 fps phone however slow the frames are.
     // The bodies step on a fixed clock slowed to the game's pace. At 120 steps a second that was 96 real steps: one
@@ -305,7 +307,7 @@ export class World extends Phaser.Scene implements WorldApi {
         hud: hudBoxes, audio, music, songs, settings, offlineReady, Proj,
         archer: { archerStats, archerDrop, archerGainXp, learnArcher, allocateArcher, trank, newArcher, keepReason },
         psalms: { grantForBoss, syncPsalms, wears, ...psalmApi },
-        normalsFrom, phys, foeTokens, waymarkData: { WAYMARKS, addWaymarks },
+        normalsFrom, phys, foeTokens, waymarkData: { WAYMARKS, addWaymarks }, secrets: SECRETS,
         wilds: { start: (seed?: number, o?: { heat?: number; daily?: boolean }) => startWilds(this, seed, o), card: () => wildsCard(this), state: wildState, resume: () => resumeWilds(this), abandon: () => abandonWilds(this), saved: () => this.save.wild?.run ?? null, plan: planRun, patterns: wildPatterns },
         gear: { ITEMS, rollGear, gearPower, gearRarityCap, reachedChapter, trialChapter, rollPerk, perkCount, recountPerks, PERKS, itemMods, makeItem, barakStrike, storeChapter, priceScale, storeOffers },
       };
@@ -438,6 +440,7 @@ export class World extends Phaser.Scene implements WorldApi {
     if (!phys.stepping) this.colliders.push(this.physics.add.collider(this.player.rect, this.layer, undefined, (_o, t) => this.passable(t as Phaser.Tilemaps.Tile, this.player.dropT > 0), this));
     for (const e of r.ents) this.spawnEnt(e);
     barProps(this, (o) => this.roomObjs.push(o), (i) => this.interactables.push(i), (label) => { this.interactables = this.interactables.filter((i) => i.label !== label); });
+    keepsakeProps(this, (o) => this.roomObjs.push(o), (i) => this.interactables.push(i));
     if (this.classic.storyEnabled && id === 'covenant_chamber' && !this.save.flags.relic_taken) this.classic.addRelic();
     this.raiseShades(id);
     if (!wild) {
@@ -1483,6 +1486,29 @@ export class World extends Phaser.Scene implements WorldApi {
     haptic('heavy');
     islandRipple(lg.color);
     this.banner(`✦ ${lg.name.toUpperCase()}`, `${ITEMS[l.item].name} · ${lg.desc}`);
+  }
+
+  /** A hidden room's cache opened (game/secrets.ts): what it kept goes straight to the pack, once in a journey. */
+  secretOpened(chest: string, x: number, y: number) {
+    const s = secretByChest(chest);
+    if (!s || !findSecret(this.save, s.id)) return;
+    const n = secretCount(this.save, s.ch), of = secretsOf(s.ch).length, count = `Secret ${n} of ${of} in this chapter`;
+    // With every Psalm slot open already, a Page would change nothing: a legendary piece lies under it.
+    const spare = s.gift === 'page' && slots(this.save) >= MAX_SLOTS;
+    if (s.item) {
+      this.collect({ item: s.item });
+      const k = KEEPSAKES.find((q) => q.id === s.item);
+      if (k) this.banner(k.name.toUpperCase(), `${count} · It has a place in Remnant's Rest`);
+      else this.banner('A PSALTER PAGE', spare ? count : `${count} · One more Psalm can be worn`);
+    }
+    if (s.gift === 'legend' || spare) {
+      const at = this.gearDepth(), hers = this.player.hero === 'tirzah';
+      const l = rollPerk(legendary(this.save, hers ? archerDrop(this.save, at.chapter, 'boss') : rollGear(3, at)), this.player.hero);
+      this.collect(l);
+      if (!spare) this.banner('A HIDDEN CACHE', count);
+      this.time.delayedCall(2600, () => { if (this.player) this.legendDropped(x, y - 12, l); });
+    }
+    this.persist();
   }
 
   /** The chapter's last boss, fallen under the Fire: the chapter is refined. (A Crown's fall reaches here by its own

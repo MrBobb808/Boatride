@@ -453,8 +453,16 @@ Never ship files from `art/incoming/` directly.
   Uri up its column while he holds Jump (`UriKit.updateUpdraft`). A cracked wall falls to three blows of any hero
   (`Waymarks.strike`, through `strikeLamps`/`strikeWalls`) on Chapter I's own `T.Cracked` tile and `broken:<room>`
   record, and sets `wm_<id>`; what it `hides` stays stone in the picture, on the map and to the lamps till then.
-  Chests marked `secret` wear their own look (`src/classic/secretChest.ts`). No chapter room has one yet. See
-  PORTING.md. Verified by `scripts/waymarks.mjs`.
+  Chests marked `secret` wear their own look (`src/classic/secretChest.ts`). See PORTING.md. Verified by
+  `scripts/waymarks.mjs`.
+- **Hidden rooms (Phaser build):** `remnant-phaser/src/game/secrets.ts` (`SECRETS`, `patchSecrets` at startup): nine
+  small rooms `hid_*`, three each in Chapters II, X and XIV, each past a mouth cut in a shared room behind one waymark
+  (a ring, a vent, a cracked wall) with a second way in for any hero (the Eagle Plume, with an air dash where the gap
+  asks it; the Trumpet) and out of a plain jump's reach. They hold four legendary caches, four keepsakes (the keeping
+  stone in Remnant's Rest, `src/game/keepsakes.ts`) and a Psalter Page (`World.secretOpened`). Found ones are
+  `PhaserSave.secretsFound` (optional, `settleSecrets`), paid once, counted on the Chapters page (`secretNote`).
+  `RoomDef.secret` keeps a room off the map and out of the explored count until entered; each is a dead end, so the
+  guide never leads to one. Verified by `scripts/waymarks.mjs`.
 - **Psalms (Phaser build):** `remnant-phaser/src/game/psalms.ts`: one per boss,
   worn in 3–7 slots (Psalter Pages), changing combat, movement and the
   Echoes; `PhaserSave.psalms`. Every hero wears them: the stat Psalms fold into each hero's numbers (`psalmStats`), the
