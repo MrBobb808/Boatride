@@ -19,17 +19,27 @@ export class Pickups {
   drop(kind: DropKind, x: number, y: number, v: number) {
     let d = this.list.find((o) => !o.alive);
     if (!d) {
-      // Full: a new gem's worth joins the nearest gem already lying there.
-      if (kind !== 'gem') return;
-      let best: Drop | null = null, bd = Infinity;
-      for (const o of this.list) if (o.kind === 'gem') { const dd = (o.x - x) ** 2 + (o.y - y) ** 2; if (dd < bd) { bd = dd; best = o; } }
-      if (best) { best.v += v; this.look(best); }
-      return;
+      // Full: a new gem's worth joins the nearest gem already lying there; a chest takes the farthest gem's place, and
+      // that gem's worth joins its own nearest.
+      if (kind === 'gem') this.join(x, y, v);
+      if (kind !== 'chest' && kind !== 'cache') return;
+      let far = -1;
+      for (const o of this.list) if (o.kind === 'gem') { const dd = (o.x - x) ** 2 + (o.y - y) ** 2; if (dd > far) { far = dd; d = o; } }
+      if (!d) return;
+      d.alive = false; this.live--;
+      this.join(d.x, d.y, d.v);
     }
     d.kind = kind; d.x = x + (Math.random() - 0.5) * 6; d.y = y + (Math.random() - 0.5) * 6; d.v = v; d.t = 0; d.pull = false; d.alive = true;
     d.img.setVisible(true).setScale(1).setAlpha(1).setBlendMode(Phaser.BlendModes.NORMAL);
     this.look(d);
     this.live++;
+  }
+
+  /** A gem's worth joins the gem lying nearest (x, y). */
+  private join(x: number, y: number, v: number) {
+    let best: Drop | null = null, bd = Infinity;
+    for (const o of this.list) if (o.alive && o.kind === 'gem') { const dd = (o.x - x) ** 2 + (o.y - y) ** 2; if (dd < bd) { bd = dd; best = o; } }
+    if (best) { best.v += v; this.look(best); }
   }
 
   private look(d: Drop) {
@@ -48,8 +58,17 @@ export class Pickups {
     return found;
   }
 
-  /** Every gem on the field flies home (a stage cleared). */
-  gather() { for (const d of this.list) if (d.alive && d.kind !== 'chest' && d.kind !== 'cache') d.pull = true; }
+  /** Where a caravan's chest lies unopened (AUTO goes to it), if one does. Writes into `out`. */
+  cache(out: { x: number; y: number }) {
+    for (const d of this.list) if (d.alive && d.kind === 'cache') { out.x = d.x; out.y = d.y; return true; }
+    return false;
+  }
+
+  /**
+   * Every gem on the field flies home (a stage cleared), and a caravan's chest, which was earned already: fast
+   * enough, from however far, to be opened before the stage's card.
+   */
+  gather() { for (const d of this.list) if (d.alive && d.kind !== 'chest') d.pull = true; }
 
   clear() { for (const d of this.list) { d.alive = false; d.img.setVisible(false); } this.live = 0; }
 
@@ -62,7 +81,7 @@ export class Pickups {
       const dx = hx - d.x, dy = hy - 8 - d.y, dist2 = dx * dx + dy * dy;
       if (!d.pull && dist2 < (d.kind === 'chest' || d.kind === 'cache' ? 400 : r2)) d.pull = true;
       if (d.pull) {
-        const dist = Math.sqrt(dist2) || 1, sp = 190 + 320 * Math.min(1, 50 / dist);
+        const dist = Math.sqrt(dist2) || 1, sp = Math.max(190 + 320 * Math.min(1, 50 / dist), d.kind === 'cache' ? dist * 4 : 0);
         d.x += (dx / dist) * sp * dt; d.y += (dy / dist) * sp * dt;
         if (dist < 10) { this.h.collect(d.kind, d.v); d.alive = false; d.img.setVisible(false); this.live--; continue; }
       }

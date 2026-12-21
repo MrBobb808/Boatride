@@ -166,12 +166,15 @@ export abstract class HordeBoss {
     h.sfx('summon', 0.6);
   }
 
-  /** A blow: what it took of the monarch's health (0 if none). No single blow carries it past a phase's turn. */
+  /**
+   * A blow: what it took of the monarch's health (0 if none). No blow carries it past a phase's turn: it holds
+   * there until the turn is made (in `update`), however many land in one step.
+   */
   hit(dmg: number) {
     if (!this.alive) return 0;
     if (this.open) dmg *= OPEN_HURT;
     const floor = this.phase === 1 ? this.maxHp * PHASE2 : this.phase === 2 ? this.maxHp * PHASE3 : 0;
-    this.hp = this.hp > floor ? Math.max(floor, this.hp - dmg) : this.hp - dmg;
+    this.hp = Math.max(Math.min(this.hp, floor), this.hp - dmg);
     this.flashT = 0.06;
     if (this.hp <= 0) { this.hp = 0; this.alive = false; }
     return dmg;

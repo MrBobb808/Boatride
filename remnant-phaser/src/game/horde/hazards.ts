@@ -130,8 +130,8 @@ export class Hazards {
       const u = t / z.dur, soft = m * 0.012;
       if (u < -soft / z.dur || u > 1 + soft / z.dur) return false;
       const rx = x - z.x, ry = y - z.y, along = rx * z.dx + ry * z.dy, off = Math.abs(ry * z.dx - rx * z.dy);
-      // What runs down the lane harms where it is, not where it has been.
-      return off < z.r + m && Math.abs(along - u * z.len) < 30 + m * 2;
+      // What runs down the lane harms where it is, not where it has been, and never past the ends that are drawn.
+      return off < z.r + m && along > -m && along < z.len + m && Math.abs(along - u * z.len) < 30 + m * 2;
     }
     if (z.kind === 'ring') {
       // Its last breath, as it fades, harms no one.

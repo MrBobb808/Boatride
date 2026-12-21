@@ -325,6 +325,40 @@ try {
     }
     console.log(`Monarchs, ${how}: ${read.length} moves by phase; ${read.reduce((n, r) => n + r.walked, 0)} walked clear of at 96 px/s with no dash, none struck; standing still is struck by every one, never sooner than ${Math.min(...read.map((r) => r.soonest)).toFixed(2)} s after it is marked`);
 
+    // ---- a lane harms only within the box that is drawn: a hero who runs straight away from him, past its end, is clear
+    const lanes = await E(m, () => {
+      const h = window.__remnant.horde, D = window.__duel, out = [];
+      const lane = h.hazards.lanePath.bind(h.hazards), boxes = new Map(); let runs = 0, past = 0;
+      h.hazards.lanePath = (g, z, k) => { if (k === 1) { const c = []; lane({ beginPath() {}, moveTo: (x, y) => c.push([x, y]), lineTo: (x, y) => c.push([x, y]), closePath() {} }, z, 1); boxes.set(z, c); } lane(g, z, k); };
+      const inside = (c, x, y) => { let s = 0; for (let i = 0; i < 4; i++) { const [ax, ay] = c[i], [bx, by] = c[(i + 1) % 4], q = Math.sign((bx - ax) * (y - ay) - (by - ay) * (x - ax)); if (q) { if (s && q !== s) return false; s = q; } } return true; };
+      for (const [id, ph] of [['cross', 1], ['cross', 2], ['chase', 3], ['pounce', 1]]) for (const d of [80, 120, 200]) for (const a of [0.4, 2.5]) {
+        const b = D.face(1, ph, d, a, 60 + d), dx = -Math.cos(a), dy = -Math.sin(a); b.start(id); runs++;
+        while (b.state === 'act' && D.clock < 8) {
+          if (D.clock > 0.25) { h.hero.x += dx * 1.6; h.hero.y += dy * 1.6; }
+          h.invuln = 0; const was = new Map(h.hazards.list.map((z) => [z, z.hit])); D.step();
+          for (const [z, c] of boxes) { if (z.kind !== 'lane' || !z.alive) continue; if (z.hit && !was.get(z) && !inside(c, h.hero.x, h.hero.y)) out.push([id, ph, d]); if (!z.hit && z.t > z.tell && Math.hypot(h.hero.x - z.x, h.hero.y - z.y) > z.len) past++; }
+        }
+      }
+      delete h.hazards.lanePath; return { out, runs, past };
+    });
+    assert.deepEqual(lanes.out, [], `a lane never strikes outside what is drawn, ${how}`);
+    assert.ok(lanes.past > 0, `and he did run past a lane's end while it struck (${JSON.stringify(lanes)})`);
+
+    // ---- a monarch that stands spent draws every hero's own weapon, with foes nearer on the other side
+    const drawn = await E(m, () => {
+      const h = window.__remnant.horde, D = window.__duel, out = {};
+      for (const id of ['elior', 'tirzah', 'uri', 'barak']) {
+        const b = D.face(1, 1, 70, 0, 9); b.x = 70; b.y = 0; h.hero.hero = id; h.arsenal.lv.clear(); h.arsenal.raise({ elior: 'blade', tirzah: 'bow', uri: 'flame', barak: 'spark' }[id]);
+        for (let i = 0; i < 4; i++) { const f = h.swarm.spawn('husk', -45 - i * 45, 0, 1e6, 0, false); f.hp = f.maxHp = f.mass = 1e9; f.speed = 0; }
+        b.state = 'open'; b.openFor = 1e9; b.st = 0; const hp = b.hp = b.maxHp = 1e9;
+        D.step(600); out[id] = Math.round((hp - b.hp) / h.dmgMult);
+      }
+      h.arsenal.lv.clear(); h.hero.hero = 'elior'; h.swarm.clear();
+      return out;
+    });
+    for (const [id, n] of Object.entries(drawn)) assert.ok(n > 20, `${id}'s own weapon goes for a spent monarch past nearer foes (${JSON.stringify(drawn)})`);
+    console.log(`Lanes, ${how}: ${lanes.runs} runs straight away, struck only inside what is drawn; ten seconds by a spent monarch, in each hero's own damage: ${JSON.stringify(drawn)}`);
+
     // ---- the moves are chosen, not recited: never the same twice running, and another order with other dice
     const orders = await E(m, () => [1, 2, 3].map((stage) => [1, 2, 3].map((ph) => [7, 8].map((dice) => {
       const h = window.__remnant.horde, b = window.__duel.face(stage, ph, 90, 1, dice), seen = [], start = b.start.bind(b);
@@ -351,8 +385,8 @@ try {
       const h = window.__remnant.horde, D = window.__duel;
       return [1, 2, 3].map((stage) => {
         const b = D.face(stage, 1, 200, 2, 3), out = {};
-        b.hp = b.maxHp; b.hit(b.maxHp * 0.7); out.floor2 = b.hp / b.maxHp; D.step(); out.phase2 = [b.phase, b.state];
-        D.step(60); b.hit(b.maxHp * 0.9); out.floor3 = b.hp / b.maxHp; D.step(); out.phase3 = b.phase;
+        b.hp = b.maxHp; for (let i = 0; i < 4; i++) b.hit(b.maxHp * 0.7); out.floor2 = b.hp / b.maxHp; D.step(); out.phase2 = [b.phase, b.state];
+        D.step(60); for (let i = 0; i < 4; i++) b.hit(b.maxHp * 0.9); out.floor3 = b.hp / b.maxHp; D.step(); out.phase3 = b.phase;
         while (b.state !== 'act' && D.clock < 9) D.step();
         out.last = b.move; out.said = h.ui.banner.text;
         while (b.state === 'act' && D.clock < 25) D.step();
@@ -366,7 +400,7 @@ try {
     });
     phases.forEach((o, k) => {
       const [last, said] = [['chase', 'THE LAST CHASE'], ['crown', 'THE CROWN OF EMBERS'], ['marsh', 'THE CLOSING MARSH']][k];
-      assert.ok(o.floor2 === 0.5 && o.phase2[0] === 2 && o.phase2[1] === 'roar' && o.floor3 === 0.2 && o.phase3 === 3, `no blow skips a phase; each turn is marked with a roar (${JSON.stringify(o)})`);
+      assert.ok(o.floor2 === 0.5 && o.phase2[0] === 2 && o.phase2[1] === 'roar' && o.floor3 === 0.2 && o.phase3 === 3, `no blow skips a phase, however many land in one step; each turn is marked with a roar (${JSON.stringify(o)})`);
       assert.deepEqual([o.last, o.said], [last, said], 'the third phase opens with the last move, named on screen');
       assert.ok(o.open && Math.abs(o.dealt - 1.25) < 0.01 && Math.abs(o.took - 1.25) < 0.01, `spent after a move, it takes a quarter more (${JSON.stringify(o)})`);
       assert.ok(o.touchOpen === 0 && o.touchWalk > 0, `its touch harms only while it is up (${JSON.stringify(o)})`);
@@ -504,10 +538,27 @@ try {
     assert.ok(cart.guarded[0] === 'won' && cart.guarded[1] > 0 && Math.abs(cart.crossed - 460) < 12 && Math.abs(cart.sec - 24) < 0.1 && cart.won === 1, `guarded, it crosses in 24 seconds (${JSON.stringify(cart)})`);
     assert.ok(cart.chest && cart.embers === 10 && cart.gear === 1 && cart.item && /10 embers/.test(cart.toast), `its chest holds embers and a piece of gear (${JSON.stringify(cart)})`);
 
+    // With the field full of gems the chest is still left, and no gem's worth is lost to make room for it; and unopened
+    // when the monarch falls, it flies home with the gems before the stage's card.
+    const full = await E(v, () => {
+      const h = window.__remnant.horde, D = window.__ev, out = {}, cache = () => h.pickups.list.find((d) => d.alive && d.kind === 'cache');
+      const e = D.begin('caravan', 2, 0.1, false); h.pickups.clear();
+      for (let i = 0; i < 400; i++) h.pickups.drop('gem', e.x + 700 + (i % 20) * 9, e.y + 700 + i, 2);
+      e.t = 23.99; e.life = 1; h.hero.x = e.x - 700; h.hero.y = e.y; const worth = D.xp(); D.step(0.05);
+      out.won = e.won.caravan; out.live = h.pickups.list.filter((d) => d.alive).length; out.worth = [worth, D.xp()]; const c = cache(); out.chest = !!c && Math.hypot(c.x - e.x, c.y - e.y) < 20;
+      const loot = h.loot.length, n = h.pickups.live, card = h.openCleared; let shown = null; h.openCleared = () => { shown = h.loot.length - loot; };
+      h.stageT = 200; D.step(0.1); h.boss.hit(1e12); D.step(0.05); h.boss?.hit(1e12); D.step(0.05); h.boss?.hit(1e12); D.step(4, () => shown === null); h.openCleared = card;
+      out.live2 = n; out.shown = shown; out.left = !!cache();
+      return out;
+    });
+    assert.ok(full.won === 1 && full.chest && full.live === 320 && full.worth[0] === 800 && full.worth[1] === 800 && full.live2 === 320, `a full field still gets the caravan's chest (${JSON.stringify(full)})`);
+    assert.ok(full.shown === 2 && !full.left, `unopened, it comes home before the stage's card, beside the monarch's spoil (${JSON.stringify(full)})`);
+
     // ---- the brazier: passed by, nothing; lit, double gems and three cursed elites until it burns out
     const fire = await E(v, () => {
       const h = window.__remnant.horde, D = window.__ev, out = {};
-      let e = D.begin('brazier', 1, 0.3); D.onEvent(4, 6); D.step(0.7); out.half = +e.fill.toFixed(2); D.onEvent(90, 0); D.step(1); out.back = [e.state, e.fill];
+      // His blade rests: a Phantom chain could carry him back onto it.
+      let e = D.begin('brazier', 1, 0.3, false); D.onEvent(4, 6); D.step(0.7); out.half = +e.fill.toFixed(2); D.onEvent(90, 0); D.step(1); out.back = [e.state, e.fill];
       D.step(30); out.passed = [e.state === 'lost' || e.state === 'done', e.won.brazier, h.swarm.list.some((f) => f.alive && f.cursed)];
       e = D.begin('brazier', 1, 0.3, false);
       const worth = () => { h.pickups.clear(); h.hero.x = e.x + 600; const f = h.spawnFoe(e.x, e.y, 'husk'); h.kill(f, true); const n = D.xp(); h.pickups.clear(); return n; };
@@ -528,11 +579,20 @@ try {
       const h = window.__remnant.horde, D = window.__ev, out = {};
       let e = D.begin('shrine', 1, 0.3); h.auto = true; D.step(30, () => e.live); out.held = [e.state, +e.t.toFixed(1)];
       e = D.begin('shrine', 1, 0.3); h.auto = true; let near = 1e9; D.step(20, () => { h.hp = h.maxHp * 0.3; near = Math.min(near, Math.hypot(h.hero.x - e.x, h.hero.y - e.y)); return e.live; }); out.hurt = [e.state, e.fill, near > 60];
+      // It guards a caravan through and opens the chest it leaves, gems lying all about.
+      out.chests = [0, 0];
+      for (const turn of [0.1, 0.35, 0.6, 0.85]) {
+        e = D.begin('caravan', 1, turn); h.maxHp = h.hp = 400; h.auto = true; const n = h.eventEmbers; let after = 0;
+        D.step(45, () => { h.hp = Math.max(h.hp, h.maxHp * 0.75); if (e.won.caravan && ++after > 480) return false; return h.eventEmbers === n; });
+        out.chests[0] += e.won.caravan; if (h.eventEmbers > n) out.chests[1]++;
+      }
+      h.maxHp = h.hp = 1e9;
       e = D.begin('brazier', 1, 0.3); D.onEvent(3, 3); h.auto = true; let fill = 0; D.step(29, () => { fill = Math.max(fill, e.fill); return e.live; }); out.brazier = [e.state, fill, Math.hypot(h.hero.x - e.x, h.hero.y - e.y) > 25];
       e = D.begin('brazier', 1, 0.3, false); h.auto = true; D.onEvent(3, 3); D.step(0.4); D.onEvent(3, 3); const steer = h.autoSteer; h.autoSteer = () => { h.autoMx = h.autoMy = 0; }; D.step(4); out.stood = [e.state, e.fill]; h.autoSteer = steer;
       return out;
     });
     assert.ok(auto.held[0] === 'won', `AUTO holds the altar (${JSON.stringify(auto)})`);
+    assert.ok(auto.chests[0] >= 3 && auto.chests[1] === auto.chests[0], `AUTO opens every chest a caravan leaves it (${JSON.stringify(auto)})`);
     assert.ok(auto.hurt[0] === 'on' && auto.hurt[1] === 0, `hurt, it stays away (${JSON.stringify(auto)})`);
     assert.ok(auto.brazier[0] !== 'lit' && auto.brazier[1] === 0 && auto.brazier[2] && auto.stood.join() === 'on,0', `AUTO never lights the brazier, even standing on it (${JSON.stringify(auto)})`);
 

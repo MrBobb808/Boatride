@@ -12,6 +12,8 @@ const SLOT = { seraphs: 0, hallowed: 1, crescent: 2, fire: 3, storm: 4, blade: 5
 const ZAP_PASSES: [number, number, number][] = [[4, 0x5fbfff, 0.55], [1.6, 0xf0ffff, 1]];
 /** The foes one bolt has struck, reused from bolt to bolt. */
 const STRUCK: Foe[] = [];
+/** How far Barak reaches for the first foe of a bolt, and for a monarch that stands spent. */
+const BOLT = 190;
 
 interface Anim { img: Phaser.GameObjects.Image; t: number; dur: number; f0: number; n: number; follow: boolean; ox: number; oy: number; a0: number }
 /** A bolt from above: its flicker, and the damage it carries when it lands. */
@@ -193,12 +195,12 @@ export class Arsenal {
     } else if (id === 'spark') {
       // Barak's Chain Lightning: a bolt to the nearest foe that leaps on to the next, weaker with each leap.
       const evo = this.evolved.has('spark'), form = h.hero.form;
-      const first = h.swarm.nearest(x, y, 190);
-      if (!first && !(h.boss && (h.boss.x - x) ** 2 + (h.boss.y - y) ** 2 < 190 * 190)) { this.t.set(id, 0.05); return; }
+      const first = this.spent(x, y, BOLT) ?? h.swarm.nearest(x, y, BOLT);
+      if (!first) { this.t.set(id, 0.05); return; }
       set(evo ? 0.55 : 1.05);
       const leaps = 2 + (lv >= 2 ? 1 : 0) + (lv >= 5 ? 2 : 0) + h.plenty + (form ? 2 : 0) + (evo ? 2 : 0);
       const bolts = evo ? 3 : lv >= 4 ? 2 : 1, dmg = 13 * (lv >= 3 ? 1.25 : 1), stun = lv >= 6 || evo;
-      h.hero.look((first ? first.x : h.boss!.x) - x);
+      h.hero.look(first.x - x);
       h.hero.play('arc', 0.32);
       for (let c = 0; c < bolts; c++) this.later(0.05 + c * 0.08, () => this.lightning(h.hero.x + h.hero.face * 10, h.hero.y - 20, leaps, dmg, stun, evo ? 130 : 100, c > 0));
       // The Tempest Beast rides his own lightning: once the bolt has leapt, he is where it ended.
@@ -250,14 +252,18 @@ export class Arsenal {
 
   /**
    * One bolt of Barak's lightning from (x, y): to the nearest foe, then leaping to the nearest not yet struck by this
-   * bolt, each leap a fifth weaker. A later bolt of the same volley prefers foes the first passed by.
+   * bolt, each leap a fifth weaker. A later bolt of the same volley prefers foes the first passed by. A monarch that
+   * stands spent is struck first, and the bolt leaps on from it.
    */
   lightning(x: number, y: number, leaps: number, dmg: number, stun: boolean, reach = 100, other = false) {
     const h = this.h, now = h.time.now / 1000;
     STRUCK.length = 0;
-    let px = x, py = y, f = h.swarm.nearest(x, y, 190, (o) => other && o.hitBy[SLOT.spark] > now);
-    if (!f && other) f = h.swarm.nearest(x, y, 190);
-    let left = leaps + 1, power = dmg;
+    const b = h.boss, king = this.spent(x, y, BOLT);
+    let px = x, py = y, left = leaps + 1, power = dmg;
+    if (king && b && h.bossHit(b.x, b.y - 30, 1, power * 1.4, true)) { this.zap(px, py, b.x, b.y - 30); px = b.x; py = b.y - 30; left--; power *= 0.8; }
+    const from = king ? reach : BOLT;
+    let f = h.swarm.nearest(px, py, from, (o) => other && o.hitBy[SLOT.spark] > now);
+    if (!f && other) f = h.swarm.nearest(px, py, from);
     while (f && left-- > 0) {
       const hit: Foe = f;
       hit.hitBy[SLOT.spark] = now + 0.3;
@@ -269,9 +275,10 @@ export class Arsenal {
       px = hit.x; py = hit.y - 12; power *= 0.8;
       f = h.swarm.nearest(px, py, reach, (o) => STRUCK.includes(o));
     }
+    // The Beast does not ride away from an opening.
+    if (king) return;
     if (STRUCK.length) { const end = STRUCK[STRUCK.length - 1]; this.boltEnd.x = end.x; this.boltEnd.y = end.y; this.boltEnd.ok = true; }
     // The monarch draws the bolt's last leap.
-    const b = h.boss;
     if (b && b.alive && (b.x - px) ** 2 + (b.y - 30 - py) ** 2 < (reach + 60) ** 2 && h.bossHit(b.x, b.y - 30, 1, power * 1.4, true)) this.zap(px, py, b.x, b.y - 30);
   }
 

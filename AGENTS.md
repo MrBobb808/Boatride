@@ -505,7 +505,7 @@ Never ship files from `art/incoming/` directly.
   into the bolt and arrives on the foes near him one by one, the world nearly still and letterboxed
   (`WorldApi.cinematic`), a blow and a claw back on each, the sky's bolt on the last; in the Beast a Strike with nothing
   at hand goes as the bolt to the foe ahead. In the Horde the Beast rides each Chain Lightning volley to its last foe
-  (`Arsenal.ride`). He keeps his own kit (below). In the Horde he fights with Chain Lightning (`spark`, evolved with Swift Feet
+  (`Arsenal.ride`), except from a monarch that stands spent, which the bolt strikes first. He keeps his own kit (below). In the Horde he fights with Chain Lightning (`spark`, evolved with Swift Feet
   into the Lightning of the LORD), STARS (`Arsenal.starfall`), the Flash Step and the Tempest Beast on the same
   sheets; the Trinity there is any three full gauges with the hero in play's. Verified by
   `remnant-phaser/scripts/barak.mjs` and `scripts/horde.mjs`.
@@ -546,8 +546,8 @@ Never ship files from `art/incoming/` directly.
   measures it. Each stage holds one optional event before its monarch (`src/game/horde/events.ts`, POLISH_PLAN §13f): the
   old altar (a shrine: eight seconds in its ring for a free card), a caravan to guard for a chest of embers and gear, a
   cursed brazier (gems doubled, three cursed elites). `stageEvent(seed, stage)` deals them: the date's seed for Today's
-  Horde, the run's own otherwise. AUTO holds the altar and guards the caravan while it is well, and never lights the
-  brazier. Three of a kind, over any runs, is a deed (`DEEDS` in board.ts, `HordeSave.events` / `start`) that opens a
+  Horde, the run's own otherwise. AUTO holds the altar and guards the caravan while it is well, opens the caravan's chest,
+  and never lights the brazier. A mark never harms outside what is drawn. Three of a kind, over any runs, is a deed (`DEEDS` in board.ts, `HordeSave.events` / `start`) that opens a
   relic to begin a run with. Between runs (`src/game/horde/board.ts`, NEXT_PLAN D1): a run leaves embers; from the second run it opens at the
   camp, where embers buy a permanent board (seven tracks; a full board is about ×1.66), hardships add embers (Iron
   Host, Legion, Thin Mail, from a best stage of 3), and the Long Night is a run with an end (its fifth monarch).

@@ -514,7 +514,7 @@ the date's for Today's Horde (the same for everyone, moment and place too), the 
   it, and the Tempest Beast does not ride out of it.
 - **A caravan of survivors:** a cart, its ass and three people cross in 24 seconds. A third of the horde, and raiders
   of its own, go for it. Brought through: a chest of 6 + 2 a stage embers and a piece of gear at the run's depth. Alone,
-  it falls.
+  it falls. AUTO goes and opens the chest; left lying, it flies home when the monarch falls.
 - **A cursed brazier:** stand at it 1.2 seconds to light it. For 20 seconds every gem is worth double, and three cursed
   elites come (no chests; their own gems doubled).
 - **Deeds** (NEXT_PLAN D1): three of a kind, over any number of runs, opens a relic to begin a run with, one at a time:

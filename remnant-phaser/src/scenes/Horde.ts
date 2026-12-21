@@ -486,13 +486,15 @@ export class Horde extends Phaser.Scene {
     }
     const crowd = Math.hypot(px, py);
     // The stage's event: into the altar's ring (or beside the caravan) while it has the health for it, and there it
-    // gives ground only inside the ring. An unlit brazier it walks round.
-    const hold = this.boss ? 0 : this.event.goal(this.autoGoal), well = this.hp / this.maxHp;
-    this.autoHeld = hold > 0 && well > (this.autoHeld ? 0.5 : 0.7);
+    // gives ground only inside the ring. The chest a caravan leaves it goes and opens, even somewhat hurt: that takes
+    // a moment, not a stand. An unlit brazier it walks round.
+    const event = this.boss ? 0 : this.event.goal(this.autoGoal), chest = !this.boss && !event && this.pickups.cache(this.autoGoal);
+    const hold = chest ? 16 : event, well = this.hp / this.maxHp;
+    this.autoHeld = hold > 0 && well > (chest ? 0.3 : this.autoHeld ? 0.5 : 0.7);
     if (this.event.shun) { const dx = hx - this.event.x, dy = hy - this.event.y, d2 = dx * dx + dy * dy; if (d2 < 70 * 70) { const w = 2400 / Math.max(64, d2); px += dx * w; py += dy * w; } }
     if (this.autoHeld) {
       const dx = this.autoGoal.x - hx, dy = this.autoGoal.y - hy, d = Math.hypot(dx, dy) || 1, u = d / hold;
-      const pull = u > 1.6 ? 1.2 + crowd * (0.4 + 0.65 * well) : Math.max(1.2, crowd * 1.2) * u * u;
+      const pull = u > 1.6 ? 1.2 + crowd * ((chest ? 0.7 : 0.4) + 0.65 * well) : Math.max(1.2, crowd * 1.2) * u * u;
       px += (dx / d) * pull; py += (dy / d) * pull;
     } else if (this.pickups.nearest(hx, hy, 280, this.autoDrop)) {
       const dx = this.autoDrop.x - hx, dy = this.autoDrop.y - hy, d = Math.hypot(dx, dy) || 1;
