@@ -53,6 +53,7 @@ home.mjs
 pad-menus.mjs
 text-size.mjs
 legends.mjs
+gear-pace.mjs
 install-audio.mjs
 chains.mjs
 backup.mjs

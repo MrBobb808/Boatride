@@ -11,6 +11,7 @@ import {
 } from '../../../remnant/src/game/state';
 import { ITEMS, STAT_KEYS, ARCHER_SLOTS, xpToNext, type ArcherSlot, type Rarity, type StatKey, type ModKey, type Slot } from '../../../remnant/src/game/data';
 import type { Loot } from '../../../remnant/src/game/tiles';
+import { gearPower } from '../../../remnant/src/game/loot';
 import type { PhaserSave } from './save';
 
 // ---------------------------------------------------------------- the skill tree
@@ -76,11 +77,11 @@ export function allocateArcher(s: SaveData, key: StatKey, requested = 1) {
 // ---------------------------------------------------------------- level and experience
 
 /** The level of the hero in play: hers while she fights, else Elior's. */
-export const heroLevel = (s: SaveData) => {
-  const h = (s as PhaserSave).playableHero;
+export const heroLevel = (s: SaveData) => heroLevelOf(s, (s as PhaserSave).playableHero);
+/** A named hero's level (the Horde switches heroes without the journey's playableHero). */
+export const heroLevelOf = (s: SaveData, h: string | undefined) =>
   // Uri and Barak have their own levels (game/heroKit.ts), once their kit is made.
-  return h === 'tirzah' ? archerLevel(s) : (h === 'uri' || h === 'barak') && (s as PhaserSave).kits?.[h] ? (s as PhaserSave).kits![h]!.level : s.level;
-};
+  h === 'tirzah' ? archerLevel(s) : (h === 'uri' || h === 'barak') && (s as PhaserSave).kits?.[h] ? (s as PhaserSave).kits![h]!.level : s.level;
 /** The level the transformation answers to: Tirzah's own, but Uri's and Barak's forms open with the journey (Elior's
  * level) or their own, whichever is further on. */
 export const formLevel = (s: SaveData) => {
@@ -183,8 +184,9 @@ const DROP_SLOTS: [ArcherSlot, number][] = [['bow', 30], ['quiver', 15], ['dagge
 /** Her items by slot, cheapest first (keepsakes come only from the story). */
 const BASES = new Map<ArcherSlot, string[]>(ARCHER_SLOTS.map((sl) => [sl, Object.values(ITEMS).filter((b) => b.slot === sl && !b.unique).sort((x, y) => x.rarity - y.rarity).map((b) => b.id)]));
 
-/** Gear Power for her drops: it climbs with her level, so a bow found late is worth carrying. */
-export const archerLootPower = (level: number, chapter: number) => Math.round(6 + Math.pow(Math.max(1, level), 1.35) + Math.max(1, chapter) * 3);
+/** Gear Power for her drops: it climbs with her level, so a bow found late is worth carrying (the shared loot.ts's
+ * gearPower, which Elior's, Uri's and Barak's drops use too). */
+export const archerLootPower = gearPower;
 
 /** One piece of her gear: rarer from elites and bosses and later chapters, its Power set by her level. */
 export function archerDrop(s: SaveData, chapter: number, source: 'foe' | 'elite' | 'boss', random = Math.random): Loot {

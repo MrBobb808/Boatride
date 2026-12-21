@@ -19,6 +19,7 @@ import { trialStrength, trialXpLevels } from './balance';
 import { CONTRACTS, contractTier, isContract, type ContractId } from './progression';
 import { BLESSINGS, runBlessings, type BlessingId } from './blessings';
 import { rollGear } from './world';
+import { trialChapter, reachedChapter } from './loot';
 import { moveBody } from './physics';
 import { recordRun, bestRounds, loadBoard, rushClock, type RunEntry } from './board';
 import { fx } from '../render/fx';
@@ -628,7 +629,7 @@ export class Rounds {
       sfx('lootRare');
       G.ui.toast(`WAVE ${n}: ${ITEMS[trophy.id].name}${trophy.trialTier ? ` · Ascension ${trophy.trialTier}` : ''} added to Equipment`, 'good');
     }
-    W.spawnLoot(28 * TILE, 16 * TILE, [{ silver: 60 * n }, { mat: 'covenant_fragment', n: 1 + Math.floor(n / 10) }, { mat: n >= 15 ? 'radiant_core' : 'sentinel_steel', n: 1 }, rollGear(Math.min(3, 1 + Math.floor(n / 10)))], true);
+    W.spawnLoot(28 * TILE, 16 * TILE, [{ silver: 60 * n }, { mat: 'covenant_fragment', n: 1 + Math.floor(n / 10) }, { mat: n >= 15 ? 'radiant_core' : 'sentinel_steel', n: 1 }, rollGear(Math.min(3, 1 + Math.floor(n / 10)), { level: G.save.level, chapter: Math.max(reachedChapter(G.save.flags), trialChapter(n)) })], true);
     if (!trophy) G.ui.toast(`Round ${n} held: the Trial rewards you.`, 'good');
     fx.column(28 * TILE, 18 * TILE, 40, 240, '#ffe6a8', 1.2);
   }

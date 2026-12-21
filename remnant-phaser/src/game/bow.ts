@@ -10,6 +10,7 @@ import { G } from '../classic/shim/ctx';
 import { settings } from '../classic/shim/settings';
 import { ArcherKit } from './archerKit';
 import type { ArrowType } from './save';
+import { perkCount } from './gearPerks';
 const STANDARD: readonly ArrowType[] = ['standard'];
 /** `back`: a Dawnstep's point-blank arrow (breaks guard). `dawn`: shot under the Wings, drawn with a trail of light.
  * `x0`/`y0`: where it was loosed, for True Aim. `recall`: an arrow pulled back to her. `spike`: the diving arrow. */
@@ -449,7 +450,8 @@ export class Bow {
     const split=kind==='volley'||this.kit.quiverT>0&&kind!=='dive'?3:1,precise=this.kit.eyeShots>0;
     if(precise)this.kit.eyeShots--;
     // Shadowstep: a shot just after a dodge always crits. Patient String: a Perfect shot pierces one more.
-    const sure=this.r('t_shadow')>0&&p.sinceDodge<0.6,pierce=(kind==='pierce'?3:kind==='dive'?2:1)+(perfect&&this.r('t_perfect')?1:0);
+    // A Keen piece (game/gearPerks.ts): a piercing shot passes through one more foe.
+    const sure=this.r('t_shadow')>0&&p.sinceDodge<0.6,pierce=(kind==='pierce'?3+perkCount(s,'tirzah','keen'):kind==='dive'?2:1)+(perfect&&this.r('t_perfect')?1:0);
     for(let i=0;i<split;i++) {
       const angle=aim+(split>1?(i-1)*(kind==='volley'?0.14:0.12):0),speed=(kind==='pierce'?590:kind==='dive'?560:440)*(perfect?1.25:1)*(p.water.swimming?0.65:1);
       this.spawn({x:muzzleX,y:muzzleY,vx:Math.cos(angle)*speed*p.face,vy:Math.sin(angle)*speed,life:1.2,

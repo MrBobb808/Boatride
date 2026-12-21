@@ -522,6 +522,19 @@ seven worn; bosses always drop one, elites often, chests sometimes, foes rarely;
   arrows and dagger (`bow.ts`); pooled strikes, fire patches, seeking bolts and the swords; all damage goes through
   `FoeLike.hit` so it lands on every kind of foe and boss.
 
+### 14b. Gear that keeps pace (shipped: `scripts/gear-pace.mjs`)
+
+Every journey drop for Elior used to come from twelve early items with no Power, Legendary at most, so a legendary
+from Gog was no better than one from Chapter I. Now a drop's Power follows the hero in play's level and the chapter
+(`gearPower` in `remnant/src/game/loot.ts`, the numbers Tirzah's already used), the pool widens with the chapter (plain
+pieces, never a keepsake, none whose base would outgrow the chapters' trophies), the rarity floor rises at VI and XI
+and Covenant opens at VII. The Trial's arena counts five rounds a chapter, the Wilderness the furthest chapter reached,
+the Horde its stage + 1. Uri's and Barak's own levels set what falls for them. At level 80 in XIV a Legendary
+Judgment Greatsword carries 319 attack, just under the chapter's trophies (380–400). Ilan's store now scales to XIV.
+Three hero lines roll on an Epic or better drop (35%), only for the hero who can use it: Forked (Barak: Chain
+Lightning leaps once more, two at most), Banked (Uri: Heat cools a fifth slower), Keen (Tirzah: a piercing shot passes
+one more foe). Sets wait for bounties (NEXT_PLAN C2).
+
 ## 15. Design pass: pacing, threat and impact (5 November 2026)
 The owner asked for a world-class designer's look at the gameplay, the pacing and the speed, and for whatever it
 needs tuned. Everything below was measured in the Phaser build first (a balanced build: every stat point spread
