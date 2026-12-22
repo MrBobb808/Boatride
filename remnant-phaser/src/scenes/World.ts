@@ -104,6 +104,10 @@ import { Visuals } from '../game/visuals';
 import { Feedback } from '../game/feedback';
 import { startScene } from '../game/scenes';
 import { lateArt, finishLateArt } from '../game/lateArt';
+import { SkipScene } from '../game/skipScene';
+import { installColdOpen, tickColdOpen, coldOpenOn } from '../game/coldOpen';
+import { heroLessons } from '../game/lessons';
+import { addEliorMoves, movesPage } from '../game/movesMenu';
 
 const VIEW_H = 300;
 
@@ -167,6 +171,8 @@ export class World extends Phaser.Scene implements WorldApi {
   /** The Unshorn's awakening in the King of the North's fight (game/awakening.ts). */
   awakening!: Awakening;
   feedback!: Feedback;
+  /** Hold to skip a scene (game/skipScene.ts). */
+  skip!: SkipScene;
   /** The room's classic boss, while it stands. */
   cboss: ClassicBoss | null = null;
   private cbossKey: ClassicBossKey | null = null;
@@ -192,7 +198,7 @@ export class World extends Phaser.Scene implements WorldApi {
   private fresh = false;
   private ready = false;
   /** A game mode picked on the home screen, started once the journey has loaded. */
-  private mode: HomeMode | null = null;
+  mode: HomeMode | null = null;
 
   constructor() { super('world'); }
 
@@ -224,7 +230,7 @@ export class World extends Phaser.Scene implements WorldApi {
     // Bosses beaten before Psalms existed leave theirs now.
     const late = syncPsalms(this.save);
     this.refreshStats();
-    addTirzahMenu(this); addKitMenus(this); useAbilityTextures(this.textures); addPsalmsMenu(this); addCodexMenu(); addRespec(this);
+    addTirzahMenu(this, movesPage); addKitMenus(this, movesPage); useAbilityTextures(this.textures); addPsalmsMenu(this); addCodexMenu(); addRespec(this); addEliorMoves(this);
     addHordeMode(() => this.save, () => this.enterHorde());
     addWatchMode(() => this.save, () => { this.persist(); this.scene.stop('hud'); void startScene(this, 'watch', { from: 'world' }); });
     if (late.length) this.time.delayedCall(2500, () => this.toast(`${late.length === 1 ? 'A Psalm' : `${late.length} Psalms`} from bosses you have beaten · Menu → Psalms`));
@@ -277,6 +283,10 @@ export class World extends Phaser.Scene implements WorldApi {
     }
     this.feedback = new Feedback(this);
     this.partner = new Partner(this);
+    this.skip = new SkipScene();
+    this.events.once('shutdown', () => this.skip.destroy());
+    installColdOpen(this);
+    heroLessons(this);
     // A Wilderness run outlives no World: kept in the save (persist ran on the way out), let go from memory, so the
     // next World's first room does not end it and its card offers to take it up again.
     this.events.once('shutdown', () => { stashWild(this.save); forgetWild(); });
@@ -703,6 +713,7 @@ export class World extends Phaser.Scene implements WorldApi {
     if (!this.ready) return;
     if (FIXED_STEP) delta = 1000 / 60;
     const rawDt = Math.min(delta / 1000, 1 / 30);
+    this.skip.update(rawDt);
     const dt = rawDt * this.classic.simulationScale;
     this.physics.world.timeScale = 1 / this.classic.simulationScale;
     this.parallax();
@@ -717,7 +728,7 @@ export class World extends Phaser.Scene implements WorldApi {
     this.controls.poll();
     this.auto.sync(this.player.hero);
     if (this.transitioning) return;
-    if (this.classic.storyEnabled) tickCoach(rawDt);
+    if (this.classic.storyEnabled && !coldOpenOn()) tickCoach(rawDt);
     // The Echo wheel holds the world while it is up.
     if (this.hud.wheelOpen) { this.hud.wheelInput(dt); return; }
     // AUTO takes the blessing between waves too (a breath after it is offered, so it can be read): the first that
@@ -739,6 +750,7 @@ export class World extends Phaser.Scene implements WorldApi {
     if (this.auto.on && !this.autoAllowed) { this.auto.toggle(); this.toast('AUTO off'); }
     if (this.auto.on && !G.inCutscene) this.auto.think(dt, this.player, this.save, this.foes());
     this.player.update(dt);
+    tickColdOpen(this, dt);
     this.waymarks.update(dt);
     this.legends.update(dt);
     this.awakening.update(rawDt);
@@ -868,6 +880,8 @@ export class World extends Phaser.Scene implements WorldApi {
   }
 
   private checkExits() {
+    // Three husks are in the hall, and people behind him: its door waits (game/coldOpen.ts).
+    if (coldOpenOn()) return;
     const b = this.player.body;
     for (const ex of this.room.exits) {
       if (!this.flag(ex.cond)) continue;

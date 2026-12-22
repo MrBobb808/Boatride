@@ -1,4 +1,5 @@
 import { krank } from './heroKit';
+import type { MoveInfo } from './moveInfo';
 import { psalmEdge, psalmLanded } from './psalmBlows';
 import { fx } from '../../../remnant/src/render/fx';
 import { settings } from '../classic/shim/settings';
@@ -14,7 +15,7 @@ export { barakFrame } from './barakArt';
  * `forward`). The Tempest Beast (his form) strikes a third harder, reaches further and leaps once more.
  */
 export type BarakMoveId = 'jab1' | 'jab2' | 'burst' | 'volt' | 'palm' | 'drop' | 'chain' | 'thunderhead' | 'flashjab';
-export interface BarakMove {
+export interface BarakMove extends MoveInfo {
   row: number; impact: number; end: number; lunge: number;
   /** For a chain, how many foes it strikes in all. */
   kind: 'jab' | 'chain' | 'area'; range: number; power: number; leaps: number; poise: number;
@@ -22,19 +23,28 @@ export interface BarakMove {
 }
 export const BARAK_MOVES: Record<BarakMoveId, BarakMove> = {
   // The Spark String: jab, jab, then the Arc Burst that throws back all in front of him.
-  jab1: { row: 0, impact: 0.045, end: 0.2, lunge: 70, kind: 'jab', range: 44, power: 0.85, leaps: 0, poise: 9, style: 'spark-jab' },
-  jab2: { row: 0, impact: 0.05, end: 0.22, lunge: 100, kind: 'jab', range: 48, power: 0.95, leaps: 0, poise: 12, style: 'spark-jab-2' },
-  burst: { row: 1, impact: 0.1, end: 0.36, lunge: 50, kind: 'area', range: 64, power: 1.35, leaps: 0, poise: 34, forward: true, style: 'arc-burst' },
+  jab1: { row: 0, impact: 0.045, end: 0.2, lunge: 70, kind: 'jab', range: 44, power: 0.85, leaps: 0, poise: 9, style: 'spark-jab',
+    name: 'Spark Jab', how: '{attack}', says: 'A quick jab of lightning at the nearest foe ahead.' },
+  jab2: { row: 0, impact: 0.05, end: 0.22, lunge: 100, kind: 'jab', range: 48, power: 0.95, leaps: 0, poise: 12, style: 'spark-jab-2',
+    name: 'Second Jab', how: '{attack} {attack}', says: 'The Spark String goes on: a longer, harder jab.' },
+  burst: { row: 1, impact: 0.1, end: 0.36, lunge: 50, kind: 'area', range: 64, power: 1.35, leaps: 0, poise: 34, forward: true, style: 'arc-burst',
+    name: 'Arc Burst', how: '{attack} {attack} {attack}', says: "The Spark String's third blow throws back everything in front of him. Strike again and he runs the lightning through three foes: the Chain Rush." },
   // Up + Strike: the Rising Volt, a crackling uppercut that throws a foe into the air (and Barak a little after it).
-  volt: { row: 7, impact: 0.09, end: 0.34, lunge: 30, kind: 'area', range: 50, power: 1.1, leaps: 0, poise: 30, forward: true, launch: 440, style: 'rising-volt' },
+  volt: { row: 7, impact: 0.09, end: 0.34, lunge: 30, kind: 'area', range: 50, power: 1.1, leaps: 0, poise: 30, forward: true, launch: 440, style: 'rising-volt',
+    name: 'Rising Volt', how: '{up} + {attack}', says: 'A crackling uppercut that throws a foe into the air. Strike again to go up after it: the Sky Pursuit.' },
   // In the air: the Static Palm, which holds him aloft a moment; Down + Strike or Heavy: the Thunder Drop.
-  palm: { row: 0, impact: 0.05, end: 0.24, lunge: 40, kind: 'jab', range: 52, power: 0.9, leaps: 0, poise: 10, style: 'static-palm' },
-  drop: { row: 3, impact: 0, end: 0.24, lunge: 0, kind: 'area', range: 74, power: 1.5, leaps: 0, poise: 44, launch: 260, style: 'thunder-drop' },
+  palm: { row: 0, impact: 0.05, end: 0.24, lunge: 40, kind: 'jab', range: 52, power: 0.9, leaps: 0, poise: 10, style: 'static-palm',
+    name: 'Static Palm', how: '{attack} in the air', says: 'Holds him aloft a moment. Three to a jump.' },
+  drop: { row: 3, impact: 0, end: 0.24, lunge: 0, kind: 'area', range: 74, power: 1.5, leaps: 0, poise: 44, launch: 260, style: 'thunder-drop',
+    name: 'Thunder Drop', how: '{down} + {attack} in the air', says: 'Straight down, and the ground rings with thunder where he lands.' },
   // Heavy: Chain Lightning; held, it gathers into the Thunderhead, which leaps twice as far and five times.
-  chain: { row: 1, impact: 0.13, end: 0.52, lunge: 0, kind: 'chain', range: 104, power: 1.35, leaps: 3, poise: 17, style: 'chain-lightning' },
-  thunderhead: { row: 1, impact: 0.02, end: 0.5, lunge: 0, kind: 'chain', range: 150, power: 1.9, leaps: 5, poise: 30, style: 'thunderhead' },
+  chain: { row: 1, impact: 0.13, end: 0.52, lunge: 0, kind: 'chain', range: 104, power: 1.35, leaps: 3, poise: 17, style: 'chain-lightning',
+    name: 'Chain Lightning', how: '{heavy}', says: 'Lightning that leaps from foe to foe, a little weaker each time.' },
+  thunderhead: { row: 1, impact: 0.02, end: 0.5, lunge: 0, kind: 'chain', range: 150, power: 1.9, leaps: 5, poise: 30, style: 'thunderhead',
+    name: 'Thunderhead', how: 'hold {heavy}, then let go', says: 'Chain Lightning gathered: twice as far, and five foes.' },
   // Strike out of the dash: the Flash Jab, a lightning-hand lunge through the foe ahead.
-  flashjab: { row: 4, impact: 0.05, end: 0.26, lunge: 300, kind: 'jab', range: 58, power: 1.15, leaps: 0, poise: 16, style: 'flash-jab' },
+  flashjab: { row: 4, impact: 0.05, end: 0.26, lunge: 300, kind: 'jab', range: 58, power: 1.15, leaps: 0, poise: 16, style: 'flash-jab',
+    name: 'Flash Jab', how: '{dodge}, then {attack}', says: 'A lunge through the foe ahead, out of the dash.' },
 };
 /** The foes the last strike touched, in order (the Rising Volt's foe for the Sky Pursuit). Reused, never kept. */
 export const struck: FoeLike[] = [];

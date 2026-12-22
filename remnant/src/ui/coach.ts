@@ -28,6 +28,23 @@ interface Lesson {
   ready: () => boolean;
   /** Steps completed so far (checked every frame while the card is up). */
   progress: () => number;
+  /** A hands-on lesson (a host build's, for a hero taken for the first time): prompts shown one at a time, each with
+   * its own control and cleared by doing it. Asked for as the card opens; it stands in for text, steps and progress. */
+  prompts?: () => CoachPrompt[];
+  /** Comes at once: it does not wait its turn, and an ordinary tip on screen makes way (to come again later). */
+  now?: boolean;
+  /** Still its moment. When it is not, the card goes; with nothing done yet, it comes again another time. */
+  still?: () => boolean;
+}
+export interface CoachPrompt {
+  act: Action;
+  /** An icon's name, or a picture of the button as a data URL. */
+  icon: string;
+  /** What to do, naming the control as the device in use has it. */
+  text: () => string;
+  /** The move's name, on the card's row of steps. */
+  step: string;
+  did: () => boolean;
 }
 
 const near = { t: 0, foe: false };
@@ -49,6 +66,9 @@ function squadOut() {
 }
 const done = (id: string) => !!s().coached?.[id];
 
+/** A host build's own lesson, tried before the tips below. */
+export function addLesson(l: Lesson) { if (!LESSONS.some((x) => x.id === l.id)) LESSONS.unshift(l); }
+
 export const LESSONS: Lesson[] = [
   { id: 'combo', title: 'Combos', text: 'Press Attack again as each strike lands: three in a row make a full combo.', act: 'attack', touch: 'Attack', icon: 'attack',
     steps: ['Land a 3-hit combo'], ready: foeNear, progress: () => (p().comboHits >= 3 ? 1 : 0) },
@@ -69,6 +89,13 @@ let card: HTMLElement | null = null;
 let stepsEl: HTMLElement;
 let keyEl: HTMLElement;
 let cur: Lesson | null = null;
+let prompts: CoachPrompt[] | null = null;
+let textEl: HTMLElement;
+let device = '';
+/** A lesson has the hands on the controls, not on its card: Interact held this long skips it on keys and pad. */
+const SKIP_T = 0.7;
+let skipT = 0;
+let skipEl: HTMLElement;
 let shown = 0;
 let doneT = 0;
 let rest = 4;
@@ -77,13 +104,13 @@ let lit: Element | null = null;
 const quiet = () => G.inCutscene || G.paused || isMenuOpen() || layerCount() > 0 || G.world.transitioning || G.world.bossActive;
 
 /** On touch, the button's own icon; with keys or a pad, the binding's name. */
-function keyFace(l: Lesson) {
+function keyFace(l: { act: Action; icon: string; touch?: string }) {
   const key = input.lastDevice === 'touch' ? '' : input.label(l.act);
-  return key ? h('span', null, key) : h('img', { src: iconUrl(l.icon, '#f6dea0'), alt: l.touch });
+  return key ? h('span', null, key) : h('img', { src: l.icon.startsWith('data:') ? l.icon : iconUrl(l.icon, '#f6dea0'), alt: l.touch ?? '', style: l.icon.startsWith('data:') ? 'image-rendering:pixelated' : undefined });
 }
 
 function light(on: boolean) {
-  document.dispatchEvent(new CustomEvent('remnant-coach', { detail: on && cur ? cur.act : null }));
+  document.dispatchEvent(new CustomEvent('remnant-coach', { detail: on && cur ? prompts?.[shown]?.act ?? cur.act : null }));
   lit?.classList.remove('coach-hl');
   lit = on && cur && input.lastDevice === 'touch' ? document.querySelector(`#touch .tc[aria-label="${cur.touch}"]`) : null;
   lit?.classList.add('coach-hl');
@@ -91,26 +118,48 @@ function light(on: boolean) {
 
 function renderSteps() {
   if (!cur) return;
-  stepsEl.replaceChildren(...cur.steps.map((t, i) => h('li', { class: i < shown ? 'ok' : '' }, (i < shown ? '✓ ' : '◇ ') + t)));
+  const steps = prompts ? prompts.map((q) => q.step) : cur.steps;
+  stepsEl.replaceChildren(...steps.map((t, i) => h('li', { class: i < shown ? 'ok' : prompts && i === shown ? 'on' : '' }, (i < shown ? '✓ ' : prompts && i === shown ? '◆ ' : '◇ ') + t)));
+}
+
+/** Beside someone to talk to, Interact is theirs: the card names its key only when it would skip. */
+let byButton = false;
+function nameSkip() {
+  byButton = input.lastDevice !== 'touch' && !G.world.nearInteractable();
+  skipEl.textContent = byButton ? `Skip · hold ${input.label('interact')}` : 'Skip';
+}
+
+/** The prompt under way: its control, its words. Drawn again when a prompt clears or the device in the hand changes. */
+function renderPrompt() {
+  const q = prompts?.[shown];
+  if (!q) return;
+  device = input.lastDevice;
+  keyEl.replaceChildren(keyFace(q));
+  textEl.textContent = q.text();
+  nameSkip();
+  light(true);
 }
 
 function open(l: Lesson) {
   cur = l; shown = 0; doneT = 0;
+  prompts = l.prompts?.() ?? null;
   (s().coached ??= {})[l.id] = 1;
   heartsAt = s().hearts ?? 0;
   orders = s().echoes.map((e) => e.order);
   keyEl = h('div', { class: 'coach-key', 'aria-hidden': 'true' }, keyFace(l));
-  stepsEl = h('ul', { class: 'coach-steps' });
+  stepsEl = h('ul', { class: 'coach-steps' + (prompts ? ' row' : '') });
+  textEl = h('p', null, l.text);
   card = h('div', { class: 'coach', role: 'status', 'data-k': 'coach_' + l.id },
     keyEl,
     h('div', { class: 'coach-body' },
       h('div', { class: 'eyebrow' }, 'Try it · ' + l.title),
-      h('p', null, l.text),
+      textEl,
       stepsEl),
-    btn('Skip', () => close(false), 'btn small coach-skip', { 'data-k': 'coach_skip', 'aria-label': 'Skip this tip' }));
+    skipEl = btn('Skip', () => close(false), 'btn small coach-skip', { 'data-k': 'coach_skip', 'aria-label': 'Skip this tip' }));
+  skipT = 0;
   renderSteps();
   document.getElementById('ui')!.appendChild(card);
-  light(true);
+  if (prompts) renderPrompt(); else light(true);
   sfx('ui', { vol: 0.5 });
 }
 
@@ -119,7 +168,19 @@ function close(finished: boolean) {
   if (finished) s().coached![cur.id] = 2;
   light(false);
   card.remove();
-  card = null; cur = null; rest = finished ? 3 : 6;
+  card = null; cur = null; prompts = null; rest = finished ? 3 : 6;
+}
+
+/** A lesson that does not wait its turn, if its moment has come (asked every frame). */
+function dueNow() {
+  for (let i = 0; i < LESSONS.length; i++) { const l = LESSONS[i]; if (l.now && !done(l.id) && l.ready()) return l; }
+  return null;
+}
+
+/** Put the card away with nothing learned: its lesson comes again at its next moment. */
+function shelve() {
+  if (cur) delete s().coached![cur.id];
+  close(false);
 }
 
 // Scripted ?debug runs stay free of cards unless they ask for them with &coach.
@@ -132,16 +193,27 @@ export function tickCoach(dt: number) {
   const hush = quiet();
   if (card) {
     card.classList.toggle('hush', hush);
+    if (doneT <= 0 && cur!.still && !cur!.still()) { if (shown) close(false); else shelve(); return; }
     if (hush) return;
     if (doneT > 0) { doneT -= dt; if (doneT <= 0) close(true); return; }
-    const n = cur!.progress();
+    if (prompts) {
+      if (byButton !== (input.lastDevice !== 'touch' && !G.world.nearInteractable())) nameSkip();
+      skipT = byButton && input.rawDown('interact') ? skipT + dt : 0;
+      if (skipT >= SKIP_T) { close(false); return; }
+    }
+    const n = prompts ? shown + (prompts[shown].did() ? 1 : 0) : cur!.progress();
+    if (prompts && n === shown && device !== input.lastDevice) renderPrompt();
     if (n > shown) {
       shown = n; renderSteps();
-      if (shown >= cur!.steps.length) { doneT = 1.4; card.classList.add('done'); light(false); sfx('uiConfirm'); }
+      if (shown >= (prompts ?? cur!.steps).length) { doneT = 1.4; card.classList.add('done'); light(false); sfx('uiConfirm'); }
+      else if (prompts) { renderPrompt(); sfx('ui', { vol: 0.6 }); }
     }
+    if (!cur!.now && doneT <= 0) { const l = dueNow(); if (l) { shelve(); open(l); } }
     return;
   }
   if (hush) return;
+  const at = dueNow();
+  if (at) { open(at); return; }
   if (rest > 0) { rest -= dt; return; }
   near.t -= dt;
   if (near.t <= 0) {

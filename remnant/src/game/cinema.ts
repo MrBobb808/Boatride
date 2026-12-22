@@ -14,6 +14,7 @@
 import { G } from './ctx';
 import { input } from '../core/input';
 import { titleCard } from '../ui/cards';
+import { sceneSkip } from './sceneSkip';
 
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const barsShown = () => !!document.getElementById('app')?.classList.contains('on');
@@ -104,7 +105,7 @@ class Cinema {
     return new Promise<void>((resolve) => {
       const until = performance.now() + sec * 1000;
       const tick = () => {
-        if (!this.ok() || performance.now() >= until) resolve();
+        if (!this.ok() || sceneSkip.on || performance.now() >= until) resolve();
         else setTimeout(tick, Math.min(100, until - performance.now()));
       };
       tick();
@@ -122,7 +123,7 @@ class Cinema {
     const start = performance.now();
     return new Promise<void>((resolve) => {
       const step = () => {
-        const k = Math.min(1, (performance.now() - start) / (dur * 1000));
+        const k = sceneSkip.on ? 1 : Math.min(1, (performance.now() - start) / (dur * 1000));
         const e = easeInOut(k);
         this.pt.x = x0 + (x - x0) * e;
         this.pt.y = y0 + (y - y0) * e;

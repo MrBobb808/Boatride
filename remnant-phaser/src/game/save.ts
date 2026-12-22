@@ -92,6 +92,7 @@ function settle(d: SaveData): SaveData {
   settleFire(d as PhaserSave);
   settleWild(d as PhaserSave);
   settleSecrets(d as PhaserSave);
+  settleLessons(d as PhaserSave);
   // Repair, never refuse (save-systems skill): an amount that is not a finite number, or is negative, becomes 0, and
   // the level at least 1, so one bad value never stops a journey from loading.
   const num = d as unknown as Record<string, unknown>;
@@ -114,6 +115,21 @@ function settle(d: SaveData): SaveData {
   if(kit.partnerOut!==undefined&&typeof kit.partnerOut!=='boolean')delete kit.partnerOut;
   if (!ROOMS[d.room]) { d.room = 'sanctuary'; d.spawn = 'start'; }
   return d;
+}
+
+/** The first minute's fight, the lesson for each hero and the first cards of the Horde and the Watch are for those who
+ * have not been there: a journey from before they existed counts what it has already played as seen, once. */
+function settleLessons(s: PhaserSave) {
+  if (s.flags.lessons_v1) return;
+  s.flags.lessons_v1 = true;
+  const seen = (s.coached ??= {}), begun = s.visited?.length > 0 || s.playtime > 0;
+  if (begun) s.flags.cold_open = true;
+  if (s.playableHero && s.playableHero !== 'elior') seen[s.playableHero] ??= 1;
+  if ((s.archer?.xp ?? 0) > 0) seen.tirzah ??= 1;
+  if (s.kits?.uri || (s.uri?.xp ?? 0) > 0) seen.uri ??= 1;
+  if (s.kits?.barak) seen.barak ??= 1;
+  if ((s.horde?.runs ?? 0) > 0) seen.horde ??= 1;
+  if (s.watch) seen.watch ??= 1;
 }
 
 function parse(raw: string | null): SaveData | null {

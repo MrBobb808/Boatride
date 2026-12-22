@@ -538,9 +538,39 @@ POLISH_PLAN §12a.
 
   Buttons fade in and out where they stand (`Btn.fade`); only `live` ones take touches, and a held button stays until let go. A button with a foe or the hero behind it drops to 40% (`Btn.behind`). With the setting off, every button shows as before.
 - **Look-ahead** (`settings.lookAhead`, on by default; Settings → Display). `World.leadCamera` sets the follow offset to lead the way the hero faces, by up to 72 world px (16% of the view), easing at 2.4/s. It switches sides only after the facing has held for 0.22 s, and it is off in story shots and boss framing. A new room starts already leading.
+- **HEAVY** (`settings.heavyButton`, off by default; Settings → Touch controls → Heavy button). A held Strike is Heavy only for Elior and Tirzah, so on a phone it is the one way to Uri's Flame Wave, Great Fireball, Supernova and Geyser and to Barak's Chain Lightning and Thunderhead. It follows the rules for Parry (fights only, with Smart buttons on) and sits between Parry, Dodge and Balm, clear of every control at every size on an iPhone SE and an 18 Pro. It is a host control with a `when` (`addHostControl`): the layout editor shows it once it is on.
 - **Zoom:** on touch, the normal camera distance shows 270 world px of height instead of 300.
 
-Verified by `scripts/phone-controls.mjs`.
+Verified by `scripts/phone-controls.mjs`, and the Heavy button by `scripts/first-session.mjs`.
+
+## The first session
+
+Measured by `scripts/first-session.mjs`, reading the talk at 200 words a minute: from Begin to the first landed blow took
+55.9 s (44 s of it nine lines of talk) and takes about 1.5 s of play now.
+
+- **Three husks first** (`src/game/coldOpen.ts`). A new journey begins in play: three light husks come down through the
+  sanctuary's roof, a hint names Strike as the device has it, and when the last is down the opening talk goes on word for
+  word. The hook is `storyHost.beforeOpening` in the shared `story.ts`, which only this build sets. Elior cannot fall to
+  them and the hall's door waits. `flags.cold_open` is set as it begins: a journey left half way opens on the talk, and
+  New Game+ and a journey from before never see it.
+- **Hold to skip** (`src/game/skipScene.ts`; the shared `game/sceneSkip.ts`). A finger, or any button that moves the talk
+  on, held 0.9 s in a scene fills a ring. The scene is not cut: it runs to its own end with its waits (`sceneWait`, which
+  every story file uses) and camera moves (`cinema.ts`) cut short and its talk passed over, so it gives everything it
+  gives. A line with choices is still asked. New story code must wait through `sceneWait`, never its own timer.
+  A scripted walk now hops a one-tile step (`Player.scriptWalk`): at the relic's dais he used to stand against it till
+  the scene's ten-second limit, twice.
+- **A lesson for each hero** (`src/game/lessons.ts`), the first time Tirzah, Uri or Barak is taken: three or four prompts
+  on the coaching card, one at a time, each cleared by the move itself (`Lesson.prompts` in the shared `ui/coach.ts`).
+  Without a Heavy button on the screen none asks for Heavy. Leaving the hero before trying anything keeps it for next time.
+- **Moves pages** (`src/game/movesMenu.ts`) for Tirzah, Uri and Barak, made from rows kept beside each kit's own moves
+  (`BOW_MOVES`, `URI_MOVES`, `BARAK_MOVES`; the shape and the names of controls in `moveInfo.ts`) and their ability
+  catalogs. They show the key, pad button or touch button in use, moved bindings included. Elior's Move list is the
+  shared page with this build's own rows (`addTechniques`).
+- **First cards** (`src/game/firstCards.ts`): three for the Horde and three for the Watch (what you do, what grows, what
+  ends it), put away by a tap, a key or a pad button, before the first foe.
+- What has been seen is `SaveData.coached`; `settleLessons` in `save.ts` marks what an older journey has already played,
+  once (`flags.lessons_v1`). Coaching tips off turns the lessons and cards off, Replay tutorials brings them back, and
+  scripted `?debug` runs see them only with `&coach`.
 
 ## The shade and the altar
 

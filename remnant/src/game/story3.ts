@@ -6,6 +6,7 @@
 // King James Version; the world and its people are fictional.
 
 import { G, flag, setFlag, placeBanner } from './ctx';
+import { sceneWait } from './sceneSkip';
 import { fx } from '../render/fx';
 import { sfx } from '../audio/audio';
 import { music } from '../audio/music';
@@ -44,7 +45,7 @@ export const QUESTS3: QuestDef[] = [
 export const CH3_LORE = ['eze371', 'eze373', 'joel14', 'prov3027', 'exo1014', 'joel225'];
 export const CH3_SECRETS = ['skull_cache', 'hive_cache'];
 
-const wait = (sec: number) => new Promise<void>((r) => setTimeout(r, sec * 1000));
+const wait = sceneWait;
 const inCh3 = () => CH3_ROOM_IDS.has(G.world.room.id);
 
 // The guide knows this chapter's objectives.

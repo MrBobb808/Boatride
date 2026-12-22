@@ -22,6 +22,8 @@ async function drain(done, max = 40000) {
 try {
   await page.goto(base + '?debug&autostart&fresh');
   await page.waitForFunction(() => window.__remnant?.world?.player);
+  // Three husks first (scripts/first-session.mjs times it): Strike until the captain speaks.
+  for (let i = 0; i < 300 && !(await page.locator('.dialogue canvas').count()); i++) { await page.keyboard.press('KeyJ'); await page.waitForTimeout(120); }
   await page.waitForSelector('.dialogue canvas');
   assert.ok(await page.locator('.dialogue canvas').isVisible(), 'opening dialogue has a portrait');
   await drain(() => window.__remnant.world.save.flags.intro_done && !window.__remnant.G.inCutscene);

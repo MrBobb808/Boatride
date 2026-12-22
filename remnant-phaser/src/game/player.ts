@@ -7,6 +7,7 @@
 
 import { trank, heroLevel } from './archer';
 import Phaser from 'phaser';
+import { sceneSkip } from '../../../remnant/src/game/sceneSkip';
 import { stormHit, type StormMove, barakFrame, barakStrike, BARAK_MOVES, THUNDERHEAD_T, struck, type BarakMoveId } from './barak';
 import { krank } from './heroKit';
 import { LightningFx } from './lightningFx';
@@ -293,10 +294,8 @@ export class Player {
     const L = this.powers?.L, s = this.w.save;
     if (L) { const out = s.flags.army_out; if (this.hero === 'uri') { L.dismissEchoes(); s.flags.army_out = out; } else if (out === true) L.summonEchoes(true); }
     this.w.spark(this.x,this.y,this.hero === 'barak' ? 0x88dfff : this.hero === 'tirzah' ? 0xa6efdc : this.hero === 'uri' ? 0xff8a3a : 0xffd27a,12);
-    this.w.toast(this.hero === 'tirzah' ? 'Tirzah · bow and arrow · hold Strike to charge; Up + Strike for spread'
-      : this.hero === 'uri' ? 'Uri and his shaman · Strike: fireball · Heavy: wave (hold: Great Fireball; Blazing: Supernova) · Down + Heavy: Geyser · Dodge: Flame Dash (Strike in it: Comet Fan) · Hold Jump falling: Updraft'
-      : this.hero === 'barak' ? 'Barak · Strike ×3: the Spark String (Up: Rising Volt) · Heavy: Chain Lightning (hold: Thunderhead) · in the air: Static Palm, Down: Thunder Drop · Dodge, then Strike: Flash Jab'
-      : 'Elior · ' + STYLE_NAMES[this.combatStyle]);
+    // How each fights is taught by doing it (lessons.ts) and kept on the Moves page: a toast only names who came.
+    this.w.toast(this.hero === 'tirzah' ? 'Tirzah · the bow' : this.hero === 'uri' ? 'Uri and his shaman · fire' : this.hero === 'barak' ? 'Barak · lightning' : 'Elior · ' + STYLE_NAMES[this.combatStyle]);
     return true;
   }
   noteStyle(move:string,air=!this.onGround) {
@@ -387,6 +386,17 @@ export class Player {
     this.rect.destroy();
   }
 
+  /** A scene walks him to `scriptX` (faster when it is being skipped), hopping a step in the way: the scene waits up to
+   * ten seconds for him to arrive, and the relic's dais is one tile up. */
+  private scriptWalk() {
+    const b = this.body, dx = this.scriptX! - this.x;
+    if (Math.abs(dx) < 3) { this.scriptX = null; b.setVelocityX(0); return; }
+    this.face = Math.sign(dx);
+    b.setVelocityX(this.face * (sceneSkip.on ? Math.min(320, Math.abs(dx) * 30) : this.scriptSpeed));
+    const wall = (up: number) => isSolid(this.w.tileAt(Math.floor((this.x + this.face * 9) / TILE), Math.floor((this.feet - up) / TILE)) as T);
+    if (this.onGround && wall(4) && !wall(20) && !wall(36)) b.setVelocityY(-JUMP_V * 0.66);
+  }
+
   /** Spikes and the Veil: a tile hazard under or inside the body. */
   private hazard() {
     const b = this.body;
@@ -456,7 +466,7 @@ export class Player {
     this.powers?.senseWater(dt);
     if (this.powers?.update(dt)) { this.draw(dt); return; }
 
-    if (this.scriptX !== null) { const dx = this.scriptX - this.x; if (Math.abs(dx) < 3) { this.scriptX = null; b.setVelocityX(0); } else { this.face = Math.sign(dx); b.setVelocityX(this.face * this.scriptSpeed); } this.draw(dt); return; }
+    if (this.scriptX !== null) { this.scriptWalk(); this.draw(dt); return; }
     if (G.inCutscene && this.state === 'free') { b.setVelocityX(0); this.draw(dt); return; }
     if (!G.inCutscene && this.powers) this.powers.clip = '';
     // Dawnstep: Dodge while an arrow's mark is fresh blinks her behind that foe.
@@ -755,6 +765,9 @@ export class Player {
     if (id === 'drop') { this.body.setVelocityY(Math.max(520, this.body.velocity.y)); this.w.playEffect('dash'); }
     if (id === 'palm') { this.palms++; this.body.setVelocityY(Math.min(this.body.velocity.y, -60)); }
   }
+
+  /** The move of Barak's under way, or nothing (the Thunder Drop from where it lands). */
+  get barakDoing(): BarakMoveId | '' { return this.state !== 'lightning' || (this.barakMove === 'drop' && !this.dropLanded) ? '' : this.barakMove; }
 
   /** A rank in Barak's own tree (game/heroKit.ts). */
   private brank(id: string) { return krank(this.w.save, 'barak', id); }
