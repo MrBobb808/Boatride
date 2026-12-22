@@ -148,10 +148,11 @@ try {
     const g = window.foes()[0], weight = w.classic.ents.find((e) => 'steps' in e && 'shadow' in e), out = { found: !!weight, still: weight.steps, dust: 0 };
     w.player.grantInvuln(1e6); w.player.placeAt(g.x - 150, 18 * 16, 1); window.step(10);
     out.shadow = window.inked(weight);
-    // He stands off, now on one side and now, three half seconds later, on the other: far enough each time for whole strides.
+    // He stands off, now on one side and now, three half seconds later, on the other: far enough each time for whole strides,
+    // and never in the wall.
     const make = document.createElement.bind(document); const made = []; document.createElement = (t, ...a) => { const c = make(t, ...a); if (t === 'canvas') made.push(c); return c; };
     const keys = window.wildKeys().length;
-    for (let k = 0; k < 40 && weight.steps < 6; k++) { const right = Math.floor(k / 3) % 2 === 1; w.player.placeAt(g.x + (right ? 190 : -190), 18 * 16, right ? -1 : 1); for (let n = 0, was = weight.steps; n < 6; n++) { window.step(5); if (weight.steps > was) { was = weight.steps; out.dust = Math.max(out.dust, window.inked(weight)); } } }
+    for (let k = 0; k < 40 && weight.steps < 6; k++) { const right = g.x < 260 || (g.x < w.room.w * 16 - 260 && Math.floor(k / 3) % 2 === 1); w.player.placeAt(g.x + (right ? 190 : -190), 18 * 16, right ? -1 : 1); for (let n = 0, was = weight.steps; n < 6; n++) { window.step(5); if (weight.steps > was) { was = weight.steps; out.dust = Math.max(out.dust, window.inked(weight)); } } }
     document.createElement = make;
     // The shared painter's glow sprites (square, 128 or 256, one a colour, kept) may be met for the first time here.
     out.steps = weight.steps; out.made = made.map((c) => `${c.width}x${c.height}`).filter((m) => !/^(128x128|256x256)$/.test(m)); out.keys = window.wildKeys().length - keys;
