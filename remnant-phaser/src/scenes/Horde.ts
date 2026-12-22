@@ -34,6 +34,7 @@ import { monarch } from '../game/horde/monarchs';
 import { Hazards } from '../game/horde/hazards';
 import { StageEvents } from '../game/horde/events';
 import { Pickups, type DropKind } from '../game/horde/pickups';
+import { cardsDue, firstCards } from '../game/firstCards';
 import { HordeUI, overlay, el, type Act } from '../game/horde/ui';
 import { startScene } from '../game/scenes';
 import { lateArt, finishLateArt } from '../game/lateArt';
@@ -240,7 +241,13 @@ export class Horde extends Phaser.Scene {
     this.shaman.show(this.heroId === 'uri');
     this.startStage(1);
     // The camp: from the second run on, the board, the hardships and the kind of run are chosen before the first foe.
-    if (hs.runs > 0 && !new URLSearchParams(location.search).has('nocamp')) this.openCamp(); else this.pendingLevels += this.bb.levels;
+    const open = () => { if (hs.runs > 0 && !new URLSearchParams(location.search).has('nocamp')) this.openCamp(); else this.pendingLevels += this.bb.levels; };
+    // The first time: what to do, what grows and what ends it (game/firstCards.ts), before the first foe.
+    if (cardsDue(this.save, 'horde')) {
+      this.pauseField(true);
+      this.overlay = firstCards(this.save, 'horde', () => { this.overlay = null; this.pauseField(false); open(); });
+      writeSave(this.save);
+    } else open();
     if (new URLSearchParams(location.search).has('debug')) (window as unknown as { __remnant: Record<string, unknown> }).__remnant = { ...((window as unknown as { __remnant?: Record<string, unknown> }).__remnant ?? {}), game: this.game, horde: this };
   }
 

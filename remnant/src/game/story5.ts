@@ -7,6 +7,7 @@
 // world and its people are fictional.
 
 import { G, flag, setFlag, placeBanner } from './ctx';
+import { sceneWait } from './sceneSkip';
 import { fx } from '../render/fx';
 import { sfx } from '../audio/audio';
 import { music } from '../audio/music';
@@ -53,7 +54,7 @@ export interface WeigherBoss {
   yieldNow(): void;
 }
 
-const wait = (sec: number) => new Promise<void>((r) => setTimeout(r, sec * 1000));
+const wait = sceneWait;
 const inCh5 = () => CH5_ROOM_IDS.has(G.world.room.id);
 
 registerGuide(() => {

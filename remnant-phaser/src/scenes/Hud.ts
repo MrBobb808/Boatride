@@ -7,7 +7,8 @@
 
 import { KIT_PAGES } from '../game/heroKitMenu';
 import Phaser from 'phaser';
-import { STYLE_NAMES, STYLE_HELP, RANKS } from '../game/style';
+import { STYLE_NAMES, STYLE_HELP, RANKS, type PlayableHero } from '../game/style';
+import { buttonFace } from '../game/moveInfo';
 import { xpToNext, type RoomDef } from '../shared';
 import { SKILLS, SLOTS, skillSlots, ARCHER, ARCHER_IDS } from '../game/abilities';
 import { heroLevel, formLevel, archerLevel } from '../game/archer';
@@ -24,6 +25,8 @@ import { controlSpot, addHostControl } from '../../../remnant/src/ui/touch';
 import { hasChains } from '../game/chains';
 // The CHAINS button is this build's own: along the bottom row past the first skill, and movable like the rest.
 addHostControl({ id: 'chain', icon: 'chains', size: 50, dx: 228, dy: -26, label: 'Chains' });
+// Heavy, when asked for (Settings → Touch controls): in the ring's one free place, between Parry, Dodge and Balm.
+addHostControl({ id: 'heavy', icon: 'greatsword', size: 46, dx: 97, dy: 109, label: 'Heavy', when: () => settings.heavyButton === true });
 import { drawIsland, islandSide } from '../../../remnant/src/ui/island';
 import { measureSafe as measureSharedSafe } from '../../../remnant/src/ui/safe';
 import { haptic } from '../../../remnant/src/core/haptics';
@@ -50,8 +53,10 @@ interface Btn { a: Action; x: number; y: number; r: number; label: string; i: Ph
 
 const pre1 = (s: { summonPreset?: string }) => (s.summonPreset ?? 'all') === 'one';
 /** Each hero's own character, equipment and skill pages (Elior's are the original's), and back to Elior's. */
+/** What Heavy is for each hero: the great swing, the full draw, the flame, the leaping bolt. */
+const HEAVY_ICON: Record<PlayableHero, string> = { elior: 'greatsword', tirzah: 'bow', uri: 'flask', barak: 'arc' };
 const HERO_PAGES: Record<string, Record<string, string>> = {
-  tirzah: { character: 'tz_character', equipment: 'tz_equipment', skills: 'tz_skills' },
+  tirzah: { character: 'tz_character', equipment: 'tz_equipment', skills: 'tz_skills', moves: 'tz_moves' },
   uri: KIT_PAGES.uri, barak: KIT_PAGES.barak,
 };
 const ELIOR_PAGE: Record<string, string> = Object.fromEntries(Object.values(HERO_PAGES).flatMap((m) => Object.entries(m).map(([a, b]) => [b, a])));
@@ -326,7 +331,7 @@ export class Hud extends Phaser.Scene {
     this.touchUi.setVisible(touch);
     // Hidden in story scenes, and until an ability is carried.
     this.skillBar.setVisible(!touch && !G.inCutscene && skillSlots(s).some(Boolean));
-    for(const b of this.btns) { if(b.a==='attack')b.t.setText(p.hero==='tirzah'?'SHOOT':p.hero==='uri'?'FIRE':p.hero==='barak'?'JAB':'STRIKE');if(b.a==='heavy')b.t.setText(p.hero==='tirzah'?'DRAW':p.hero==='uri'?'WAVE':p.hero==='barak'?'ARC':'HEAVY');if(b.a==='chain')b.t.setText(this.world.waymarks.ready?'HOOK':'CHAINS');if(b.a==='echo')b.t.setText(p.hero==='uri'?(p.flame.out?'ORC OUT':'ORC'):'ECHOES'); }
+    for (const b of this.btns) if (b.a === 'attack' || b.a === 'heavy' || b.a === 'echo') b.t.setText(b.a === 'echo' && p.hero === 'uri' && p.flame.out ? 'ORC OUT' : buttonFace(b.a, p.hero)); else if (b.a === 'chain') b.t.setText(this.world.waymarks.ready ? 'HOOK' : 'CHAINS');
     if (touch) this.drawTouchCooldowns(w); else this.drawSkillBar(w);
     this.updateInteractBtn();
     for (const b of this.btns) {
@@ -377,7 +382,7 @@ export class Hud extends Phaser.Scene {
     // Strike and the transformation show the hero in play: his sword or her bow, the Mantle or the Wings.
     if (p.hero !== this.iconHero) {
       this.iconHero = p.hero;
-      for (const b of this.btns) if (b.a === 'attack' || b.a === 'transform' || b.a === 'echo') { const key = actionIconKey(b.a, p.hero); if (key) b.i.setTexture(key); }
+      for (const b of this.btns) if (b.a === 'attack' || b.a === 'transform' || b.a === 'echo') { const key = actionIconKey(b.a, p.hero); if (key) b.i.setTexture(key); } else if (b.a === 'heavy') b.i.setTexture(this.iconKey(HEAVY_ICON[p.hero]));
     }
     for (const b of this.btns) {
       const slots = skillSlots(w.save);
@@ -556,7 +561,7 @@ export class Hud extends Phaser.Scene {
     const names: Record<string, [string, string, string]> = {
       move: ['the left stick', 'A / D or the arrows', 'the left stick'],
       attack: ['STRIKE', 'J', '□ / X'], jump: ['JUMP', 'Space', '✕ / A'], dodge: ['DODGE', 'L', '○ / B'], interact: ['the context button', 'F', 'D-pad ↑'],
-      heavy: ['a held STRIKE', 'K', '△ / Y'], parry: ['PARRY', 'I', 'L1'], heal: ['BALM', 'H', 'D-pad ↓'],
+      heavy: [settings.heavyButton ? 'HEAVY' : 'a held STRIKE', 'K', '△ / Y'], parry: ['PARRY', 'I', 'L1'], heal: ['BALM', 'H', 'D-pad ↓'],
       skill1: [namesOfSkills[0], 'Q', 'R1'], skill2: [namesOfSkills[1], 'E', 'L2'], skill3: [namesOfSkills[2], 'R', 'R2'],
       left: ['the stick', 'A / ←', 'the stick'], right: ['the stick', 'D / →', 'the stick'], chain: ['HOOK', 'Y', '↓ + △ / Y'], down: ['the stick down', 'S / ↓', 'down'], up: ['the stick up', 'W / ↑', 'up'],
     };
@@ -610,7 +615,7 @@ export class Hud extends Phaser.Scene {
     const mk = (a: Action, label: string, r: number): Btn => {
       const g = this.add.circle(0, 0, r * k, 0x1a1420, 0.35).setStrokeStyle(1.5 * k, 0xe2b85a, 0.55);
       const t = this.add.text(0, 0, label, { fontFamily: 'Cinzel, Georgia, serif', fontSize: `${(r > 30 ? 13 : r < 20 ? 8 : 10) * k}px`, color: '#f6dea0' }).setOrigin(0.5).setAlpha(0.85);
-      const name = a === 'transform' ? 'mantle' : a === 'ultimate' ? 'rally' : a.startsWith('skill') ? 'arc' : a === 'chain' ? 'chains' : a;
+      const name = a === 'transform' ? 'mantle' : a === 'ultimate' ? 'rally' : a.startsWith('skill') ? 'arc' : a === 'chain' ? 'chains' : a === 'heavy' ? HEAVY_ICON[this.world.player?.hero ?? 'elior'] : a;
       // Each move's own pixel picture where there is one; the line icon otherwise.
       const i = this.add.image(0, 0, actionIconKey(a, this.world.player?.hero ?? 'elior') ?? this.iconKey(name));
       this.touchUi.add([g, i, t]);
@@ -620,7 +625,7 @@ export class Hud extends Phaser.Scene {
       mk('attack', 'STRIKE', 36), mk('jump', 'JUMP', 28), mk('dodge', 'DODGE', 24), mk('parry', 'PARRY', 24), mk('interact', '', 22),
       mk('heal', 'BALM', 19), ...SLOTS.map((_, i) => mk(`skill${i + 1}` as Action, '', 19)),
       mk('echo', 'ECHOES', 18), mk('switch', 'SWITCH', 18),
-      mk('transform', 'MANTLE', 18), mk('ultimate', 'SUPER', 18), mk('sub', 'SUB', 18), mk('chain', 'CHAINS', 22),
+      mk('transform', 'MANTLE', 18), mk('ultimate', 'SUPER', 18), mk('sub', 'SUB', 18), mk('chain', 'CHAINS', 22), mk('heavy', 'HEAVY', 20),
     ];
     this.cdG = this.add.graphics();
     this.touchUi.add(this.cdG);
@@ -675,6 +680,7 @@ export class Hud extends Phaser.Scene {
         case 'interact': return !!this.interactLabel;
         case 'echo': return echoes || p.hero === 'uri';
         case 'switch': return echoes && fight && p.hero !== 'uri';
+        case 'heavy': return settings.heavyButton === true && (fight || this.coachAction === 'heavy');
         case 'parry': case 'skill1': case 'skill2': case 'skill3': return fight;
         case 'heal': return !smart || (s.balm + wildVials() > 0 && p.hp < p.maxHp);
         case 'transform': return form && (!smart || p.mantleT > 0 || (s.mantle ?? 0) >= 100);
@@ -723,7 +729,7 @@ export class Hud extends Phaser.Scene {
 
         {label:"Tirzah's abilities…",page:true,run:()=>this.openWheel('archer')},
         {label:`Arrows: ${(s.arrowType??'standard')[0].toUpperCase()+(s.arrowType??'standard').slice(1)}`,run:()=>{w.player.bow.cycleArrows();w.persist();}},
-        {label:'Bow help',run:()=>this.toast('Tap Strike: arrow · hold: piercing shot (6 CE), released at the gold glint: perfect shot · Up + Strike: spread (10 CE) · Down + Heavy: recall · Strike at arm\'s length: bash · Dodge then Strike: backflip · Down + Strike in the air: dive · hold Up: aim at the head · Down + Sub: arrow type')},
+        {label:'Moves…',run:()=>openMenu(HERO_PAGES[w.player.hero]?.moves??'moves')},
         {label:'Close',run:()=>{}},
       ];
     } else if (page === 'archer') {

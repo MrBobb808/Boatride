@@ -1302,6 +1302,11 @@ the next and pays a cape. A seeded daily run with its own board (`game/board.ts`
 genre's timed and cursed chests, and art made for the run (the rest's keeper, the wells, Strand and Pattern icons):
 see `art/REQUESTS.md` when they are asked for.
 
+**The first minute (steady upgrades, 21 December 2026) · BUILT.** Three husks before the opening talk, hold to skip a
+scene, a lesson and a Moves page for each hero, an optional HEAVY touch button, and first cards for the Horde and the
+Watch. From Begin to the first landed blow: 55.9 s before, about 1.5 s now. PORTING.md, "The first session";
+`scripts/first-session.mjs`.
+
 **Saves:** every new field is optional (`PhaserSave.wild`); a run in progress is kept (`PhaserSave.wild.run`: its seed,
 room, manna, Strands, Psalms, gift and heat) so a closed app resumes it from the Wilderness card, at the door of that
 room, or abandons it as a fall would; a ranked daily run stays ranked only on its own date. Nothing earned in the

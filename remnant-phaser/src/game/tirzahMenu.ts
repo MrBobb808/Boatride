@@ -11,6 +11,7 @@ import { getItem, itemMods, type Derived } from '../../../remnant/src/game/state
 import { ITEMS, ARCHER_SLOTS, SLOT_NAMES, STAT_KEYS, STAT_INFO, RARITY_NAMES, xpToNext, type ArcherSlot, type StatKey } from '../../../remnant/src/game/data';
 import { sfx } from '../classic/shim/audio';
 import { ARCHER_NODES, ARCHER_TREES, trank, canLearnArcher, learnArcher, allocateArcher, archerStats, archerLevel } from './archer';
+import type { movesPage } from './movesMenu';
 import { ARCHER, ARCHER_IDS, archerUnlocked, type ArcherSkillId } from './abilities';
 import { abilityIconKey } from './abilityIcons';
 import type { PhaserSave } from './save';
@@ -20,7 +21,7 @@ interface Host { save: PhaserSave; eliorD: Derived; refreshStats(): void; persis
 const SLOT_ICON: Record<ArcherSlot, string> = { bow: 'bow', quiver: 'quiver', dagger: 'dagger', hood: 'hood', garb: 'armor', amulet: 'feather', charm: 'shard' };
 const TIRZAH = '#a6efdc';
 
-export function addTirzahMenu(host: Host) {
+export function addTirzahMenu(host: Host, moves: typeof movesPage) {
   let slot: ArcherSlot = 'bow', sel: string | null = null, node = ARCHER_NODES[0].id, loadout = 0;
   const changed = (kit: MenuPageKit) => { host.refreshStats(); host.persist(); kit.rerender(); };
   const her = () => archerStats(host.save, host.eliorD);
@@ -152,7 +153,8 @@ export function addTirzahMenu(host: Host) {
     { id: 'tz_equipment', label: 'Equipment', icon: 'bow' },
     { id: 'tz_skills', label: 'Skill tree', icon: 'skills' },
     { id: 'tz_abilities', label: 'Abilities', icon: 'quiver' },
-  ] }, 'elior', { tz_character: character, tz_equipment: equipment, tz_skills: skills, tz_abilities: abilities });
+    { id: 'tz_moves', label: 'Moves', icon: 'attack' },
+  ] }, 'elior', { tz_character: character, tz_equipment: equipment, tz_skills: skills, tz_abilities: abilities, tz_moves: (kit) => moves('tirzah', host, kit) });
 }
 
 /** Her ability icons are Phaser textures; the menu shows them as data URLs. */

@@ -5,6 +5,7 @@ import { Settlement, REST_QUEST_DEFS } from './settlement';
 // and its people are fictional.
 
 import { G, flag, setFlag, placeBanner, type DialogueLine } from './ctx';
+import { sceneWait } from './sceneSkip';
 import { input } from '../core/input';
 import { fx } from '../render/fx';
 import { sfx } from '../audio/audio';
@@ -66,7 +67,11 @@ export const QUESTS: QuestDef[] = [
 const TEMPLE_LORE = ['eph610', 'eph612', 'cor104', 'isa4031', 'josh620'];
 const SECRET_IDS = ['sanct_loft', 'cistern_chest', 'crypt_high', 'hall_ledge', 'vault_chest'];
 
-const wait = (sec: number) => new Promise<void>((r) => setTimeout(r, sec * 1000));
+const wait = sceneWait;
+
+/** A host build's own beginning, before the opening talk (the Phaser build's three husks, remnant-phaser's
+ * game/coldOpen.ts): a promise of whether the opening is still to be told, or null to tell it at once. */
+export const storyHost: { beforeOpening: (() => Promise<boolean> | null) | null } = { beforeOpening: null };
 
 export class Story {
   ch2 = new Chapter2(this);
@@ -153,7 +158,9 @@ export class Story {
     if (this.ch14.onEnter(id, first)) return;
     if (this.ch2.onEnter(id, first)) return;
     if (id === 'sanctuary' && !flag('intro_done')) {
-      this.opening();
+      const first = storyHost.beforeOpening?.();
+      if (first) void first.then((go) => { if (go) void this.opening(); });
+      else void this.opening();
       return;
     }
     if (id === 'sanctuary' && flag('ch1_done') && !flag('ending_done')) {

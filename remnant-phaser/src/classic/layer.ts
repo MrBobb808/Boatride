@@ -37,6 +37,7 @@ import { HeroPowers } from './hero';
 import { tickStatus } from '../../../remnant/src/game/power';
 import { Proj } from '../../../remnant/src/game/projectiles';
 import { Story } from '../../../remnant/src/game/story';
+import { sceneSkip } from '../../../remnant/src/game/sceneSkip';
 import { initUI, hooks } from '../../../remnant/src/ui/ui';
 import { closeMenu } from '../../../remnant/src/ui/menus';
 import { h as el, btn } from '../../../remnant/src/ui/dom';
@@ -515,6 +516,9 @@ export class ClassicLayer {
     if (!uiStarted) { initUI(); installNav(); uiStarted = true; }
     G.ui = { ...hooks,
       bossBar: (n: string | null, s = '') => h.hud.bossBar(n, s),
+      // A scene being skipped (game/skipScene.ts) shows no scripture card (its words are in the Inscriptions) and fades at once.
+      lore: (id: string) => (sceneSkip.on ? Promise.resolve() : hooks.lore(id)),
+      fade: (to: number, dur: number) => hooks.fade(to, sceneSkip.on ? 0.04 : dur),
       cinematicBars: (on: boolean) => { hooks.cinematicBars(on); h.hud.cinematicBars(on); },
       refreshHud: () => h.refreshStats(),
       echoWheel: (on: boolean) => { if (on) (h.hud as any).openWheel(); else (h.hud as any).closeWheel(); },

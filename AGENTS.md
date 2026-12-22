@@ -530,7 +530,7 @@ Never ship files from `art/incoming/` directly.
   `remnant-phaser/scripts/barak.mjs` and `scripts/horde.mjs`.
 - **Uri's and Barak's kits (Phaser build):** `remnant-phaser/src/game/heroKit.ts` (`PhaserSave.kits`, `settleKits`):
   each keeps his own level (begun at the journey's; ×3 XP while behind Elior), stat and skill points, an 18-node tree in
-  three branches and gear of his own, with Character, Equipment and Skill tree sections in the pause menu
+  three branches and gear of his own, with Character, Equipment, Skill tree and Moves sections in the pause menu
   (`heroKitMenu.ts`; keys `ur_*`, `bk_*`; the menu opens on the hero in play's page). A piece worn by one hero is never
   worn by another (`wornHooks` in the shared `state.ts`). Their nodes reach their moves (`krank` in `uriKit.ts`,
   `barak.ts`, `player.ts`); `formLevel` opens their forms at the journey's level or their own. The Horde uses the same
@@ -599,6 +599,15 @@ Never ship files from `art/incoming/` directly.
   Each fight room is graded by the best style rank of a blow landed in it: at A or better a card offers
   three Strands in an order from the seed and the room (`strandOffer`), one chosen, two at SSS; below A the room's own
   drops (`scripts/style-pays.mjs`). Verified by `scripts/wilderness.mjs`.
+- **The first session (Phaser build):** a new journey begins with three husks in the hall before the opening talk
+  (`remnant-phaser/src/game/coldOpen.ts`, through `storyHost` in the shared `story.ts`); a scene is skipped by holding a
+  finger or a button till a ring fills (`skipScene.ts`; story code waits through `sceneWait` in the shared
+  `game/sceneSkip.ts`, so a skipped scene still gives everything); the first time Tirzah, Uri or Barak is taken a short
+  hands-on lesson comes on the coaching card (`lessons.ts`), and each has a Moves page (`movesMenu.ts`) made from the
+  rows beside the kit's own moves (`moveInfo.ts`: a new move adds its `name`, `how` and `says`). The Horde and the Watch
+  open once with three cards (`firstCards.ts`). HEAVY is an optional touch button (`settings.heavyButton`, off; both
+  settings files), the only way to Uri's and Barak's Heavy on a phone. Seen lessons are `SaveData.coached`. Verified by
+  `scripts/first-session.mjs`, which also measures the time from Begin to the first blow. See PORTING.md.
 - **Home screen (Phaser build):** `remnant-phaser/src/scenes/Title.ts` and
   `src/game/home.ts`: the journey card (Continue / New journey / Begin, with chips for level, silver and chapters) and a
   card per game mode (Chapters, the Watch, the Horde, the Trial, Extreme

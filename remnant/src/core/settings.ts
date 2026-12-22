@@ -42,6 +42,8 @@ export interface Settings {
   buttonLabels: boolean;
   /** Touch buttons appear only when they apply (skills and parry in a fight, Balm when hurt, the Mantle and Super when ready). */
   smartButtons?: boolean;
+  /** A touch button for Heavy, shown in fights (the Phaser build). Off when absent: Elior's and Tirzah's is a held Strike. */
+  heavyButton?: boolean;
   /** The camera leads in the direction the hero faces. */
   lookAhead?: boolean;
   /** The Phaser build's lens (lensFx.ts): off, only in moments (a blow, a wound, a form), or always at the top tier. */
