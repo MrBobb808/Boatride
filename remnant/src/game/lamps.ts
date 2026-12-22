@@ -3,6 +3,7 @@
 // ammunition), silver, or now and then a sub-weapon. They are lit again
 // whenever you come back into the room.
 
+import { num } from '../core/fmt';
 import { G, flag, setFlag } from './ctx';
 import { Entity } from './entity';
 import { TILE, T, type RoomDef } from './tiles';
@@ -179,7 +180,7 @@ export class Drop extends Entity {
       const n = Math.round(rand(3, 9) * (1 + chapterOf(G.world.room.id) * 0.5));
       s.silver += n;
       sfx('pickup', { vol: 0.5, pitch: 1.8 });
-      fx.number(this.x, this.y - 14, `+${n} silver`, false, '#ece4d4');
+      fx.number(this.x, this.y - 14, `+${num(n)} silver`, false, '#ece4d4');
       return;
     }
     const def = SUBS[this.kind];

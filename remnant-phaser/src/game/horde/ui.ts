@@ -1,6 +1,7 @@
 // The Horde's controls and readouts. Built for a phone held upright: a stick wherever the left thumb lands, four
 // buttons in the right thumb's arc, bars along the top. Sideways, the same pieces reflow. Cards (level-ups, a
 // cleared stage, the end of a run) are DOM panels over the canvas, styled like the rest of the game's menus.
+import { num } from '../../../../remnant/src/core/fmt';
 import Phaser from 'phaser';
 import { dpr } from '../screen';
 import { safe, measureSafe } from '../../../../remnant/src/ui/safe';
@@ -224,8 +225,8 @@ export class HordeUI {
     const mm = Math.floor(s.time / 60), ss = Math.floor(s.time % 60);
     this.texts.level.setText(`LV ${s.level}`);
     this.texts.stage.setText(s.boss ? `STAGE ${s.stage}` : `STAGE ${s.stage} · ${mm}:${String(ss).padStart(2, '0')}`);
-    this.texts.kills.setText(`☠ ${s.kills}   ◈ ${s.silver}`);
-    this.texts.hp.setText(`${s.hero} · ${Math.ceil(s.hp)} / ${s.maxHp}`);
+    this.texts.kills.setText(`☠ ${num(s.kills)}   ◈ ${num(s.silver)}`);
+    this.texts.hp.setText(`${s.hero} · ${num(Math.ceil(s.hp))} / ${num(s.maxHp)}`);
     // The pause button.
     g.fillStyle(0x07060a, 0.6).fillCircle(this.pause.x, this.pause.y, this.pause.r).lineStyle(1.5 * k, 0xe2b85a, 0.7).strokeCircle(this.pause.x, this.pause.y, this.pause.r);
     g.fillStyle(0xf6dea0, 1).fillRect(this.pause.x - 5 * k, this.pause.y - 6 * k, 3 * k, 12 * k).fillRect(this.pause.x + 2 * k, this.pause.y - 6 * k, 3 * k, 12 * k);

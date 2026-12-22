@@ -139,7 +139,9 @@ try {
   assert.ok(b1.events.shrine === 2 && b1.events.caravan === 1 && !b1.events.brazier && b1.said === '' && b1.won === Math.round(4 * 1.6) + 8 && /8 of them the caravans/.test(b1.line) && /altars 2, caravans 1/.test(b1.stats), `the run's events and the caravan's embers are banked and said, the caravan's not multiplied (${JSON.stringify(b1)})`);
   await camp();
   await page.click('[data-k=hz_begin]');
-  const b2 = await bankWith({ shrine: 1 });
+  await E(page, () => { window.__remnant.horde.save.horde.embers = 12345; });
+  const b2 = await bankWith({ shrine: 1 }, 1050);
+  assert.ok(/ 1,050 of them the caravans' · 13,40\d to spend at the camp$/.test(b2.line), `embers print with separators (${b2.line})`);
   assert.ok(b2.events.shrine === 3 && /Hallowed Ground/.test(b2.said), `the third altar is a deed, and the card says what it opens (${b2.said})`);
   await camp();
   await page.click('[data-k=hz_deed_shrine]');

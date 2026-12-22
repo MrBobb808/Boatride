@@ -3,6 +3,7 @@
 // tree and her ability loadout. Added to the shared menu through
 // addMenuSection; the original edition's menu has no such section.
 
+import { num, pct } from '../../../remnant/src/core/fmt';
 import { addMenuSection, legendLine, perkLine, type MenuPageKit } from '../../../remnant/src/ui/menus';
 import { h, btn } from '../../../remnant/src/ui/dom';
 import { img } from '../../../remnant/src/ui/icons';
@@ -29,19 +30,18 @@ export function addTirzahMenu(host: Host) {
     const s = host.save, a = s.archer!, d = her(), n = Math.min(kit.batch(), a.statPoints);
     const rows = STAT_KEYS.map((k: StatKey) => h('div', { class: 'stat-row' },
       h('div', { 'data-tip': STAT_INFO[k].desc }, h('div', { class: 'nm' }, STAT_INFO[k].name), h('div', { class: 'ds' }, STAT_INFO[k].desc)),
-      h('div', { class: 'val' }, String(d.stats[k])),
+      h('div', { class: 'val' }, num(d.stats[k])),
       btn('+' + (n || 1), () => { if (allocateArcher(s, k, kit.batch())) { sfx('uiConfirm'); changed(kit); } }, 'btn plus', { disabled: a.statPoints <= 0, 'data-k': 'tz_st_' + k, 'aria-label': `Raise Tirzah's ${STAT_INFO[k].name}` })));
-    const pct = (v: number) => (v * 100).toFixed(1) + '%';
     const kv = h('div', { class: 'kv' }, ...([
-      ['Health', String(d.maxHp)], ['Attack power', d.atk.toFixed(1)], ['Damage reduction', pct(d.dr)], ['Critical chance', pct(d.crit)],
-      ['Critical damage', '×' + d.critDmg.toFixed(2)], ['Attack speed', '×' + d.aspd.toFixed(2)], ['Move speed', '×' + d.speed.toFixed(2)],
-      ['Ability power', '×' + d.abil.toFixed(2)], ['Covenant Energy', String(d.maxCe)], ['Skill recharge', '×' + d.skillRecharge.toFixed(2)],
+      ['Health', num(d.maxHp)], ['Attack power', num(d.atk)], ['Damage reduction', pct(d.dr)], ['Critical chance', pct(d.crit)],
+      ['Critical damage', pct(d.critDmg)], ['Attack speed', pct(d.aspd)], ['Move speed', pct(d.speed)],
+      ['Ability power', pct(d.abil)], ['Covenant Energy', num(d.maxCe)], ['Skill recharge', pct(d.skillRecharge)],
     ] as [string, string][]).flatMap(([l, v]) => [h('span', DERIVED_TIPS[l] ? { 'data-tip': DERIVED_TIPS[l], class: 'tipped' } : null, l), h('span', null, v)]));
     return h('div', { class: 'col scroll', style: 'flex:1' },
       h('div', { style: 'display:flex;gap:12px;flex-wrap:wrap' },
         h('div', { class: 'box', style: 'flex:1.3;min-width:280px' },
           h('h3', { style: `color:${TIRZAH}` }, `Tirzah — Level ${a.level}`),
-          h('div', { class: 'muted', style: 'font-size:0.9em;margin-bottom:6px' }, `Experience ${Math.floor(a.xp)} / ${xpToNext(a.level)} · Points to spend: `, h('b', { style: 'color:var(--gold-hi)', 'data-k': 'tz_points' }, String(a.statPoints))),
+          h('div', { class: 'muted', style: 'font-size:0.9em;margin-bottom:6px' }, `Experience ${num(Math.floor(a.xp))} / ${num(xpToNext(a.level))} · Points to spend: `, h('b', { style: 'color:var(--gold-hi)', 'data-k': 'tz_points' }, num(a.statPoints))),
           h('div', { class: 'bar', style: 'margin-bottom:8px' }, h('i', { style: `width:${(a.xp / xpToNext(a.level)) * 100}%;background:${TIRZAH}` })),
           h('p', { class: 'muted', style: 'font-size:0.85em' }, 'Tirzah levels on her own. Whoever fights earns full experience; the hero waiting earns half. Each level brings 3 stat points and a skill point for her tree.'),
           kit.pointBatchPicker(), rows),
@@ -76,7 +76,7 @@ export function addTirzahMenu(host: Host) {
         legendLine(it),
         perkLine(it),
         h('p', { class: 'muted', style: 'margin:8px 0 0' }, base.desc),
-        it.lootPower ? h('p', { class: 'up' }, `Power ${it.lootPower}: her drops grow with her level and the chapter. Greater Power, greater stats.`) : null,
+        it.lootPower ? h('p', { class: 'up' }, `Power ${num(it.lootPower)}: her drops grow with her level and the chapter. Greater Power, greater stats.`) : null,
         base.lore ? h('p', { style: 'font-style:italic;margin:6px 0 0;font-size:0.92em' }, base.lore) : null,
         h('div', { style: 'display:flex;gap:8px;margin-top:10px;flex-wrap:wrap' },
           isEq ? btn('Unequip', () => { if (slot !== 'bow') { delete a.equipment[slot]; changed(kit); } }, 'btn', { disabled: slot === 'bow', 'data-k': 'tz_unequip' })

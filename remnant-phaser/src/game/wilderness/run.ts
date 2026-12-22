@@ -8,6 +8,7 @@
  * the run began, so a reload mid-run wakes there. The run's own state is kept beside it (`PhaserSave.wild.run`,
  * `stashWild`), so the Wilderness card offers to resume it at the door of the room it was in (`resumeWilds`).
  */
+import { num } from '../../../../remnant/src/core/fmt';
 import type Phaser from 'phaser';
 import type { World } from '../../scenes/World';
 import type { Derived } from '../../../../remnant/src/game/state';
@@ -1140,7 +1141,7 @@ export function wildBossDown(w: World) {
   const gate = left.length ? left[run.seed % left.length] : null;
   if (gate) learn(w, gate);
   w.persist();
-  w.time.delayedCall(1400, () => endCard(w, true, `${silver} silver${gate ? ` · learned ${patternName(gate)}` : ''}${sealed.length ? ` · heat ${run!.heat} passed for the first time: ${sealed.join(', ')}` : ''}`));
+  w.time.delayedCall(1400, () => endCard(w, true, `${num(silver)} silver${gate ? ` · learned ${patternName(gate)}` : ''}${sealed.length ? ` · heat ${run!.heat} passed for the first time: ${sealed.join(', ')}` : ''}`));
 }
 
 /** What the run card shows (card.ts): plain facts of the run under way, or null. */

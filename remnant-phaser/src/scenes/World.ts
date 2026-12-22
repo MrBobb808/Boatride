@@ -2,6 +2,7 @@
 // entities), runs Elior and the foes, and moves between rooms through their
 // doorways. The camera shows 300 world pixels of height, as the original does.
 
+import { num, pct } from '../../../remnant/src/core/fmt';
 import { phys } from '../game/phys';
 import { AutoPilot } from '../game/autoBattle';
 import Phaser from 'phaser';
@@ -57,7 +58,9 @@ import { hudBoxes, type Hud } from './Hud';
 import { hooks, blockingUI } from '../../../remnant/src/ui/ui';
 import { topLayer } from '../../../remnant/src/ui/dom';
 import { maybeRecap } from '../../../remnant/src/game/recap';
-import { tickCoach } from '../../../remnant/src/ui/coach';
+import { tickCoach, LESSONS } from '../../../remnant/src/ui/coach';
+import { lendWings } from '../game/wings';
+import { teachWings, tickWingsCard } from '../game/wingsFx';
 import { valorTick, valorTrack } from '../../../remnant/src/game/valor';
 import { runBlessings } from '../../../remnant/src/game/blessings';
 import { Grid } from '../../../remnant/src/game/tiles';
@@ -321,7 +324,7 @@ export class World extends Phaser.Scene implements WorldApi {
         hud: hudBoxes, audio, music, songs, settings, offlineReady, Proj,
         archer: { archerStats, archerDrop, archerGainXp, learnArcher, allocateArcher, trank, newArcher, keepReason },
         psalms: { grantForBoss, syncPsalms, wears, ...psalmApi },
-        normalsFrom, phys, foeTokens, waymarkData: { WAYMARKS, addWaymarks }, secrets: SECRETS,
+        normalsFrom, phys, foeTokens, waymarkData: { WAYMARKS, addWaymarks }, secrets: SECRETS, chapterOf, lessons: LESSONS, num, pct,
         // Marks (the shared game/affixes.ts): marks.spawn('warded', 'soldier') sets a marked elite before the hero.
         marks: { MARKS, marksFor, rollMark, markFoe, markElite, markRoom, fireLines, STONE, WARD_GAP, LINE, spawn: (id?: MarkId, kind: EnemyKind = 'soldier', x = this.player.x + this.player.face * 110, y = this.player.feet) => { const e = this.classic.spawnEnemy(kind, x, y); markElite(e, id ?? rollMark(Math.random, kind)); return e; } },
         wilds: { start: (seed?: number, o?: { heat?: number; daily?: boolean }) => startWilds(this, seed, o), card: () => wildsCard(this), state: wildState, guide: wildGuide, resume: () => resumeWilds(this), abandon: () => abandonWilds(this), saved: () => this.save.wild?.run ?? null, plan: planRun, patterns: wildPatterns },
@@ -441,6 +444,7 @@ export class World extends Phaser.Scene implements WorldApi {
     for (let i = 0; i < this.grid.length; i++) if (this.grid[i] === T.Gate) { this.grid[i] = T.Empty; this.gates.push(i); }
 
     this.classic.load();
+    this.raiseGates();
     barTiles(this);
     this.waymarks.load();
     for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) this.grid[y * r.w + x] = this.classic.grid.get(x, y) === T.Gate ? T.Empty : this.classic.grid.get(x, y);
@@ -480,6 +484,9 @@ export class World extends Phaser.Scene implements WorldApi {
     this.leadFace = this.player.face; this.lead = 0; this.leadCamera(2);
     this.hud.roomEntered?.(r);
     const first = !wild && !this.save.visited.includes(id); if (first) this.save.visited.push(id);
+    // Chapter XIV's gift, and at once for a journey that has been there before (game/wings.ts).
+    if (!wild) lendWings(this.save, id);
+    teachWings(this);
     this.classic.enter(first);
     if (wild) enteredWild(this, id);
     this.persist();
@@ -570,9 +577,15 @@ export class World extends Phaser.Scene implements WorldApi {
         this.addFoe(this.boss);
         return;
       }
-      case 'trigger':
-        this.triggers.push({ id: e.id, r: new Phaser.Geom.Rectangle(e.x * TILE, e.y * TILE, e.w * TILE, e.h * TILE) });
+      case 'trigger': {
+        // A story's line across a room stands to the ceiling, or to the ledge over it: drawn for two jumps, it would let a
+        // third carry him past the scene that opens the way.
+        let top = e.y;
+        const open = (ty: number) => { for (let tx = e.x; tx < e.x + e.w; tx++) { const t = this.tileAt(tx, ty) as T; if (isSolid(t) || t === T.OneWay) return false; } return true; };
+        if (e.h >= 7) while (top > 0 && open(top - 1)) top--;
+        this.triggers.push({ id: e.id, r: new Phaser.Geom.Rectangle(e.x * TILE, top * TILE, e.w * TILE, (e.y + e.h - top) * TILE) });
         return;
+      }
       case 'shrine': {
         const o = fallenObjective(e.grants);
         if (!o || this.save.flags[o.flag]) return;
@@ -731,6 +744,7 @@ export class World extends Phaser.Scene implements WorldApi {
     this.auto.sync(this.player.hero);
     if (this.transitioning) return;
     if (this.classic.storyEnabled) tickCoach(rawDt);
+    tickWingsCard(this, rawDt);
     // The Echo wheel holds the world while it is up.
     if (this.hud.wheelOpen) { this.hud.wheelInput(dt); return; }
     // AUTO takes the blessing between waves too (a breath after it is offered, so it can be read): the first that
@@ -854,6 +868,16 @@ export class World extends Phaser.Scene implements WorldApi {
     }
   }
 
+  /** A gate stands to the ceiling, or to the stone over it: drawn for two jumps, it would let a third carry him over it
+   * and out of the fight. */
+  private raiseGates() {
+    const g = this.classic.grid;
+    for (const i of [...this.gates]) {
+      const x = i % this.gw;
+      for (let y = Math.floor(i / this.gw) - 1; y >= 0 && g.get(x, y) === T.Empty; y--) { g.set(x, y, T.Gate); this.gates.push(y * this.gw + x); }
+    }
+  }
+
   /** The arena gate: solid while a boss fight is on. */
   closeGate(on: boolean) {
     if (this.gateClosed === on || !this.gates.length) return;
@@ -882,6 +906,8 @@ export class World extends Phaser.Scene implements WorldApi {
   }
 
   private checkExits() {
+    // No door lets him out of a fight, whatever carried him to it (nor in the original).
+    if (this.gateClosed) return;
     const b = this.player.body;
     for (const ex of this.room.exits) {
       if (!this.flag(ex.cond)) continue;
@@ -927,7 +953,7 @@ export class World extends Phaser.Scene implements WorldApi {
     const sh = { room: this.room.id, x: Math.round(p.x), y: Math.round(Math.min(p.feet, this.gh * TILE - 20)), silver: s.silver };
     (s.shades ??= []).push(sh);
     s.silver = 0;
-    this.hud.toast(`${sh.silver} silver lies where you fell. Strike your shade to win it back.`);
+    this.hud.toast(`${num(sh.silver)} silver lies where you fell. Strike your shade to win it back.`);
   }
   private raiseShades(room: string) {
     const here = ((this.save as PhaserSave).shades ?? []).filter((sh) => sh.room === room);
@@ -938,8 +964,8 @@ export class World extends Phaser.Scene implements WorldApi {
     const s = this.save as PhaserSave;
     s.shades = (s.shades ?? []).filter((x) => x !== sh.save);
     s.silver += sh.save.silver;
-    this.floatText(sh.save.x, sh.save.y - 50, `+${sh.save.silver}`, '#d8c8ff');
-    this.hud.toast(`${sh.save.silver} silver recovered.`);
+    this.floatText(sh.save.x, sh.save.y - 50, `+${num(sh.save.silver)}`, '#d8c8ff');
+    this.hud.toast(`${num(sh.save.silver)} silver recovered.`);
     this.persist();
   }
   /** Where a fall rises: the last altar rested at, in this chapter; otherwise this room's doorway. */
@@ -1157,7 +1183,7 @@ export class World extends Phaser.Scene implements WorldApi {
     if (collectWild(this, l)) return;
     if (l.silver) {
       s.silver += l.silver;
-      this.floatText(this.player.x + 10, this.player.feet - 40, `+${l.silver}`, '#e8e2d0');
+      this.floatText(this.player.x + 10, this.player.feet - 40, `+${num(l.silver)}`, '#e8e2d0');
     } else if (l.mat) {
       addMaterial(s, l.mat, l.n ?? 1);
       this.toast(`${ITEMS[l.mat]?.name ?? l.mat}${(l.n ?? 1) > 1 ? ' ×' + l.n : ''}`);
@@ -1634,7 +1660,7 @@ export class World extends Phaser.Scene implements WorldApi {
     this.archerXp(herXp);
     xp = hisXp;
     const levels = gainXp(s, xp);
-    fx.number(this.player.x, this.player.y - 56, `+${her ? herXp : xp} XP`, false, '#cfe6ff');
+    fx.number(this.player.x, this.player.y - 56, `+${num(her ? herXp : xp)} XP`, false, '#cfe6ff');
     if (levels > 0) {
       const slotsBefore = G.d.echoSlots;
       this.refreshStats();

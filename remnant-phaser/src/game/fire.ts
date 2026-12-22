@@ -2,6 +2,7 @@
 // condition is worth heat; the heat a chapter's last boss falls under is kept as that chapter's seal (I, II or III),
 // and the first time each tier is reached it pays. With no condition chosen a replay is exactly what it was. Pure
 // numbers and the save; the scene applies them (scenes/World.ts) and the Chapters page offers them.
+import { num } from '../../../remnant/src/core/fmt';
 import { addMaterial } from '../../../remnant/src/game/state';
 import { giveLegend } from './day';
 import type { PhaserSave } from './save';
@@ -41,7 +42,7 @@ export function refine(s: PhaserSave, chapter: number, rnd: () => number = Math.
   (f.seals ??= {})[chapter] = Math.max(sealOf(s, chapter), heat);
   for (let t = before + 1; t <= tier; t++) {
     const silver = 400 * t * Math.max(1, chapter);
-    s.silver += silver; addMaterial(s, 'covenant_fragment', 2 * t); gifts.push(`${silver} silver`, `${2 * t} Covenant Fragments`);
+    s.silver += silver; addMaterial(s, 'covenant_fragment', 2 * t); gifts.push(`${num(silver)} silver`, `${2 * t} Covenant Fragments`);
     if (t >= 2) gifts.push(`${giveLegend(s, rnd)} (a legendary piece)`);
   }
   return { heat, tier, first: tier > before, gifts };
