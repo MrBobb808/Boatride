@@ -298,8 +298,9 @@ export class Player {
     this.w.toast(this.hero === 'tirzah' ? 'Tirzah · the bow' : this.hero === 'uri' ? 'Uri and his shaman · fire' : this.hero === 'barak' ? 'Barak · lightning' : 'Elior · ' + STYLE_NAMES[this.combatStyle]);
     return true;
   }
-  noteStyle(move:string,air=!this.onGround) {
-    const rank=this.styleMeter.rank;this.styleMeter.hit(move,air);this.w.counsel?.blow(move);this.comboT=1.7;
+  /** A move landed. `pressed` false: it came by itself (a chant, a storm's falls), and a boss that reads habits does not. */
+  noteStyle(move:string,air=!this.onGround,pressed=true) {
+    const rank=this.styleMeter.rank;this.styleMeter.hit(move,air);if(pressed)this.w.counsel?.blow(move);this.comboT=1.7;
     this.w.save.bestStyle=Math.max(this.w.save.bestStyle??0,this.styleMeter.rank);
     if(this.styleMeter.rank>rank)this.w.floatText(this.x,this.body.top-14,RANKS[this.styleMeter.rank]+' STYLE','#f6dea0');
   }

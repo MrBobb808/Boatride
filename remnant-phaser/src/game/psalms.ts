@@ -111,7 +111,7 @@ export function syncPsalms(s: PhaserSave) {
 export function psalmStats(s: PhaserSave, d: Derived, echoes = true) {
   if (echoes && wears(s, 'banner')) d.echoDmg *= 1.25;
   if (echoes && wears(s, 'cleansing')) d.echoHp *= 1.3;
-  if (wears(s, 'high_places')) d.dr = Math.min(0.85, d.dr + 0.08);
+  if (wears(s, 'high_places')) d.dr = Math.max(d.dr, Math.min(0.85, d.dr + 0.08));
   if (wears(s, 'firmament')) d.critDmg *= 1.15;
   if (wears(s, 'fetters')) d.heavyPoiseMult *= 1.2;
   if (wears(s, 'bucklers')) d.maxHp = Math.round(d.maxHp * 1.12);

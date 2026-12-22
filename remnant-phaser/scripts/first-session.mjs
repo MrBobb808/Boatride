@@ -1,8 +1,10 @@
 // The first session. The time from Begin to the first landed blow, before and after three husks open the journey; the
 // opening talk as it always was behind them; a held button that skips a scene and gives everything the scene gives; a
 // lesson for each hero taken for the first time, cleared by real input; the Moves pages naming the control in use; the
-// optional HEAVY touch button; and the first cards of the Horde and the Watch, once each. Run after `npm run build`.
-// `node scripts/first-session.mjs lessons` runs the parts named (time, skip, lessons, moves, heavy, cards, old).
+// optional HEAVY touch button; and the first cards of the Horde and the Watch, once each. At the largest text on an
+// iPhone SE the lessons leave their buttons free and the cards fit whole; the Moves pages and the Codex scroll by keys;
+// another journey loaded over the first fight is not caught in it. Run after `npm run build`.
+// `node scripts/first-session.mjs lessons` runs the parts named (time, load, skip, lessons, moves, heavy, cards, old).
 import { chromium } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
@@ -68,7 +70,9 @@ const keys = async (page, steps) => {
  */
 const play = (page) => E(page, () => {
   const w = window.__remnant.world, G = window.__remnant.G;
-  const m = window.meter = { play: 0, talk: 0, scene: 0, lines: [], first: 0, room: '', felled: 0, least: 1, hint: '' };
+  const m = window.meter = { play: 0, talk: 0, scene: 0, lines: [], first: 0, room: '', felled: 0, least: 1, hint: '', hints: [] };
+  const say = G.ui.hint.bind(G.ui);
+  G.ui.hint = (t) => { if (t) m.hints.push(t); return say(t); };
   const send = (code, down) => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, bubbles: true }));
   const held = new Set(), hold = (code, on) => { if (on !== held.has(code)) { send(code, on); on ? held.add(code) : held.delete(code); } };
   const hit = w.heroHit.bind(w);
@@ -122,6 +126,9 @@ try {
     assert.equal(after.room, 'sanctuary');
     assert.equal(after.felled, 3, 'the three husks fell before the talk');
     assert.match(after.hint, /Strike with J/, `the fight names the control in use (${after.hint})`);
+    // Said once each: written again every frame, the words never faded in.
+    // (The first may have come before the meter was in.)
+    assert.ok(after.hints.length <= 2 && new Set(after.hints).size === after.hints.length && /Again as each blow lands/.test(after.hints.at(-1)), `the fight's hints, once each (${after.hints.length}: ${[...new Set(after.hints)]})`);
     const gave = await E(page, () => { const s = window.__remnant.world.save; return { expedition: !!s.flags.expedition, quest: s.quests.m_expedition, affinity: s.affinity.azriel, hp: window.__remnant.world.player.hp / window.__remnant.world.player.maxHp, combo: s.coached.combo }; });
     assert.ok(gave.expedition && gave.quest?.stage === 0 && gave.affinity === 1 && gave.hp === 1, `the opening gives what it gave, and he goes on whole (${JSON.stringify(gave)})`);
 
@@ -141,6 +148,40 @@ try {
     assert.ok(before.lines.length === 9 && before.lines[0].startsWith('Elior. You\'re on the expedition'), `nine lines (${before.lines.length})`);
     console.log(`First landed blow: ${before.first.toFixed(1)} s from Begin before, ${after.first.toFixed(1)} s now (the talk is ${before.talk.toFixed(1)} s of reading, ${after.lines.length} lines, word for word the same)`);
     assert.ok(before.first > 40 && after.first < 8, `the first blow comes within eight seconds (${after.first.toFixed(1)} s; it was ${before.first.toFixed(1)} s)`);
+  }
+
+  if (part('load')) {
+    // ---- another journey loaded from the menu over the fight: it is its own, the hall's door opens, nothing is retold,
+    // and a hero it has long played (a save from before the lessons) is not taught again
+    const page = await newPage(PC);
+    await begun(page);
+    const other = await E(page, () => {
+      const w = window.__remnant.world, s = JSON.parse(JSON.stringify(w.save));
+      Object.assign(s, { room: 'sanctuary', spawn: 'start', level: 22, playtime: 5000, playableHero: 'uri', uri: { level: 22, xp: 40 }, coached: { combo: 2, dodge: 2, parry: 2, sub: 2, echo: 2, mantle: 2 } });
+      delete s.flags.lessons_v1; delete s.flags.cold_open;
+      return JSON.stringify(s);
+    });
+    for (const [when, ready] of [['before a husk has dropped', () => window.__remnant?.world?.player && window.__remnant.world.ready], ['with the husks in the hall', () => window.__remnant?.world?.classic?.ents.filter((e) => e.kind === 'husk').length === 3]]) {
+      await E(page, (raw) => { window.__remnant.world.persist = () => {}; localStorage.setItem('remnant-phaser.active-slot', '0'); localStorage.setItem('remnant-phaser.save.slot1', raw); }, other);
+      await page.goto(base + '?debug&autostart&fresh&fixedstep&coach');
+      // In the page's own frame: the menu holds the world from the moment it is up.
+      await until(page, (ready) => { if (!new Function(`return (${ready})()`)()) return false; window.__remnant.G.ui.openMenu('system'); return true; }, ready.toString(), 120000);
+      const at = await E(page, () => ({ intro: !!window.__remnant.world.save.flags.intro_done, husks: window.__remnant.world.classic.ents.filter((e) => e.kind === 'husk').length }));
+      assert.deepEqual(at, { intro: false, husks: when.startsWith('before') ? 0 : 3 }, `a new journey, ${when}`);
+      await page.click('[data-k=ld1]');
+      await until(page, () => window.__remnant.world.save.level === 22 && !window.__remnant.world.transitioning && !document.querySelector('.menu'));
+      const was = await E(page, () => { const w = window.__remnant.world; window.saw = { husks: 0, talk: 0, card: '' }; let n = 0; const t = () => { window.saw.husks = Math.max(window.saw.husks, w.classic.ents.filter((e) => e.kind === 'husk').length); if (document.querySelector('.dialogue') || window.__remnant.G.inCutscene) window.saw.talk++; window.saw.card ||= document.querySelector('.coach')?.dataset.k ?? ''; if (++n > 270) { window.saw.done = true; w.events.off('postupdate', t); } }; w.events.on('postupdate', t); return { affinity: w.save.affinity.azriel, seen: w.save.coached.uri }; });
+      await until(page, () => window.saw.done, null, 120000);
+      const saw = await E(page, () => ({ ...window.saw, room: window.__remnant.world.room.id, affinity: window.__remnant.world.save.affinity.azriel }));
+      assert.ok(saw.room === 'sanctuary' && saw.husks === 0 && saw.talk === 0 && saw.affinity === was.affinity, `${when}: the loaded journey has no husks and no opening (${JSON.stringify(saw)})`);
+      assert.ok(was.seen === 1 && saw.card !== 'coach_uri', `${when}: Uri, played before the lessons were made, is not taught (${JSON.stringify([was, saw])})`);
+      // Out by the door.
+      await E(page, () => { const w = window.__remnant.world, x = w.room.exits.find((e) => e.to === 'ashen_road'); w.player.placeAt(x.x * 16 - 24, (x.y + x.h) * 16, 1); window.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowRight', bubbles: true })); });
+      await until(page, () => window.__remnant.world.room.id === 'ashen_road');
+      await E(page, () => window.dispatchEvent(new KeyboardEvent('keyup', { code: 'ArrowRight', bubbles: true })));
+    }
+    await page.close();
+    console.log('Another journey loaded over the first fight: no husks, no opening, no lesson for a hero already known, and the door opens');
   }
 
   if (part('skip')) {
@@ -330,6 +371,28 @@ try {
     assert.equal(await E(phone, () => window.__remnant.world.save.coached.barak), 1);
     console.log('By touch: the lesson names the buttons on the screen, clears by the real JAB button, and Skip puts it away');
     await phone.close();
+
+    // ---- the smallest phone at the largest text, upright: the card stays above every button a lesson asks for
+    const small = await newPage({ viewport: { width: 320, height: 568 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, { textSize: 'xxl' });
+    await begun(small);
+    // On his own, so no one's talk is offered.
+    await E(small, () => { const w = window.__remnant.world; for (const e of w.classic.ents) if (e.isFoe) e.remove = true; });
+    const thumb = await small.context().newCDPSession(small);
+    for (const [hero, asks] of [['tirzah', ['attack', 'dodge']], ['uri', ['attack', 'dodge', 'echo']], ['barak', ['attack', 'dodge', 'jump']]]) {
+      await E(small, (h) => { const p = window.__remnant.world.player; p.switchCd = 0; p.switchHero(h); }, hero);
+      await small.waitForSelector(`[data-k=coach_${hero}]`);
+      const over = await E(small, (asks) => { const c = document.querySelector('.coach').getBoundingClientRect(), k = devicePixelRatio, hud = window.__remnant.world.hud, p = document.querySelector('.coach p'); return { bottom: c.bottom, skip: Math.min(...['width', 'height'].map((d) => document.querySelector('[data-k=coach_skip]').getBoundingClientRect()[d])), cut: p.scrollWidth > p.clientWidth + 1, found: asks.filter((a) => hud.btns.some((b) => b.a === a && b.live)), under: hud.btns.filter((b) => asks.includes(b.a) && (b.y - b.r) / k < c.bottom).map((b) => b.a) }; }, asks);
+      assert.ok(!over.under.length && !over.cut && over.skip >= 44 && over.found.length === asks.length, `${hero} at Largest on an iPhone SE: ${asks} are all below the card (${JSON.stringify(over)})`);
+      await small.screenshot({ path: `qa/lesson-se-largest-${hero}.png` });
+    }
+    const jab = await E(small, () => { const b = window.__remnant.world.hud.btns.find((x) => x.a === 'attack'), k = devicePixelRatio; return { x: b.x / k, y: b.y / k }; });
+    for (let i = 0; i < 40 && !(await E(small, () => document.querySelectorAll('.coach-steps .ok').length)); i++) {
+      await thumb.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [jab] }); await small.waitForTimeout(40);
+      await thumb.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await small.waitForTimeout(40);
+    }
+    assert.ok(await E(small, () => document.querySelectorAll('.coach-steps .ok').length >= 1), 'and thumbs on JAB clear the first prompt there too');
+    await small.close();
+    console.log('On an iPhone SE at the largest text each lesson stands above the buttons it asks for');
   }
 
   if (part('moves')) {
@@ -355,8 +418,27 @@ try {
     await E(page, () => window.__remnant.world.hud.togglePause());
     assert.ok(await E(page, () => !!document.querySelector('[data-k=moves_uri]')), 'the menu opens on the hero in play\'s own Moves');
     await page.keyboard.press('Escape');
+    // Rows that only say something are stops too, or the keys and the pad could never scroll these pages. At the
+    // largest text on an iPhone SE a card can be taller than the page's view: nothing of it is passed over
+    // (twelve pixels is the gap between two cards).
+    const small = await newPage({ viewport: { width: 667, height: 375 } }, { textSize: 'xxl' });
+    await begun(small, '');
+    for (const [pg, tabs] of [[page, ['moves', 'tz_moves', 'ur_moves', 'bk_moves', 'codex']], [small, ['bk_moves', 'codex']]]) for (const tab of tabs) {
+      await E(pg, (t) => window.__remnant.G.ui.openMenu(t), tab);
+      await pg.waitForTimeout(80);
+      const at = () => E(pg, () => { const s = [...document.querySelectorAll('.menu-body .scroll')].find((x) => x.scrollHeight > x.clientHeight + 40); return { in: s.contains(document.activeElement), top: s.scrollTop, end: s.scrollHeight - s.clientHeight, view: s.clientHeight, k: document.activeElement?.textContent.slice(0, 24) }; });
+      // From the rail to the tabs above the page, and down into it.
+      for (let i = 0; i < 6 && !(await at()).in; i++) await pg.keyboard.press(i % 2 ? 'ArrowDown' : 'ArrowRight');
+      let a = await at(), most = a.top;
+      assert.ok(a.in, `${tab}: Right, then Down, goes from the sections into the page (${JSON.stringify(a)})`);
+      const end = a.end;
+      for (let i = 0; i < 140 && a.in && a.top < end - 24; i++) { const was = a.top; await pg.keyboard.press('ArrowDown'); a = await at(); most = Math.max(most, a.top - was); }
+      assert.ok(a.in && a.top >= end - 24 && most <= a.view + 12, `${tab}: Down reads the page to its end and passes nothing over (${JSON.stringify({ ...a, most })})`);
+      await pg.keyboard.press('Escape'); await until(pg, () => !document.querySelector('.menu'));
+    }
+    await small.close();
     await page.close();
-    console.log('Moves: a page for each hero from the kits\' own rows, naming the keys in use, moved ones too');
+    console.log('Moves: a page for each hero from the kits\' own rows, naming the keys in use, moved ones too; the keys scroll each, and the Codex, to the end');
   }
 
   if (part('heavy')) {
@@ -418,7 +500,7 @@ try {
   }
 
   if (part('cards')) {
-    const words = (page, k) => E(page, (k) => { const l = document.querySelector(`[data-k=first_${k}]`); return l && { text: l.textContent, card: l.querySelector('[data-card]').dataset.card, fits: l.querySelector('.panel').getBoundingClientRect().bottom <= innerHeight && l.scrollWidth <= innerWidth }; }, k);
+    const words = (page, k) => E(page, (k) => { const l = document.querySelector(`[data-k=first_${k}]`); return l && { text: l.textContent, card: l.querySelector('[data-card]').dataset.card, ...(() => { const b = l.querySelector('.panel').getBoundingClientRect(), p = l.querySelector('.panel p'), f = l.querySelector('.fc-foot').getBoundingClientRect(); return { fits: b.top >= 0 && b.bottom <= innerHeight && l.scrollWidth <= innerWidth && p.scrollHeight <= p.clientHeight + 1 && f.bottom <= b.bottom, at: [p.scrollHeight, p.clientHeight, f.bottom, b.bottom] }; })() }; }, k);
     for (const [mode, opts] of [['horde', { viewport: { width: 402, height: 874 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }], ['watch', PC]]) {
       const page = await newPage(opts), sc = mode === 'horde' ? 'horde' : 'watch';
       const enter = async () => { await page.goto(base + '?debug&coach'); await page.waitForSelector(`[data-k=title_${mode}]`); await E(page, (m) => document.querySelector(`[data-k=title_${m}]`).click(), mode); await until(page, (m) => window.__remnant?.[m]?.ui, sc); };
@@ -457,7 +539,8 @@ try {
       await page.waitForTimeout(250);
       // A pad is read only by the page in front (core/input.ts).
       await page.bringToFront(); await E(page, () => window.dispatchEvent(new Event('focus')));
-      assert.ok((await words(page, 'horde')).fits, 'sideways on an iPhone SE the card fits');
+      const c = await words(page, 'horde');
+      assert.ok(c.fits, `sideways on an iPhone SE the card fits, its words and its last line whole (${JSON.stringify(c)})`);
       if (i === 1) await page.screenshot({ path: 'qa/first-horde-sideways.png' });
       await E(page, (b) => { window.__pad.buttons[b] = { pressed: true, touched: true, value: 1 }; }, b);
       await until(page, (n) => (document.querySelector('[data-k=first_horde] [data-card]')?.dataset.card ?? '3') === String(n), i + 1);
@@ -465,6 +548,21 @@ try {
     }
     await page.close();
     console.log('On a pad: one button, one card');
+    // At the largest text, on the smallest screens sideways, every word and the line that says how to go on still show.
+    for (const [w, h] of [[568, 320], [667, 375]]) for (const mode of ['horde', 'watch']) {
+      const p = await newPage({ viewport: { width: w, height: h } }, { textSize: 'xxl' });
+      await p.goto(base + '?debug&coach'); await p.waitForSelector(`[data-k=title_${mode}]`); await E(p, (m) => document.querySelector(`[data-k=title_${m}]`).click(), mode);
+      await p.waitForSelector(`[data-k=first_${mode}]`);
+      for (let i = 0; i < 3; i++) {
+        const c = await words(p, mode);
+        assert.ok(c.card === String(i) && c.fits, `${mode} ${w}×${h} at Largest: card ${i + 1} fits (${JSON.stringify(c)})`);
+        if (i === 2 && w === 568) await p.screenshot({ path: `qa/first-${mode}-largest.png` });
+        await p.waitForTimeout(250); await p.keyboard.press('KeyZ');
+        await until(p, ({ m, n }) => (document.querySelector(`[data-k=first_${m}] [data-card]`)?.dataset.card ?? '3') === String(n), { m: mode, n: i + 1 });
+      }
+      await p.close();
+    }
+    console.log('Sideways at the largest text every card shows whole');
   }
 
   if (part('old')) {

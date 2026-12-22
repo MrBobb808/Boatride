@@ -14,7 +14,7 @@ export const RANK_II = 1.15, RANK_III = 1.3;
 /** The powers rank III changes, and how. They keep rank II's number. */
 export const RANK_III_CHANGE: Record<string, string> = {
   chariot: 'The road also binds: foes who cross it move and strike at about half speed, bosses less.',
-  thunder: 'Where the lightning can leap no further it bursts, staggering the foes beside it.',
+  thunder: 'Where the lightning can leap no further it bursts, staggering the foes beside it, though not a boss.',
   pillar: 'Two lesser pillars rise on either side of the first.',
   gideon: 'The swords also cut arrows and bolts out of the air.',
   brimstone: 'Each burst leaves the ground burning for a moment.',

@@ -701,7 +701,7 @@ function techniques() {
   ];
   return h('div', { class: 'box' },
     h('h3', null, `Techniques · best combo ${s.bestCombo ?? 0} hits`),
-    h('div', { class: 'list' }, rows.map(([name, inputs, desc, ok]) => h('div', { class: 'row-item', style: 'grid-template-columns:1fr' + (ok ? '' : ';opacity:0.45') },
+    h('div', { class: 'list' }, rows.map(([name, inputs, desc, ok]) => h('div', { class: 'row-item', 'data-nav': '', tabindex: 0, style: 'grid-template-columns:1fr' + (ok ? '' : ';opacity:0.45') },
       h('div', null, h('div', { class: 'nm' }, name + (ok ? '' : ' (not yet learned)')), h('div', { class: 'sub' }, `${inputs} · ${desc}`)),
     ))),
   );

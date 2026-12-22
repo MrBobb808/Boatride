@@ -43,18 +43,21 @@ export function firstCards(s: PhaserSave, mode: CardMode, done: () => void) {
   let i = 0, last = performance.now();
   // Straight from the home screen nothing has been pressed in play yet: a phone's words are touch words.
   if (input.lastDevice === 'keyboard' && matchMedia('(pointer: coarse)').matches) input.setDevice('touch');
-  const icon = h('div', { 'aria-hidden': 'true', style: 'height:48px', html: '<svg width="48" height="48" viewBox="0 0 40 40"><path fill="#f6dea0"/></svg>' }), head = h('div', { class: 'eyebrow' }), title = h('h2', { class: 'title-text', style: 'margin:4px 0 6px;font-size:calc(22px*var(--fs-k,1))' });
-  const text = h('p', { style: 'margin:0 0 12px;font-size:calc(17px*var(--fs-k,1));line-height:1.35' }), dots = h('div', { style: 'letter-spacing:0.3em;color:var(--gold)' });
+  const icon = h('div', { class: 'fc-icon', 'aria-hidden': 'true', html: '<svg width="48" height="48" viewBox="0 0 40 40"><path fill="#f6dea0"/></svg>' }), head = h('div', { class: 'eyebrow' }), title = h('h2', { class: 'title-text', style: 'margin:4px 0 6px;font-size:calc(22px*var(--fs-k,1))' });
+  const text = h('p', { class: 'scroll', style: 'font-size:calc(17px*var(--fs-k,1))' }), dots = h('div', { style: 'letter-spacing:0.3em;color:var(--gold)' });
   const go = h('span', { class: 'muted', style: 'font-size:calc(14px*var(--fs-k,1))' });
-  const card = h('div', { class: 'panel scroll', style: 'max-width:min(420px,calc(100vw - 32px));max-height:calc(100% - 24px);box-sizing:border-box;padding:18px 20px;text-align:center', role: 'dialog', 'aria-modal': 'true', 'aria-label': `${name}: how it goes` },
-    h('div', { class: 'eyebrow', style: 'margin-bottom:8px' }, name), icon, head, title, text, h('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px' }, dots, go));
+  const card = h('div', { class: 'panel first-card', role: 'dialog', 'aria-modal': 'true', 'aria-label': `${name}: how it goes` },
+    h('div', { class: 'fc-top' }, h('div', { class: 'eyebrow' }, name), icon, head), title, text, h('div', { class: 'fc-foot' }, dots, go));
   const layer = h('div', { class: 'layer dim', 'data-k': `first_${mode}`, style: 'position:fixed;inset:0;z-index:70;pointer-events:auto' }, card);
+  /** On a small screen at the largest text the words may run past the card: a press reads on before it moves on. */
+  const more = () => text.scrollTop + text.clientHeight < text.scrollHeight - 4;
+  const foot = () => { go.textContent = `${touch() ? 'Tap' : 'Press any button'}${more() ? ' for the rest' : i < cards.length - 1 ? ' for the next' : ' to begin'}`; };
+  text.addEventListener('scroll', foot);
   const draw = () => {
     const c = cards[i];
     icon.querySelector('path')!.setAttribute('d', ICON[c.icon]); head.textContent = c.head; title.textContent = c.title; text.textContent = c.text();
     dots.textContent = cards.map((_c, n) => (n <= i ? '◆' : '◇')).join(''); dots.setAttribute('aria-label', `Card ${i + 1} of ${cards.length}`);
-    go.textContent = `${touch() ? 'Tap' : 'Press any button'}${i < cards.length - 1 ? ' for the next' : ' to begin'}`;
-    card.dataset.card = String(i); card.scrollTop = 0;
+    card.dataset.card = String(i); text.scrollTop = 0; foot();
   };
   const key = (e: KeyboardEvent) => { if (!e.repeat) next(); };
   const close = () => { window.removeEventListener('keydown', key); popLayer(layer); };
@@ -64,6 +67,7 @@ export function firstCards(s: PhaserSave, mode: CardMode, done: () => void) {
     if (now - last < 180) return;
     last = now;
     sfx('ui');
+    if (more()) { text.scrollBy(0, text.clientHeight * 0.8); return; }
     if (++i < cards.length) { draw(); return; }
     close(); input.flush(); done();
   };

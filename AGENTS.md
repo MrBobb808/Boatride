@@ -318,7 +318,8 @@ Never ship files from `art/incoming/` directly.
   build can add its own through `addMenuSection` (the Phaser build adds
   Tirzah's, and opens it while she fights).
   Menus are layers (`pushLayer`, `ui/dom.ts`) that a controller or the keys work: a
-  focused control, the d-pad, ✕/○; a layer may name its own controls (`nav`). The
+  focused control, the d-pad, ✕/○; a layer may name its own controls (`nav`). A page scrolls by the focus moving, so
+  rows that only say something carry `data-nav` and `tabindex` too. The
   Phaser build's home screen and Watch are layers too, and Settings → Text size
   scales their text (`--fs-k`; Normal, Large, Extra large, Largest ×1.5; POLISH_PLAN §19 phases 5 and 8,
   `scripts/pad-menus.mjs`, `scripts/text-size.mjs`: every page must fit an iPhone SE at Largest).
@@ -371,6 +372,8 @@ Never ship files from `art/incoming/` directly.
   - Never break `SaveData` compatibility.
   - Add new fields as optional and fill them in `migrateSave` (`game/state.ts`)
     or `migrate` (`game/save.ts`).
+  - Phaser build: every way a journey comes into play (the home screen, a slot or a code from the menu) goes through
+    `settle` in `remnant-phaser/src/game/save.ts`; put a new repair there.
   - Phaser build: every write keeps the save it replaces under `<key>.bak`, and a save that will not read is
     replaced by it on load (`remnant-phaser/src/game/saveGuard.ts`); damaged amounts are repaired, never refused
     (`settle` in `src/game/save.ts`, `migrateWatch`).
@@ -547,7 +550,7 @@ Never ship files from `art/incoming/` directly.
   something new outside `skills` must be undone in `resetSkills`. Once a hero's tree is full (230 points for Elior, 122
   Tirzah, 114 Uri, 110 Barak) points go into four lines of ten steps (`HONE_IDS`, `honed` on `SaveData`,
   `ArcherSave` and `KitSave`, read by the shared `derive`): +10% blows, +10% abilities, +10% health and ×0.904 damage
-  taken in all, then no more. Verified by `scripts/hero-kits.mjs` and `scripts/saves.mjs`.
+  taken in all (outside the 90% cap on the rest: `Derived.ward`), then no more. Verified by `scripts/hero-kits.mjs` and `scripts/saves.mjs`.
 - **AUTO (Phaser build):** `remnant-phaser/src/game/autoBattle.ts`. In the survival modes (the Trial's arena: the
   Trial, Extreme, the Gauntlet, the Rush, the Daily Challenge) the AUTO chip or P lets the hero in play fight alone:
   `AutoPilot` presses buttons through `Controls.bot` (real input still counts first), reaches, turns, strings blows,
@@ -653,7 +656,7 @@ Never ship files from `art/incoming/` directly.
   each time, never sooner than 13 s (10 on Merciless, 30 on Normal). The bosses ask through the shared
   `remnant/src/game/counsel.ts` (`answers`), which says no unless a host is set (`setCounsel`), so the original edition
   plays as before; the Prince of Tyrus keeps his own reading. A new row is `ROWS`; what the fight itself asks for is not
-  counted (`asked`). Verified by `scripts/counsel.mjs`.
+  counted (`asked`), nor blows that come by themselves (`noteStyle`'s `pressed`); one press is one blow. Verified by `scripts/counsel.mjs`.
 - **The Refiner's Fire (Phaser build):** `remnant-phaser/src/game/fire.ts` (NEXT_PLAN C1), `PhaserSave.fire`. Replay on
   the Chapters page first offers conditions worth heat (tougher, fiercer, no Balm); with none it is the ordinary
   replay. They reach foes and bosses through `setFire` in the shared `game/might.ts` (1 and 1 unless a replay burns).

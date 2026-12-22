@@ -24,6 +24,8 @@ interface Fire { t: number; x: number; y: number; tick: number; r: number; mult:
 interface Bolt { on: boolean; x: number; y: number; vx: number; vy: number; t: number; target: FoeLike | null; hops: number; mult: number; css: string; img: Phaser.GameObjects.Image; glow: Phaser.GameObjects.Image; hit: Set<FoeLike> }
 
 const SIDES = [-1, 1] as const;
+/** A classic boss, or one of this build's own (the Crowns). */
+const isBoss = (f: FoeLike) => !!(f as { e?: Entity }).e?.isBoss || 'phaseMarks' in f;
 const hex = (c: string) => parseInt(c.slice(1, 7), 16);
 /** How far Barak's field of static reaches from where he landed. */
 const FIELD_R = 64;
@@ -97,16 +99,16 @@ export class Legends {
   // ---------------------------------------------------------------- damage
 
   private dmg(mult: number) { return Math.max(1, Math.round(this.hero().power() * mult)); }
-  /** Wound every foe within `r` of (x, y). Returns how many it struck. */
-  private blast(x: number, y: number, r: number, mult: number, o: { kx?: number; ky?: number; poise?: number; skip?: FoeLike | null; pull?: boolean } = {}) {
+  /** Wound every foe within `r` of (x, y). Returns how many it struck. `adds`: a boss takes the wound and keeps its poise. */
+  private blast(x: number, y: number, r: number, mult: number, o: { kx?: number; ky?: number; poise?: number; skip?: FoeLike | null; pull?: boolean; adds?: boolean } = {}) {
     let n = 0;
     const dmg = this.dmg(mult);
     for (const f of this.w.foes()) {
       if (!f.alive || f === o.skip) continue;
       const b = f.box, dx = Math.max(b.left - x, 0, x - b.right), dy = Math.max(b.top - y, 0, y - b.bottom);
       if (dx * dx + dy * dy > r * r) continue;
-      const dir = Math.sign(f.x - x) || 1, push = o.pull ? -dir : dir;
-      if (f.hit(dmg, push, 1.2, false, { kind: 'ability', kx: push * (o.kx ?? 60), ky: o.ky ?? -40, poise: o.poise ?? 12 })) { n++; this.slain(f); }
+      const dir = Math.sign(f.x - x) || 1, push = o.pull ? -dir : dir, firm = o.adds && isBoss(f);
+      if (f.hit(dmg, push, firm ? 0 : 1.2, false, { kind: 'ability', kx: push * (o.kx ?? 60), ky: o.ky ?? -40, poise: firm ? 0 : o.poise ?? 12 })) { n++; this.slain(f); }
     }
     return n;
   }
@@ -270,14 +272,15 @@ export class Legends {
       fx.hitSparks(next.x, next.box.centerY, 1, '#e6dcff', 8);
       from = next; leaps++;
     }
-    // Rank III: it bursts where it can leap no further, and staggers whoever stands there.
+    // Rank III: it bursts where it can leap no further, and staggers whoever stands there. Not a boss: alone, every
+    // proc ends on it, three a second, and it would kneel half the fight.
     if (this.rank('thunder') >= 3) {
       const x = from.x, y = from.box.centerY;
       fx.ring(x, y, 6, 60, '#c9b8ff', 0.35, 4);
       fx.hitSparks(x, y, 1, '#e6dcff', 14);
       this.w.flashLight?.(x, y, 130, '#c9b8ff', 0.3);
       this.count('thunder3');
-      this.blast(x, y, 56, LAST_LEAP, { ky: -60, poise: 40 });
+      this.blast(x, y, 56, LAST_LEAP, { ky: -60, poise: 40, adds: true });
     }
   }
   /** The Pillar of Fire, and at rank III a lesser one on either side. */

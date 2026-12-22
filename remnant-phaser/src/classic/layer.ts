@@ -8,7 +8,7 @@
 
 import Phaser from 'phaser';
 import { GAME_PACE } from '../game/pace';
-import { activeSlot, selectSlot } from '../game/save';
+import { activeSlot, selectSlot, settle } from '../game/save';
 import { offlineStatusText } from '../game/update';
 import { G, flag } from './shim/ctx';
 import { settings, shakeScale } from './shim/settings';
@@ -49,7 +49,7 @@ import { ITEMS, RARITY_COLORS } from '../../../remnant/src/game/data';
 import type { HumanStyle } from '../../../remnant/src/render/actors';
 import { WeaponPractice } from '../../../remnant/src/game/progression';
 import { sfx } from './shim/audio';
-import { migrateSave, getItem, makeItem, absorbEcho } from '../../../remnant/src/game/state';
+import { getItem, makeItem, absorbEcho } from '../../../remnant/src/game/state';
 import { SecretChest } from './secretChest';
 import { Chest, LoreStone, Shrine, Altar, Drop, Pickup, Npc, RelicVisual } from '../../../remnant/src/game/props';
 import { syncRest } from '../../../remnant/src/game/settlement';
@@ -432,7 +432,7 @@ export class ClassicLayer {
             if (choice !== 1) return;
             this.host.persist(); const key = slot === 0 ? 'remnant-phaser.save.v2' : `remnant-phaser.save.slot${slot}`;
             try { const old = localStorage.getItem(key); if (old) localStorage.setItem(`remnant-phaser.before-preview-restore.slot${slot}`, old); localStorage.setItem(key, raw); } catch { G.ui.toast('Storage is unavailable. Your current journey is kept.'); return; }
-            closeMenu(); selectSlot(slot); G.slot = slot; migrateSave(save); this.host.save = save; G.save = save; this.host.refreshStats(); this.host.loadRoom(save.room, save.spawn);
+            closeMenu(); selectSlot(slot); G.slot = slot; settle(save); this.host.save = save; G.save = save; this.host.refreshStats(); this.host.loadRoom(save.room, save.spawn);
           });
         }, 'btn small', { 'data-k': `recover_preview_${slot}` }));
       } catch {}

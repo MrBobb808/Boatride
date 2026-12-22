@@ -240,6 +240,8 @@ export interface Derived {
   maxCe: number;
   atk: number;
   dr: number;
+  /** The Ward line's share of `dr` (1 without it), kept outside its cap. */
+  ward: number;
   crit: number;
   critDmg: number;
   aspd: number;
@@ -315,13 +317,16 @@ export function derive(s: SaveData): Derived {
   const wisdom = softGrowth(stats.wis, 60, 0.35), sovereign = sovereignDamage(s.level) - 1;
   const ex = elixirOn(s);
   const hone = (id: HoneId) => honed(s.honed, id) * 0.01;
-  const incoming = Math.pow(0.94, r('g_skin')) * Math.pow(0.99, honed(s.honed, 'ward')) / (1 + stats.end * 0.025 + defense * 0.04) * (ex === 'warding' ? 0.8 : 1);
+  // Past the 90% that armor, Endurance and Iron Skin can reach, so that its steps are felt at any level.
+  const ward = Math.pow(0.99, honed(s.honed, 'ward'));
+  const incoming = Math.pow(0.94, r('g_skin')) / (1 + stats.end * 0.025 + defense * 0.04) * (ex === 'warding' ? 0.8 : 1);
   return {
     stats,
     maxHp: Math.round((80 + stats.vit * 12 + vitality * 12 + endurance * 8 + level * 10 + m('hp')) * (1 + vitality * 0.0075) * (1 + hone('body'))),
     maxCe: Math.round(40 + stats.wis * 12 + m('ce') + r('l_lamp') * 15),
     atk: (Math.max(1, m('atk')) * (1 + softGrowth(level, 99, 0.35) * 0.03) + Math.max(0, stats.str - 5) * 1.5) * (1 + strength * 0.05),
-    dr: Math.min(0.9, 1 - incoming),
+    dr: 1 - Math.max(0.1, incoming) * ward,
+    ward,
     crit: Math.min(0.75, 0.05 + agility * 0.005 + m('crit') / 100 + r('w_keen') * 0.03 + (blade >= 3 ? 0.05 : 0)),
     critDmg: 1.5 + softGrowth(m('critDmg'), 100, 0.25) / 100 + r('w_keen') * 0.1 + (agility + softGrowth(stats.res, 60, 0.35)) * 0.004,
     aspd: Math.min(3, 1 + agility * 0.012 + m('aspd') / 100 + (blade >= 6 ? 0.08 : 0) + (ex === 'swiftness' ? 0.1 : 0)),

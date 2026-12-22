@@ -163,7 +163,7 @@ try {
   assert.equal(n0.pts - n1.pts, 40, 'forty points, ten a line');
   assert.ok(await E(page, () => ['edge', 'lamp', 'body', 'ward'].every((k) => document.querySelector(`[data-k="hone_barak_${k}"]`).disabled)), 'and no more can go in');
   const near = (a, b) => Math.abs(a - b) < 0.005;
-  assert.ok(near(n1.blow / n0.blow, 1.1) && near(n1.abil / n0.abil, 1.1) && near(n1.hp / n0.hp, 1.1) && (near(n1.taken / n0.taken, 0.904) || near(n1.taken, 0.1)), `in all +10% blows, abilities and health, and a tenth less damage taken (${JSON.stringify({ n0, n1 })})`);
+  assert.ok(near(n1.blow / n0.blow, 1.1) && near(n1.abil / n0.abil, 1.1) && near(n1.hp / n0.hp, 1.1) && near(n1.taken / n0.taken, 0.904), `in all +10% blows, abilities and health, and a tenth less damage taken (${JSON.stringify({ n0, n1 })})`);
   assert.deepEqual(n1.his, n0.his, "Elior's own numbers did not move");
   await E(page, () => document.querySelector('[data-k="hone_barak"]').scrollIntoView());
   await page.screenshot({ path: 'qa/past-the-tree.png' });
@@ -175,6 +175,51 @@ try {
   await anew(); await click(page, 'anew_barak_skills'); await click(page, 'anew_barak_skills'); await leave();
   assert.deepEqual(await E(page, () => { const k = window.__remnant.world.save.kits.barak; return [k.skillPoints, k.honed ?? null, k.skills]; }), [170, null, {}], 'a reset gives the lines back with the tree');
   console.log(`Past the tree: +${((n1.blow / n0.blow - 1) * 100).toFixed(0)}% blows, +${((n1.abil / n0.abil - 1) * 100).toFixed(0)}% abilities, +${((n1.hp / n0.hp - 1) * 100).toFixed(0)}% health, ×${(n1.taken / n0.taken).toFixed(3)} damage taken for 40 points, then no more`);
+
+  // ---- Ward for a hero already at the most that armor, Endurance and Iron Skin can turn aside: Elior with his whole tree
+  await E(page, () => {
+    const w = window.__remnant.world, s = w.save, p = w.player; p.switchCd = 0; p.state = 'free'; p.switchHero('elior');
+    s.level = 231; s.skillPoints = 270; s.skills = {}; s.equipment = {}; for (const k of Object.keys(s.stats)) s.stats[k] = 120; w.refreshStats();
+    window.__remnant.G.ui.openMenu('skills');
+  });
+  await click(page, 'skills_training'); await click(page, 'points_50');
+  await E(page, () => { for (let n = 0; n < 12 && !document.querySelector('[data-k="hone_elior_ward"]'); n++) for (const k of [...document.querySelectorAll('[data-k^="sk_"]')].map((x) => x.dataset.k)) { document.querySelector(`[data-k="${k}"]`).click(); const b = document.querySelector('[data-k="learn"]'); if (b && !b.disabled) b.click(); } });
+  const his2 = () => E(page, () => { const w = window.__remnant.world; return { taken: 1 - w.eliorD.dr, pts: w.save.skillPoints }; });
+  const w0 = await his2();
+  await click(page, 'hone_elior_ward');
+  const w1 = await his2();
+  assert.ok(near(w0.taken, 0.1) && w0.pts === 40 && w1.pts === 30 && near(w1.taken / w0.taken, 0.904), `230 points in the tree, a tenth taken, and ten steps of Ward still take their tenth off it (${JSON.stringify([w0, w1])})`);
+  await page.keyboard.press('Escape'); await until(page, () => !document.querySelector('#ui .menu'));
+  console.log(`Ward at the cap: Elior at level 231 takes ${(w0.taken * 100).toFixed(1)}% of a blow, then ${(w1.taken * 100).toFixed(2)}%`);
+
+  // ---- the Shield of Faith the first Phaser saves were given is not the tree's to take back, in whatever order the
+  // journey learned the rest; one the tree taught is
+  const shield = async (edit) => {
+    await E(page, (edit) => {
+      const w = window.__remnant.world; w.persist();
+      const s = JSON.parse(localStorage.getItem('remnant-phaser.save.v2'));
+      w.persist = () => {};
+      Object.assign(s, { skills: {}, skillPoints: 9, equippedSkills: ['trumpet', 'shield_faith', null], room: 'sanctuary', spawn: 'start' }); delete s.honed; delete s.flags.shield_given;
+      new Function('s', edit)(s);
+      for (const k of ['remnant-phaser.save.v2', 'remnant-phaser.save.v2.bak']) localStorage.setItem(k, JSON.stringify(s));
+    }, edit);
+    await page.goto(base + '?debug&nostory&autostart');
+    await until(page, () => window.__remnant?.world?.ready && !window.__remnant.world.transitioning);
+    const order = await E(page, () => window.__remnant.world.save.abilities.join());
+    await E(page, () => window.__remnant.G.ui.openMenu('skills'));
+    await click(page, 'skills_training');
+    for (const id of ['g_skin', 'g_timing', 'g_shield']) { await click(page, `sk_${id}`); await click(page, 'learn'); }
+    assert.equal(await E(page, () => window.__remnant.world.save.skills.g_shield), 1);
+    await page.keyboard.press('Escape'); await until(page, () => !document.querySelector('#ui .menu'));
+    await anew(); await click(page, 'anew_elior_skills'); await click(page, 'anew_elior_skills'); await leave();
+    return { order, ...(await E(page, () => { const s = window.__remnant.world.save; return { has: s.abilities.includes('shield_faith'), slot: s.equippedSkills.includes('shield_faith'), tree: Object.keys(s.skills).length }; })) };
+  };
+  // An early save as it was written, one an earlier build has already put in order, and a story journey.
+  const given = [await shield(`delete s.flags.phaser_loadout_v1; s.abilities = [];`), await shield(`delete s.flags.phaser_loadout_v1; s.abilities = ['sword_word'];`), await shield(`s.flags.phaser_loadout_v1 = true; s.abilities = ['chain_snare', 'mending_light', 'blink_strike', 'sword_word', 'trumpet', 'shield_faith'];`)];
+  assert.ok(given.every((g) => g.has && g.slot && g.tree === 0) && given[0].order.startsWith('chain_snare'), `the given Shield stays, and on its button (${JSON.stringify(given)})`);
+  const taught = await shield(`s.flags.phaser_loadout_v1 = true; s.abilities = ['sword_word', 'chain_snare', 'mending_light', 'trumpet']; s.equippedSkills = ['trumpet', null, null];`);
+  assert.ok(!taught.has && !taught.slot && taught.tree === 0, `the tree's own Shield goes with it (${JSON.stringify(taught)})`);
+  console.log('Learn anew: a Shield given by the first Phaser saves stays, however they learned the rest; one the tree taught goes');
   assert.deepEqual(errors, []);
   console.log(`hero kits: Barak from level 12 to ${xp[0]} on his own, a point, a ring and Long Leap (Chain Lightning ×4); Uri's tree his own; saved`);
 } finally { await browser.close(); await close(); }

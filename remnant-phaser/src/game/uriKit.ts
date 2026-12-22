@@ -45,7 +45,7 @@ shadowGate.allowed = () => (G.save as { playableHero?: string } | undefined)?.pl
 const ROW = { ball: 0, burst: 6, ground: 12, wave: 18 } as const;
 /** Each kind of shot is its own move to the style meter. */
 const SHOT_MOVE = { ball: 'fireball', bolt: 'flame-bolt', wave: 'flame-wave', great: 'great-fireball' } as const;
-interface Shot { x: number; y: number; vx: number; vy: number; life: number; dmg: number; kind: 'ball' | 'bolt' | 'wave' | 'great'; big: boolean; pow: number; hits: Set<FoeLike>; img: Phaser.GameObjects.Sprite }
+interface Shot { x: number; y: number; vx: number; vy: number; life: number; dmg: number; kind: 'ball' | 'bolt' | 'wave' | 'great'; big: boolean; pow: number; /** It comes by itself (the shaman's chant, the Firestorm's falls), not from a press. */ loose: boolean; hits: Set<FoeLike>; img: Phaser.GameObjects.Sprite }
 interface Ground { x: number; y: number; t: number; tick: number; dmg: number; r: number; img: Phaser.GameObjects.Sprite }
 /** Casts: the clip, its length, and where in it the fire leaves his hand. */
 const CAST = {
@@ -144,6 +144,8 @@ export class UriKit {
   private scorch = new Map<FoeLike, { n: number; t: number }>();
   /** The move his next blows count as to the style meter (strike); null feeds it nothing. */
   private move: string | null = 'fireball';
+  /** The blow now landing came by itself, not from a press. */
+  private loose = false;
   /** The Great Fireball in his hands: how full (0..1), the orb, its sparks. */
   charge = 0;
   private orb: Phaser.GameObjects.Sprite;
@@ -165,7 +167,7 @@ export class UriKit {
     };
     anim('uri-ball', ROW.ball, 18, -1); anim('uri-burst', ROW.burst, 22, 0); anim('uri-ground', ROW.ground, 12, -1); anim('uri-wave', ROW.wave, 16, -1);
     const sprite = () => sc.add.sprite(0, 0, 'vfx-uri-fire', 0).setDepth(12).setVisible(false).setBlendMode(Phaser.BlendModes.ADD);
-    this.shots = Array.from({ length: 28 }, () => ({ x: 0, y: 0, vx: 0, vy: 0, life: 0, dmg: 0, kind: 'ball' as Shot['kind'], big: false, pow: 0, hits: new Set<FoeLike>(), img: sprite() }));
+    this.shots = Array.from({ length: 28 }, () => ({ x: 0, y: 0, vx: 0, vy: 0, life: 0, dmg: 0, kind: 'ball' as Shot['kind'], big: false, pow: 0, loose: false, hits: new Set<FoeLike>(), img: sprite() }));
     this.grounds = Array.from({ length: 28 }, () => ({ x: 0, y: 0, t: 0, tick: 0, dmg: 0, r: 30, img: sprite().setOrigin(0.5, 0.82) }));
     this.bursts = Array.from({ length: 44 }, () => sprite());
     this.orb = sprite().setDepth(13);
@@ -592,23 +594,25 @@ export class UriKit {
       // Firestorm: for three seconds fire falls on the foes around him.
       this.tally.storms++;
       this.stormT = 3; this.stormTick = 0;
+      // One press, one blow, to a boss that reads them (counsel.ts): what falls after it is not read.
+      this.w.counsel?.blow('firestorm');
       this.w.playEffect('thunder', { x: p.x, vol: 0.5 });
     }
   }
 
   /** A fireball aimed at a foe (or straight ahead when none is in sight). */
-  private aimShot(x: number, y: number, kind: 'ball' | 'bolt', f: FoeLike | null, dmgMult = 1) {
+  private aimShot(x: number, y: number, kind: 'ball' | 'bolt', f: FoeLike | null, dmgMult = 1, loose = false) {
     const speed = kind === 'bolt' ? 520 : 440;
     let vx = this.p.face * speed, vy = 0;
     if (f) { const dx = f.x - x, dy = f.box.centerY - y, d = Math.hypot(dx, dy) || 1; vx = (dx / d) * speed; vy = (dy / d) * speed; this.tally.aimed++; }
-    this.shoot(x, y, kind, vx, vy, dmgMult);
+    this.shoot(x, y, kind, vx, vy, dmgMult, 0, loose);
   }
 
-  private shoot(x: number, y: number, kind: Shot['kind'], vx: number, vy: number, dmgMult = 1, pow = 0) {
+  private shoot(x: number, y: number, kind: Shot['kind'], vx: number, vy: number, dmgMult = 1, pow = 0, loose = false) {
     const s = this.shots.find((o) => o.life <= 0);
     if (!s) return;
     const big = this.fused, wave = kind === 'wave', great = kind === 'great';
-    s.x = x; s.y = y; s.vx = vx; s.vy = vy; s.life = wave ? 0.85 : great ? 1.6 : 1.1; s.kind = kind; s.big = big; s.pow = pow; s.hits.clear();
+    s.x = x; s.y = y; s.vx = vx; s.vy = vy; s.life = wave ? 0.85 : great ? 1.6 : 1.1; s.kind = kind; s.big = big; s.pow = pow; s.loose = loose; s.hits.clear();
     s.dmg = (wave ? 1.6 : kind === 'bolt' ? 1.5 : great ? 2 + 2.5 * pow : 0.9) * dmgMult;
     // Heat makes the fire itself larger.
     const heat = 1 + this.heatTier * 0.12;
@@ -669,7 +673,7 @@ export class UriKit {
     if (boom) { const t3 = this.third; this.third = false; this.combust(f); this.third = t3; }
     // Each cast is its own move to the style meter, so varying them ranks him up as Elior's blows do; burning ground
     // ticking on its own feeds nothing.
-    if (this.move) this.p.noteStyle(this.move);
+    if (this.move) this.p.noteStyle(this.move, undefined, !this.loose);
     this.p.comboHits++;
     this.w.save.ce = Math.min(this.p.maxCe, this.w.save.ce + 1);
     this.w.spark(f.x, f.box.centerY, crit ? 0xffe08a : 0xff8a3a, crit ? 8 : 5);
@@ -708,10 +712,10 @@ export class UriKit {
         if (nx + r < b.left || nx - r > b.right || ny + (wave ? 22 : 8) < b.top || ny - (wave ? 22 : 8) > b.bottom) continue;
         s.hits.add(f);
         if (s.kind === 'great') { end = true; break; }
-        this.third = s.kind === 'bolt';
+        this.third = s.kind === 'bolt'; this.loose = s.loose;
         this.move = SHOT_MOVE[s.kind];
         this.strike(f, s.dmg, Math.sign(s.vx) || this.p.face, wave ? 2.5 : s.kind === 'bolt' ? 2 : 1, pierce, wave ? 160 : 60);
-        this.third = false;
+        this.third = this.loose = false;
         // Fused or Hot, a fireball leaves the ground burning where it struck.
         if ((s.big || this.heatTier >= 2) && !wave) this.ignite(f.x, f.box.bottom, 2, 0.3, 26, 0.42);
         if (!pierce) { end = true; this.burst(nx, ny, s.big ? 0.5 : 0.38); this.w.playEffect('fireBurst', { x: nx, vol: 0.5 }); break; }
@@ -740,7 +744,7 @@ export class UriKit {
       if (this.stormTick <= 0 && this.here) {
         this.stormTick = 0.28;
         const marks = this.nearest(5, 380), f = marks[Math.floor(Math.random() * marks.length)];
-        if (f) this.aimShot(f.x - 50, f.box.centerY - 170, 'ball', f, 1.1);
+        if (f) this.aimShot(f.x - 50, f.box.centerY - 170, 'ball', f, 1.1, true);
       }
     }
     this.updateShaman(dt);
@@ -848,7 +852,7 @@ export class UriKit {
     const y = this.p.feet - 34, f = this.target(300, x, y);
     if (!f) return;
     this.tally.chants++;
-    this.aimShot(x + (Math.sign(f.x - x) || this.p.face) * 14, y, 'ball', f, 0.7);
+    this.aimShot(x + (Math.sign(f.x - x) || this.p.face) * 14, y, 'ball', f, 0.7, true);
     this.shamanClip = 'cast'; this.shamanClipT = 0;
   }
 

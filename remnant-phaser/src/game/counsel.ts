@@ -54,6 +54,9 @@ const NO_BLOW = new Set(['close_call', 'perfect_parry', 'jump_cancel', 'pogo', '
 /** Moves that are steps of one string of plain strikes. */
 const STRING: Record<string, string> = { 'arc-burst': 'spark-jab', 'flame-bolt': 'fireball', bow_perfect: 'bow_quick' };
 
+/** One move's blows come this close together (s); one that rains down may leave longer gaps. */
+const ONE_MOVE = 0.25, RAINS: Record<string, number> = { rain: 0.6, jonathan: 0.6 };
+
 /** The share of the last `N` samples in which something was so, of those that count. */
 class Share {
   /** 0 a sample that does not count, 1 not so, 2 so. */
@@ -99,6 +102,8 @@ export class Counsel {
   private blowId = '';
   private family = '';
   private blowT = -99;
+  /** When the last blow of that move landed, counted or not. */
+  private hitT = -99;
   /** Blows of one kind landed running. */
   run = 0;
 
@@ -112,7 +117,7 @@ export class Counsel {
   }
   private forget() {
     this.air.clear(); this.far.clear(); this.rolls.fill(-99);
-    this.drinkT = this.blowT = -99; this.drinks = this.run = 0; this.family = this.blowId = '';
+    this.drinkT = this.blowT = this.hitT = -99; this.drinks = this.run = 0; this.family = this.blowId = '';
   }
   destroy() { setCounsel(null); }
 
@@ -128,10 +133,13 @@ export class Counsel {
     this.rolls.copyWithin(1, 0);
     this.rolls[0] = this.t;
   }
-  /** A move has landed (style.ts's name for it). The steps of one string are one kind of blow; a move's many hits, one. */
+  /** A move has landed (style.ts's name for it). The steps of one string are one kind of blow; a move's many hits, one,
+   * however long it goes on (each is measured from the hit before it). */
   blow(move: string) {
     if (NO_BLOW.has(move)) return;
-    if (move === this.blowId && this.t - this.blowT < 0.25) return;
+    const again = move === this.blowId && this.t - this.hitT < (RAINS[move] ?? ONE_MOVE);
+    this.hitT = this.t;
+    if (again) return;
     const plain = move.replace(/[-_]?\d+$/, ''), family = STRING[plain] ?? plain;
     this.run = family === this.family && this.t - this.blowT < 3 ? this.run + 1 : 1;
     this.family = family; this.blowId = move; this.blowT = this.t;

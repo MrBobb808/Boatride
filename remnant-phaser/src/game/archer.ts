@@ -114,7 +114,7 @@ export function archerStats(s: SaveData, elior: Derived): Derived {
   d.critDmg += r('t_keen') * 0.1;
   d.speed *= 1 + r('t_fleet') * 0.04;
   d.maxHp = Math.round(d.maxHp * (1 + r('t_vigor') * 0.04));
-  d.dr = Math.min(0.9, 1 - (1 - d.dr) * Math.pow(0.95, r('t_hide')));
+  d.dr = Math.min(1 - 0.1 * d.ward, 1 - (1 - d.dr) * Math.pow(0.95, r('t_hide')));
   d.abil += r('t_focus') * 0.06 * (1 + honed(a.honed, 'lamp') * 0.01);
   d.maxCe += r('t_focus') * 10;
   d.skillRecharge *= r('t_deep') ? 1.15 : 1;

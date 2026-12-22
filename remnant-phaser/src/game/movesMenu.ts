@@ -45,7 +45,8 @@ const how = (text: string, hero: MovesHero) => h('span', { class: 'mv-how' }, te
 export const kitMoves = (hero: MovesHero): MoveInfo[] => [...Object.values(hero === 'barak' ? BARAK_MOVES : hero === 'uri' ? URI_MOVES : BOW_MOVES) as MoveInfo[], ...MORE[hero]];
 
 export function movesPage(hero: MovesHero, host: { save: PhaserSave }, kit: MenuPageKit) {
-  const s = host.save, row = (name: string, control: HTMLElement | string, says: string, k: string, ok = true, note = '') => h('div', { class: 'row-item', 'data-k': k, style: 'grid-template-columns:1fr' + (ok ? '' : ';opacity:0.55') },
+  // A row is a stop for the keys and the pad, which scroll a page by moving through it.
+  const s = host.save, row = (name: string, control: HTMLElement | string, says: string, k: string, ok = true, note = '') => h('div', { class: 'row-item', 'data-k': k, 'data-nav': '', tabindex: 0, style: 'grid-template-columns:1fr' + (ok ? '' : ';opacity:0.55') },
     h('div', null, h('div', { style: 'display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;justify-content:space-between' }, h('div', { class: 'nm' }, name + (ok ? '' : note)), h('div', null, control)), h('div', { class: 'sub' }, withControls(says, hero))));
   const heavy = heavyInReach();
   const skills: (SkillDef & { level?: number })[] = hero === 'barak' ? STORM_IDS.map((id) => SKILLS[id]) : hero === 'uri' ? URI_SKILL_IDS.map((id) => URI_SKILLS[id]) : ARCHER_IDS.map((id) => ARCHER[id]);

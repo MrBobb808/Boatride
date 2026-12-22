@@ -5,7 +5,8 @@
 
 import { store } from './settings';
 import { guardedRead, guardedWrite, dropBackup } from '../../game/saveGuard';
-import { migrateSave, type SaveData } from '../../../../remnant/src/game/state';
+import { settle } from '../../game/save';
+import type { SaveData } from '../../../../remnant/src/game/state';
 const pushSlot = (..._a: unknown[]) => {};
 const pullSlots = async (_n: number): Promise<({ json: string; updated: number } | null)[]> => [];
 const removeSlot = (_slot: number) => {};
@@ -73,7 +74,7 @@ export function loadSlot(slot: number): SaveData | null {
   try {
     const d = JSON.parse(raw) as SaveData;
     if (!d || d.version !== 1) return null;
-    return migrate(d);
+    return settle(d);
   } catch {
     return null;
   }
@@ -98,20 +99,6 @@ export function lastSlot(): number | null {
   return Number.isFinite(n) && loadSlot(n) ? n : null;
 }
 
-/** Fill in fields that older saves might lack. */
-function migrate(d: SaveData): SaveData {
-  d.keyItems ??= [];
-  d.altarsLit ??= ['sanctuary'];
-  d.secrets ??= [];
-  d.formations ??= [];
-  d.echoMode ??= 'follow';
-  d.affinity ??= { mara: 0, azriel: 0, tobiah: 0 };
-  d.choices ??= {};
-  d.equippedSkills ??= [null, null, null];
-  migrateSave(d);
-  return d;
-}
-
 export function exportCode(d: SaveData): string {
   const json = JSON.stringify(d);
   const bytes = new TextEncoder().encode(json);
@@ -129,7 +116,7 @@ export function importCode(code: string): SaveData | null {
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     const d = JSON.parse(new TextDecoder().decode(bytes)) as SaveData;
     if (!d || d.version !== 1 || typeof d.level !== 'number') return null;
-    return migrate(d);
+    return settle(d);
   } catch {
     return null;
   }

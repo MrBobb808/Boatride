@@ -17,7 +17,7 @@ export function addCodexMenu() {
         h('div', { class: 'eyebrow', 'data-k': 'codex_count' }, `${learned} of ${ids.length} learned · ${deepest} at rank III`)),
       h('div', { class: 'ability-catalog' }, ids.map((id) => {
         const l = LEGENDS[id], known = codexRank(s, id) > 0;
-        return h('div', { class: 'ability-card' + (known ? ' equipped' : '') },
+        return h('div', { class: 'ability-card' + (known ? ' equipped' : ''), 'data-nav': '', tabindex: 0 },
           h('h3', { style: `color:${known ? l.color : 'var(--muted)'}` }, `✦ ${l.name}`),
           h('div', { class: 'eyebrow' }, WHOSE[l.hero]),
           h('p', null, l.desc), rankLines(id));

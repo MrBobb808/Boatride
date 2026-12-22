@@ -2,7 +2,8 @@
 // his reach), the Weigher (one blow over and over), the Prince of the Storm (hanging in the air) and the Prince of
 // Grecia (staying far off). For each, by real presses in his own arena: the habit is answered with his own move and one
 // spoken line, never sooner than its cooldown; varied play draws no answer; the answer stops when the habit does; it can
-// be dodged at a fresh hero's stats, in his first phase and his last. Normal is rarer, the Prince of Tyrus reads for
+// be dodged at a fresh hero's stats, in his first phase and his last. One press is one blow to the Weigher, for every
+// hero's abilities, and what comes by itself (the shaman's chants, the Firestorm's falls) is none. Normal is rarer, the Prince of Tyrus reads for
 // himself, the Rush's boss answers too, and the line fits a phone. Driven frame by frame at 60 fps.
 // Run after `npm run build`.
 import { chromium } from '@playwright/test';
@@ -195,6 +196,50 @@ try {
     console.log(`${key}: ${def.habit} answered by ${def.atk} at ${at.join(', ')} s; varied play ${r.mixed.secs.toFixed(0)} s, none; stopped, none in ${r.after.secs.toFixed(0)} s; dodged 4 of 4; habit kept, struck in ${kept.filter(Boolean).length} of 3; ${r.habit.lines[0]}`);
     await ctx.close();
   }));
+
+  if (!only || only.includes('once')) {
+    // ---- one press is one blow to the Weigher, however long it goes on; what comes by itself is none of the hero's
+    const { E, ctx } = await open(PHONE);
+    const once = await E((room) => {
+      const { world: w, G } = window.__remnant, K = w.counsel, s = w.save, out = {};
+      let fell = 0;
+      window.seed(9); window.fight(room);
+      const as = (hero) => { const p = w.player; p.switchCd = 0; p.state = 'free'; if (p.hero !== hero) p.switchHero(hero); };
+      /** `frames` of standing a few steps from him after `act`, once: the longest run of one blow, and his answers. */
+      const watch = (frames, act) => {
+        K.forget(); let most = 0, hits = 0; const n = window.answers().length, land = K.blow.bind(K);
+        K.blow = (m) => { hits++; land(m); most = Math.max(most, K.run); };
+        w.save.ce = 999;
+        window.run(frames, (p, b, press, c, i) => { p.hp = p.maxHp; if (Math.abs(p.x - b.x) > 150) p.placeAt(Math.max(60, Math.min(w.gw * 16 - 60, b.x + (b.x > w.gw * 8 ? -70 : 70))), w.player.feet, Math.sign(b.x - p.x) || 1); act(p, b, press, c, i); });
+        delete K.blow;
+        return { most, hits, answers: window.answers().length - n };
+      };
+      const cast = (k) => (p, _b, press, _c, i) => { if (i === 5) { p.state = 'free'; press(k); } };
+      s.level = 60; s.uri = { level: 60, xp: 0 }; for (const k of Object.values(s.kits ?? {})) k.level = 60;
+      s.abilities = ['sword_word', 'trumpet', 'chain_snare', 'blink_strike', 'frost_ring', 'pillar_fire']; Object.assign(s.flags, { relic_taken: true });
+      for (const hero of ['elior', 'tirzah', 'uri', 'barak']) {
+        as(hero); w.refreshStats();
+        if (hero === 'tirzah') { s.archerSkills = ['deliverance', 'jonathan', 'rain']; s.archer.level = 60; }
+        if (hero === 'elior') s.equippedSkills = ['sword_word', 'frost_ring', 'pillar_fire'];
+        for (const k of ['skill1', 'skill2', 'skill3']) { const h0 = w.player.flame.tally.hits; out[`${hero} ${k}`] = watch(300, cast(k)); if (hero === 'uri' && k === 'skill3') fell = w.player.flame.tally.hits - h0; }
+      }
+      // The Firestorm's falls did land; then the shaman chants while Uri only stands there.
+      out.storms = w.player.flame.tally.storms; out.fell = fell;
+      as('uri');
+      if (!w.player.flame.out) w.player.flame.toggleOrc();
+      const ch = w.player.flame.tally.chants;
+      out.chant = watch(1300, () => {}); out.chants = w.player.flame.tally.chants - ch;
+      // And a real repeater is still read, with the shaman at his side.
+      out.repeat = watch(1500, (p, _b, press, _c, i) => { if (i % 8 === 0) press('attack'); });
+      return out;
+    }, BOSSES.weigher.room);
+    const { storms, fell, chants, repeat, ...casts } = once;
+    assert.ok(storms === 1 && fell >= 8 && chants >= 8, `the Firestorm fell on him and the shaman chanted (${storms}, ${fell}, ${chants})`);
+    for (const [k, v] of Object.entries(casts)) assert.ok(v.most <= 1 && v.answers === 0, `${k}: one press is one blow at most (${JSON.stringify(v)})`);
+    assert.ok(repeat.answers >= 1, `Uri throwing one fireball after another is read (${JSON.stringify(repeat)})`);
+    console.log(`One press, one blow: ${Object.entries(casts).map(([k, v]) => `${k} ${v.hits}→${v.most}`).join(', ')}; Uri's fireballs read ${repeat.answers} times in 25 s`);
+    await ctx.close();
+  }
 
   if (!only || only.includes('rest')) {
     // ---- how sharp follows Settings → Boss difficulty, read as it stands

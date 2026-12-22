@@ -23,7 +23,7 @@ const HALL = { x0: 18 * TILE, x1: 48 * TILE, floor: 17 * TILE } as const;
 /** He is never taken below this share of his health here. */
 const FLOOR = 0.3;
 
-interface Fight { t: number; next: number; foes: Enemy[]; quiet: number; said: number; done: (go: boolean) => void }
+interface Fight { p: World['player']; t: number; next: number; foes: Enemy[]; quiet: number; said: number; done: (go: boolean) => void }
 let fight: Fight | null = null;
 /** The three husks are in the hall: its door waits. */
 export const coldOpenOn = () => !!fight;
@@ -32,10 +32,12 @@ export function installColdOpen(w: World) {
   fight = null;
   storyHost.beforeOpening = () => {
     const s = w.save;
+    // Another journey was loaded over one still in the fight.
+    if (fight) end(false);
     if (s.flags.cold_open || s.ng > 0 || w.mode) return null;
     s.flags.cold_open = true;
     music.play('sanctuary');
-    return new Promise<boolean>((done) => { fight = { t: 0, next: 0, foes: [], quiet: 0, said: -1, done }; });
+    return new Promise<boolean>((done) => { fight = { p: w.player, t: 0, next: 0, foes: [], quiet: 0, said: -1, done }; });
   };
   w.events.once('shutdown', () => { fight = null; });
 }
@@ -52,9 +54,10 @@ const say = (n: number) => {
 export function tickColdOpen(w: World, dt: number) {
   const f = fight;
   if (!f) return;
-  // Taken elsewhere: the opening waits for the next time he stands in the hall.
-  if (w.room.id !== 'sanctuary') { end(false); return; }
   const p = w.player;
+  // Every room load makes the hero anew and empties the hall: taken elsewhere, or the hall loaded again (a slot from the
+  // menu, a restored journey), this fight is over, and the opening waits for the next time its journey stands here.
+  if (p !== f.p) { end(false); return; }
   f.t += dt;
   p.hp = Math.max(p.hp, Math.ceil(p.maxHp * FLOOR));
   while (f.next < HUSKS.length && f.t >= HUSKS[f.next].at) {
@@ -69,7 +72,7 @@ export function tickColdOpen(w: World, dt: number) {
     fx.shards(x, e.y - 30, 8, '#6a5a48', 1.3); fx.dust(x, HALL.floor, 6, 1);
     sfx('wallBreak', { vol: 0.5 });
   }
-  if (f.next === 1 || f.said < 0) say(0);
+  if (f.said < 0) say(0);
   if (f.said === 0 && p.comboHits > 0) say(1);
   // Three in a row: the Combos tip has nothing left to teach.
   if (f.said === 1 && p.comboHits >= 3) { say(2); (w.save.coached ??= {}).combo = 2; }

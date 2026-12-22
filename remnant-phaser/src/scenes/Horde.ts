@@ -168,7 +168,8 @@ export class Horde extends Phaser.Scene {
   get plenty() { return this.passives.plenty; }
   private get speed() { return 96 * (1 + 0.08 * this.passives.swift) * (this.formT > 0 ? KIT[this.heroId].form[2] : 1); }
   private get crit() { return Math.min(0.6, this.d.crit + 0.06 * this.passives.precision); }
-  private get armor() { return Math.min(0.65, 0.08 * this.passives.armor + Math.min(0.3, this.d.dr * 0.5)); }
+  /** His own reduction counts for little here; the Ward line past his tree counts whole (state.ts HONE_IDS). */
+  private get armor() { return 1 - (1 - Math.min(0.65, 0.08 * this.passives.armor + Math.min(0.3, this.d.dr * 0.5))) * this.d.ward; }
   private get reach() { return 42 * (1 + 0.4 * this.passives.magnet) * this.bb.reach; }
   private get fortune() { return 1 + 0.15 * this.passives.fortune; }
   private get xpNext() { return 5 + this.level * 6 + Math.floor(Math.pow(this.level, 1.6)); }

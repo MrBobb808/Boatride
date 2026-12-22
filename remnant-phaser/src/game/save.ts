@@ -61,6 +61,8 @@ const EARLY_SKILLS = ['sword_word', 'trumpet', 'shield_faith'] as const;
 /** Parts 1–8 always provided these three buttons, without recording a loadout. */
 function earlyLoadout(s: SaveData) {
   if (!s.flags.phaser_loadout_v1) {
+    // Given, not learned: a reset of the skill tree leaves the Shield alone (respec.ts).
+    if (!s.abilities.includes('shield_faith')) s.flags.shield_given = true;
     for (const id of EARLY_SKILLS) if (!s.abilities.includes(id)) s.abilities.push(id);
     if (!s.equippedSkills.some(Boolean)) s.equippedSkills = [...EARLY_SKILLS];
     s.flags.phaser_loadout_v1 = true;
@@ -74,8 +76,10 @@ const liveKey = (slot: number) => `remnant-save-${slot}`;
 
 const read = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 
-/** The original's own fill-ins for older saves (game/save.ts `migrate`, then state.ts `migrateSave`). */
-function settle(d: SaveData): SaveData {
+/** The original's own fill-ins for older saves (game/save.ts `migrate`, then state.ts `migrateSave`), and this build's.
+ * Every way a journey comes into play goes through here: the home screen, and a slot or a code from the menu
+ * (classic/shim/save.ts). */
+export function settle(d: SaveData): SaveData {
   d.keyItems ??= [];
   d.altarsLit ??= ['sanctuary'];
   d.secrets ??= [];

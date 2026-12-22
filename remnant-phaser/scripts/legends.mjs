@@ -347,7 +347,7 @@ try {
       const w = window.__remnant.world, s = w.save, L = w.legends, p = w.player, k = p.flame;
       s.codex = [id]; s.codexRank = rank > 1 ? { [id]: rank } : {}; L.clear(); L.refresh();
       w.foes = () => [];
-      if (coals) L.onCombust(p.x, p.feet);
+      if (coals) L.onCombust(p.x + coals[0], p.feet + coals[1]);
       k.heat = 90; k.heatRest = 10;
       for (let i = 0; i < 60; i++) k.update(1 / 60);
       delete w.foes; L.clear();
@@ -356,9 +356,36 @@ try {
   };
   const cools = [await heat('kindled', 1), await heat('kindled', 2), await heat('kindled', 3)];
   assert.ok(cools[0] > 0 && Math.abs(cools[1] / cools[0] - 0.8) < 0.02 && Math.abs(cools[2] / cools[0] - 2 / 3) < 0.02, `the Kindled Heart cools slower at each rank (${cools.map((v) => v.toFixed(2))} a second)`);
-  const keep = [await heat('coals', 2, true), await heat('coals', 3, true), await heat('coals', 3, false)];
-  assert.ok(keep[0] > 0 && keep[1] === 0 && keep[2] > 0, `rank III's coals keep his Heat, only beside them (lost ${keep.map((v) => v.toFixed(2))})`);
+  // Beside them at II, beside them at III, none laid, laid a few steps off, laid on a ledge above.
+  const keep = [await heat('coals', 2, [0, 0]), await heat('coals', 3, [0, 0]), await heat('coals', 3), await heat('coals', 3, [120, 0]), await heat('coals', 3, [0, -60])];
+  assert.ok(keep[1] === 0 && keep.every((v, i) => i === 1 || (v > 0 && Math.abs(v - keep[0]) < 0.01)), `rank III's coals keep his Heat, only beside them (lost ${keep.map((v) => v.toFixed(2))})`);
   console.log(`Uri: the Kindled Heart cools ${cools.map((v) => v.toFixed(2)).join(' → ')} a second; his coals at rank III keep his Heat (${keep[0].toFixed(2)} lost at II, ${keep[1]} at III)`);
+
+  // The Voice of Thunder's last burst at rank III staggers a foe; a boss alone, on whom every proc ends, takes the wound
+  // and no poise from it.
+  await E(page, () => { const w = window.__remnant.world; w.player.switchCd = 0; w.player.state = 'free'; w.player.switchHero('elior'); window.wasRoom = w.room.id; w.loadRoom('marshal_throne', 'start'); });
+  await E(page, () => { const w = window.__remnant.world, t = w.triggers.find((t) => t.id.endsWith('_start')); w.player.placeAt(t.r.centerX, t.r.bottom, 1); });
+  await until(page, () => ['idle', 'attack'].includes(window.__remnant.world.cboss?.state), null, 90000);
+  const last = await E(page, () => {
+    const w = window.__remnant.world, s = w.save, L = w.legends, b = w.cboss;
+    s.inventory = s.inventory.filter((i) => i.uid !== 'lg_rank');
+    s.inventory.push({ uid: 'lg_rank', id: 'iron_cap', rarity: 4, plus: 0, affixes: [], legend: 'thunder' }); s.equipment.helm = 'lg_rank';
+    b.hp = b.maxHp = 1e7;
+    const proc = (rank, e) => {
+      s.codex = ['thunder']; s.codexRank = rank > 1 ? { thunder: rank } : {}; L.clear(); L.refresh(); L.thunderCd = 0;
+      const f = w.foes().find((o) => (o.e ?? o) === e), was = { hp: e.hp, poise: e.poise, foes: w.foes };
+      w.foes = () => [f];
+      L.onHit(f, { crit: true, heavy: false, ender: false });
+      delete w.foes;
+      return { wound: was.hp - e.hp, poise: was.poise - e.poise };
+    };
+    const boss = [proc(1, b), proc(3, b)];
+    const husk = w.classic.spawnEnemy('husk', w.player.x + 80, w.player.feet); husk.hp = husk.maxHp = 1e7; husk.poise = 100;
+    return { boss, husk: proc(3, husk), state: b.state };
+  });
+  assert.ok(last.boss[0].wound === 0 && last.boss[1].wound > 0 && last.boss[1].poise === 0, `a lone boss is wounded by the last burst, and keeps its poise (${JSON.stringify(last)})`);
+  assert.ok(last.husk.poise >= 30, `a foe is staggered by it (${JSON.stringify(last.husk)})`);
+  console.log(`Rank III's last burst: ${last.husk.poise} poise off a husk, none off the Crimson Marshal`);
 
   // The Chariot's road, from a real dodge past real foes: at rank III who stands on it moves and strikes slower.
   const road = async (rank) => {
