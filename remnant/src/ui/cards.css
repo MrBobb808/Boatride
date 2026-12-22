@@ -5,7 +5,7 @@
 /* ---- news: toasts, hints, banners, what is said */
 .toasts { position: absolute; z-index: 5; left: var(--lane-l, max(14px, var(--sal))); top: var(--lane-t, calc(118px + var(--sat))); display: flex; flex-direction: column; gap: 6px; align-items: flex-start; pointer-events: none; width: 300px; max-width: calc(100vw - 32px); }
 .lh .toasts { left: auto; right: calc(var(--sar) + 14px); top: calc(var(--sat) + 86px); align-items: flex-end; }
-.toast { max-width: 100%; padding: 7px 12px; background: rgba(16,15,22,0.9); color: var(--soft); font: 400 var(--f14)/1.3 var(--read); overflow-wrap: break-word; border-radius: 4px; animation: laneIn .16s ease-out; transition: opacity .3s; }
+.toast { max-width: 100%; padding: 7px 12px; background: rgba(16,15,22,0.9); color: var(--soft); font: 400 calc(14px * min(var(--fs-k), 1.25))/1.3 var(--read); overflow-wrap: break-word; border-radius: 4px; animation: laneIn .16s ease-out; transition: opacity .3s; }
 .toast b { font-weight: 600; color: var(--bone); }
 .toast.warn b { color: var(--down); }
 .toast.out { opacity: 0; }
@@ -16,10 +16,11 @@
 #ui:not(.up) .hint { position: fixed; left: 50%; top: var(--hint-t, calc(64px + var(--sat))); transform: translateX(-50%); width: max-content; max-width: min(400px, calc(100vw - 2 * (var(--sal) + 330px)), 60vw); min-width: min(220px, 60vw); animation: none; }
 .up .hint { order: -1; width: 100%; font-size: var(--f14); }
 .banner { position: absolute; z-index: 6; left: 50%; top: 30%; transform: translateX(-50%); width: max-content; max-width: min(560px, calc(100vw - 32px)); text-align: center; pointer-events: none; animation: bannerIn .3s ease-out; transition: opacity .6s; text-shadow: 0 0 2px #07060a, 0 1px 3px #07060a; }
-.laned:not(.up) .toasts { width: 256px; } .laned:not(.up) .banner { max-width: min(560px, calc(100vw - 2 * (var(--lane-l, 14px) + 264px))); }
-.up .banner { top: calc((100% - var(--deck, 0px)) * .44); }
-.banner .b-title { font: 400 calc(28px * var(--fs-k))/1.1 var(--title); color: var(--bone); text-wrap: balance; overflow-wrap: break-word; }
-.banner .b-sub { margin-top: 4px; font: 400 var(--f16)/1.35 var(--read); color: var(--soft); text-wrap: balance; }
+.laned:not(.up) .toasts { width: min(256px, 31vw); } .laned:not(.up) .banner { top: 27%; left: calc(var(--lane-l) + min(256px, 31vw) + 10px); right: calc(100vw - var(--ban-r, 72vw)); width: auto; max-width: none; transform: none; } .laned.lh:not(.up) .banner { left: 38vw; right: calc(var(--sar) + min(256px, 31vw) + 24px); }
+#ui:has(> .layer.dim) > .toasts { z-index: 9; top: calc(var(--sat) + 8px); left: 0; right: 0; width: auto; max-width: none; align-items: center; } #ui:has(> .layer.dim) > .toasts .toast:not(.over) { display: none; } .toast.over { border: 1px solid var(--edge); background: var(--ground); }
+.up .toasts { width: min(420px, calc(100vw - 2 * var(--lane-l, 14px))); } .toasts > .banner { position: static; order: 9; transform: none; width: 100%; max-width: none; margin-top: 26px; }
+.banner .b-title { font: 400 calc(28px * min(var(--fs-k), 1.2))/1.1 var(--title); color: var(--bone); text-wrap: balance; overflow-wrap: break-word; }
+.banner .b-sub { margin-top: 4px; font: 400 calc(16px * min(var(--fs-k), 1.2))/1.3 var(--read); color: var(--soft); text-wrap: balance; }
 .banner.out { opacity: 0; }
 @keyframes bannerIn { from { opacity: 0; } }
 .prompt { position: absolute; left: 50%; bottom: calc(26% + var(--sab)); transform: translateX(-50%); padding: 7px 14px; background: rgba(16,15,22,0.9); border-radius: 4px; font: 600 var(--f14)/1.3 var(--read); color: var(--bone); pointer-events: none; width: max-content; max-width: min(70vw, calc(100% - 32px - var(--sal) - var(--sar))); text-align: center; }
@@ -31,7 +32,7 @@
 .skip-scene { position: absolute; z-index: 8; pointer-events: none; top: max(10px, var(--sat)); right: max(12px, var(--sar)); display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 14px; border-radius: 4px; background: rgba(16,15,22,0.9); color: var(--bone); font: 600 var(--f14)/1.2 var(--read); }
 #ui:has(> .layer.full, > .menu, > .layer.dim:not(:has(.lore-card))) > .skip-scene { visibility: hidden; }
 /* What arrives while a page or a card is open waits under it. */
-#ui:has(> .menu, > .layer.dim, > .layer.full) > :is(.prompt, .banner, .caption), #ui:has(> .menu, > .layer.dim, > .layer.full) .hint, #ui:has(> .layer.full) > .toasts { visibility: hidden; }
+#ui:has(> .menu, > .layer.dim, > .layer.full) > :is(.prompt, .caption), #ui:has(> .menu, > .layer.dim, > .layer.full) :is(.hint, .banner), #ui:has(> .layer.full) > .toasts { visibility: hidden; }
 .bars::before, .bars::after { content: ""; position: absolute; left: 0; right: 0; height: 0; background: #000; transition: height 0.5s ease; z-index: 1; pointer-events: none; }
 .bars::before { top: 0; } .bars::after { bottom: 0; }
 .bars.on::before, .bars.on::after { height: 9vh; }
@@ -51,7 +52,7 @@
 .choices { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; } .choices .btn { justify-content: flex-start; text-align: left; font-weight: 400; }
 
 /* ---- a page over a run, a card over the scene */
-.layer.full { padding: 0; background: var(--ground); z-index: 6; animation: bannerIn .12s ease-out; }
+.layer.full ~ .layer.dim { z-index: 7; } .layer.full { padding: 0; background: var(--ground); z-index: 6; animation: bannerIn .12s ease-out; }
 .fpage { width: 100%; height: 100%; display: flex; flex-direction: column; color: var(--soft); font: 400 var(--f16)/1.35 var(--read); --gut: max(20px, calc((100vw - 1080px) / 2)); padding: max(12px, var(--sat), calc((100vh - 760px) / 2)) max(var(--gut), var(--sar)) max(12px, var(--sab), calc((100vh - 760px) / 2)) max(var(--gut), var(--sal)); }
 .fpage > header, .fpage > footer { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .fpage h2 { margin: 0; font: 400 var(--f24)/1.1 var(--title); color: var(--bone); } .fpage header p, .fpage .note, .kcard header p, .kcard .note { margin: 2px 0 0; font-size: var(--f14); line-height: 1.3; }
@@ -74,7 +75,7 @@
 
 /* The Horde's level: three cards on the held scene, with nothing round them. */
 .kcard.bare { width: min(832px, 100%); border: 0; background: none; } .kcard.bare::before { display: none; } .kcard.bare > header { border: 0; justify-content: center; padding: 0 0 14px; } .kcard.bare .ti { display: flex; align-items: baseline; gap: 16px; } .kcard.bare h2 { font-size: calc(28px * var(--fs-k)); } .kcard.bare header p { margin: 0; font-size: var(--f16); }
-.kcard.bare > .in { padding: 4px; -webkit-mask-image: none; mask-image: none; } .kcard.bare .way { min-height: 176px; } .kcard.bare > footer { border: 0; justify-content: center; padding: 14px 0 0; } .kcard.bare > footer .act { flex: none; } .kcard.bare > footer .btn { flex: none; background: var(--ground); } .kcard.bare > footer small { font: 600 var(--f16)/1 var(--read); color: var(--dim); }
+.kcard.bare > .in { padding: 4px; -webkit-mask-image: none; mask-image: none; } .kcard.bare .way { min-height: 176px; } .kcard.bare > footer { border: 0; justify-content: center; padding: 14px 0 0; } .kcard.bare > footer .act { flex: 0 1 auto; flex-wrap: wrap; justify-content: center; } .kcard.bare > footer .note { display: none; } .kcard.bare > footer .btn { flex: none; background: var(--ground); } .kcard.bare > footer small { font: 600 var(--f16)/1 var(--read); color: var(--dim); }
 .way.hz-banish { border-color: var(--down); } .way.hz-banish .hd b { text-decoration: line-through; } .way .hd > span:last-child { min-width: 0; }
 .camp .offer { min-height: 50px; padding: 4px 8px; } .camp .offer .r { min-width: 62px; } .camp .kv2 b.gold, .res b.gold { color: var(--gold); }
 .stats .kv2 b { white-space: normal; text-align: right; }
@@ -110,7 +111,7 @@
 @media (max-width: 599px), (orientation: portrait) {
   .three { grid-template-columns: minmax(0, 1fr); gap: 8px; } .kcard.bare .way { min-height: 0; } .way { gap: 6px; padding: 10px 14px; }
   .fpage { --gut: 16px; padding-top: max(12px, var(--sat)); padding-bottom: max(12px, var(--sab)); } .cols3, .cols2 { grid-template-columns: minmax(0, 1fr); } .fpage > footer { flex-wrap: wrap; gap: 8px; } .fpage > footer .note { flex: 1 1 100%; } .fpage > footer .act { flex: 1; } .fpage > footer .btn { min-width: 0; } .fpage > footer .go { flex: 1; min-width: 0; }
-  .fpage.res > .in { grid-template-columns: minmax(0, 1fr); align-content: safe center; } .panel.dialogue { grid-template-columns: minmax(0, 1fr); } .dialogue canvas { width: 56px; height: 56px; }
+  .fpage.res > .in { grid-template-columns: minmax(0, 1fr); align-content: safe center; } html:is(.text-xl, .text-xxl) .res-act { position: sticky; bottom: 0; background: var(--ground); padding: 8px 0 2px; } html:is(.text-xl, .text-xxl) .kcard > footer:has(> .note) { flex-wrap: wrap; } html:is(.text-xl, .text-xxl) .kcard > footer > .note { flex: 1 0 100%; } .panel.dialogue { grid-template-columns: minmax(0, 1fr); } .dialogue canvas { width: 56px; height: 56px; }
 }
 @media (max-height: 400px) and (orientation: landscape) { .fpage { --gut: 12px; } .fpage > .in { margin-top: 2px; } .res .big { margin: 8px 0; } .res .big > b { font-size: 48px; } .fpage.res > .in { gap: 8px 20px; } html:is(.text-xl, .text-xxl) :is(.cols3, .cols2) { grid-template-columns: minmax(0, 1fr); } .res .kv2 { min-height: 28px; }
   /* Large text on a small screen: each way a row, its name at the left and what it does at the right. */

@@ -495,8 +495,8 @@ try {
   assert.match(said.jericho, /Rank I of III.*Rank II.*\+15% damage/); assert.match(said.gideon, /Not yet learned/);
   await page.keyboard.press('Escape');
   await until(page, () => !document.querySelector('#ui .menu'));
-  const banner = await E(page, () => { const w = window.__remnant.world; w.legendDropped(w.player.x, w.player.feet - 20, { item: 'iron_cap', legend: 'jericho' }); return w.hud.bannerBox.list.map((t) => t.text).join(' | '); });
-  assert.match(banner, /TRUMPET OF JERICHO \| .*rank II: \+15% damage/s, `the drop's banner says what breaking it down gives (${banner})`);
+  const banner = await E(page, () => { const w = window.__remnant.world; w.legendDropped(w.player.x, w.player.feet - 20, { item: 'iron_cap', legend: 'jericho' }); return [...document.querySelectorAll('#ui .banner > *')].map((t) => t.textContent).join(' | '); });
+  assert.match(banner, /^Trumpet of Jericho[^|]* \| .*rank II: \+15% damage/s, `the drop's banner says what breaking it down gives (${banner})`);
   console.log(`Ranks said: card "${said.card.slice(0, 60)}…", Codex "${said.count}", banner "${banner.split('\n').pop()}"`);
 
   // ---- the card names the power, and the save keeps it

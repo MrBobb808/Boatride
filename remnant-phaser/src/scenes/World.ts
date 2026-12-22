@@ -1496,7 +1496,7 @@ export class World extends Phaser.Scene implements WorldApi {
     haptic('heavy');
     islandRipple(lg.color);
     // Its rank in the Codex, and what breaking this one down would do for it.
-    this.banner(`✦ ${rankedName(this.save, l.legend!).toUpperCase()}`, `${ITEMS[l.item].name} · ${lg.desc}\n${teachLine(this.save, l)}`);
+    this.banner(`${rankedName(this.save, l.legend!).toUpperCase()}`, `${ITEMS[l.item].name} · ${lg.desc}\n${teachLine(this.save, l)}`);
   }
 
   /** A hidden room's cache opened (game/secrets.ts): what it kept goes straight to the pack, once in a journey. */

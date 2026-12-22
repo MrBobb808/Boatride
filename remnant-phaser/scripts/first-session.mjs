@@ -243,7 +243,7 @@ try {
     const take = async (h) => {
       await keys(page, [{ when: "a.state === 'free' && a.onGround && !(a.switchCd > 0)", press: ['KeyN'] }]);
       await until(page, (h) => window.__remnant.world.player.hero === h, h);
-      const toast = await E(page, () => window.__remnant.world.hud.toasts[0].text);
+      const toast = await E(page, () => document.querySelector('.toasts .toast').textContent);
       assert.ok(toast.length < 40, `the toast only names who came (${toast})`);
       await page.waitForSelector(`[data-k=coach_${h}]`);
     };

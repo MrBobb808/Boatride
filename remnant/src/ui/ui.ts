@@ -82,7 +82,9 @@ const hooks: UIHooks = {
   voiceOrders: openVoiceOrders,
   toast(text, kind = 'info', color) {
     // Two at most: a third pushes the oldest out.
-    const [head, rest] = headline(text), t = h('div', { class: 'toast ' + kind }, h('b', color ? { style: `color:${color}` } : null, head), rest ? h('span', null, ' ' + rest) : null);
+    // What a card brings about is said over it; older news waits behind.
+    const over = uiRoot.querySelector(':scope > .layer.dim') ? ' over' : '';
+    const [head, rest] = headline(text), t = h('div', { class: 'toast ' + kind + over }, h('b', color ? { style: `color:${color}` } : null, head), rest ? h('span', null, ' ' + rest) : null);
     toastBox.prepend(t);
     [...toastBox.querySelectorAll('.toast')].slice(2).forEach((x) => x.remove());
     setTimeout(() => t.classList.add('out'), 3200);
@@ -92,7 +94,8 @@ const hooks: UIHooks = {
   banner(title, sub = '', kind = 'area') {
     const b = h('div', { class: 'banner ' + kind }, h('div', { class: 'b-title' }, calm(title)), sub ? h('div', { class: 'b-sub' }, sub.replace(/ · /g, ', ')) : null);
     uiRoot.querySelectorAll('.banner').forEach((x) => x.remove());
-    uiRoot.appendChild(b);
+    // Upright it stands under the news, in the same column.
+    (uiRoot.classList.contains('up') ? toastBox : uiRoot).appendChild(b);
     if (kind === 'boss' || kind === 'echo' || kind === 'level' || kind === 'ability') haptic('heavy');
     const dur = kind === 'area' ? 2600 : 3200;
     setTimeout(() => b.classList.add('out'), dur);
@@ -501,7 +504,7 @@ function openWheel(page: 'main' | 'squad' | 'orders') {
     btns.push(b);
     ring.appendChild(b);
   });
-  ring.appendChild(h('div', { class: 'wheel-center' }, title, h('div', { class: 'muted', style: 'font-family:var(--font-body);letter-spacing:0;font-size:1.2em;margin-top:4px;text-transform:none' }, sub)));
+  ring.appendChild(h('div', { class: 'wheel-center' }, title, h('div', { class: 'muted', style: 'font:400 var(--f14)/1.2 var(--read);margin-top:4px' }, sub)));
   const layer = h('div', { class: 'wheel' }, ring);
   if (page === 'main') layer.appendChild(btn([img('voice', '#f6dea0'), 'Voice orders'], () => { closeWheel(); hooks.voiceOrders(); }, 'btn wheel-voice', { 'data-k': 'wheel_voice' }));
   layer.addEventListener('pointerup', (e) => {

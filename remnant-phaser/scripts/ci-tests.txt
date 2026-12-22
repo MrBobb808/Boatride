@@ -3,6 +3,8 @@ smoke.mjs
 menu.mjs
 menu-fit.mjs
 menu-pad.mjs
+menu-cost.mjs
+hud-layout.mjs
 hero-gear.mjs
 fmt.test.mjs
 room-index.mjs

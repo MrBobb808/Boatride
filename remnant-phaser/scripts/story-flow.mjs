@@ -59,7 +59,7 @@ try {
   await until(()=>(window.__remnant.world.hud.guideChip?.text??'').includes('Morvane: the throne is open'));
   console.log(`Crown guide: ${await guideText()}`);
   // Guided: the trail of light streams toward the objective, the chip names it, and O opens the card with the steps to the boss.
-  await p.evaluate(()=>{const w=window.__remnant.world;w.player.placeAt(60,w.player.feet,1);});
+  await p.evaluate(()=>{const w=window.__remnant.world;for(const e of w.classic.ents)if(e.isFoe)e.remove=true;w.player.placeAt(60,w.player.feet,1);}); // the chip stands aside in a fight
   await until(()=>window.__remnant.world.guideTrail.active&&window.__remnant.world.hud.guideChip?.visible);
   assert.ok((await p.evaluate(()=>window.__remnant.world.hud.guideChip.text)).includes('Morvane: the throne is open'),'the chip names the objective');
   await p.keyboard.press('KeyO');await p.waitForSelector('[data-k=guide_card]');

@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 
 // Phaser alone is about 1.37 MB minified; the game's own share is held to what it measured when the rooms and the menus'
 // styles left the first screen (22 December 2026), and 10 KB: a new thing there pays for itself.
-const BUDGET = 2_295_000;
+const BUDGET = 2_280_000;
 const dist = resolve('dist');
 const html = await readFile(resolve(dist, 'index.html'), 'utf8');
 const scripts = [...html.matchAll(/<(?:script[^>]*src|link[^>]*rel="modulepreload"[^>]*href)="([^"]+\.js)"/g)].map((m) => m[1].replace(/^.*?assets\//, 'assets/'));

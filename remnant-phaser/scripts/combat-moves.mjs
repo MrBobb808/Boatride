@@ -237,7 +237,7 @@ try {
   await setup(phone, { skill: 'mending_light', hurt: true });
   await phone.waitForTimeout(100);
   const pos = await E(phone, () => { const b = window.__remnant.game.scene.getScene('hud').btns.find((b) => b.a === 'skill1'); return { x: b.x / 2, y: b.y / 2, text: b.t.text }; });
-  assert.equal(pos.text, 'MEND');
+  assert.equal(pos.text, 'Mend');
   await phone.touchscreen.tap(pos.x, pos.y);
   await until(phone, () => window.__remnant.world.player.mendT > 0);
   await phone.screenshot({ path: 'qa/combat-moves-phone.png' });

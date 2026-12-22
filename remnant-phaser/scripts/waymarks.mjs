@@ -268,9 +268,9 @@ try {
     const phone = await open(await browser.newContext({ ...devices['iPhone 13'], viewport: view }), 'medium');
     const btn = await phone.evaluate(() => {
       const w = T.w, hud = window.__remnant.game.scene.getScene('hud'), b = hud.btns.find((x) => x.a === 'chain'), scale = devicePixelRatio > 1 ? window.__remnant.game.scale.width / innerWidth : 1;
-      w.controls.setTouchAxis(0, 0); T.put(36, 34); T.step(240); const away = b.live; T.put(14, 34); T.step(30); return { away, live: b.live, label: b.t.text, stroke: b.g.lineWidth / hud.k, px: (b.r * 2) / scale, x: b.x, y: b.y };
+      w.controls.setTouchAxis(0, 0); T.put(36, 34); T.step(240); const away = b.live; T.put(14, 34); T.step(30); return { away, live: b.live, label: b.t.text, stroke: hud.ring.visible && Math.hypot(hud.ring.x - b.x, hud.ring.y - b.y) < 1 ? hud.ring.lineWidth / hud.k : 0, px: (b.r * 2) / scale, x: b.x, y: b.y };
     });
-    assert.ok(!btn.away && btn.live && btn.label === 'HOOK' && btn.stroke > 3 && btn.px >= 44, `${name}: the chain button comes up by a ring, lit round, 44 px or more (${JSON.stringify(btn)})`);
+    assert.ok(!btn.away && btn.live && btn.label === 'Hook' && btn.stroke > 3 && btn.px >= 44, `${name}: the chain button comes up by a ring, lit round, 44 px or more (${JSON.stringify(btn)})`);
     await shot(phone, `qa/waymarks-phone-${name}.png`);
     const done = await phone.evaluate(() => { const hud = window.__remnant.game.scene.getScene('hud'), b = hud.btns.find((x) => x.a === 'chain'); const pt = { id: 7, x: b.x, y: b.y, wasTouch: true }; hud.onDown(pt); T.step(2); hud.onUp(pt); T.until(() => !T.w.player.onRing); T.until(() => T.w.player.onGround, 60); return T.at(); });
     assert.equal(done.row, 25, `${name}: a thumb on it carries him up (${JSON.stringify(done)})`);
@@ -510,7 +510,7 @@ try {
     const phone = await open(await browser.newContext({ ...devices['iPhone 13'], viewport: view }), 'medium');
     await phone.evaluate(() => { const w = T.w, f = w.save.flags; for (const k of ['ending_done', 'ch2_intro', 'ch2_done', 'ch10_intro', 'ch10_done', 'ch14_intro', 'ch14_done']) f[k] = true; w.save.defeated = ['marshal', 'grecia_prince', 'gog_prince']; });
     // What the stone and the finds say fits the screen, whichever way up.
-    const wide = await phone.evaluate((names) => { const w = T.w, hud = window.__remnant.game.scene.getScene('hud'); return names.map(([t, d]) => { w.banner(t.toUpperCase(), d); const b = hud.bannerBox.getBounds(); return [t, +(b.left / hud.scale.width).toFixed(3), +(b.right / hud.scale.width).toFixed(3)]; }); }, KEPT);
+    const wide = await phone.evaluate((names) => { const w = T.w; return names.map(([t, d]) => { w.banner(t.toUpperCase(), d); const b = document.querySelector('#ui .banner').getBoundingClientRect(); return [t, +(b.left / innerWidth).toFixed(3), +(b.right / innerWidth).toFixed(3)]; }); }, KEPT);
     for (const [t, l, r] of wide) assert.ok(l >= 0.02 && r <= 0.98, `${name}: "${t}" fits (${l} to ${r} of the width)`);
     // Upright, a phone shows four tiles to a side: a leap off the ledge brings each ring into view, and the chain takes it.
     if (name === 'up') for (const [id, room, col, row, floor] of [['hid_gallery', 'hall_of_tongues', 69, 15, 9], ['hid_lookout', 'stormwall_cliffs', 94, 18, 12], ['hid_cleft', 'steep_places', 61, 24, 19]]) {

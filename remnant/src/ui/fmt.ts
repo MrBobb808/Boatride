@@ -41,5 +41,5 @@ export function calm(t: string) {
 /** A line of news as its few bold words and the rest: "Balm: 5 left" is Balm, then 5 left. */
 export function headline(t: string): [string, string] {
   const m = /^(.{2,46}?)(?: — | · |: |[.!] (?=["“A-Z0-9]))([^]+)$/.exec(t);
-  return m ? [m[1], m[2].replace(/ · /g, ', ')] : [t, ''];
+  return m ? [m[1], m[2].replace(/ · /g, ', ')] : [t.replace(/ · /g, ', '), ''];
 }

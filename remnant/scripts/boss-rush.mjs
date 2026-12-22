@@ -112,7 +112,7 @@ try {
     assert.ok(b.after.balm, 'Breather refills Balm');
     assert.ok(b.after.breakT > 2.5 && b.after.breakT <= 3, 'Short breather');
   }
-  for (let i = 0; i < run.out.length - 1; i++) assert.ok(run.out[i].after.banner.includes(`BOSS ${i + 2}/5`), run.out[i].after.banner);
+  for (let i = 0; i < run.out.length - 1; i++) assert.ok(run.out[i].after.banner.includes(`Boss ${i + 2}/5`), run.out[i].after.banner);
   assert.ok(run.out.every((b, i) => i === 0 || b.clock > run.out[i - 1].clock), 'Clock runs through the breathers');
   assert.ok(run.frozen && run.time > 10, 'Clock stops at the finish');
   console.log('All five bosses fell in order with 35% heals, Balm refills, banners and a running clock:', run.out.map(b => b.name).join(' → '));

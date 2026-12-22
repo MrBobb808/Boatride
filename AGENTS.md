@@ -328,6 +328,18 @@ Never ship files from `art/incoming/` directly.
   `scripts/pad-menus.mjs`, `scripts/text-size.mjs`: every page must fit an iPhone SE at Largest).
   `ui/coach.ts` shows optional one-time coaching cards (`SaveData.coached`)
   and `ui/statTips.ts` explains every stat on hover or long-press.
+- **Outside the menus:** `ui/runPage.ts` with `cards.css` builds what stands over the game on the menus' own parts: a full
+  page or a card with a head and foot that stay (`sheet`), a thing at a price (`offer`), a tick (`tickRow`), a question
+  (`ask`) and the end of a run (`resultPage`). The well, the camp, level-ups, blessings, the fall, chapter ends and every
+  result use them; a new one should too. Toasts, banners, hints and captions are `ui/ui.ts`'s for both editions.
+- **The HUD (Phaser build):** `remnant-phaser/src/scenes/Hud.ts` with `src/game/hud/` (`kit.ts` plates, colours, faces;
+  `touchPlan.ts` the buttons' places and the upright control deck; `wheel.ts` the command wheel). Show only what matters
+  now; redraw only when a value changes. A button's look is decided in one place (`drawButtons`). `settings.touchPlan`:
+  a player who had moved a button keeps the old places (`'classic'`). Heights are the camera's, never the window's:
+  upright the world ends where the deck begins (`hudBoxes.deck`). Verified by `scripts/hud-layout.mjs`.
+- **Nothing is drawn behind a menu (Phaser build):** `remnant-phaser/src/game/still.ts` holds the last picture while a page
+  or a dimmed card is the top layer. A new screen gets this by being a layer (`pushLayer`) with the class `full`, `menu`
+  or `dim`. Verified by `scripts/menu-cost.mjs`.
 - **Guidance:** `game/guide.ts` maps quest stages to targets and draws the
   golden objective marker. Chapters register their objectives with
   `registerGuide(objective, journey)`; the "journey on" altar hints are
@@ -352,10 +364,10 @@ Never ship files from `art/incoming/` directly.
   `r.px` and CSS pixels; `r.cw`/`r.ch` is the screen canvas.
 - **UI:** `ui/` holds the HUD, menus, touch controls, dialogue and title
   screen.
-  - In a boss (or elite) fight on a phone, `ui/hud.ts` puts the boss bar in
-    its own lane between Elior's column and the minimap and hides the room
-    name and objective; `hudBoxes` records the boxes for
-    `scripts/hud-layout.mjs`.
+  - In a boss (or elite) fight on a phone, `ui/hud.ts` (the original
+    edition's HUD) puts the boss bar in its own lane between Elior's column
+    and the minimap and hides the room name and objective; `hudBoxes` records
+    the boxes for `remnant/scripts/hud-layout.mjs`.
   - `ui/island.ts` draws game status around the Dynamic Island in landscape
     (add `?island=left`, or `?island=compact` / `?island=classic`, to the URL
     to preview it on a desktop). Settings → Island size fits it to the iPhone
@@ -425,7 +437,7 @@ Never ship files from `art/incoming/` directly.
   home screen needs goes in a small module (`ui/textSize.ts`, `game/rushKeys.ts`, `game/bossFrames.ts`), not in
   menus or boss code, and what it asks of the rooms goes through `game/roomFacts.ts` (`node scripts/room-index.mjs --write`
   after a room is added or renamed). Only `ui/tokens.css` is loaded there; the menus' styles come with the journey.
-  `scripts/first-screen.mjs` fails past 2.295 MB, styles counted (Phaser alone is 1.37 MB).
+  `scripts/first-screen.mjs` fails past 2.28 MB, styles counted (Phaser alone is 1.37 MB).
 - **Colour vision:** Settings → Access → Colour vision (`settings.colorVision`: Off, Protanopia, Deuteranopia,
   Tritanopia) corrects the colours each kind of colour blindness confuses, one 3×3 matrix (`ui/colorVision.ts`). The
   Phaser build makes it the last camera filter of every running scene (`remnant-phaser/src/game/colorVision.ts`) and an
@@ -628,11 +640,11 @@ Never ship files from `art/incoming/` directly.
   settings files), the only way to Uri's and Barak's Heavy on a phone. Seen lessons are `SaveData.coached`. Verified by
   `scripts/first-session.mjs`, which also measures the time from Begin to the first blow. See PORTING.md.
 - **Home screen (Phaser build):** `remnant-phaser/src/scenes/Title.ts` and
-  `src/game/home.ts`: the journey card (Continue / New journey / Begin, with chips for level, silver and chapters) and a
-  card per game mode (Chapters, the Watch, the Horde, the Trial, Extreme
-  Survival, the Boss Gauntlet, the Boss Rush, the Daily Challenge) that starts
-  it straight away (`World.init`'s `mode`), or says what opens it. Its parts rise in turn on arrival (`.hm-rise`, none
-  with Reduce motion) and the page fades out as a mode starts (`Home.leave`). Behind it the night of
+  `src/game/home.ts` (styles `home.css`): on one side the night, the wordmark and the journey (Continue, or Begin); on
+  the other, or under it upright, today's next call and every way to play as a row that starts it straight away
+  (`World.init`'s `mode`), or says what opens it. All ten rows are on screen at once on an iPhone 18 Pro either way up.
+  All calls and the Chronicle are pages fetched when opened (`homeCards.ts`). The page fades out as a mode starts
+  (`Home.leave`). Behind it the night of
   `src/game/homeBackdrop.ts`: sky, stars, the moon and its shafts, a castle with lit windows on the far ridge, two fog
   banks, ash and embers, distant lightning (not with Reduce flashes), the near ridge at the stage's foot where Elior
   stands; painted once into textures, layers leaning with the pointer and scrolling with the page. Verified by
@@ -657,8 +669,8 @@ Never ship files from `art/incoming/` directly.
   marks (10 a call, 20 for all, 40 a weekly). A call pays the moment it is done, wherever the player is (`settleDay`,
   called every few seconds on the journey and when the Horde and the Watch bank). Progress is read from what the modes
   already count plus four counters in `flags` (`boss_falls`, `trial_rounds`, `chain_hooks`, `parries`; `dayCount`).
-  The day's boss fallen without a wound wins the day's medal (`dayBossFell`'s `clean`, from Valor). A new mode adds a row to `DAILY`/`WEEKLY` and, if nothing counts it yet, a tally. The home screen's Today card and
-  Chronicle page are in `home.ts`. Nothing earned is taken back; nothing is sold. Verified by `scripts/day.mjs`.
+  The day's boss fallen without a wound wins the day's medal (`dayBossFell`'s `clean`, from Valor). A new mode adds a row to `DAILY`/`WEEKLY` and, if nothing counts it yet, a tally. The home screen shows the next call;
+  All calls and the Chronicle are in `homeCards.ts`. Nothing earned is taken back; nothing is sold. Verified by `scripts/day.mjs`.
 - **The Watch (Phaser build):** an idle game in portrait (`remnant-phaser/src/scenes/Watch.ts`,
   `src/game/watch/`): a fresh Elior keeps a wall, kills pay coins, coins buy
   eight upgrade tracks; gates end in a boss on a timer; his Watch level opens
@@ -670,8 +682,8 @@ Never ship files from `art/incoming/` directly.
   blows, health or coins and a title to wear; Watch only. The Ascend tab's tree (`src/game/watch/ascension.ts`):
   Seals buy ranks in three branches (Blade, Wall, Wealth) that outlast every Ascension, a spent Seal keeps its
   strength, and the tree clears for free; relics (one per place) drop from gate holders (25%, sure after five
-  misses), rank up to 5, and are worn two at a time (more with the Reliquary) from the Hero tab. The Watch has its own look (twilight indigo, lantern amber,
-  rounded type; POLISH_PLAN §18l), not the journey's. Seals compound; `scripts/watch-pace.mjs` holds the pacing to the idle-economy skill's targets. Back to the journey only silver and
+  misses), rank up to 5, and are worn two at a time (more with the Reliquary) from the Hero tab. The Watch keeps its own colours (twilight indigo, lantern amber;
+  POLISH_PLAN §18l) on the menus' type, spacing and flat parts (`src/game/watch/watch.css`). Seals compound; `scripts/watch-pace.mjs` holds the pacing to the idle-economy skill's targets. Back to the journey only silver and
   capes. `PhaserSave.watch`. Verified by `scripts/watch.mjs`. See POLISH_PLAN §18.
   Each gate (ten stages) is a new place (`src/game/watch/scenes.ts`: eight
   scenes with their own parallax layers, set pieces, foes and gate boss), and

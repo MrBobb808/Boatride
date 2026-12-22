@@ -105,6 +105,7 @@ export const spot = { cx: 0, cy: 0, r: 0 };
  * leaves it to the places here. What the player has moved always comes first. */
 let plan: ((id: string, W: number, H: number, scale: number, out: { cx: number; cy: number; r: number }) => boolean) | null = null;
 export function setTouchPlan(fn: typeof plan) { plan = fn; }
+export const hasTouchPlan = () => !!plan;
 
 /**
  * Where a control sits on screen and how big it is: its default place (or the
@@ -203,7 +204,7 @@ export function initTouch(el: HTMLElement) {
     d.dataset.ctl = b.id;
     d.setAttribute('aria-label', b.id === 'voice' ? 'Voice squad orders' : b.label || b.id);
     const im = document.createElement('img');
-    im.src = iconUrl(b.icon, b.id === 'mantle' ? '#d4d0ff' : '#f6dea0');
+    im.src = iconUrl(b.icon, '#F2ECDF');
     im.alt = '';
     im.draggable = false;
     d.appendChild(im);

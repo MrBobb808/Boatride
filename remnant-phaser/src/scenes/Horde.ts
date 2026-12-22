@@ -382,7 +382,7 @@ export class Horde extends Phaser.Scene {
     this.evolve();
     this.rerolls++; this.banishes++;
     this.ui.banners(`${b.name} falls`, 'Its crown is broken', 2.2);
-    if (spoil.legend && LEGENDS[spoil.legend]) { const id = spoil.legend; this.time.delayedCall(1300, () => { sfx('lootRare'); this.ui.banners(`✦ ${rankedName(this.save, id).toUpperCase()}`, `${ITEMS[spoil.item!].name} · a Legendary Power, banked with the run. ${teachLine(this.save, spoil)}`, 2.4); }); }
+    if (spoil.legend && LEGENDS[spoil.legend]) { const id = spoil.legend; this.time.delayedCall(1300, () => { sfx('lootRare'); this.ui.banners(`${rankedName(this.save, id).toUpperCase()}`, `${ITEMS[spoil.item!].name} · a Legendary Power, banked with the run. ${teachLine(this.save, spoil)}`, 2.4); }); }
     b.destroy();
     this.boss = null;
     music.play('victory');
@@ -975,7 +975,7 @@ export class Horde extends Phaser.Scene {
           row.setAttribute('aria-label', `${b.name}, ${b.per}, rank ${r} of ${b.max}${full ? ', full' : `, ${c} embers`}`);
           const bar = cells(b.max, r); bar.style.width = `${b.max * 18}px`; row.querySelector('.r')!.before(bar);
           return row;
-        }), fold('hz_deeds', `Deeds, ${done} of ${DEEDS.length} done`, done > 0 && !relic, h('p', null, 'Each opens a relic a run can begin with, one at a time.'), DEEDS.map((d) => {
+        }), fold('hz_deeds', `Deeds, ${done} of ${DEEDS.length} done`, done > 0, h('p', null, 'Each opens a relic a run can begin with, one at a time.'), DEEDS.map((d) => {
           const open = deedDone(hs, d), on = relic === d.relic, n = tally(hs, d.id);
           return offer({ k: `hz_deed_${d.id}`, name: open ? `Begin with ${d.name}` : d.name, says: open ? WEAPONS[d.relic].desc : d.says, on, icon: on ? 'check' : PICTURE[d.relic], shut: !open, price: open ? (on ? 'Chosen' : undefined) : `${n} of ${d.goal}`, go: () => { chooseStart(hs, d.relic); keep(); } });
         }))))],

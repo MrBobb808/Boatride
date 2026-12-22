@@ -54,7 +54,7 @@ try {
  });
  // Continue through the actual VI ending, not a debug-only route into VII.
  await page.evaluate(()=>{const {G}=window.__remnant;G.save.flags.ch6_prince_done=true;G.world.load('hiddekel_camp','altar');});
- await page.waitForFunction(()=>document.querySelector('.chapter h2')?.textContent==='THE PRINCE OF PERSIA');
+ await page.waitForFunction(()=>document.querySelector('.chapter h2')?.textContent==='The Prince of Persia');
  await page.getByRole('button',{name:'Begin Chapter VII',exact:true}).click();
  await page.waitForFunction(()=>window.__remnant.G.save.flags.ch7_intro&&!window.__remnant.G.inCutscene&&!window.__remnant.G.world.transitioning);
  assert.equal(await page.evaluate(()=>window.__remnant.G.world.room.id),'thaw_outpost');
@@ -88,7 +88,7 @@ try {
  });
  await page.screenshot({path:'qa/ch7-varkhos-desktop.png'});
  await page.evaluate(()=>{const {G}=window.__remnant,b=G.world.boss;b.takeHit({dmg:1e9,poise:0,kx:0,ky:0,dir:1,kind:'melee',src:G.world.player});b.update(1.9);});
- await page.waitForFunction(()=>document.querySelector('.chapter h2')?.textContent==='THE CROWN OF THE HUNT');
+ await page.waitForFunction(()=>document.querySelector('.chapter h2')?.textContent==='The Crown of the Hunt');
  assert.deepEqual(await page.evaluate(()=>['fangbreak_greatsword','oath_of_the_pack'].map(id=>window.__remnant.G.save.inventory.filter(i=>i.id===id).length)),[1,1]);
  await page.screenshot({path:'qa/ch7-ending-desktop.png'});
  await page.getByRole('button',{name:'Begin Chapter VIII',exact:true}).click();
@@ -114,7 +114,7 @@ try {
  });
  await page.screenshot({path:'qa/ch8-morvane-desktop.png'});
  await page.evaluate(()=>{const {G}=window.__remnant,b=G.world.boss;b.takeHit({dmg:1e9,poise:0,kx:0,ky:0,dir:1,kind:'melee',src:G.world.player});b.update(1.9);});
- await page.waitForFunction(()=>document.querySelector('.chapter h2')?.textContent==='THE CROWN OF PESTILENCE');
+ await page.waitForFunction(()=>document.querySelector('.chapter h2')?.textContent==='The Crown of Pestilence');
  assert.deepEqual(await page.evaluate(()=>['thorn_of_dawn','covenant_of_breath'].map(id=>window.__remnant.G.save.inventory.filter(i=>i.id===id).length)),[1,1]);
  await page.screenshot({path:'qa/ch8-ending-desktop.png'});
  await page.getByRole('button',{name:'Begin Chapter IX',exact:true}).click();
@@ -154,7 +154,7 @@ try {
  });
  await page.screenshot({path:'qa/ch9-azkar-desktop.png'});
  await page.evaluate(()=>{const {G}=window.__remnant,b=G.world.boss;b.takeHit({dmg:1e9,poise:0,kx:0,ky:0,dir:1,kind:'melee',src:G.world.player});b.update(1.9);});
- await page.waitForFunction(()=>document.querySelector('.chapter h2')?.textContent==='THE CROWN OF CINDERS');
+ await page.waitForFunction(()=>document.querySelector('.chapter h2')?.textContent==='The Crown of Cinders');
  assert.deepEqual(await page.evaluate(()=>['cinderbreak','oath_of_the_unburnt'].map(id=>window.__remnant.G.save.inventory.filter(i=>i.id===id).length)),[1,1]);
  await page.getByRole('button',{name:'Return to Ashwatch',exact:true}).click();
  await page.waitForFunction(()=>window.__remnant.G.world.room.id==='ashwatch_refuge'&&!window.__remnant.G.world.transitioning);

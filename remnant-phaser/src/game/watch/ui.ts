@@ -3,6 +3,7 @@
 // the wall, a button for each ability he takes in, with its wait running round it. Plain DOM, styled like the game's menus; built once and then only
 // updated (text and classes) a few times a second, never rebuilt per frame.
 import './watch.css';
+import { calm } from '../../../../remnant/src/ui/fmt';
 import { sfx } from '../../../../remnant/src/audio/audio';
 import * as D from './defs';
 import * as T from './tower';
@@ -674,7 +675,7 @@ export class WatchUI {
   /** An ability's name over the wall as it is used, in its colour. */
   callout(text: string, glow: string) {
     const c = this.callEl;
-    c.textContent = text;
+    c.textContent = calm(text);
     c.style.setProperty('--g', glow);
     c.classList.remove('on');
     void c.offsetWidth; // restart the animation

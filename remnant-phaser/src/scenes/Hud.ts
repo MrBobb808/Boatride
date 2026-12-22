@@ -52,7 +52,7 @@ interface Btn {
   a: Action; x: number; y: number; r: number;
   /** The plate, the picture, the word under it, a count at its shoulder, seconds in the picture's place. */
   g: Phaser.GameObjects.Image; i: Phaser.GameObjects.Image; t: Phaser.GameObjects.Text; n: Phaser.GameObjects.Text; c: Phaser.GameObjects.Text;
-  down: boolean; live: boolean; fade: number; behind: boolean; kind: Plate; icon: string; scale: number;
+  down: boolean; live: boolean; fade: number; behind: boolean; kind: Plate; icon: string; word: string; scale: number;
 }
 /** One of the row's chips: a press on it that began on it runs it. */
 interface Chip { name: string; key: string; g: Phaser.GameObjects.Image; i: Phaser.GameObjects.Image; n: Phaser.GameObjects.Text; shown: boolean; icon: string }
@@ -403,6 +403,8 @@ export class Hud extends Phaser.Scene {
     set('--lane-t', top); set('--lane-l', left); set('--deck', deck); set('--hint-t', safe.top + (boss ? 74 : 12));
     // A boss's words stand left of the buttons sideways, over the deck upright.
     set('--say-r', touch && !up ? W - safe.right - (894 - 496) * planUnit(W, H) : W);
+    // A banner stands between the news and the buttons.
+    set('--ban-r', touch ? W - safe.right - (894 - 672) * planUnit(W, H) : W - left - Math.min(256, W * 0.31) - 10);
     ui.classList.toggle('up', up); ui.classList.toggle('lh', settings.leftHanded && touch && !up); ui.classList.toggle('laned', true);
   }
 
@@ -580,7 +582,7 @@ export class Hud extends Phaser.Scene {
       const [kind, icon] = LOOK[a]!, g = this.add.image(0, 0, plate(this, kind, 24 * k)), i = this.add.image(0, 0, glyph(this, icon || 'abilities', css(BONE), 24 * k));
       const t = this.add.text(0, 0, '', { fontFamily: READ, fontSize: `${12 * Math.min(1.2, T) * k}px`, fontStyle: '600', color: css(BONE), stroke: BLACK, strokeThickness: 3 * k }).setOrigin(0.5, 0);
       const c = this.add.text(0, 0, '', { fontFamily: READ, fontSize: `${18 * Math.min(1.2, T) * k}px`, fontStyle: '600', color: css(SOFT) }).setOrigin(0.5).setVisible(false), n = this.badge();
-      return { a, g, i, t, n, c, x: 0, y: 0, r: 24 * k, down: false, live: true, fade: 1, behind: false, kind, icon: '', scale: 1 };
+      return { a, g, i, t, n, c, x: 0, y: 0, r: 24 * k, down: false, live: true, fade: 1, behind: false, kind, icon: '', word: '', scale: 1 };
     };
     this.btns = (['attack', 'jump', 'dodge', 'parry', 'interact', 'heal', ...SLOTS.map((_, i) => `skill${i + 1}`), 'echo', 'switch', 'transform', 'ultimate', 'sub', 'chain', 'heavy'] as Action[]).map(mk);
     this.stick.base = this.add.circle(0, 0, 54 * k, GROUND, 0.25).setStrokeStyle(1.5 * k, EDGE, 0.9).setVisible(false);
@@ -652,7 +654,7 @@ export class Hud extends Phaser.Scene {
 
   /** Which buttons show. With Smart buttons on (the default), each appears only when it applies and fades in and out
    * where it stands, so nothing moves under a thumb; strike, jump and dodge always stay. */
-  private updateInteractBtn(touch: boolean) {
+  private updateInteractBtn(touch = this.device === 'touch') {
     const w = this.world, p = w.player, dt = Math.min(0.05, this.game.loop.delta / 1000);
     if (p.hp < this.lastHp) this.hurtAt = this.time.now;
     this.lastHp = p.hp;
@@ -708,7 +710,7 @@ export class Hud extends Phaser.Scene {
       }
       const press = (b.down ? 0.94 : 1) * b.scale; b.g.setScale(press);
       const dim = b.behind ? 0.45 : 1, plateA = touch ? Math.min(1, op) : 1, a = b.fade * dim * (able ? 1 : 0.5);
-      b.g.setAlpha(plateA * b.fade * dim * (able ? 1 : 0.7)); b.i.setAlpha(a * Math.max(0.6, plateA)).setVisible(secs <= 0);
+      b.g.setAlpha(plateA * b.fade * (b.behind ? 0.28 : 1) * (able ? 1 : 0.7)); b.i.setAlpha(a * Math.max(0.6, plateA)).setVisible(secs <= 0);
       b.c.setVisible(secs > 0).setAlpha(b.fade * dim); if (secs > 0) { const t = String(Math.ceil(secs)); if (b.c.text !== t) b.c.setText(t); }
       const badge = count && (b.a !== 'echo' || touch); b.n.setVisible(!!badge).setAlpha(b.fade * dim); if (badge && b.n.text !== count) b.n.setText(count);
       // The word under it: its key or pad button off a touch screen, its name on one when names are asked for.
@@ -718,7 +720,7 @@ export class Hud extends Phaser.Scene {
       else if (b.a === 'chain') word = w.waymarks.ready ? 'HOOK' : 'CHAINS';
       else if (slot >= 0) word = slots[slot] ? SKILLS[slots[slot]!].short : 'EMPTY';
       else word = b.a === 'echo' && p.hero === 'uri' && p.flame.out ? 'ORC OUT' : b.a === 'sub' && p.mantleT > 0 ? 'THROW' : buttonFace(b.a, p.hero);
-      if (b.t.text !== word) b.t.setText(word);
+      if (word !== b.word) { b.word = word; b.t.setText(calm(word)); }
       b.t.setVisible(b.a === 'interact' ? b.live : (!touch || settings.buttonLabels) && b.fade > 0.6).setAlpha(b.fade * dim);
     }
     if (gk !== this.gaugeKey) {

@@ -137,7 +137,7 @@ try {
     });
     assert.equal(wave.completed, 1); assert.equal(wave.options.length, 3); assert.equal(new Set(wave.options).size, 3);
     assert.equal(await page.locator('.blessing-choice .opt').count(), 3);
-    assert.ok(await page.locator('.blessing-choice').evaluate(el => Number(getComputedStyle(el.parentElement).zIndex) > 6));
+    assert.ok(await page.locator('.blessing-choice').evaluate(el => getComputedStyle(el.parentElement).position === 'absolute' && el.contains(document.elementFromPoint(innerWidth / 2, innerHeight / 2))));
     await page.screenshot({ path: 'qa/blessing-choice-' + (mobile ? 'phone' : 'desktop') + '.png' });
     const held = await page.evaluate(() => ({ time: window.__remnant.G.time, round: window.__remnant.G.world.story.ch3.rounds.round }));
     assert.equal(held.time, wave.time); assert.equal(held.round, wave.round);

@@ -121,11 +121,7 @@ him. Atlas frames are picked the way they were baked: loops wrap at sixteen
 steps, one-shot moves land on their last pose. Coasting out of a lunge no longer
 flashes a running frame.
 
-The HUD keeps the fight clear: on keyboard and pad the skills sit in the
-bottom-right corner (hidden in story scenes and until one is equipped); the
-hero tag and action style are small chips under Elior's column, labelled with
-their keys (N, B) on a keyboard; toasts stack below them; and the boss bar takes
-the top lane on every device.
+The HUD keeps the fight clear: see "The HUD" at the end.
 
 Boss introductions and phase changes receive gentle framing; combat framing
 keeps Elior visible and responsive. Shared story pans, finishers and supers take
@@ -254,12 +250,7 @@ Verified by `scripts/tirzah-progression.mjs`.
   - Her tree's Keen Dagger strengthens all three. The bow rides on her back while the dagger works (`FighterRig.draw`).
 - **The Wings' back-stab** (`Dawn.stepJab`): a critical arrow under the Wings carries her behind the foe. Her dagger goes into its back (the guard-breaking, finishing blow described above, now with her dagger pose and a V01 cut), then she looses an arrow on through it (`Bow.backShot`) and carries on.
 - **Motion, both heroes** (`Player.draw`): a spring of squash and stretch (stretch on take-off, squash on landing scaled by the fall, a stretch into a dodge or dash), a lean into ground speed, and a slight tip with the rise and fall. All of it is per-frame arithmetic, with no allocation.
-- **Button art** (`src/game/actionIcons.ts`): every touch action button wears a 16x16 pixel picture, painted like the ability icons:
-  - Strike is his sword or her drawn bow, by who fights;
-  - Jump is a winged boot, Dodge a dash, Parry a shield turning a blade, Balm the flask;
-  - Echoes is a cleansed imprint, Switch two heroes turning about;
-  - the transformation is the Mantle's hood or the Wings of the Morning;
-  - Super is a burst of light, and the sub-weapon a thrown axe.
+- **Button art:** moves wear the line icons of `ui/iconPaths.ts` (Strike by who fights, the transformation by whose it is), abilities their own pixel pictures (`src/game/abilityIcons.ts`); `src/game/actionIcons.ts` paints the Horde's skills.
 
 Verified by `scripts/tirzah-dagger.mjs`.
 
@@ -397,7 +388,7 @@ Verified by `scripts/economy.mjs` and `scripts/tirzah-progression.mjs`.
 ## Choosing an Echo, and the bond
 
 - **Called, never automatic:** Echoes appear only when called. Once out (`flags.army_out === true`) they follow through doors until dismissed. A new purification, a story banner or a level-up never summons them.
-- **Choosing:** the command wheel's Summon page has Choose one… (`Hud.openWheel('choose')`): every Echo, strongest first, eight to a page. The Echoes page has Fight beside me. Either one calls `leadEcho` (shared `game/state.ts`): the chosen Echo heads the lineup and the "One" summon calls it out alone (`Squad.choose`).
+- **Choosing:** the command wheel's Summon page has Choose one… (`Hud.openWheel('choose')`): every Echo, strongest first, with its face. The Echoes page has Fight beside me. Either one calls `leadEcho` (shared `game/state.ts`): the chosen Echo heads the lineup and the "One" summon calls it out alone (`Squad.choose`).
 - **The bond** (`echoBond`): one Echo alone fights with the covenant's whole bond, +80% attack and +50% health. As one of two it has half that; in a larger line, none. The Echo page shows it.
 - **Stronger Echoes overall** (`echoAtk`, `echoMaxHp`, shared): more of the hero's attack carries over, they grow more per level and per stage, and their base health and damage are higher. `scripts/power-walls.test.mjs` still holds.
 
@@ -532,14 +523,14 @@ POLISH_PLAN §12a.
   - strike, jump and dodge always;
   - parry, the skills, Switch and Sub during a fight and for 3 s after (`Hud.fighting`: a boss, a foe within three quarters of a screen, or a recent blow);
   - Balm when hurt and carried;
-  - the Mantle and Super when ready;
+  - the Mantle and Super when ready, and while they fill in a fight;
   - Echoes once there are Echoes;
   - interact when there is something to use.
 
-  Buttons fade in and out where they stand (`Btn.fade`); only `live` ones take touches, and a held button stays until let go. A button with a foe or the hero behind it drops to 40% (`Btn.behind`). With the setting off, every button shows as before.
+  Buttons fade in and out where they stand (`Btn.fade`); only `live` ones take touches, and a held button stays until let go. A button with a foe or the hero behind it turns see-through (`Btn.behind`). With the setting off, every button shows as before.
 - **Look-ahead** (`settings.lookAhead`, on by default; Settings → Display). `World.leadCamera` sets the follow offset to lead the way the hero faces, by up to 72 world px (16% of the view), easing at 2.4/s. It switches sides only after the facing has held for 0.22 s, and it is off in story shots and boss framing. A new room starts already leading.
 - **HEAVY** (`settings.heavyButton`, off by default; Settings → Touch controls → Heavy button). A held Strike is Heavy only for Elior and Tirzah, so on a phone it is the one way to Uri's Flame Wave, Great Fireball, Supernova and Geyser and to Barak's Chain Lightning and Thunderhead. It follows the rules for Parry (fights only, with Smart buttons on) and sits between Parry, Dodge and Balm, clear of every control at every size on an iPhone SE and an 18 Pro. It is a host control with a `when` (`addHostControl`): the layout editor shows it once it is on.
-- **Zoom:** on touch, the normal camera distance shows 270 world px of height instead of 300.
+- **Zoom:** on touch, the normal camera distance shows 270 world px of height instead of 300; upright, about 240 above the deck, so more of the way ahead is in view.
 
 Verified by `scripts/phone-controls.mjs`, and the Heavy button by `scripts/first-session.mjs`.
 
@@ -989,7 +980,8 @@ Journey, Heroes, Echoes, Pack, Collection and Settings, each with its tabs, one 
 - **Strength of a piece:** the list sorts by what the hero would gain (`might` in `ui/statTips.ts`: blows and abilities
   against what he can take, caps counted), not by the item's own Power, which says nothing of its base, plus or
   Ascension. Equip best takes the first of them that no one wears, and offers Undo.
-- **Behind a full page** neither the World nor the Hud is drawn (`setPageHook`), so the phone rests while you read.
+- **Behind a page or a card** nothing is drawn (`src/game/still.ts`): the loop runs without a renderer and the canvas keeps its last
+  picture. Measured by `scripts/menu-cost.mjs`: 30 draw calls and 12 ms a frame in play, none and 0.4 ms with a menu open.
 - **Controller:** L1/R1 (Q/E) walk the tabs and go on into the next section, L2/R2 (Z/X) change the hero; focus stays on
   the control that was pressed, or goes to the page's `data-autofocus`; each page keeps its own scroll.
 - **The rooms' index:** the home screen asks `src/game/roomFacts.ts` (a stand-in for the shared `game/roomFacts.ts`) for
@@ -998,3 +990,23 @@ Journey, Heroes, Echoes, Pack, Collection and Settings, each with its tabs, one 
 
 Verified by `scripts/menu-fit.mjs` (every page and stall at four screens and two text sizes), `menu-pad.mjs`, `hero-gear.mjs`,
 `fmt.test.mjs`, `room-index.mjs` and `text-size.mjs`.
+
+## The HUD
+
+`src/scenes/Hud.ts` draws the status, the row of who else can fight, the boss's lane and the buttons on the canvas; toasts,
+banners, hints and captions are the shared DOM ones, and `tellLanes` gives the page its lanes (`--lane-t`, `--lane-l`,
+`--hint-t`, `--say-r`, `--deck`) only when one moves.
+
+- **Reading order:** health with the Rally band, energy under it, the figures; then a boss's lane (beside it, or under it
+  upright), in bone so it is never taken for the hero's life; then the row (next hero, Echoes, style, AUTO), the objective
+  chip out of fights, the news. Silver and experience show for three seconds when they change, the style rank for two.
+- **Shape says what a button is:** a circle is a move, a rounded square an ability, a gold quatrefoil a gauge that is full.
+  Plates and icons are textures painted once per size (`hud/kit.ts`).
+- **Places** (`hud/touchPlan.ts`) are offsets from the thumb's own corner of the safe area. `settings.touchPlan` is filled in
+  once on load: `'classic'` for a layout the player had arranged, which keeps every place it had. The layout editor's Places
+  button turns between the two.
+- **Upright** the bottom of the screen is a solid deck for the thumbs and the World's camera ends above it. Anything that
+  asks how high the view is must ask the camera (`cam.height`, `Hud.worldH`).
+- **Keys and a pad** see no buttons: abilities, gauges, Balm and the sub-weapon stand in a row at the corner with their keys.
+- **The wheel** (`hud/wheel.ts`): eight slices at most a page: Command, Stance, Orders, Summon, Choose one, Heroes, Style,
+  Abilities. A command closes it, a page turns it; the centre closes it or goes back.

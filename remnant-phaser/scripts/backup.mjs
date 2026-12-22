@@ -24,7 +24,7 @@ const watch = (page) => {
   page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('404')) errors.push(m.text()); });
 };
 const inWorld = (page) => until(page, () => window.__remnant?.world?.player && !window.__remnant.world.transitioning);
-const atTitle = (page) => until(page, () => window.__remnant?.game?.scene?.isActive('title') && document.querySelector('.hm-btn'));
+const atTitle = (page) => until(page, () => window.__remnant?.game?.scene?.isActive('title') && document.querySelector('.hm-go'));
 /** Choose `file` with the restore control `sel` (the first tap opens the picker). */
 const choose = async (page, sel, file) => {
   const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click(sel)]);
@@ -74,7 +74,7 @@ try {
   }
   console.log('Refused: a file that is not a backup, a damaged one and one from a newer version; nothing changed');
   await choose(p2, '[data-k=backup_restore]', file);
-  await until(p2, () => /^Tap again: restore 1 journey from /.test(document.querySelector('[data-k=backup_restore]').textContent), null, 10000);
+  await until(p2, () => /^Press again: restore 1 journey from /.test(document.querySelector('[data-k=backup_restore]').textContent), null, 10000);
   assert.equal(await E(p2, (KEY) => localStorage.getItem(KEY), KEY), null, 'choosing the file changes nothing until the second tap');
   await Promise.all([p2.waitForEvent('load'), p2.click('[data-k=backup_restore]')]);
   await atTitle(p2);
@@ -91,7 +91,7 @@ try {
   await E(page, () => { const w = window.__remnant.world; w.save.level = 20; w.refreshStats(); w.persist(); window.__remnant.G.ui.openMenu('system'); });
   await page.waitForSelector('[data-k=backup_restore]');
   await choose(page, '[data-k=backup_restore]', file);
-  await until(page, () => /^Tap again/.test(document.querySelector('[data-k=backup_restore]').textContent), null, 10000);
+  await until(page, () => /^Press again/.test(document.querySelector('[data-k=backup_restore]').textContent), null, 10000);
   await Promise.all([page.waitForEvent('load'), page.click('[data-k=backup_restore]')]);
   await inWorld(page);
   const over = await E(page, (KEY) => ({ now: JSON.parse(localStorage.getItem(KEY)).level, live: window.__remnant.world.save.level, kept: JSON.parse(localStorage.getItem(KEY + '.before-restore') ?? '{}').level }), KEY);

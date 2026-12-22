@@ -81,7 +81,7 @@ try {
     const sizes = {};
     for (const textSize of ['normal', 'xl']) {
       const page = await open(await browser.newContext({ ...devices['iPhone SE'] }), { textSize, v: 5 });
-      const home = await E(page, () => ({ cls: document.documentElement.className, btn: parseFloat(getComputedStyle(document.querySelector('.hm-btn')).fontSize), fits: document.querySelector('.hm').scrollWidth <= document.querySelector('.hm').clientWidth + 1 }));
+      const home = await E(page, () => ({ cls: document.documentElement.className, btn: parseFloat(getComputedStyle(document.querySelector('.hm-go')).fontSize), fits: document.querySelector('.hm').scrollWidth <= document.querySelector('.hm').clientWidth + 1 }));
       await page.click('[data-k=title_watch]');
       await page.waitForFunction(() => window.__remnant?.watch?.w && document.querySelector('.wt-card'), null, { timeout: 30000 });
       await page.waitForTimeout(500);

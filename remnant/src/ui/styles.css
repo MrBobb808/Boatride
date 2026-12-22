@@ -66,9 +66,9 @@ input[type=range] { width: 100%; accent-color: var(--gold); height: 28px; }
 
 /* echo wheel (the original edition's; the Phaser build draws its own) */
 .wheel { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(16,15,22,0.8); }
-.wheel-ring { position: relative; width: min(64vh, 330px); height: min(64vh, 330px); }
+.wheel-ring { position: relative; width: min(94vw, 440px); height: min(66vh, 340px); }
 .wheel-ring::before { content: ""; position: absolute; inset: 14%; border: 1px solid var(--rule); border-radius: 50%; }
-.wheel-btn { position: absolute; width: 92px; height: 64px; margin: -32px 0 0 -46px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+.wheel-btn { position: absolute; width: min(92px, 23vw); height: 58px; margin: -29px 0 0 calc(min(92px, 23vw) / -2); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
   background: var(--raise); border: 1px solid var(--edge); border-radius: 4px; color: var(--bone); font: 600 var(--f12)/1.15 var(--read); cursor: pointer; }
 .wheel-btn img { width: 24px; height: 24px; }
 .wheel-btn.on { border-color: var(--gold); color: var(--gold); } .wheel-btn:focus-visible { outline: 2px solid var(--bone); outline-offset: 2px; }

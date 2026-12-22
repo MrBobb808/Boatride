@@ -170,7 +170,7 @@ export class Home {
     const all = this.cards(), shown = young ? all.filter((c) => !c.locked) : all;
     for (const c of shown) {
       const isNew = !!s && !c.locked && !young && !c.k && c.id !== 'chapters' && !flags[`seen_${c.id}`] || c.id === 'watch' && !s?.watch;
-      const says = el('small', c.on || isNew ? 'on' : '', c.on || isNew ? el('i', 'hm-loz') : null, c.locked ?? (c.on || !isNew ? c.status : 'New'));
+      const says = el('small', c.on || isNew ? 'on' : '', c.on || isNew ? el('i', 'hm-loz') : null, c.locked ?? (c.on || !isNew ? c.status : c.id === 'rush' ? `New, ${c.status}` : 'New'));
       const b = pressable('hm-card' + (c.locked ? ' locked' : '') + (isNew ? ' new' : ''), c.k ?? `title_${c.id}`, () => {
         if (c.locked) return;
         if (s && !c.k && !flags[`seen_${c.id}`]) { s.flags[`seen_${c.id}`] = true; writeSave(s); }
@@ -214,7 +214,7 @@ export class Home {
       { id: 'rush', icon: 'rush', name: 'Boss Rush', status: `${rush} bosses ready`, locked: !s ? noJourney : rush >= RUSH_MIN ? undefined : `Beat ${RUSH_MIN} bosses first`, go: () => this.h.play('rush') },
       { id: 'daily', icon: 'daily', name: 'Daily Challenge', status: used ? 'Practice open' : 'Ranked run open', on: !used && trialOpen, locked: arena, go: () => this.h.play('daily') },
     ];
-    if (s?.day && flags.relic_taken) list.push({ id: 'chronicle', k: 'title_chron_open', icon: 'scroll', name: 'The Chronicle', status: s.day.chron.step >= STEPS ? 'Finished' : `Step ${s.day.chron.step + 1} of ${STEPS}`, go: () => void this.page((m) => m.openChronicle(s)) });
+    if (s?.day) list.push({ id: 'chronicle', k: 'title_chron_open', icon: 'scroll', name: 'The Chronicle', status: s.day.chron.step >= STEPS ? 'Finished' : `Step ${s.day.chron.step + 1} of ${STEPS}`, go: () => void this.page((m) => m.openChronicle(s)) });
     return list;
   }
 }

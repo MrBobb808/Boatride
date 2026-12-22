@@ -140,8 +140,8 @@ try {
   await drain(() => window.__remnant.world.save.flags.ch14_threshold && !window.__remnant.G.inCutscene && window.__remnant.world.save.quests.m_gog?.stage === 7);
   await warp('healed_sea');
   await enter('river_end');
-  await until(() => document.querySelector('.chapter h2')?.textContent === 'THE DAY OF GOG', null, 90000).catch(async () => {
-    await drain(() => document.querySelector('.chapter h2')?.textContent === 'THE DAY OF GOG');
+  await until(() => document.querySelector('.chapter h2')?.textContent === 'The Day of Gog', null, 90000).catch(async () => {
+    await drain(() => document.querySelector('.chapter h2')?.textContent === 'The Day of Gog');
   });
   await p.keyboard.press('Escape');
   await until(() => window.__remnant.world.save.flags.ch14_done && window.__remnant.world.save.quests.m_gog?.done);

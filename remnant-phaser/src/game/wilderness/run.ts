@@ -531,7 +531,7 @@ function endCard(w: World, won: boolean, extra: [string, string][]) {
     figure: int(cleared), unit: 'of 9 rooms cleared', best: r.ranked ? h('span', { class: place ? 'new-best' : '' }, place ? `Ranked: place ${place} on this device's board` : 'Ranked: not on the board this time') : r.daily ? 'Only the day\'s first run is ranked.' : null,
     takings: [['Foes felled', int(r.kills)], ['Time', `about ${minutes} min`], r.grades.length ? ['Grades', r.grades.map((g) => RANKS[g]).join(' ')] : null, ...extra],
     more: [h('p', { class: 'dim' }, won ? 'What the run earned is yours: the silver, the experience and the gear.' : 'The manna and the Strands are lost; the silver and experience earned stay.'), r.carried.length ? h('p', { class: 'dim' }, `Lost unlearned: ${r.carried.map(patternName).join(', ')}. A Pattern is kept only once it is learned at a well.`) : null],
-    main: { text: 'Again', k: 'wild_again', go: () => { shut(page); startWilds(w, undefined, { heat }); } }, others: [button('Leave', () => { shut(page); leave(w); }, { k: 'wild_leave' })], back: () => { shut(page); leave(w); } });
+    main: { text: heat ? `Again at heat ${heat}` : 'Again', k: 'wild_again', go: () => { shut(page); startWilds(w, undefined, { heat }); } }, others: [button('Leave', () => { shut(page); leave(w); }, { k: 'wild_leave' })], back: () => { shut(page); leave(w); } });
   open.add(page.close);
 }
 

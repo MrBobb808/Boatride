@@ -37,7 +37,7 @@ try {
   assert.deepEqual(await E(page, () => [!!window.__remnant.world.save.partnerOut, window.__remnant.world.partner.unit]), [false, null], 'no partner until called');
 
   // ---- called from the wheel: Tirzah, with her own look and numbers
-  await E(page, () => { const h = window.__remnant.game.scene.getScene('hud'); h.openWheel('main'); h.pickWheel(h.wheelItems.findIndex((i) => i.label === 'Call Tirzah')); });
+  await E(page, () => { const h = window.__remnant.game.scene.getScene('hud'); h.openWheel('main'); h.pickWheel(h.wheelItems.findIndex((i) => i.label === 'Heroes')); h.pickWheel(h.wheelItems.findIndex((i) => i.label === 'Call Tirzah')); });
   await until(page, () => !!window.__remnant.world.partner.unit);
   const her = await E(page, () => {
     const w = window.__remnant.world, u = w.partner.unit, sp = w.partner.sprite, d = window.__remnant.archer.archerStats(w.save, w.eliorD);

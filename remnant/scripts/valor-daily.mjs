@@ -249,7 +249,7 @@ try {
   const ranked = await dp.evaluate(playDaily, 10);
   assert.equal(ranked.completed, 10, 'All ten waves cleared');
   await dp.locator('[data-k=go_again]').waitFor({ timeout: 15000 });
-  assert.ok(await dp.getByText('TRIAL WON', { exact: true }).isVisible());
+  assert.ok(await dp.getByText('The trial is won', { exact: true }).isVisible());
   assert.ok(await dp.locator('[data-k=daily_reward]').isVisible(), 'First clear pays the reward');
   const fit = await dp.evaluate(() => { const r = document.querySelector('.gameover').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 1 && r.top >= 0 && r.bottom <= innerHeight + 1; });
   assert.ok(fit, 'Daily card fits a landscape iPhone');
