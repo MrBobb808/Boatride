@@ -66,6 +66,14 @@ const TEXT_K = { normal: 1, large: 1.125, xl: 1.3, xxl: 1.5 } as const;
 function label(w: World, x: number, y: number, text: string, wide = 116) {
   return w.add.text(x, y, text, { fontFamily: READ, fontSize: `${9.5 * (TEXT_K[settings.textSize] ?? 1)}px`, color: '#F2ECDF', stroke: '#07060A', strokeThickness: 3, wordWrap: { width: wide } }).setOrigin(0).setResolution(4).setDepth(20);
 }
+/** Words set in a room (their right edge at `t.x`, their top at `top`) that the HUD's column or its pause button would lie
+ * over stand just under those instead: an upright phone, or a small one, has a door's sign at the top of the screen. */
+function clearHud(w: World, t: Phaser.GameObjects.Text, top: number) {
+  const cam = w.cameras.main, v = cam.worldView, z = cam.zoom, right = (t.x - v.x) * z, left = right - t.width * z, y = (top - v.y) * z;
+  let foot = 0;
+  for (const b of w.hudTop) if (left < b[0] + b[2] && right > b[0] && y < b[1] + b[3] + 4 * z) foot = Math.max(foot, b[1] + b[3]);
+  t.setY(foot ? v.y + foot / z + 4 : top);
+}
 const still = (w: World, x: number, y: number, key: string, depth = 1.5) => { const i = w.add.image(x, y, key).setOrigin(0.5, 1).setDepth(depth); w.keep(i); return i; };
 
 /** One of a fork's doors: a stone arch at the room's edge standing on `feet`, its sign over it, its label before it at the height of the
@@ -78,7 +86,7 @@ export function doorProp(w: World, x: number, feet: number, kind: RoadKind) {
   light(w, x, feet - 68, 26, '#f6dea0', 0.5);
   const t = label(w, x - 19, feet - 85, `${ROAD_NAME[kind]}\n${ROAD_LINE[kind]}`, 150).setOrigin(1, 0).setAlign('right').setVisible(false);
   w.keep(t);
-  return t;
+  return { text: t, place: () => clearHud(w, t, feet - 85) };
 }
 
 /** The Den's chest (and the side door's): shut until its guards fall, then opened by hand. */
@@ -135,12 +143,7 @@ export function sideProp(w: World, x: number, feet: number) {
   for (const o of [floor, glass, text]) w.keep(o);
   let stage = 4;
   return { text, get lit() { return stage; },
-    /** Its words on the open side of the glass, or on the rock behind it while they would lie under the HUD's column. */
-    place: (column: readonly number[]) => {
-      const cam = w.cameras.main, v = cam.worldView, x = left, y = top - 26, z = cam.zoom;
-      const under = (x - text.width - v.x) * z < column[0] + column[2] && (y - v.y) * z < column[1] + column[3];
-      text.setOrigin(under ? 0 : 1, 0).setX(under ? x + 33 : x);
-    },
+    place: () => clearHud(w, text, top - 26),
     tell: (share: number, last: boolean) => {
     const now = Math.max(0, Math.min(4, Math.ceil(share * 4)));
     for (let i = 0; i < 4; i++) if (i < now) lamps[i].anims.timeScale = last ? 2.4 : 1;

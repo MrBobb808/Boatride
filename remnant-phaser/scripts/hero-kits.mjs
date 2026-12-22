@@ -191,8 +191,9 @@ try {
     s.level = 231; s.skillPoints = 270; s.skills = {}; s.equipment = {}; for (const k of Object.keys(s.stats)) s.stats[k] = 120; w.refreshStats();
     window.__remnant.G.ui.openMenu('skills');
   });
-  await click(page, 'skills_training'); await click(page, 'points_50');
-  await E(page, () => { for (let n = 0; n < 12 && !document.querySelector('[data-k="hone_elior_ward"]'); n++) for (const k of [...document.querySelectorAll('[data-k^="sk_"]')].map((x) => x.dataset.k)) { document.querySelector(`[data-k="${k}"]`).click(); const b = document.querySelector('[data-k="learn"]'); if (b && !b.disabled) b.click(); } });
+  await click(page, 'points_50');
+  await E(page, () => { for (let n = 0; n < 12; n++) for (const br of ['warrior', 'guardian', 'commander', 'lightbearer']) { document.querySelector(`[data-k="br_${br}"]`).click(); for (const k of [...document.querySelectorAll('[data-k^="sk_"]')].map((x) => x.dataset.k)) { document.querySelector(`[data-k="${k}"]`).click(); const b = document.querySelector('[data-k="learn"]'); if (b && !b.disabled) b.click(); } } });
+  await click(page, 'br_hone');
   const his2 = () => E(page, () => { const w = window.__remnant.world; return { taken: 1 - w.eliorD.dr, pts: w.save.skillPoints }; });
   const w0 = await his2();
   await click(page, 'hone_elior_ward');
@@ -216,7 +217,7 @@ try {
     await until(page, () => window.__remnant?.world?.ready && !window.__remnant.world.transitioning);
     const order = await E(page, () => window.__remnant.world.save.abilities.join());
     await E(page, () => window.__remnant.G.ui.openMenu('skills'));
-    await click(page, 'skills_training');
+    await click(page, 'br_guardian');
     for (const id of ['g_skin', 'g_timing', 'g_shield']) { await click(page, `sk_${id}`); await click(page, 'learn'); }
     assert.equal(await E(page, () => window.__remnant.world.save.skills.g_shield), 1);
     await page.keyboard.press('Escape'); await until(page, () => !document.querySelector('#ui .menu'));

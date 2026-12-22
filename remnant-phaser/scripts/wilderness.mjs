@@ -293,7 +293,7 @@ try {
   await E(() => window.__remnant.wilds.card());
   await page.waitForFunction(() => document.querySelector('[data-k=wild_resume]'), null, { timeout: 10000 });
   const offer = await E(() => ({ first: document.querySelector('[data-k=wild_start] [data-autofocus]').dataset.k, text: document.querySelector('[data-k=wild_start]').textContent, abandon: !!document.querySelector('[data-k=wild_abandon]'), fresh: !!document.querySelector('[data-k=wild_run_0]') }));
-  assert.ok(offer.first === 'wild_resume' && /the well · heat 1/.test(offer.text) && offer.abandon && !offer.fresh, `the card offers the run first, with its land, room and heat (${JSON.stringify(offer)})`);
+  assert.ok(offer.first === 'wild_resume' && /the well, heat 1/.test(offer.text) && offer.abandon && !offer.fresh, `the card offers the run first, with its land, room and heat (${JSON.stringify(offer)})`);
   await page.screenshot({ path: 'qa/wilderness-resume.png' });
   await page.click('[data-k=wild_resume]');
   await page.waitForFunction((id) => window.__remnant.world.room.id === id && !window.__remnant.world.transitioning, was.s.ids[3], { timeout: 20000 });

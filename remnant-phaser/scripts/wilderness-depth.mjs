@@ -37,11 +37,13 @@ try {
       window.begin = (seed, o) => { if (W.state()) { w.goTo('sanctuary', 'start'); window.step(60); } W.start(seed, o); window.step(60); return W.state(); };
       window.seed = (ok, from = 1) => { for (let s = from; ; s++) { const p = W.plan(s, 'q_'); if (ok(p, s)) return s; } };
       window.fell = (n = 99) => { for (const e of window.foes().slice(0, n)) for (let k = 0; k < 2 && !e.dying; k++) { e.invuln = 0; e.takeHit({ dmg: 1e9, poise: 0, kx: 0, ky: 0, dir: 0, kind: 'ability', noKnock: true }); } };
-      window.gather = () => { for (const d of w.classic.ents.filter((e) => e.loot && !e.remove)) { d.remove = true; w.collect(d.loot); } for (let k = 0; k < 8; k++) { window.step(8); document.querySelector('[data-k=wild_grade] button:not(:disabled)')?.click(); } };
+      /** Press a card's button by script. A layer lets any press by for its first 150 ms (ui/dom.ts ghostClick). */
+      window.tap = (sel) => { if (!document.querySelector(sel)) return false; const t = performance.now(); while (performance.now() - t < 160); document.querySelector(sel).click(); return true; };
+      window.gather = () => { for (const d of w.classic.ents.filter((e) => e.loot && !e.remove)) { d.remove = true; w.collect(d.loot); } for (let k = 0; k < 8; k++) { window.step(8); window.tap('[data-k=wild_grade] button:not(:disabled)'); } };
       window.strands = () => { const s = W.state().strands; return s.zeal + s.wisdom + s.endurance; };
       window.press = (b, n = 2) => { w.controls.setTouch(b, true); window.step(n); w.controls.setTouch(b, false); window.step(2); };
       window.hero = (h) => { window.step(60); if (w.player.hero !== h) w.player.switchHero(h); window.step(60); return w.player.hero; };
-      window.click = (k) => { const b = document.querySelector(`[data-k=${k}]`); b?.click(); window.step(4); return !!b; };
+      window.click = (k) => { const b = window.tap(`[data-k=${k}]`); window.step(4); return b; };
     });
   };
   /** Close the app and take the run up again from the save. */
@@ -144,17 +146,17 @@ try {
     const max = w.player.maxHp, inv = w.save.inventory.length, codex = JSON.stringify(w.save.codex ?? []);
     out.plain = blow(max * 0.1); window.step(60);
     window.route(() => Math.abs(w.player.x - (st.hoard.x * 16 + 8)) < 10, { x: st.hoard.x, y: 17, w: 1, h: 1 });
-    window.press('interact'); out.text = document.querySelector('[data-k=wild_hoard]')?.textContent; out.focus = document.activeElement?.dataset?.k; out.tall = [...document.querySelectorAll('[data-k=wild_hoard] button')].every((b) => b.getBoundingClientRect().height >= 44);
+    window.press('interact'); out.text = document.querySelector('[data-k=wild_hoard]')?.textContent; out.focus = document.querySelector('[data-k=wild_hoard] [data-autofocus]')?.dataset.k; out.tall = [...document.querySelectorAll('[data-k=wild_hoard] button')].every((b) => b.getBoundingClientRect().height >= 44);
     window.click('wild_hoard_leave'); out.left = s().hex === 0 && w.save.inventory.length === inv;
     window.press('interact'); window.click('wild_hoard_open');
     const it = w.save.inventory.at(-1); out.piece = { n: w.save.inventory.length - inv, id: it.id, legend: it.legend, rarity: it.rarity, codex: JSON.stringify(w.save.codex ?? []) === codex }; out.hex = s().hex;
-    window.step(60); out.hud = w.hud.guideText?.text; out.again = w.interactables.some((i) => i.label === 'Look on the chest');
+    window.step(60); out.hud = w.hud.roundText?.text; out.again = w.interactables.some((i) => i.label === 'Look on the chest');
     out.bitten = blow(max * 0.1); window.step(60); out.spikes = blow(max * 0.1, max, { hazard: true }); window.step(60);
     out.full = blow(max * 5); out.alive = !w.player.dead; out.max = max; window.step(60);
     return out;
   }, seedH);
   assert.ok(/35%/.test(chest.text) && /8 foes/.test(chest.text) && /KJV/.test(chest.text) && chest.focus === 'wild_hoard_leave' && chest.tall && chest.left, `its card says what it costs, opens on Leave it, and leaving costs nothing (${JSON.stringify(chest)})`);
-  assert.ok(chest.piece.n === 1 && chest.piece.legend && chest.piece.rarity >= 4 && chest.piece.codex && chest.hex === 8 && !chest.again && /ACCURSED · 8 foes/.test(chest.hud), `opened, it gives one legendary piece, and the count stands on the screen (${JSON.stringify(chest)})`);
+  assert.ok(chest.piece.n === 1 && chest.piece.legend && chest.piece.rarity >= 4 && chest.piece.codex && chest.hex === 8 && !chest.again && /Accursed, 8 foes/.test(chest.hud), `opened, it gives one legendary piece, and the count stands on the screen (${JSON.stringify(chest)})`);
   assert.ok(Math.abs(chest.bitten - chest.plain - chest.max * 0.35) <= 2 && chest.spikes < chest.plain * 1.5 && chest.alive && chest.full === chest.max - 1, `each foe's blow bites 35% of a whole health deeper, not a trap's, and from full health it never kills (${JSON.stringify(chest)})`);
   // Closed and taken up again: the piece is not given twice, and the whole count is borne again with the foes.
   const pieces = await E(() => window.__remnant.world.save.inventory.length);

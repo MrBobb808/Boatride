@@ -61,7 +61,7 @@ export class Feedback {
     slot.kind = kind; slot.x = x + (stack ? (stack % 2 ? 5 : -5) : 0); slot.y = y - Math.min(4, stack) * 9;
     slot.life = slot.max = st.life; slot.vy = -st.rise / st.life;
     slot.scale = kind === 'crit' ? 1.5 : 1; slot.jitter = kind === 'hurt' ? 2 : 0;
-    slot.t.setText(kind === 'crit' ? text + '!' : kind === 'note' ? calm(text) : text).setColor(color).setFontSize(st.size).setPosition(slot.x, slot.y).setAlpha(1).setScale(slot.scale).setVisible(true);
+    slot.t.setText(/^[\d+]/.test(text) ? (kind === 'crit' ? text + '!' : text) : calm(text)).setColor(color).setFontSize(st.size).setPosition(slot.x, slot.y).setAlpha(1).setScale(slot.scale).setVisible(true);
   }
 
   spark(x: number, y: number, color: number, n = 6) {

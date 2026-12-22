@@ -4,7 +4,6 @@
 // the transformation. Same 16x16 format and painter as the ability icons.
 import type Phaser from 'phaser';
 import { paintIcon, type PixelArt } from './abilityIcons';
-import type { PlayableHero } from './style';
 
 const ART: Record<string, PixelArt> = {
   attack_barak: { pal: { b: '#65bdff', w: '#edffff' }, rows: [
@@ -283,13 +282,6 @@ const ART: Record<string, PixelArt> = {
     '................',
     '................'] },
 };
-
-/** The texture for an action's button, for the hero in play (Strike and the transformation differ by hero). */
-export function actionIconKey(action: string, hero: PlayableHero) {
-  if (hero === 'barak' && action === 'transform') return 'action-transform_elior';
-  const name = action === 'attack' || action === 'transform' || (action === 'echo' && hero === 'uri') ? `${action}_${hero}` : action;
-  return ART[name] ? 'action-' + name : null;
-}
 
 export function bakeActionIcons(sc: Phaser.Scene) {
   for (const [name, art] of Object.entries(ART)) paintIcon(sc, 'action-' + name, art);

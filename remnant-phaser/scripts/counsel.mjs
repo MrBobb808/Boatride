@@ -161,7 +161,7 @@ try {
       t0 = K.t;
       window.run(2700, (p, b, ...rest) => {
         const a = window.answers();
-        if (a.length > moves.length) { moves.push(b.acts?.[0].atk ?? b.atk); lines.push(w.hud.captionText.alpha > 0.9 ? w.hud.captionText.text : ''); }
+        if (a.length > moves.length) { moves.push(b.acts?.[0].atk ?? b.atk); lines.push(document.querySelector('#ui > .caption')?.textContent ?? ''); }
         window.PLAYS[def.habit](p, b, ...rest);
       });
       const list = window.answers();
@@ -306,14 +306,14 @@ try {
           const told = { roll: () => b.step === 1 && b.st > 0.5, balm: () => b.step === 1 && b.st > 0.2, repeat: () => b.acts[0].st > 0.62, air: () => b.st > 0.55, range: () => b.st > 0.5 }[def.habit];
           window.run(200, null, told);
           window.drawn(true); window.run(3); window.drawn(false);
-          const q = h.captionText.getBounds();
+          const said = document.querySelector('#ui > .caption'), z = w.scale.width / innerWidth, R = said?.getBoundingClientRect() ?? new DOMRect(), q = { x: R.left * z, y: R.top * z, right: R.right * z, bottom: R.bottom * z };
           // What it must stand clear of: the thumbs' buttons, the tips, his bar and the hero's column.
           const apart = (x0, y0, x1, y1) => q.right <= x0 || q.x >= x1 || q.bottom <= y0 || q.y >= y1;
           const { column: a, boss: d } = window.__remnant.hud;
           const buttons = h.btns.filter((n) => n.g.visible), under = buttons.filter((n) => !apart(n.x - n.r, n.y - n.r, n.x + n.r, n.y + n.r)).length;
           // The tips over the canvas go by the page's own clock, which stands still in here: every one of this fight still shows.
-          const z = w.scale.width / innerWidth, tips = [...document.querySelectorAll('.toast')].map((n) => n.getBoundingClientRect()), crossed = tips.filter((n) => !apart(n.left * z, n.top * z, n.right * z, n.bottom * z)).length;
-          return { heavy: buttons.some((n) => n.a === 'heavy'), buttons: buttons.length, under, tips: tips.length, crossed, clear: [a, d].every((o) => apart(o[0], o[1], o[0] + o[2], o[1] + o[3])), text: h.captionText.text, shown: h.captionText.alpha, x: q.x, y: q.y, r: q.right, b: q.bottom, W: w.scale.width, H: w.scale.height };
+          const tips = [...document.querySelectorAll('.toast')].map((n) => n.getBoundingClientRect()), crossed = tips.filter((n) => !apart(n.left * z, n.top * z, n.right * z, n.bottom * z)).length;
+          return { heavy: buttons.some((n) => n.a === 'heavy'), buttons: buttons.length, under, tips: tips.length, crossed, clear: [a, d].every((o) => apart(o[0], o[1], o[0] + o[2], o[1] + o[3])), text: said?.textContent, shown: said && getComputedStyle(said).visibility === 'visible' ? 1 : 0, x: q.x, y: q.y, r: q.right, b: q.bottom, W: w.scale.width, H: w.scale.height };
         }, [def, textSize]);
         await page.screenshot({ path: `qa/counsel-${key}-${name}.png` });
         assert.ok(line.shown > 0 && line.heavy && line.buttons > 4 && !line.under && !line.crossed && line.clear && line.x >= 0 && line.r <= line.W && line.y >= 0 && line.b <= line.H, `${key} ${name}: his line stands whole on the screen, clear of the buttons, the tips and the bars (${JSON.stringify(line)})`);

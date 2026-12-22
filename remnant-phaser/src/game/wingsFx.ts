@@ -98,7 +98,7 @@ export function tickWingsCard(w: World, dt: number) {
     btn('Close', shut, 'btn small coach-skip', { 'data-k': 'gift_close' }), says, words);
   host.appendChild(card);
   // Large text on a small phone: the lesson alone, clear of the hero and the buttons. The verse is kept in the Inscriptions.
-  if (card.offsetHeight > host.clientHeight * 0.36) { says.textContent = how + '.'; words.remove(); }
+  if (card.offsetHeight > host.clientHeight * 0.44) { says.textContent = how + '.'; words.remove(); }
   w.events.once('shutdown', shut);
   w.playEffect('wingBeat');
   w.persist();

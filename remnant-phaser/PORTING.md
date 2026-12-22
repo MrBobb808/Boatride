@@ -686,8 +686,11 @@ ledge above it, since a third jump cleared nine tiles: the Regent, the temple st
 So do the arenas' gates (`World.raiseGates`), which were eight or nine tiles tall under open sky; and no door opens while
 one is shut (`checkExits`), as in the original.
 
-**Numbers** (`remnant/src/core/fmt.ts`): `num` and `pct` print every stat, bonus, Power and cost: whole, with thousands
-separators, one decimal at most. Verified by `scripts/numbers.mjs`; the wings by `scripts/wings.mjs`.
+It is the last row of In the air on every hero's Moves page (`movesMenu.ts`).
+
+**Numbers** (`remnant/src/core/fmt.ts`, the one formatter of both editions): `int`, `num`, `pct` and `dec` print every
+stat, bonus, Power and cost: whole, with thousands separators (three figures from ten million up), one decimal at most, a
+multiplier as a percent. Verified by `scripts/fmt.test.mjs` and `scripts/numbers.mjs`; the wings by `scripts/wings.mjs`.
 
 ## Psalms
 
@@ -866,11 +869,13 @@ The run mode of the fast roguelite overhaul (POLISH_PLAN §22 phases 2 to 5). It
   from being paid twice. What is gained in a room not yet won and is not to be lost on resume must also go into
   `run.entry` (the hidden manna, the curse's count). What a foe drops into the lasting save (silver, materials, gear) asks
   `host.foeSpoils` first (`wildSpoils`): a Den elite's once a run, a guardian's brood's never.
-- Cards that open by themselves (`overlay(key, true)`) let confirm, back and taps by until the hands at play have rested
-  (`SETTLE`), since jump is confirm and dodge is back; pass their layer `onAction: o.steady`. A check that presses one
-  waits 700 ms first.
-- The words by the doors stand before them (`doorProp`), never on the wall behind, where a phone's buttons are; the side
-  door's change sides while they would lie under the HUD (`place`). The run card's lines are `data-nav`: a page of the
+- The cards are the shared `sheet` and `resultPage` (`remnant/src/ui/runPage.ts`), opened through `show` in `run.ts` so
+  that the run's end closes them; the altar and the accursed chest are a `bargain` each. One that opens by itself is
+  `sudden`: it lets confirm, back and taps by until the hands at play have rested (`SETTLE`), since jump is confirm and
+  dodge is back. A check that presses one waits 700 ms first (a scripted `.click()`, 160: `ghostClick` in `ui/dom.ts`).
+- The words by the doors stand before them (`doorProp`), never on the wall behind, where a phone's buttons are; they and
+  the side door's stand lower while they would lie under the HUD's column or its pause button (`clearHud`, `World.hudTop`).
+  A Passage's clock and the accursed chest's count are `wildClock`, in the HUD's line of rounds (`Hud.roundText`). The run card's lines are `data-nav`: a page of the
   menu with nothing to focus cannot be scrolled by a controller.
 - Saves: `WildRunSave.doors`, `curses` and `clock` (a Passage's seconds), all optional. `planOf(r)` rebuilds the road; a
   run without `doors` (kept before forks) at a fork's place goes back to the two doors, or stays if it had cleared it.
@@ -957,7 +962,8 @@ air's next blow on the floor. Verified by `scripts/combat-moves.mjs`.
 asks `answers(this, habit)` (`remnant/src/game/counsel.ts`), and only a host that called `setCounsel` can say yes. The
 World makes the `Counsel`, feeds it (`Player.beginRoll`, `Player.noteStyle`, its own ten samples a second) and clears it
 with the room. A yes spends the cooldown, rings the boss and, the first time in a fight, speaks his line
-(`Hud.caption(text, secs)`: under his bar, clear of the touch buttons and the tips, at Settings → Text size).
+(`Hud.caption(text, secs)`: the shared caption, on its plate over the floor, clear of the touch buttons and the tips, at
+Settings → Text size; it goes by itself after `secs`).
 
 | Boss | Habit (Hard) | Answer | The way out |
 |---|---|---|---|
@@ -1161,7 +1167,7 @@ Journey, Heroes, Echoes, Pack, Collection and Settings, each with its tabs, one 
   one last used. A new setting is one call in `ui/settingsPages.ts`.
 - **Map:** one chapter at a time on a canvas drawn only when something changes; the rooms' walls are painted once each.
 - **Parts:** `ui/kit.ts` with `kit.css` (icons, rows, the amount strip, the compare table, `details`, `twice`,
-  `offerUndo`), `ui/fmt.ts` for every number, `ui/iconPaths.ts` for every icon (SVG in pages, canvas in the HUD).
+  `offerUndo`), `core/fmt.ts` for every number, `ui/iconPaths.ts` for every icon (SVG in pages, canvas in the HUD).
   Colours, type and sizes are the tokens in `ui/tokens.css`, the only styles the first screen loads.
 - **Shape:** `shape()` in `ui/shell.ts` sets `land` or `tall`, `big` (one column: large text on a short screen, or a narrow
   one) and `mini` (the dock is one line). Pages ask `PageCtx` for the last two and never measure the window.

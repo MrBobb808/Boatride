@@ -5,7 +5,7 @@
 // page where its lanes are. Buttons stand where hud/touchPlan.ts puts them, upright on a solid deck below the world.
 import Phaser from 'phaser';
 import { RANKS, type PlayableHero } from '../game/style';
-import { buttonFace } from '../game/moveInfo';
+import { buttonFace, HERO_ICON } from '../game/moveInfo';
 import { xpToNext, type RoomDef } from '../shared';
 import { SKILLS, SLOTS, skillSlots } from '../game/abilities';
 import { heroLevel, formLevel } from '../game/archer';
@@ -47,7 +47,8 @@ addHostControl({ id: 'heavy', icon: 'heavy', size: 46, dx: 97, dy: 109, label: '
 const MAX_PIPS = 6;
 
 /** This frame's HUD boxes in screen pixels, [x, y, w, h] (zero when absent), for layout checks. */
-export const hudBoxes = { column: [0, 0, 0, 0], boss: [0, 0, 0, 0], row: [0, 0, 0, 0], chip: [0, 0, 0, 0], deck: 0 };
+const column = [0, 0, 0, 0], pause = [0, 0, 0, 0];
+export const hudBoxes = { column, pause, top: [column, pause], boss: [0, 0, 0, 0], row: [0, 0, 0, 0], chip: [0, 0, 0, 0], deck: 0 };
 const box = (b: number[], x: number, y: number, w: number, h: number) => { b[0] = x; b[1] = y; b[2] = w; b[3] = h; };
 
 interface Btn {
@@ -62,10 +63,6 @@ interface Chip { name: string; key: string; g: Phaser.GameObjects.Image; i: Phas
 const LOOK: Partial<Record<Action, [Plate, string]>> = {
   attack: ['strike', 'attack'], jump: ['move', 'jump'], dodge: ['move', 'dodge'], parry: ['move', 'parry'], interact: ['small', 'interact'], heal: ['small', 'heal'], echo: ['small', 'echo'], switch: ['small', 'switch'],
   transform: ['small', 'mantle'], ultimate: ['small', 'rally'], sub: ['small', 'dagger'], chain: ['small', 'chains'], heavy: ['small', 'heavy'], skill1: ['square', ''], skill2: ['square', ''], skill3: ['square', ''],
-};
-/** What a button shows for each hero, where it is not the same for all. */
-const HERO_ICON: Partial<Record<Action, Partial<Record<PlayableHero, string>>>> = {
-  attack: { tirzah: 'bow', uri: 'pillar', barak: 'arc' }, transform: { tirzah: 'feather', uri: 'core', barak: 'beast' }, heavy: { tirzah: 'reach', uri: 'water', barak: 'arc' }, echo: { uri: 'sentinel_echo' },
 };
 /** On the keys and a pad: the buttons worth seeing, right to left along the bottom, and their names there. */
 const BAR: [Action, string, string][] = [['skill3', 'R', 'R2'], ['skill2', 'E', 'L2'], ['skill1', 'Q', 'R1'], ['ultimate', '', ''], ['transform', '', ''], ['heal', '', ''], ['sub', '', '']];
@@ -217,7 +214,9 @@ export class Hud extends Phaser.Scene {
     this.styleRank = this.add.text(0, 0, '', { ...font(28, GOLD, '', TITLE), align: 'right' }).setOrigin(1, 0).setName('style_rank').setAlpha(0);
     const plain = { backgroundColor: 'rgba(16,15,22,0.86)', padding: { x: 12 * k, y: 7 * k } };
     // The objective chip: tap it for the guide's card (O on a keyboard).
-    const goal = this.guideChip = this.add.text(0, 0, '', { ...font(14), strokeThickness: 0, ...plain }).setOrigin(0, 0).setInteractive({ useHandCursor: true }).setName('guide_hint').setDepth(5);
+    // A long name goes onto a second line rather than off the screen: upright the lane is the screen's, sideways the news'.
+    const wide = this.scale.width - 2 * Math.max(12, safe.left + 10) * px, lane = this.scale.height > this.scale.width ? wide : wide * 0.42;
+    const goal = this.guideChip = this.add.text(0, 0, '', { ...font(14), strokeThickness: 0, ...plain, wordWrap: { width: lane - 24 * k } }).setOrigin(0, 0).setInteractive({ useHandCursor: true }).setName('guide_hint').setDepth(5);
     goal.on('pointerdown', (pt: Phaser.Input.Pointer) => { if (pt.wasTouch) input.setDevice('touch'); goal.setData('pid', pt.id); });
     goal.on('pointerout', () => goal.setData('pid', -1));
     goal.on('pointerup', (pt: Phaser.Input.Pointer) => { const ok = goal.getData('pid') === pt.id; goal.setData('pid', -1); if (ok && !G.inCutscene) showHint(); });
@@ -255,6 +254,7 @@ export class Hud extends Phaser.Scene {
     const g = this.deckG.clear();
     if (deck) g.fillStyle(GROUND, 1).fillRect(0, H - deck, W, deck).fillStyle(0x2c2937, 1).fillRect(0, H - deck, W, Math.max(1, px));
     this.menuBtn.setPosition(W - Math.max(safe.right, 12) * px - 24 * k, safe.top * px + (up ? 26 : 34) * k);
+    box(hudBoxes.pause, this.menuBtn.x - 24 * k, this.menuBtn.y - 24 * k, 48 * k, 48 * k);
     this.styleRank.setPosition(W - Math.max(safe.right, 12) * px, this.menuBtn.y + 34 * k);
     this.placeTouch();
     this.barsKey = this.bossKey = this.gaugeKey = this.lanes = '';
@@ -439,7 +439,14 @@ export class Hud extends Phaser.Scene {
     const cx = W / 2, cy = H / 2, ang = Math.atan2(sy - cy, sx - cx);
     const hw = W / 2 - m - Math.max(safe.left, safe.right) * px, hh = H / 2 - m - Math.max(safe.top, hudBoxes.deck ? 0 : safe.bottom) * px - 20 * k;
     const d = Math.min(hw / Math.max(0.001, Math.abs(Math.cos(ang))), hh / Math.max(0.001, Math.abs(Math.sin(ang))));
-    this.edgeAt.x = cx + Math.cos(ang) * d; this.edgeAt.y = cy + Math.sin(ang) * d; this.edgeAt.ang = ang;
+    const x = cx + Math.cos(ang) * d;
+    let y = cy + Math.sin(ang) * d;
+    // Never under a button: it goes up the edge until it is clear of them all.
+    if (this.device === 'touch' && !hudBoxes.deck) for (let n = 0, hit = true; hit && n < 5; n++) {
+      hit = false;
+      for (const b of this.btns) { const r = b.r + 18 * k, dx = x - b.x; if (b.g.visible && Math.hypot(dx, y - b.y) < r - 1) { y = b.y - Math.sqrt(r * r - dx * dx); hit = true; } }
+    }
+    this.edgeAt.x = x; this.edgeAt.y = y; this.edgeAt.ang = ang;
     return true;
   }
 

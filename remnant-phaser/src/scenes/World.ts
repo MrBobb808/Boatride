@@ -1158,9 +1158,9 @@ export class World extends Phaser.Scene implements WorldApi {
   strikeWall(box: { x: number; y: number; w: number; h: number }) { wildStrike(this, box); }
   /** A cracked wall fell (the classic layer's breakWalls). True in the Wilderness, whose rooms leave nothing in the save. */
   wallFell() { if (!isWild(this.room.id)) return false; wildWallFell(this); return true; }
-  /** The HUD's column of health and gauges, [x, y, w, h] in screen px (for modules that must not import the Hud, or it
-   * is no longer a chunk of its own). */
-  get hudColumn(): readonly number[] { return hudBoxes.column; }
+  /** The HUD's column of health and gauges and its pause button, [x, y, w, h] each in screen px (for modules that must
+   * not import the Hud, or it is no longer a chunk of its own). */
+  get hudTop(): readonly (readonly number[])[] { return hudBoxes.top; }
   foeSpoils(e: Enemy) { return isWild(this.room.id) ? wildSpoils(e) : 'all' as const; }
   foeBlow(dmg: number) { return wildBlow(dmg, this.player.hp, this.player.maxHp); }
   private wallBox = { x: 0, y: 0, w: 0, h: 0 };
@@ -1573,7 +1573,7 @@ export class World extends Phaser.Scene implements WorldApi {
     haptic('heavy');
     islandRipple(lg.color);
     // Its rank in the Codex, and what breaking this one down would do for it.
-    this.banner(`${rankedName(this.save, l.legend!).toUpperCase()}`, `${ITEMS[l.item].name} · ${lg.desc}\n${teachLine(this.save, l)}`);
+    this.banner(`${rankedName(this.save, l.legend!).toUpperCase()}`, `${ITEMS[l.item].name}. ${lg.desc}\n${teachLine(this.save, l)}`);
   }
 
   /** A hidden room's cache opened (game/secrets.ts): what it kept goes straight to the pack, once in a journey. */

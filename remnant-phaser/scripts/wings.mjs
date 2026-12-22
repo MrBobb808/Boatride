@@ -157,7 +157,8 @@ try {
   await phone.evaluate(() => document.querySelector('[data-k=gift_close]').click());
   await phone.evaluate(() => window.__remnant.G.ui.openMenu('system'));
   await phone.waitForSelector('[data-k=ngp]', { state: 'attached' });
-  await phone.evaluate(() => document.querySelector('[data-k=ngp]').click());
+  // It asks: the first press arms it, the second begins the cycle.
+  await phone.click('[data-k=ngp]'); await phone.waitForFunction(() => document.querySelector('[data-k=ngp]')?.classList.contains('warn')); await phone.click('[data-k=ngp]');
   await phone.waitForFunction(() => { const w = window.__remnant.world; return w.save.ng === 1 && w.room.id === 'sanctuary' && !w.transitioning; }, null, { timeout: 60000 });
   await phone.waitForTimeout(4000);
   const ng = await phone.evaluate(() => ({ wings: window.__remnant.world.save.keyItems.includes('bearing_wings'), told: window.__remnant.world.save.lore.includes('deu3211'), card: !!document.querySelector('[data-k=gift_wings]') }));

@@ -16,6 +16,10 @@ const HERO_FACE: Record<PlayableHero, Partial<Record<Action, string>>> = {
   elior: {}, tirzah: { attack: 'SHOOT', heavy: 'DRAW' }, uri: { attack: 'FIRE', heavy: 'WAVE', echo: 'ORC' }, barak: { attack: 'JAB', heavy: 'ARC' },
 };
 export const buttonFace = (a: Action, hero: PlayableHero) => HERO_FACE[hero][a] ?? FACE[a] ?? '';
+/** What a button's picture is for each hero, where it is not the same for all (the HUD's, and the lessons'). */
+export const HERO_ICON: Partial<Record<Action, Partial<Record<PlayableHero, string>>>> = {
+  attack: { tirzah: 'bow', uri: 'pillar', barak: 'arc' }, transform: { tirzah: 'feather', uri: 'core', barak: 'beast' }, heavy: { tirzah: 'reach', uri: 'water', barak: 'arc' }, echo: { uri: 'sentinel_echo' },
+};
 const STICK: Partial<Record<Action, string>> = { up: 'stick up', down: 'stick down', left: 'stick left', right: 'stick right', interact: 'the action button', skill1: 'skill 1', skill2: 'skill 2', skill3: 'skill 3', menu: '❚❚' };
 
 /** The control for an action on the device in the hand. */

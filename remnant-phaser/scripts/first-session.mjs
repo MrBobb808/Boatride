@@ -431,7 +431,7 @@ try {
     for (const [pg, tabs] of [[page, ['moves', 'tz_moves', 'ur_moves', 'bk_moves', 'codex']], [small, ['bk_moves', 'codex']]]) for (const tab of tabs) {
       await E(pg, (t) => window.__remnant.G.ui.openMenu(t), tab);
       await pg.waitForTimeout(80);
-      const at = () => E(pg, () => { const s = [...document.querySelectorAll('.menu-body .scroll')].find((x) => x.scrollHeight > x.clientHeight + 40); return { in: s.contains(document.activeElement), top: s.scrollTop, end: s.scrollHeight - s.clientHeight, view: s.clientHeight, k: document.activeElement?.textContent.slice(0, 24) }; });
+      const at = () => E(pg, () => { const s = [...document.querySelectorAll('.menu-body .scroll, .menu-body .rows')].find((x) => x.scrollHeight > x.clientHeight + 40); return { in: s.contains(document.activeElement), top: s.scrollTop, end: s.scrollHeight - s.clientHeight, view: s.clientHeight, k: document.activeElement?.textContent.slice(0, 24) }; });
       // From the rail to the tabs above the page, and down into it.
       for (let i = 0; i < 6 && !(await at()).in; i++) await pg.keyboard.press(i % 2 ? 'ArrowDown' : 'ArrowRight');
       let a = await at(), most = a.top;

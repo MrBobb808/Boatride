@@ -141,7 +141,7 @@ try {
   await page.click('[data-k=hz_begin]');
   await E(page, () => { window.__remnant.horde.save.horde.embers = 12345; });
   const b2 = await bankWith({ shrine: 1 }, 1050);
-  assert.ok(/ 1,050 of them the caravans' · 13,40\d to spend at the camp$/.test(b2.line), `embers print with separators (${b2.line})`);
+  assert.ok(/ 1,050 of them the caravans'/.test(b2.line) && /\+1,05\d13,40\d to spend/.test(b2.line), `embers print with separators (${b2.line})`);
   assert.ok(b2.events.shrine === 3 && /Hallowed Ground/.test(b2.said), `the third altar is a deed, and the card says what it opens (${b2.said})`);
   await camp();
   await page.click('[data-k=hz_deed_shrine]');

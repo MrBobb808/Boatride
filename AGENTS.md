@@ -321,7 +321,7 @@ Never ship files from `art/incoming/` directly.
   Elior's is `ui/eliorHero.ts`; the Phaser build adds the other three with `addHero` in
   `remnant-phaser/src/game/heroMenus.ts`), with a hero switcher when there is more than one. Page ids (`equipment`,
   `tz_equipment`, `psalms`, `progression`) are what `openMenu` takes. Build pages from `ui/kit.ts` and `kit.css`, write
-  every number with `ui/fmt.ts`, draw icons from `ui/iconPaths.ts`, and take colours and sizes from `ui/tokens.css`. See
+  every number with `core/fmt.ts`, draw icons from `ui/iconPaths.ts`, and take colours and sizes from `ui/tokens.css`. See
   PORTING.md, "The menus". Verified by `remnant-phaser/scripts/menu-fit.mjs`, `menu-care.mjs`, `menu-pad.mjs` and `hero-gear.mjs`.
   Menus are layers (`pushLayer`, `ui/dom.ts`) that a controller or the keys work: a
   focused control, the d-pad, ✕/○; a layer may name its own controls (`nav`). A page scrolls by the focus moving, so
@@ -507,8 +507,10 @@ Never ship files from `art/incoming/` directly.
   (or in its place), the Four Winds' on top (`Player.airJumpCount`, `airJump`). No door of I–XIII opens to it
   (`ch14-walls.mjs`); tall story triggers and the arenas' gates reach the ceiling so that it cannot pass over them
   (`World.spawnEnt`, `raiseGates`). See PORTING.md. Verified by `scripts/wings.mjs`.
-- **Numbers on screen:** print a stat, bonus, Power, cost or silver through `num` / `pct` (`remnant/src/core/fmt.ts`): whole,
-  thousands separators, one decimal at most. Verified by `remnant-phaser/scripts/numbers.mjs`.
+- **Numbers on screen:** one module writes every number of both editions, `remnant/src/core/fmt.ts`: `int` whole with
+  separators, `num` the same to ten million and three figures past it (12.3M), `pct` a share or a multiplier as a percent,
+  `dec` one decimal at most, `secs`, `count` ("1 point"), and `calm` for a name written in capitals. Verified by
+  `remnant-phaser/scripts/fmt.test.mjs` and `numbers.mjs`.
 - **Psalms (Phaser build):** `remnant-phaser/src/game/psalms.ts`: one per boss,
   worn in 3–7 slots (Psalter Pages), changing combat, movement and the
   Echoes; `PhaserSave.psalms`. Every hero wears them: the stat Psalms fold into each hero's numbers (`psalmStats`), the
@@ -662,9 +664,10 @@ Never ship files from `art/incoming/` directly.
   that shuts by the run's clock (`plan.side`), one fight an accursed chest (`plan.hoard`, `HOARD`), and the second well
   lends a Legendary Power for the run (`powers.ts`, `wildPower`). What a run has had is in `WildRunSave.got`, `hex` and
   `power` (optional), so a resume never pays twice (what a foe drops into the lasting save asks `wildSpoils`). A card
-  that opens by itself lets the taps of play by (`overlay(key, true)`). Its look is painted once in code by `art.ts` (`Pix`: whole pixels,
+  that opens by itself lets the taps of play by (`sudden` on the shared `ui/runPage.ts` sheet). Its look is painted once in code by `art.ts` (`Pix`: whole pixels,
   one a world unit, three stones by land) and set in the rooms by `props.ts` as `wild-*` textures; `icons.ts` puts the
-  same Strand, gift and Pattern icons on the cards, and a card that names one shows it. Verified by
+  same Strand, gift and Pattern icons on the cards (`offer`'s `pic`), and a card that names one shows it; the cards' few own
+  styles are `run.css`. Words set in a room keep clear of the HUD's column and its pause button (`World.hudTop`). Verified by
   `scripts/wilderness.mjs`, `wilderness-roads.mjs`, `wilderness-ground.mjs`, `wilderness-depth.mjs` and
   `wilderness-look.mjs`.
 - **The first session (Phaser build):** a new journey begins with three husks in the hall before the opening talk

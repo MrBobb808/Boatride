@@ -434,7 +434,7 @@ export function planRun(seed: number, prefix = 'wild_'): Plan {
   let before: string[] = [];
   lands.forEach((land, t) => {
     const i = t * 4, d = t * 3;
-    const first = fight(fightRoom(r, land, d, at(i), at(i + 1), `${land.name} · two ways`, { foes: foesAt(d) + 1, fork: [at(i + 1), high(i + 1)], tier: t, avoid: before }));
+    const first = fight(fightRoom(r, land, d, at(i), at(i + 1), `${land.name}, two ways`, { foes: foesAt(d) + 1, fork: [at(i + 1), high(i + 1)], tier: t, avoid: before }));
     add('fight', land, first);
     before = [chunks[first.id].join()];
     const kinds = ROADS.filter((k) => k !== left[t]);

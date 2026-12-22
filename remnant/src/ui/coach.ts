@@ -152,7 +152,7 @@ function open(l: Lesson) {
   card = h('div', { class: 'coach', role: 'status', 'data-k': 'coach_' + l.id },
     keyEl,
     h('div', { class: 'coach-body' },
-      h('div', { class: 'eyebrow' }, 'Try it · ' + l.title),
+      h('div', { class: 'eyebrow' }, 'Try it: ' + l.title),
       textEl,
       stepsEl),
     skipEl = btn('Skip', () => close(false), 'btn small coach-skip', { 'data-k': 'coach_skip', 'aria-label': 'Skip this tip' }));

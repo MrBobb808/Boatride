@@ -1011,7 +1011,7 @@ export class Horde extends Phaser.Scene {
     if (this.overlay) return;
     const reached = this.stage, best = this.bank();
     this.pauseField(true);
-    const mode = this.daily ? 'Today\'s Horde' : this.night ? 'The Long Night' : 'The Horde', name = KIT[this.heroId].name, bonus = [this.muts.length ? `+${pct(mutBonus(this.muts) - 1)} for the hardships` : '', this.held ? '+50% for the Night held' : '', this.eventEmbers ? `${this.eventEmbers} of them the caravans'` : ''].filter(Boolean);
+    const mode = this.daily ? 'Today\'s Horde' : this.night ? 'The Long Night' : 'The Horde', name = KIT[this.heroId].name, bonus = [this.muts.length ? `+${pct(mutBonus(this.muts) - 1)} for the hardships` : '', this.held ? '+50% for the Night held' : '', this.eventEmbers ? `${int(this.eventEmbers)} of them the caravans'` : ''].filter(Boolean);
     const said = (k: string, line: string) => h('p', { class: 'dim', 'data-k': k }, line);
     const page = resultPage({ k: 'hz_results', over: `${mode}, as ${name}`, title: this.held ? 'The Night is held' : left ? 'The Remnant withdraws' : 'The Horde prevails', figure: int(reached), unit: reached === 1 ? 'stage reached' : 'stages reached', best: best ? h('span', { class: 'new-best' }, 'A new best') : `Your best is ${this.save.horde?.best ?? reached}.`,
       takings: this.stats(true), more: [h('div', { class: 'kv2', 'data-k': 'hz_embers' }, h('span', null, 'Embers'), h('b', { class: 'gold' }, `+${int(this.embersWon)}`, h('small', null, `${int(hordeOf(this.save).embers ?? 0)} to spend`))), bonus.length ? said('hz_bonus', bonus.join(', ')) : null,

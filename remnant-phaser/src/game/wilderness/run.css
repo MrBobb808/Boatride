@@ -4,19 +4,22 @@
 .icons { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; font-size: var(--f14); line-height: 1.3; color: var(--bone); }
 .icons > span { display: inline-flex; align-items: center; gap: 6px; }
 .fpage header .icons, .kcard .icons { margin-top: 6px; }
+@media (max-width: 599px) { .fpage.well > header { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; } .well > header .ti { display: contents; } .well > header .have { grid-area: 1 / 2; } .well > header p { grid-column: 1 / 3; } }
 /* A bargain: what it costs, and what it gives. */
 .bargain { padding: 8px 0 10px; border-bottom: 1px solid var(--rule); }
 .bargain small { display: block; font-size: var(--f14); color: var(--dim); }
 .bargain b { display: block; font: 400 var(--f20)/1.2 var(--title); }
 .bargain.loss b { color: var(--down); } .bargain.gain b { color: var(--up); }
-.bargain p { margin: 2px 0 0; }
-.bargain ~ .verse { margin: 10px 0 0; }
+.bargain p { margin: 2px 0 0; color: var(--soft); }
+.deal ~ .verse { margin: 10px 0 0; }
+@media (max-height: 400px) and (orientation: landscape) { .deal { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; } }
+.way .verse { font-size: inherit; line-height: inherit; }
 
 /* The run card: the road, then what the run carries. */
 .pg.runc > section + section { margin-top: 14px; }
 .runc .now { margin: 2px 0 8px; font-size: var(--f14); color: var(--soft); }
-.road { display: flex; flex-wrap: wrap; gap: 4px; }
-.road > div { flex: 1 1 62px; max-width: 92px; min-height: 76px; padding: 6px 2px 4px; text-align: center; border-top: 3px solid var(--rule); font-size: var(--f12); line-height: 1.25; color: var(--dim); }
+.road { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(54px * var(--fs-n)), 1fr)); gap: 6px 2px; }
+.road > div { min-height: 76px; padding: 6px 0 4px; text-align: center; border-top: 3px solid var(--rule); font-size: var(--f12); line-height: 1.25; color: var(--dim); }
 .road > .past { border-color: var(--edge); color: var(--soft); }
 .road > .here { border-color: var(--gold); background: var(--raise); color: var(--bone); }
 .road canvas { width: 36px; height: 36px; display: block; margin: 0 auto 2px; image-rendering: pixelated; }

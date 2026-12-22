@@ -16,7 +16,7 @@ import { URI_MOVES } from './uriKit';
 import { BOW_MOVES } from './bow';
 import { hasChains } from './chains';
 import { hasWings } from './wings';
-import { dec, int } from '../../../remnant/src/core/fmt';
+import { calm, dec, int } from '../../../remnant/src/core/fmt';
 import { CRASH_COST } from './itemCrash';
 import { controlName, heavyInReach, withControls, type MoveInfo } from './moveInfo';
 import type { PhaserSave } from './save';
@@ -48,7 +48,7 @@ const WINGS_MOVE = ['Bearing Wings', '{jump} {jump} {jump}', 'A third leap in th
 export const kitMoves = (hero: MovesHero): MoveInfo[] => [...Object.values(hero === 'barak' ? BARAK_MOVES : hero === 'uri' ? URI_MOVES : BOW_MOVES) as MoveInfo[], ...MORE[hero]];
 
 export function movesFor(hero: MovesHero, host: { save: PhaserSave }): ReturnType<HeroDef['moves']> {
-  const s = host.save, heavy = heavyInReach(), how = (t: string) => caps(t, (a) => controlName(a, hero));
+  const s = host.save, heavy = heavyInReach(), how = (t: string) => caps(t, (a) => calm(controlName(a, hero)));
   const skills: (SkillDef & { level?: number })[] = hero === 'barak' ? STORM_IDS.map((id) => SKILLS[id]) : hero === 'uri' ? URI_SKILL_IDS.map((id) => URI_SKILLS[id]) : ARCHER_IDS.map((id) => ARCHER[id]);
   // Tirzah chooses three of six; the others keep each in its own slot.
   const slotOf = (id: string, i: number) => (hero === 'tirzah' ? (s.archerSkills ?? []).indexOf(id as never) : i);

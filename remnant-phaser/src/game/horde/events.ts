@@ -347,10 +347,10 @@ export class StageEvents {
     }
     if (this.live) this.point();
     if (!this.live) this.say(-1);
-    else if (this.id === 'shrine') { const p = Math.round(this.fill * 20) * 5; this.say(p, 'THE ALTAR ', p, '%'); }
-    else if (this.id === 'caravan') { const p = Math.ceil(this.life * 20) * 5; this.say(1000 + p, 'THE CARAVAN ', p, '%'); }
-    else if (this.state === 'lit') { const s = Math.ceil(this.burn); this.say(2000 + s, 'GEMS ×2 · ', s); }
-    else this.say(3000, 'A CURSED BRAZIER');
+    else if (this.id === 'shrine') { const p = Math.round(this.fill * 20) * 5; this.say(p, 'The altar, ', p, '%'); }
+    else if (this.id === 'caravan') { const p = Math.ceil(this.life * 20) * 5; this.say(1000 + p, 'The caravan, ', p, '%'); }
+    else if (this.state === 'lit') { const s = Math.ceil(this.burn); this.say(2000 + s, 'Gems ×2, ', s, ' s'); }
+    else this.say(3000, 'A cursed brazier');
   }
 
   /** The altar's ring: twelve stones that light one by one as it is held, and the ground within filling with light. */

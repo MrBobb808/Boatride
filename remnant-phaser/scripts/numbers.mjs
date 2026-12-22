@@ -1,7 +1,8 @@
-// Numbers as the player reads them (remnant/src/core/fmt.ts): whole, with thousands separators, at most one decimal
-// where a fraction means something, on every page of the pause menu and the HUD, for a hero many cycles on. And the stat
-// row keeps its text: at any number, at Largest text, on an iPhone SE and an iPhone 18 Pro sideways, the words of a stat
-// have at least half the row and the figure stays inside it. Run after `npm run build`.
+// Numbers as the player reads them (remnant/src/core/fmt.ts, whose table is fmt.test.mjs): whole, with thousands
+// separators (three figures from ten million up), at most one decimal where a fraction means something, on every page of
+// the pause menu and the HUD, for a hero many cycles on. And the stat row keeps its text: at any number, at Largest text,
+// on an iPhone SE and an iPhone 18 Pro sideways, the words of a stat have at least half the row and the figure stays
+// inside it. Run after `npm run build`.
 import { chromium, devices } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
@@ -23,7 +24,7 @@ try {
     await page.goto(base + '?debug&nostory&autostart&fresh');
     await page.waitForFunction(() => window.__remnant?.world?.player && !window.__remnant.world.transitioning, null, { timeout: 60000 });
     if (name === 'iPhone SE') {
-      const f = await page.evaluate(() => { const { num, pct } = window.__remnant; return [num(604.2121970778013), num(0), num(-1234.6), num(1234567.89), num(999.7), num(12.04, 1), num(3.25, 1), num(-0.04, 1), num(1e15), num(NaN), pct(0.12345), pct(1.05), pct(9.999)]; });
+      const f = await page.evaluate(() => { const { int, dec, num, pct } = window.__remnant; return [int(604.2121970778013), int(0), int(-1234.6), num(1234567.89), int(999.7), dec(12.04), dec(3.25), dec(-0.04), int(1e15), int(NaN), pct(0.12345), pct(1.05), pct(9.999)]; });
       assert.deepEqual(f, ['604', '0', '-1,235', '1,234,568', '1,000', '12', '3.3', '0', '1,000,000,000,000,000', '0', '12.3%', '105%', '999.9%'], 'the formatter');
     }
     if (name === 'iPhone SE') {
@@ -32,8 +33,8 @@ try {
         const R = window.__remnant, w = R.world, s = w.save, G = R.G, wait = () => new Promise((r) => setTimeout(r, 160)), give = (id, plus, uid) => { const it = R.gear.makeItem(id, 0, 0); Object.assign(it, { uid, plus, affixes: [] }); s.inventory.push(it); return uid; };
         s.equipment.weapon = give('militia_sword', 0, 'n_sword'); s.equipment.gauntlets = give('bronze_gauntlets', 1, 'n_g1'); give('bronze_gauntlets', 2, 'n_g2'); w.refreshStats();
         G.ui.openMenu('equipment'); await wait(); document.querySelector('[data-k=slot_gauntlets]').click(); await wait(); document.querySelector('[data-k=it_n_g2]').click(); await wait();
-        const line = [...document.querySelectorAll('[data-k=if_equipped] .kv > span')], at = line.findIndex((e) => e.textContent === 'Attack power'), before = w.d.atk; s.equipment.gauntlets = 'n_g2'; w.refreshStats();
-        return { shown: line[at + 1]?.textContent, want: `${R.num(before, 1)} → ${R.num(w.d.atk, 1)}`, whole: [before, w.d.atk].map((v) => R.num(v)) };
+        const cells = [...document.querySelectorAll('[data-k=if_equipped] tr')].map((r) => [...r.children].map((c) => c.textContent)).find((r) => r[0] === 'Attack power'), before = w.d.atk; s.equipment.gauntlets = 'n_g2'; w.refreshStats();
+        return { shown: cells && `${cells[1]} → ${cells[2]}`, want: `${R.dec(before)} → ${R.dec(w.d.atk)}`, whole: [before, w.d.atk].map((v) => R.int(v)) };
       });
       assert.ok(gain.shown === gain.want && gain.whole[0] === gain.whole[1], `the gain in attack power is seen though both round alike (${JSON.stringify(gain)})`);
     }
@@ -56,7 +57,8 @@ try {
         const RAW = /\d\.\d{2,}|(?<![\d.:#-])\d{4,}(?![\d:.])/, isRaw = (s) => RAW.test(s.replace(/\b0\.75%/g, ''));
         while (walk.nextNode()) { const e = walk.currentNode.parentElement, s = walk.currentNode.textContent; if (isRaw(s) && !/phaser-|202\d|KJV|Hz|build/i.test(s) && !e.closest('script,style')) out.raw.push(s.trim().slice(0, 90)); }
         for (const e of menu.querySelectorAll('[data-tip]')) if (isRaw(e.dataset.tip)) out.raw.push('tip: ' + e.dataset.tip.slice(0, 120));
-        for (const e of menu.querySelectorAll('.stat-row')) { const R = e.getBoundingClientRect(), a = e.children[0].getBoundingClientRect(), v = e.querySelector('.val'), b = v.getBoundingClientRect(); if (R.width) out.rows.push({ text: a.width / R.width, val: v.textContent, in: b.right <= R.right + 1 && v.scrollWidth <= v.clientWidth + 1, tall: a.height, w: Math.round(a.width) }); }
+        // A row's words (its name and what a point buys, beside or under it), its total, and what of that is his own.
+        for (const e of menu.querySelectorAll('.st')) { const R = e.getBoundingClientRect(), [n, y, v, o] = ['.nm', '.by', '.val', '.own'].map((c) => e.querySelector(c)), box = (x) => x.getBoundingClientRect(), left = Math.min(box(n).left, box(y).left), edge = Math.min(box(v).left, box(o).width ? box(o).left : 1e9); if (R.width) out.rows.push({ text: (edge - left) / R.width, val: `${v.textContent} (${o.textContent})`, in: [v, o].every((x) => box(x).right <= R.right + 1 && x.scrollWidth <= x.clientWidth + 1) && [n, y].every((x) => box(x).right <= edge + 1), w: Math.round(edge - left) }); }
         return out;
       }, t);
       raw.push(...r.raw.map((x) => `${t}: ${x}`));
@@ -64,9 +66,9 @@ try {
       if (t === 'character') await page.screenshot({ path: `qa/numbers-${name === 'iPhone SE' ? 'se' : 'pro'}-${textSize}.png` });
     }
     assert.deepEqual([...new Set(raw)], [], `${name} at ${textSize}: no raw number on any page`);
-    assert.ok(rows.some((r) => /^\d{3}\(589\+\d+\)$/.test(r.val)), `the total and what is added to it, whole (${rows[0].val})`);
+    assert.ok(rows.some((r) => /^\d{3} \(589 \+ \d+\)$/.test(r.val)), `the total and what is added to it, whole (${rows[0].val})`);
     const hud = await page.evaluate(() => { const h = window.__remnant.world.hud; return [h.hpText.text, h.silverText.text]; });
-    assert.ok(/^[\d,]+ \/ [\d,]+$/.test(hud[0]) && hud[1] === '128,456,789 silver', `the HUD (${hud.join(' · ')})`);
+    assert.ok(/^[\d,]+ of [\d,]+$/.test(hud[0]) && hud[1] === '128M silver', `the HUD (${hud.join(' · ')})`);
     console.log(`${name}, ${textSize} text: ${PAGES.length} pages with whole numbers; ${rows.length} stat rows, the narrowest words ${Math.min(...rows.map((r) => r.w))} px; ${hud.join(' · ')}`);
     await page.context().close();
   }

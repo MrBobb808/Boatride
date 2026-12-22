@@ -17,6 +17,6 @@ const table = [
 for (const [fn, rows] of table) for (const [v, want] of rows) assert.equal(fn(v), want, `${fn.name || 'num, tight'}(${v})`);
 assert.deepEqual([f.count(1, 'point'), f.count(2300, 'point'), f.span(26112), f.span(200)], ['1 point', '2,300 points', '7 h 15 min', '3 min']);
 // Names written in capitals become names; numerals, the LORD's name and what already has small letters keep theirs.
-for (const [v, want] of [['THE VALLEY OF BONES', 'The Valley of Bones'], ['CHAPTER XIV', 'Chapter XIV'], ['LIGHTNING OF THE LORD', 'Lightning of the LORD'], ["REMNANT'S REST", "Remnant's Rest"], ['Boss Rush II', 'Boss Rush II'], ['MENE', 'Mene'], ['Refined I', 'Refined I']]) assert.equal(f.calm(v), want);
+for (const [v, want] of [['THE VALLEY OF BONES', 'The Valley of Bones'], ['CHAPTER XIV', 'Chapter XIV'], ['LIGHTNING OF THE LORD', 'Lightning of the LORD'], ["REMNANT'S REST", "Remnant's Rest"], ['Boss Rush II', 'Boss Rush II'], ['MENE', 'Mene'], ['GRADE SSS', 'Grade SSS'], ['Refined I', 'Refined I']]) assert.equal(f.calm(v), want);
 for (const [v, want] of [['Balm · 5 left', ['Balm', '5 left']], ['Tirzah joins', ['Tirzah joins', '']], ['Rested · health, saved · again', ['Rested', 'health, saved, again']], ['Clear the nearby guards first. Then open it.', ['Clear the nearby guards first', 'Then open it.']]]) assert.deepEqual(f.headline(v), want);
 console.log(`fmt: ${table.reduce((n, t) => n + t[1].length, 4)} figures as they should be written`);
