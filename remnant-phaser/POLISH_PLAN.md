@@ -1311,6 +1311,17 @@ twice as long. Every hero can set one off alone, in every mode that runs on the 
 - *Not yet.* The Horde's version waits until these have been played (roadmap §4).
 - Verified by `scripts/reactions.mjs`.
 
+**Bosses that read a habit · BUILT** (roadmap "Steady upgrades"; `src/game/counsel.ts`, table in PORTING.md). Five
+bosses of the Rush each notice one habit and answer it with a move of their own: the Marshal chained rolls, the Locust
+King Balm drunk in his reach, the Weigher one blow over and over, the Prince of the Storm hanging in the air, the Prince
+of Grecia staying far off. One spoken line a fight, a tell each time, 13 s apart at least on Hard.
+- *Kept near today's.* Twenty seconds of scripted, varied play draw no answer from any of them. AUTO against
+  each of the five in the Rush's arena, three 32-second stretches with the reading on and three with it off, as Elior and
+  as Tirzah: six of the ten fights drew no answer at all; in the four that did (17 answers), the blows taken weighed 16.8
+  of his plain blows a minute with it and 17.8 without. The same fight varies by a third from one stretch to the next.
+- *Not yet.* The Gauntlet's other bosses, the native Crowns and the Horde's monarchs do not read.
+- Verified by `scripts/counsel.mjs`.
+
 **Phase 5, depth.** More chunks per biome, branching exits (two doors to two different biomes), secret walls, the
 genre's timed and cursed chests, and art made for the run (the rest's keeper, the wells, Strand and Pattern icons):
 see `art/REQUESTS.md` when they are asked for.

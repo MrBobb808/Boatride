@@ -41,6 +41,7 @@ classic-bosses.mjs
 gods.mjs
 north.mjs
 tyrus.mjs
+counsel.mjs
 unshorn.mjs
 might.mjs
 replay.mjs

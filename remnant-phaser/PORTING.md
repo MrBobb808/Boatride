@@ -795,6 +795,27 @@ without them. Verified by `scripts/reactions.mjs`.
 ground opens the ground string (a heavy, the charged blow; Barak's palm, the Spark String), where it used to play the
 air's next blow on the floor. Verified by `scripts/combat-moves.mjs`.
 
+## Bosses that read a habit
+
+`src/game/counsel.ts` (roadmap "Bosses that read a habit"). The bosses live in `remnant/src/game`; when free to act each
+asks `answers(this, habit)` (`remnant/src/game/counsel.ts`), and only a host that called `setCounsel` can say yes. The
+World makes the `Counsel`, feeds it (`Player.beginRoll`, `Player.noteStyle`, its own ten samples a second) and clears it
+with the room. A yes spends the cooldown, rings the boss and, the first time in a fight, speaks his line
+(`Hud.caption(text, secs)`: under his bar, clear of the touch buttons, at Settings → Text size).
+
+| Boss | Habit (Hard) | Answer | The way out |
+|---|---|---|---|
+| Crimson Marshal | two chained rolls in 5 s | a combo of two cuts, the second held overhead 0.74 s; it glints 0.32 s before it falls | wait for the glint, roll once |
+| Locust King | Balm drunk within 250 px | one dive at once, hanging 0.66 s over its mark so the drinker can move | off the mark as he drops |
+| Weigher | eight blows of one kind running (a whole string is one kind) | his count opens underfoot and runs out both ways | walk out one way |
+| Prince of the Storm | off the ground 55% of the time | both wings beaten down: strikes only who is off the stones, above a drawn line | come down |
+| Prince of Grecia | beyond 92 px, not closing, half the time | his charge, wheeling to come back once | jump or roll it, twice |
+
+The shares are of the last 6 s of fighting that count (at least 3.5): not his intro, his knees or a cutscene, nor the
+Storm's time aloft and Grecia's winds, which ask for the habit themselves. Switching hero forgets everything. `SHARP`
+holds the three difficulties (13, 10 and 30 s between answers; Normal also asks for far more of a habit). Damage is each
+move's own. Verified by `scripts/counsel.mjs`.
+
 ## The Watch
 
 POLISH_PLAN §18. An idle game of its own (`src/scenes/Watch.ts`, scene key `watch`), entered from the title (`title_watch`) and from Settings → Game modes (`addWatchMode` in `src/game/watch/entry.ts`). A fresh Elior at Watch level 1 keeps a ruined wall: foes walk in from the right, he strikes on his own, every kill pays coins, and coins buy upgrades.

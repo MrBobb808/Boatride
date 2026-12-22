@@ -83,6 +83,7 @@ import { GAME_PACE } from '../game/pace';
 import { GuideTrail } from '../game/guideTrail';
 import { Legends } from '../game/legends';
 import { Reactions, REACTIONS, type BlowNote } from '../game/reactions';
+import { Counsel } from '../game/counsel';
 import { weaponElement } from '../../../remnant/src/game/power';
 import { Awakening } from '../game/awakening';
 import { setMightLevel, setFire } from '../../../remnant/src/game/might';
@@ -165,6 +166,8 @@ export class World extends Phaser.Scene implements WorldApi {
   legends!: Legends;
   /** What a wet or chilled foe does under the next blow (game/reactions.ts). */
   reactions!: Reactions;
+  /** What the hero in play keeps doing, for the bosses that read a habit (game/counsel.ts). */
+  counsel!: Counsel;
   /** The Unshorn's awakening in the King of the North's fight (game/awakening.ts). */
   awakening!: Awakening;
   feedback!: Feedback;
@@ -244,6 +247,7 @@ export class World extends Phaser.Scene implements WorldApi {
     this.guideTrail = new GuideTrail(this);
     this.legends = new Legends(this, () => this.player);
     this.reactions = new Reactions(this, this.classic, () => this.player);
+    this.counsel = new Counsel(this, this.classic, () => this.player);
     // A legendary drop of Elior's kinds of gear carries Uri's or Barak's powers while he fights.
     setLegendWearer(() => this.player?.hero ?? 'elior');
     this.awakening = new Awakening(this);
@@ -282,7 +286,7 @@ export class World extends Phaser.Scene implements WorldApi {
     // A Wilderness run outlives no World: kept in the save (persist ran on the way out), let go from memory, so the
     // next World's first room does not end it and its card offers to take it up again.
     this.events.once('shutdown', () => { stashWild(this.save); forgetWild(); });
-    this.events.once('shutdown', () => { this.feedback.destroy(); this.visuals.destroy(); this.art.destroy(); this.classic.destroy(); this.partner.destroy(); this.legends.destroy(); this.reactions.destroy(); this.waymarks.destroy(); });
+    this.events.once('shutdown', () => { this.feedback.destroy(); this.visuals.destroy(); this.art.destroy(); this.classic.destroy(); this.partner.destroy(); this.legends.destroy(); this.reactions.destroy(); this.counsel.destroy(); this.waymarks.destroy(); });
     // The HUD scene starts on the next step; the first room waits for it.
     this.ready = false;
     this.scene.launch('hud');
@@ -365,6 +369,7 @@ export class World extends Phaser.Scene implements WorldApi {
     this.waymarks.clear();
     this.legends.clear();
     this.reactions.clear();
+    this.counsel.clear();
     this.feedback.clear();
     for (const c of this.colliders) c.destroy();
     this.colliders = [];
@@ -745,6 +750,7 @@ export class World extends Phaser.Scene implements WorldApi {
     this.waymarks.update(dt);
     this.legends.update(dt);
     this.reactions.update(dt);
+    this.counsel.update(dt);
     this.awakening.update(rawDt);
     this.leadCamera(rawDt);
     for (const f of this.foeList) if (!f.removed) f.update(dt * this.classic.nativeScale(f));

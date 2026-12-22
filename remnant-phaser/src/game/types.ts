@@ -62,6 +62,8 @@ export interface WorldApi {
   legends?: import('./legends').Legends;
   /** What a wet or chilled foe does under the next blow (game/reactions.ts). */
   reactions?: import('./reactions').Reactions;
+  /** What the hero in play keeps doing, for the bosses that read a habit (game/counsel.ts). */
+  counsel?: import('./counsel').Counsel;
   /** Hostile projectiles in flight (classic `Proj`s): centre x/y, size, and `remove` to destroy one. */
   enemyShots(): readonly { x: number; y: number; w: number; h: number; remove: boolean }[];
   castCovenant(id: SkillId): void;

@@ -19,6 +19,7 @@ import { lighting } from '../render/lighting';
 import { shakeScale } from '../core/settings';
 import { moveBody } from './physics';
 import { SENT_BASE } from './enemies';
+import { answers } from './counsel';
 import { LOCUST_DIMS, locustStyle, drawLocustWings, drawLocustHead, drawLocustScythes, Drone } from './locusts';
 
 type KAtk = 'claws' | 'dive' | 'acid' | 'screech' | 'swarm' | 'devour' | 'blur';
@@ -57,6 +58,8 @@ export class LocustKing extends BossBase {
   bite = 0;
   diveTo = { x: 0, y: 0 };
   diveN = 0;
+  /** This dive answers Balm drunk in his reach (game/counsel.ts): he hangs over his mark until the drinker can move. */
+  thirst = false;
   devours = 0;
   ghosts: { x: number; y: number; face: number; j: Joints; life: number }[] = [];
   ghostT = 0;
@@ -190,7 +193,8 @@ export class LocustKing extends BossBase {
       this.body.vx = approach(this.body.vx, want, 700 * dt);
       this.physics(dt);
       this.cd -= dt * this.spd;
-      if (this.cd <= 0) this.choose(dist);
+      // Balm drunk in his reach: up at once and down on the drinker, one dive and no second.
+      if (answers(this, 'balm')) { this.start('dive'); this.diveN = 1; this.thirst = true; } else if (this.cd <= 0) this.choose(dist);
       return;
     }
     if (this.state === 'attack') this.runAttack(dt, dx);
@@ -215,6 +219,7 @@ export class LocustKing extends BossBase {
     this.st = 0;
     this.step = 0;
     this.diveN = 0;
+    this.thirst = false;
     this.hitSet.clear();
     const p = G.world.player;
     if (a !== 'blur') this.face = sign(p.x - this.x) || this.face;
@@ -308,7 +313,7 @@ export class LocustKing extends BossBase {
           b.vy = approach(b.vy, 0, 900 * dt);
           this.face = sign(p.x - this.x) || this.face;
           this.diveTo = { x: clamp(p.x, 30, W.grid.w * 16 - 30), y: p.body.onGround ? p.y : this.floorY };
-          if (t > 0.38 / Math.min(sp, 1.2)) {
+          if (t > (this.thirst ? 0.66 : 0.38 / Math.min(sp, 1.2))) {
             this.step = 2;
             this.st = 0;
             this.hitSet.clear();
@@ -614,7 +619,7 @@ export class LocustKing extends BossBase {
     const S = KING_SCALE;
     const style = this.phase >= 3 ? this.rageStyle : this.style;
     // Dive target.
-    if (this.atk === 'dive' && this.step === 1) this.floorMark(ctx, this.diveTo.x, this.diveTo.y, 54, this.st / 0.38, '#c9a8ff');
+    if (this.atk === 'dive' && this.step === 1) this.floorMark(ctx, this.diveTo.x, this.diveTo.y, 54, this.st / (this.thirst ? 0.66 : 0.38), '#c9a8ff');
     // Afterimages.
     for (const gh of this.ghosts) {
       ctx.save();

@@ -622,6 +622,15 @@ Never ship files from `art/incoming/` directly.
   Lightning leaps once more from one (`barak.ts`), and frost holds it twice as long. A cooldown each on each foe, one a
   blow, and on a boss only a little poise, never his last. A kit that knows more of its blow than heavy or light passes a
   `BlowNote`. Verified by `scripts/reactions.mjs`.
+- **Bosses that read a habit (Phaser build):** `remnant-phaser/src/game/counsel.ts`: one tracker of what the hero in play
+  has done over the last six seconds, and five bosses that each answer one habit with a move of their own: the Crimson
+  Marshal (rolls chained: a held second cut), the Locust King (Balm drunk in his reach: a dive), the Weigher (one blow
+  over and over: his count, under your feet), the Prince of the Storm (hanging in the air: a downbeat that spares the
+  ground), the Prince of Grecia (staying far off: a charge that comes back). One line of his own the first time, a ring
+  each time, never sooner than 13 s (10 on Merciless, 30 on Normal). The bosses ask through the shared
+  `remnant/src/game/counsel.ts` (`answers`), which says no unless a host is set (`setCounsel`), so the original edition
+  plays as before; the Prince of Tyrus keeps his own reading. A new row is `ROWS`; what the fight itself asks for is not
+  counted (`asked`). Verified by `scripts/counsel.mjs`.
 - **The Refiner's Fire (Phaser build):** `remnant-phaser/src/game/fire.ts` (NEXT_PLAN C1), `PhaserSave.fire`. Replay on
   the Chapters page first offers conditions worth heat (tougher, fiercer, no Balm); with none it is the ordinary
   replay. They reach foes and bosses through `setFire` in the shared `game/might.ts` (1 and 1 unless a replay burns).

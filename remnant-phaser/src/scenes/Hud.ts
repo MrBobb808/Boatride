@@ -513,11 +513,14 @@ export class Hud extends Phaser.Scene {
     box(hudBoxes.boss, bx, by - 15 * k, bw, bh + 21 * k);
   }
 
-  /** A boss speaks (null to clear). */
-  caption(text: string | null) {
+  /** A boss speaks (null to clear). `secs`: a line said mid-fight, which goes by itself unless another has taken its
+   * place, and stands under his bar, clear of the thumbs (the letterbox's own place is behind the touch buttons). */
+  caption(text: string | null, secs = 0) {
     this.tweens.killTweensOf(this.captionText);
-    if (text) this.captionText.setText(text).setAlpha(1);
-    else this.tweens.add({ targets: this.captionText, alpha: 0, duration: 300 });
+    if (text) this.captionText.setOrigin(0.5, secs ? 0 : 1).setY(secs ? this.hintText.y : this.scale.height - (Math.max(safe.bottom, 6) + 46) * this.k);
+    // Settings → Text size reaches the spoken line too.
+    if (text) this.captionText.setFontSize((secs ? 13 : 11) * this.k * ({ normal: 1, large: 1.125, xl: 1.3, xxl: 1.5 }[settings.textSize ?? 'normal'] ?? 1)).setText(text).setAlpha(1);
+    if (!text || secs) this.tweens.add({ targets: this.captionText, alpha: 0, delay: secs * 1000, duration: 300 });
   }
 
   /** The letterbox bars of a boss's entrance. */

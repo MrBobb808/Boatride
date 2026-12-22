@@ -300,7 +300,7 @@ export class Player {
     return true;
   }
   noteStyle(move:string,air=!this.onGround) {
-    const rank=this.styleMeter.rank;this.styleMeter.hit(move,air);this.comboT=1.7;
+    const rank=this.styleMeter.rank;this.styleMeter.hit(move,air);this.w.counsel?.blow(move);this.comboT=1.7;
     this.w.save.bestStyle=Math.max(this.w.save.bestStyle??0,this.styleMeter.rank);
     if(this.styleMeter.rank>rank)this.w.floatText(this.x,this.body.top-14,RANKS[this.styleMeter.rank]+' STYLE','#f6dea0');
   }
@@ -355,7 +355,7 @@ export class Player {
   /** A moment untouchable (an Echo exchange). */
   grantInvuln(t: number) { this.invuln = Math.max(this.invuln, t); }
   /** A roll, Flame Dash or Lightning Step of `len` s begins: how long it is untouchable (`full` unless chained). */
-  beginRoll(full: number) { return this.rolls.begin(full, settings.forgivingRolls === true); }
+  beginRoll(full: number) { const safe = this.rolls.begin(full, settings.forgivingRolls === true); this.w.counsel?.rolled(this.rolls.n); return safe; }
   /** A roll, or a dash that stands for one, is under way (the honest roll counts from when it really ends). */
   get rolling() { return this.state === 'dodge' || (this.state === 'flame' && this.flame.cast === 'dash') || (this.state === 'bolt' && this.boltKind === 'step'); }
 
