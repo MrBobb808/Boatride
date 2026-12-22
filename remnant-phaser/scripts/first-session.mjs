@@ -454,6 +454,8 @@ try {
     await page.waitForSelector('[data-k=first_horde]');
     for (const [i, b] of [0, 2, 12].entries()) {
       await page.waitForTimeout(250);
+      // A pad is read only by the page in front (core/input.ts).
+      await page.bringToFront(); await E(page, () => window.dispatchEvent(new Event('focus')));
       assert.ok((await words(page, 'horde')).fits, 'sideways on an iPhone SE the card fits');
       if (i === 1) await page.screenshot({ path: 'qa/first-horde-sideways.png' });
       await E(page, (b) => { window.__pad.buttons[b] = { pressed: true, touched: true, value: 1 }; }, b);

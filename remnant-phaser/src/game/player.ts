@@ -386,6 +386,17 @@ export class Player {
     this.rect.destroy();
   }
 
+  /** A scene walks him to `scriptX` (faster when it is being skipped), hopping a step in the way: the scene waits up to
+   * ten seconds for him to arrive, and the relic's dais is one tile up. */
+  private scriptWalk() {
+    const b = this.body, dx = this.scriptX! - this.x;
+    if (Math.abs(dx) < 3) { this.scriptX = null; b.setVelocityX(0); return; }
+    this.face = Math.sign(dx);
+    b.setVelocityX(this.face * (sceneSkip.on ? Math.min(320, Math.abs(dx) * 30) : this.scriptSpeed));
+    const wall = (up: number) => isSolid(this.w.tileAt(Math.floor((this.x + this.face * 9) / TILE), Math.floor((this.feet - up) / TILE)) as T);
+    if (this.onGround && wall(4) && !wall(20) && !wall(36)) b.setVelocityY(-JUMP_V * 0.66);
+  }
+
   /** Spikes and the Veil: a tile hazard under or inside the body. */
   private hazard() {
     const b = this.body;
@@ -455,7 +466,7 @@ export class Player {
     this.powers?.senseWater(dt);
     if (this.powers?.update(dt)) { this.draw(dt); return; }
 
-    if (this.scriptX !== null) { const dx = this.scriptX - this.x; if (Math.abs(dx) < 3) { this.scriptX = null; b.setVelocityX(0); } else { this.face = Math.sign(dx); b.setVelocityX(this.face * (sceneSkip.on ? Math.min(320, Math.abs(dx) * 30) : this.scriptSpeed)); } this.draw(dt); return; }
+    if (this.scriptX !== null) { this.scriptWalk(); this.draw(dt); return; }
     if (G.inCutscene && this.state === 'free') { b.setVelocityX(0); this.draw(dt); return; }
     if (!G.inCutscene && this.powers) this.powers.clip = '';
     // Dawnstep: Dodge while an arrow's mark is fresh blinks her behind that foe.

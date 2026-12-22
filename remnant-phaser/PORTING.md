@@ -557,6 +557,8 @@ Measured by `scripts/first-session.mjs`, reading the talk at 200 words a minute:
   on, held 0.9 s in a scene fills a ring. The scene is not cut: it runs to its own end with its waits (`sceneWait`, which
   every story file uses) and camera moves (`cinema.ts`) cut short and its talk passed over, so it gives everything it
   gives. A line with choices is still asked. New story code must wait through `sceneWait`, never its own timer.
+  A scripted walk now hops a one-tile step (`Player.scriptWalk`): at the relic's dais he used to stand against it till
+  the scene's ten-second limit, twice.
 - **A lesson for each hero** (`src/game/lessons.ts`), the first time Tirzah, Uri or Barak is taken: three or four prompts
   on the coaching card, one at a time, each cleared by the move itself (`Lesson.prompts` in the shared `ui/coach.ts`).
   Without a Heavy button on the screen none asks for Heavy. Leaving the hero before trying anything keeps it for next time.

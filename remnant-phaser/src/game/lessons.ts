@@ -44,7 +44,7 @@ const PROMPTS: Record<Taught, () => CoachPrompt[]> = {
     return [
       prompt('uri', 'attack', 'attack', M.ball, 'Press {attack}: fire that finds the nearest foe by itself.', more(() => t().balls + t().bolts + t().palms)),
       prompt('uri', 'dodge', 'dodge', M.comet, 'Press {dodge}, then {attack} in the dash: three fireballs at once.', more(() => t().comets)),
-      ...(heavyInReach() ? [prompt('uri', 'heavy', 'flask', M.great, 'Hold {heavy} while the fire gathers, then let it go.', more(() => t().greats))] : []),
+      ...(heavyInReach() ? [prompt('uri', 'heavy', 'pillar', M.great, 'Hold {heavy} while the fire gathers, then let it go.', more(() => t().greats))] : []),
       ...(k().out ? [] : [prompt('uri', 'echo', 'echo', { name: 'His shaman', how: '', says: '' }, 'Press {echo}: his shaman comes to fight beside him.', () => k().out)]),
     ];
   },

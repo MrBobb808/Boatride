@@ -54,7 +54,7 @@ interface Btn { a: Action; x: number; y: number; r: number; label: string; i: Ph
 const pre1 = (s: { summonPreset?: string }) => (s.summonPreset ?? 'all') === 'one';
 /** Each hero's own character, equipment and skill pages (Elior's are the original's), and back to Elior's. */
 /** What Heavy is for each hero: the great swing, the full draw, the flame, the leaping bolt. */
-const HEAVY_ICON: Record<PlayableHero, string> = { elior: 'greatsword', tirzah: 'bow', uri: 'flask', barak: 'arc' };
+const HEAVY_ICON: Record<PlayableHero, string> = { elior: 'greatsword', tirzah: 'bow', uri: 'pillar', barak: 'arc' };
 const HERO_PAGES: Record<string, Record<string, string>> = {
   tirzah: { character: 'tz_character', equipment: 'tz_equipment', skills: 'tz_skills', moves: 'tz_moves' },
   uri: KIT_PAGES.uri, barak: KIT_PAGES.barak,
