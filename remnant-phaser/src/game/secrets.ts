@@ -38,9 +38,6 @@ export const secretByChest = (chest: string) => SECRETS.find((s) => chestOf(s) =
 export const secretsOf = (ch: number) => SECRETS.filter((s) => s.ch === ch);
 export const secretFound = (s: PhaserSave, id: string) => !!s.secretsFound?.includes(id);
 export const secretCount = (s: PhaserSave, ch: number) => secretsOf(ch).filter((x) => secretFound(s, x.id)).length;
-/** The Chapters page's few words for a chapter that hides rooms: " · Hidden rooms 1/3". Never "secrets" or "caches":
- * these chapters count three or more hidden caches of their own (CH2_SECRETS and the like). */
-export const secretNote = (s: PhaserSave, ch: number) => { const n = secretsOf(ch).length; return n ? ` · Hidden rooms ${secretCount(s, ch)}/${n}` : ''; };
 
 /** Marks a secret found. False if it was already: it never pays twice. */
 export function findSecret(s: PhaserSave, id: string) {

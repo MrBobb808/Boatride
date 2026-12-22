@@ -15,8 +15,8 @@ import { int, num, pct, mult, ms, dec, count } from './fmt';
 import { ic, loz, pips, cells, gauge, button, primary, strip, row, kv, compare, upBy, points, verse, details, offerUndo, fading } from './kit';
 import { derivedRows, changes, might, atCap, DERIVED_TIPS } from './statTips';
 import { gearIcon, tile, rarityStyle, modLines, legendLine, perkLine } from './itemView';
+import type { Kid, PageCtx } from './page';
 
-type Kid = Node | string | null | undefined | false;
 export interface TreeNode { id: string; tree: string; name: string; desc: string; ranks: number; cost: number; req: string[]; row: number; col: number; icon: string; verse?: string }
 export interface AbilityRow { id: string; name: string; icon: () => Node; cost: number; cd: number; desc: string; verse?: string; open: boolean; why?: string }
 export interface SuperRow { id: string; name: string; icon: string; desc: string; open: boolean; why?: string }
@@ -62,7 +62,6 @@ export interface HeroDef {
   /** After anything was spent or learned, or a piece was `worn` or taken off. */
   changed(worn?: boolean): void;
 }
-export interface PageCtx { rerender(): void; goto(page: string): void; mini: boolean; short: boolean }
 
 /** How many points a press spends, kept across pages and heroes. */
 let amount = 1;
@@ -161,7 +160,7 @@ const eqOn: Record<string, { slot: Slot; uid: string | null }> = {};
 
 /** How much stronger (a part: 0.09 is 9%) the hero is with each piece that fits a slot, worked out once per change. */
 const worthOf = new Map<string, { key: string; by: Map<string, number> }>();
-function worth(H: HeroDef, slot: Slot, pieces: ItemInst[]) {
+export function worth(H: HeroDef, slot: Slot, pieces: ItemInst[]) {
   const s = H.self(), worn = H.worn(), key = JSON.stringify([worn, s.level, s.stats, G.save.elixir ?? 0, H.nodes.reduce((a, n) => a + H.rank(n.id), 0)]) + pieces.map((i) => i.uid + i.plus + i.affixes.map((a) => a.v).join()).join();
   const at = H.id + slot, had = worthOf.get(at);
   if (had?.key === key) return had.by;
@@ -169,7 +168,7 @@ function worth(H: HeroDef, slot: Slot, pieces: ItemInst[]) {
   worthOf.set(at, { key, by });
   return by;
 }
-const change = (v: number) => (Math.abs(v) < 0.005 ? h('small', { class: 'dim' }, 'same') : h('small', { class: v > 0 ? 'gain' : 'loss' }, ic(v > 0 ? 'up' : 'down', 'in'), v > 9 ? mult(v + 1) : pct(Math.round(Math.abs(v) * 100) / 100)));
+export const change = (v: number) => (Math.abs(v) < 0.005 ? h('small', { class: 'dim' }, 'same') : h('small', { class: v > 0 ? 'gain' : 'loss' }, ic(v > 0 ? 'up' : 'down', 'in'), v > 9 ? mult(v + 1) : pct(Math.round(Math.abs(v) * 100) / 100)));
 
 export function equipmentPage(H: HeroDef, c: PageCtx) {
   const s = G.save, P = H.pre, worn = H.worn();
@@ -206,7 +205,7 @@ export function equipmentPage(H: HeroDef, c: PageCtx) {
     sel ? gearDock(H, c, sel, slot, w.get(sel.uid)!, wear) : h('div', { class: 'dock' }, h('div', { class: 'mid' }, h('p', null, 'Nothing chosen.'))));
 }
 
-function gearDock(H: HeroDef, c: PageCtx, it: ItemInst, slot: Slot, by: number, wear: (uid: string | null) => boolean) {
+export function gearDock(H: HeroDef, c: PageCtx, it: ItemInst, slot: Slot, by: number, wear: (uid: string | null) => boolean) {
   const s = G.save, P = H.pre, base = ITEMS[it.id], mine = H.worn()[slot] === it.uid, who = H.wearer?.(it.uid), l = it.legend ? LEGENDS[it.legend] : null, p = perkOf(it), lock = isLocked(s, it);
   const kind = base.family ? KIND[base.family] : SLOT_NAMES[slot].toLowerCase();
   const diff = mine ? [] : changes(H.numbers(), H.withGear(slot, it.uid)), same = Math.abs(by) < 0.005;
@@ -239,7 +238,7 @@ function gearDetails(H: HeroDef, c: PageCtx, it: ItemInst, slot: Slot) {
     it.trialWave ? h('p', null, `Earned at Trial wave ${it.trialWave}${it.trialTier ? `. Ascension ${it.trialTier}: +${Math.min(100, it.trialTier) * 15}% base gear power` : ''}.`) : null,
     it.lootWave ? h('p', null, `Wave ${it.lootWave} reward.`) : null,
     base.lore ? h('p', { class: 'verse' }, base.lore) : null,
-  ].flat() as Kid[], 'gear_card', [button('Weapon mastery and armor sets', () => { close(); c.goto('progression'); }, { k: 'view_progression' })]);
+  ].flat() as Kid[], 'gear_card', [base.unique || !c.mini ? null : button(isLocked(G.save, it) ? 'Unlock' : 'Lock', () => { toggleLock(G.save, it); close(); c.rerender(); }, { k: 'gear_card_lock', icon: isLocked(G.save, it) ? 'lock' : 'unlock' }), button('Weapon mastery and armor sets', () => { close(); c.goto('progression'); }, { k: 'view_progression' })]);
 }
 
 // ---------------------------------------------------------------- Skills

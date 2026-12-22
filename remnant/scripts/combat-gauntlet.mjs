@@ -17,7 +17,7 @@ try{
  await page.evaluate(()=>window.__remnant.G.ui.openMenu('character'));await page.locator('[data-k=elior_board]').click();
  assert.ok(await page.locator('img[alt^="Elior, a Black"]').evaluate(el=>el.complete&&el.naturalWidth>1000));
  await page.screenshot({path:'qa/elior-character-board.png'});await page.locator('[data-k=board_close]').click();await page.keyboard.press('Escape');
- await page.evaluate(()=>window.__remnant.G.ui.openMenu('chapters'));await page.locator('[data-k=bt_1]').click();
+ await page.evaluate(()=>window.__remnant.G.ui.openMenu('modes'));await page.locator('[data-k=mode_gauntlet]').click();await page.locator('[data-k=bt_1]').click();
  await page.waitForFunction(()=>window.__remnant.G.world.room.id==='trial_arena'&&window.__remnant.G.world.story.ch3.rounds.active&&!window.__remnant.G.world.transitioning);
  const result=await page.evaluate(()=>{const {G}=window.__remnant,W=G.world,R=W.story.ch3.rounds;G.paused=true;W.player.invuln=999;const before=JSON.stringify({defeated:G.save.defeated,quests:G.save.quests}),oldBoard=localStorage.getItem('remnant.board.v1'),out=[];
  const until=(fn,max=2400)=>{for(let i=0;i<max&&!fn();i++)W.update(1/120);if(!fn())throw Error('Boss lifecycle '+R.round+' '+W.boss?.state);};

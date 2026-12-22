@@ -34,7 +34,7 @@ try{
  await page.waitForFunction(()=>window.__remnant.G.world.player.style&&!window.__remnant.G.inCutscene);
  await page.evaluate(async()=>{await navigator.serviceWorker.ready;});await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
  assert.ok((await page.evaluate(async()=>{const r=await caches.match('./index.html');return r?.text();}))?.includes(original),'offline game is cached before refresh');
- const before=await page.evaluate(()=>{const {G}=window.__remnant;G.save.silver=424242;G.ui.openMenu('settings');return JSON.stringify({level:G.save.level,gear:G.save.inventory.map(i=>i.uid),echoes:G.save.echoes.map(e=>e.uid)});});
+ const before=await page.evaluate(()=>{const {G}=window.__remnant;G.save.silver=424242;G.ui.openMenu('set_game');return JSON.stringify({level:G.save.level,gear:G.save.inventory.map(i=>i.uid),echoes:G.save.echoes.map(e=>e.uid)});});
  assert.match(await page.locator('[data-k=current_build]').textContent(),new RegExp(original));
  deployed=String(BigInt(original)+1n);slow=true;
  await page.locator('[data-k=check_updates]').tap();
@@ -42,7 +42,7 @@ try{
  await page.waitForFunction(()=>window.__remnant.G.world.player.style&&!window.__remnant.G.world.transitioning);
  const after=await page.evaluate(()=>{const {G}=window.__remnant;return JSON.stringify({level:G.save.level,gear:G.save.inventory.map(i=>i.uid),echoes:G.save.echoes.map(e=>e.uid)});});
  assert.equal(after,before,'same save, gear and Echoes resume after delayed update');assert.equal(refreshes,1,'one explicit refresh');
- await page.evaluate(()=>{const {G}=window.__remnant;G.ui.openMenu('settings');G.world.bossActive=true;});const probes=versionChecks;await page.locator('[data-k=check_updates]').tap();assert.equal(versionChecks,probes,'active encounters block manual update');
+ await page.evaluate(()=>{const {G}=window.__remnant;G.ui.openMenu('set_game');G.world.bossActive=true;});const probes=versionChecks;await page.locator('[data-k=check_updates]').tap();assert.equal(versionChecks,probes,'active encounters block manual update');
  await page.evaluate(()=>{window.__remnant.G.world.bossActive=false;});assert.match(await page.locator('[data-k=current_build]').textContent(),new RegExp(deployed));
  await page.screenshot({path:'qa/update-delivery-phone.png'});
  // An update that becomes pending during an encounter must still install after quitting to title.

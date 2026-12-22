@@ -391,16 +391,16 @@ try {
       open() { const before = w.save.opened.length; w.controls.setTouch('interact', true); T.step(2); w.controls.setTouch('interact', false); T.step(200); return w.save.opened.length > before; },
       /** A page of the menu, read, and shut again. */
       async page(tab, read) { const wait = () => new Promise((r) => setTimeout(r, 60)), up = () => document.querySelector('[data-k=menu_resume]'); window.__remnant.G.ui.openMenu(tab); await wait(); const out = read(); for (let i = 0; i < 40 && up(); i++) { up().click(); await wait(); } return out; },
-      note(ch) { return this.page('chapters', () => document.querySelector(`[data-k=ch_${ch}]`).closest('.ch-row').querySelector('small').textContent); },
+      note(ch) { return this.page('chapters', () => document.querySelector(`[data-k=ch_${ch}]`).querySelector('.plain')?.textContent ?? 'none'); },
       /** How many rooms the map draws, and what it says is explored. */
-      async map() { const P = CanvasRenderingContext2D.prototype, s = P.strokeRect; let n = 0; P.strokeRect = function (...a) { if (this.canvas.closest('.map-wrap')) n++; return s.apply(this, a); }; const text = await this.page('map', () => document.querySelector('[data-k=explored]').textContent); P.strokeRect = s; return { n, text }; },
+      async map() { const P = CanvasRenderingContext2D.prototype, s = P.strokeRect, clear = P.clearRect; let n = 0; P.clearRect = function (...a) { if (this.canvas.closest?.('.map-wrap')) n = 0; return clear.apply(this, a); }; P.strokeRect = function (...a) { if (this.canvas.closest?.('.map-wrap')) n++; return s.apply(this, a); }; const text = await this.page('map', () => document.querySelector('[data-k=explored]').textContent); P.strokeRect = s; P.clearRect = clear; return { n, text }; },
     });
     w.goTo = T.goTo; T.plume(true); w.save.gold = 0;
   });
   const names = { 2: 'II', 10: 'X', 14: 'XIV' }, FROM = { hid_kiln: [26, 27], hid_gallery: [66, 15], hid_lookout: [92, 18], hid_scrolls: [10, 24], hid_cleft: [57, 24], hid_ember: [59, 35], hid_names: [46, 32], hid_cellar: [3, 20], hid_press: [48, 22] };
   const seen = { 2: 0, 10: 0, 14: 0 };
-  assert.match(await H(() => T.note(2)), /Hidden rooms 0\/3/, 'the Chapters page counts them from nothing');
-  assert.doesNotMatch(await H(() => T.note(3)), /Hidden rooms/, 'a chapter without them says nothing of it');
+  assert.match(await H(() => T.note(2)), /^0 of 3$/, 'the Chapters page counts them from nothing');
+  assert.equal(await H(() => T.note(3)), 'none', 'a chapter without them says nothing of it');
   for (const s of plan) {
     const before = await H(async (s) => { const w = T.w; w.goTo = T.goTo; w.loadRoom(s.parent, 'start'); T.calm(); return { map: await T.map(), mouth: w.waymarks.mouths.map((m) => m.img.visible), sealed: w.room.rows[s.m.y + 1][s.m.x] === '#' }; }, s);
     assert.deepEqual([before.mouth, before.sealed], [[s.mark !== 'crack'], s.mark === 'crack'], `${s.id}: ${s.mark === 'crack' ? 'nothing shows but the cracks' : 'its mouth stands open'}`);
@@ -426,7 +426,7 @@ try {
     seen[s.ch]++;
     assert.ok(paid.opened && paid.found.includes(s.id), `${s.id}: opened and found (${JSON.stringify(paid)})`);
     assert.deepEqual([paid.now[0] - inside.was[0], paid.now[1] - inside.was[1], paid.slots - inside.slots0], [s.gift === 'legend' ? 1 : 0, s.gift === 'legend' ? 0 : 1, s.gift === 'page' ? 1 : 0], `${s.id}: its ${s.gift} is in the pack (${JSON.stringify(paid)})`);
-    assert.match(paid.note, new RegExp(`Hidden rooms ${seen[s.ch]}/3`), `the Chapters page counts it (${paid.note})`);
+    assert.match(paid.note, new RegExp(`^${seen[s.ch]} of 3$`), `the Chapters page counts it (${paid.note})`);
     assert.equal(inside.mapped.n, before.map.n + 1, `${s.id}: on the map once entered, and not before (${JSON.stringify([before.map, inside.mapped])})`);
     assert.equal(inside.mapped.text.match(/Explored: (\d+)%/)[1] * 1 >= before.map.text.match(/Explored: (\d+)%/)[1] * 1, true, 'and never counted against the chapter\'s rooms');
     // Out by the door he came in by, onto the parent's floor, and not straight back in.

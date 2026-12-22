@@ -11,6 +11,8 @@ import { formatTime } from '../core/math';
 import { loadBoard, renameRun, rushClock, type RunEntry, type BoardId } from '../game/board';
 import { pullBoard, cloudActive } from '../game/cloud';
 import { shareButton } from './share';
+import { details, strip } from './kit';
+import { int } from './fmt';
 
 export interface RunStats { rounds: number; kills: number; time: number; level: number; levels: number; from: number; bossOnly?: boolean; extreme?: boolean; rematch?: boolean; contract?: string;
   /** Boss Rush: bosses in the run, whether all fell, and the best run before this one. */
@@ -19,15 +21,11 @@ export interface RunStats { rounds: number; kills: number; time: number; level: 
 const root = () => document.getElementById('ui')!;
 
 function rows(list: { name: string; rounds: number; kills: number; time: number; level: number; total?: number; done?: boolean; mine?: boolean }[], empty: string, rush = false) {
-  if (!list.length) return h('div', { class: 'muted', style: 'padding:8px 0' }, empty);
+  if (!list.length) return h('p', { class: 'dim' }, empty);
   // The rush ranks by time, so its rows show bosses beaten of the run and the level it was run at.
-  return h('div', { class: 'board' },
-    h('div', { class: 'b-row b-head' }, h('span', null, '#'), h('span', null, 'Name'), h('span', null, rush ? 'Bosses' : 'Round'), h('span', null, rush ? 'Level' : 'Kills'), h('span', null, 'Time')),
-    list.map((e, i) => h('div', { class: 'b-row' + (e.mine ? ' mine' : '') },
-      h('span', null, `${i + 1}`), h('span', { class: 'b-name' }, e.name || 'Elior'),
-      h('b', null, rush ? `${e.rounds}/${e.total ?? e.rounds}` : `${e.rounds}`), h('span', null, `${rush ? e.level : e.kills}`),
-      h('span', null, rush ? (e.done ? rushClock(e.time) : '—') : formatTime(e.time)))),
-  );
+  return h('table', { class: 'board' }, h('tr', null, h('th', null, 'Place'), h('th', null, 'Name'), h('th', null, rush ? 'Bosses' : 'Round'), h('th', null, rush ? 'Level' : 'Kills'), h('th', null, 'Time')),
+    list.map((e, i) => h('tr', { class: 'b-row' + (e.mine ? ' mine' : '') }, h('td', null, String(i + 1)), h('td', { class: 'b-name' }, e.name || 'Elior'),
+      h('td', null, h('b', null, rush ? `${e.rounds} of ${e.total ?? e.rounds}` : int(e.rounds))), h('td', null, int(rush ? e.level : e.kills)), h('td', null, rush ? (e.done ? rushClock(e.time) : 'unfinished') : formatTime(e.time)))));
 }
 
 /** The board tabs: this device, and everyone (only where a shared board exists). */
@@ -36,15 +34,12 @@ function boardBox(highlight: number | null, top = 10, bossOnly: BoardId = false)
   let view: 'device' | 'all' = 'device';
   const render = () => {
     box.replaceChildren();
-    const tabs = h('div', { class: 'modes' },
-      btn('This device', () => { view = 'device'; render(); }, 'btn small' + (view === 'device' ? ' primary' : ''), { 'data-k': 'lb_dev' }),
-      cloudActive() && !bossOnly ? btn('Everyone', () => { view = 'all'; render(); }, 'btn small' + (view === 'all' ? ' primary' : ''), { 'data-k': 'lb_all' }) : null,
-    );
-    box.appendChild(tabs);
+    // One board needs no choice between boards.
+    if (cloudActive() && !bossOnly) box.appendChild(strip([['device', 'This device'], ['all', 'Everyone']], view, (v) => { view = v as typeof view; render(); }, 'lb_', 'Which board'));
     if (view === 'device') {
       box.appendChild(rows(loadBoard(bossOnly).slice(0, top).map((e) => ({ ...e, mine: e.id === highlight })), bossOnly === 'rush' ? 'No Boss Rush runs yet.' : 'No ranked runs yet. Start from round 1 to get on this board.', bossOnly === 'rush'));
     } else {
-      const wait = h('div', { class: 'muted', style: 'padding:8px 0' }, 'Loading…');
+      const wait = h('p', { class: 'dim' }, 'Loading…');
       box.appendChild(wait);
       void pullBoard(20).then((list) => {
         if (view !== 'all') return;
@@ -58,19 +53,10 @@ function boardBox(highlight: number | null, top = 10, bossOnly: BoardId = false)
   return box;
 }
 
-/** Open the leaderboard on its own (from the Chapters tab). */
+/** Open the leaderboard on its own (from Journey, Modes). */
 export function openLeaderboard(bossOnly: BoardId = false) {
-  const card = h('div', { class: 'chapter panel scroll' },
-    h('div', { class: 'eyebrow' }, bossOnly === 'rush' ? 'The Boss Rush' : bossOnly === 'extreme' ? 'Extreme Survival' : bossOnly ? 'The Boss Gauntlet' : 'The Trial of the Remnant'),
-    h('h2', null, 'LEADERBOARD'),
-    h('p', { class: 'muted' }, bossOnly === 'rush' ? 'Finished runs rank first, fastest first. Unfinished runs rank by bosses beaten.' : bossOnly === 'extreme' ? 'Ranked by the round each Extreme run reached. Every Extreme run starts at round 1. This board is separate from survival.' : bossOnly ? 'Ranked by bosses defeated. Only runs starting at round 1 are ranked. This board is separate from survival.' : 'Ranked by the round each run reached. Only runs that start at round 1 are ranked.'),
-    boardBox(null, 10, bossOnly),
-    h('div', { class: 'row', style: 'justify-content:center;margin-top:10px' }, btn('Close', () => close(), 'btn primary', { 'data-autofocus': '', 'data-k': 'lb_close' })),
-  );
-  const layer = h('div', { class: 'layer dim' }, card);
-  root().appendChild(layer);
-  const close = () => popLayer(layer);
-  pushLayer({ el: layer, onBack: close });
+  const [title, how] = bossOnly === 'rush' ? ['The Boss Rush', 'Finished runs first, the fastest on top; then those that beat the most bosses.'] : bossOnly === 'extreme' ? ['Extreme Survival', 'By the round each run reached.'] : bossOnly ? ['The Boss Gauntlet', 'By bosses defeated. Only a run from boss 1 is ranked.'] : ['The Trial of the Remnant', 'By the round each run reached. Only a run from round 1 is ranked.'];
+  details(`${title}, best runs`, [h('p', null, how), boardBox(null, 10, bossOnly)], 'lb');
 }
 
 /** "You survived N rounds": the end of a run. */

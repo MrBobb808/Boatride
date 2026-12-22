@@ -31,9 +31,10 @@ try {
   await p.keyboard.press('Escape');
   await until(p, () => !!document.querySelector('#ui .menu'));
   await p.tap('[data-k="sec_settings"]');
-  await p.tap('[data-k="tab_settings"]');
+  await p.tap('[data-k="tab_set_sound"]');
   await p.locator('[data-k="vm"]').evaluate((el) => { el.value = '0.35'; el.dispatchEvent(new Event('input', { bubbles: true })); });
   await p.tap('[data-k="soundtrackscore"]');
+  await p.tap('[data-k="tab_set_game"]');
   await p.tap('[data-k="bdnormal"]');
   await until(p, () => !window.__remnant.music.holding);
   assert.equal(await E(p, () => window.__remnant.settings.master), 0.35);
@@ -88,7 +89,7 @@ try {
   await p.keyboard.press('Escape');
   await until(p, () => !!document.querySelector('#ui .menu'));
   await p.tap('[data-k="sec_settings"]');
-  await p.tap('[data-k="tab_settings"]');
+  await p.tap('[data-k="tab_set_game"]');
   await p.locator('[data-k="check_updates"]').scrollIntoViewIfNeeded();
   await p.tap('[data-k="check_updates"]');
   await p.waitForURL((url) => url.searchParams.get('v') === 'phaser-test-update', { timeout: 15000 });

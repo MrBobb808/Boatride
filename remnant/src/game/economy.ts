@@ -6,7 +6,7 @@
 // curios (silver plus Relic Shards), supplies, elixirs, the classic gear,
 // tomes once per chapter, dyed capes and a sealed satchel. Prices follow the
 // chapter curve, so nothing is trivial or out of reach. The UI is in
-// ui/menus.ts (Ilan's stall and the pause menu's Store tab).
+// ui/trade.ts (Ilan's stall and the pause menu's Store tab).
 
 import { G, flag } from './ctx';
 import { ITEMS, AFFIX_POOL, RARITY_AFFIX_COUNT, type ItemInst, type Rarity, type Slot } from './data';
@@ -345,7 +345,7 @@ export function storeOffers(s: SaveData, extra: { id: string; price: number; mat
         (today(sv).capes ??= []).push(id);
         if (sv.valor) sv.valor.cape = id;
         if (G.world?.player) G.world.player.styleKey = '';
-        return CAPES[id].name + ' · worn';
+        return CAPES[id].name + ', worn';
       } });
   }
 
@@ -399,7 +399,7 @@ export const packCount = (s: SaveData, id: string) => Math.max(0, Math.floor(s.p
 export function stow(s: SaveData, id: string, n = 1) {
   const p = (s.pack ??= {});
   p[id] = packCount(s, id) + n;
-  return `${PACK[id]?.name ?? id} · in your pack (Menu → Pack)`;
+  return `${PACK[id]?.name ?? id}, in your pack`;
 }
 /** Who can read a tome: Elior, Tirzah where she has her own points, and a host build's others (Uri and Barak). */
 export const readers = (s: SaveData) => [{ id: 'elior', name: 'Elior' }, ...(s.archer ? [{ id: 'tirzah', name: 'Tirzah' }] : []), ...readerHooks];

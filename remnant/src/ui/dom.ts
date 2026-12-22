@@ -91,6 +91,11 @@ export function popLayer(el: HTMLElement) {
   const top = stack[stack.length - 1];
   if (top && !top.el.contains(document.activeElement)) focusFirst(top.el, top.nav);
 }
+/** Drops every layer that stands on this one (a card of details, when the page under it goes). */
+export function popAbove(el: HTMLElement) {
+  const i = stack.findIndex((l) => l.el === el);
+  if (i >= 0) for (const l of stack.splice(i + 1)) l.el.remove();
+}
 export function topLayer() {
   return stack[stack.length - 1] ?? null;
 }

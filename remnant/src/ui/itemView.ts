@@ -1,13 +1,13 @@
 // How a piece of gear is shown, wherever it is: its icon, its name, its lines, its Legendary Power and its hero line.
 import { G } from '../game/ctx';
-import { ITEMS, MOD_LABEL, RARITY_COLORS, type ItemInst, type ModKey, type WeaponFamily } from '../game/data';
+import { ITEMS, MOD_LABEL, RARITY_COLORS, RARITY_NAMES, type ItemInst, type ModKey, type WeaponFamily } from '../game/data';
 import { LEGENDS, legendOf, codexRank, RANK_MAX } from '../game/legendary';
 import { ROMAN, rankText, rankHeld, rankedName, teachLine } from '../game/legendRanks';
 import { perkOf } from '../game/perks';
 import { h } from './dom';
 import { int, dec } from './fmt';
 import { img } from './icons';
-import { ic } from './kit';
+import { ic, type Change } from './kit';
 import { MOD_TIPS } from './statTips';
 
 const FAMILY_ICON: Record<WeaponFamily, string> = { blade: 'sword', spear: 'spear', greatsword: 'greatsword' };
@@ -33,14 +33,27 @@ export function legendLine(it: ItemInst) {
 export function rankLines(id: string) {
   const r = codexRank(G.save, id), held = rankHeld(id, r);
   return h('div', { 'data-k': 'rank_' + id, 'data-rank': String(r) },
-    h('div', { class: 'eyebrow' }, r ? `Rank ${ROMAN[r]} of III` : 'Not yet learned'),
-    held ? h('p', { class: 'up', style: 'margin:2px 0' }, held) : null,
-    h('p', { class: 'muted', style: 'margin:2px 0;font-size:0.9em' }, !r ? 'Break down a piece that carries it to learn it.' : r < RANK_MAX ? `Rank ${ROMAN[r + 1]}, from another piece broken down: ${rankText(id, r + 1)}` : 'Its deepest rank.'));
+    h('p', null, r ? `Rank ${ROMAN[r]} of III` : 'Not yet learned'),
+    held ? h('p', { class: 'gain' }, held) : null,
+    h('p', { class: 'dim' }, !r ? 'Break down a piece that carries it to learn it.' : r < RANK_MAX ? `Rank ${ROMAN[r + 1]}, from another piece broken down: ${rankText(id, r + 1)}` : 'Its deepest rank.'));
 }
 /** A piece's hero line (game/perks.ts), as the item cards show it. */
 export function perkLine(it: ItemInst) {
   const p = perkOf(it);
   return p ? h('p', { class: 'perk-line', style: `color:${p.color}`, 'data-k': 'perk_line' }, h('b', null, `${p.name}. `), p.desc) : null;
+}
+
+/** The one line under a piece's name in a list: its power by name, else its hero line, its Ascension or its rarity. */
+export function itemSub(it: ItemInst) {
+  const p = perkOf(it);
+  return it.legend && LEGENDS[it.legend] ? rankedName(G.save, it.legend) : p ? p.name : it.trialTier ? `Ascension ${it.trialTier}` : RARITY_NAMES[it.rarity];
+}
+/** What changes between two sets of a piece's own lines, for the compare table. */
+export function lineChanges(now: Partial<Record<ModKey, number>>, then: Partial<Record<ModKey, number>>): Change[] {
+  return (Object.keys(then) as ModKey[]).flatMap((k) => {
+    const a = now[k] ?? 0, b = then[k] ?? 0, was = modText(k, a), is = modText(k, b), n = (t: string) => t.match(/[\d,.]+%?/)?.[0] ?? t;
+    return was === is ? [] : [{ label: is.replace(/^\+?[\d,.]+%? /, '').replace(/^./, (x) => x.toUpperCase()), now: n(was), then: n(is), better: b > a, size: Math.abs(b - a) / Math.max(1, Math.abs(b)) }];
+  });
 }
 
 /** A line as it is written, its number whole from a hundred up and with separators. */

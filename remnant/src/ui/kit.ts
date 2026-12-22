@@ -50,6 +50,33 @@ export function strip<T extends string | number>(opts: [T, string][], on: T, set
   return h('div', { class: 'kseg', role: 'group', 'aria-label': label }, opts.map(([v, t]) => h('button', { type: 'button', 'data-nav': '', class: v === on ? 'on' : '', 'data-k': k + v, 'aria-pressed': String(v === on), onclick: () => { sfx('ui'); set(v); } }, t)));
 }
 
+/** On or off, in one press. */
+export function toggle(on: boolean, set: (v: boolean) => void, k: string, label: string) {
+  return h('button', { type: 'button', class: 'switch' + (on ? ' on' : ''), role: 'switch', 'aria-checked': String(on), 'aria-label': label, 'data-nav': '', 'data-k': k, onclick: () => { sfx('ui'); set(!on); } }, h('i', null, h('b', null, on ? 'On' : 'Off')));
+}
+/** A slider with its value beside it. `show` writes the value. */
+export function slider(v: number, o: { min: number; max: number; step: number; k: string; label: string; show?: (v: number) => string }, set: (v: number) => void) {
+  const show = o.show ?? ((x: number) => Math.round(x * 100) + '%'), out = h('output', null, show(v));
+  const i = h('input', { type: 'range', min: String(o.min), max: String(o.max), step: String(o.step), value: String(v), 'data-nav': '', 'data-k': o.k, 'aria-label': o.label });
+  i.addEventListener('input', () => { const x = parseFloat(i.value); out.textContent = show(x); set(x); });
+  return h('div', { class: 'slide' }, i, out);
+}
+/** A setting: its name, which opens what it does, and its control. */
+export function setting(name: string, why: string, ctl: Node, k: string) {
+  if (!why) return h('div', { class: 'sr' }, h('span', { class: 'nm' }, name), ctl);
+  const says = h('p', { class: 'why', hidden: !told.has(k) }, why);
+  const b = h('button', { type: 'button', class: 'nm ask', 'data-nav': '', 'data-k': 'why_' + k, 'aria-expanded': String(told.has(k)), onclick: () => { sfx('ui'); if (!told.delete(k)) told.add(k); says.hidden = !told.has(k); b.setAttribute('aria-expanded', String(told.has(k))); } }, name);
+  return h('div', { class: 'sr' }, b, ctl, says);
+}
+/** What was opened on a page, kept while it is redrawn. */
+const told = new Set<string>(), folds = new Map<string, boolean>();
+/** A part of a page folded under its title. */
+export function fold(k: string, title: Kid | Kid[], open: boolean, ...rows: (Kid | Kid[])[]) {
+  const d = h('details', { class: 'fold', open: folds.get(k) ?? open }, h('summary', { 'data-nav': '', tabindex: '0', 'data-k': k }, ic('next'), title), rows as Kid[]);
+  d.addEventListener('toggle', () => folds.set(k, d.open));
+  return d;
+}
+
 /** One row that was chosen or can be. */
 export function row(o: { k: string; on?: boolean; off?: boolean; go: () => void; lead?: Kid; name: Kid | Kid[]; sub?: Kid | Kid[]; side?: Kid | Kid[]; auto?: boolean; attrs?: Record<string, string | undefined> }) {
   return h('button', { type: 'button', class: 'kr' + (o.on ? ' on' : '') + (o.off ? ' off' : ''), 'data-nav': '', 'data-k': o.k, 'aria-pressed': String(!!o.on), 'data-autofocus': o.auto ? '' : undefined, ...o.attrs, onclick: () => { sfx('ui'); o.go(); } },

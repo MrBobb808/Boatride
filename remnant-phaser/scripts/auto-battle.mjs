@@ -18,7 +18,7 @@ try {
   // Not outside the arena.
   assert.equal(await E(() => window.__remnant.world.autoAllowed), false, 'no AUTO on the journey');
   assert.equal(await E(() => window.__remnant.world.toggleAuto()), false);
-  await E(() => window.__remnant.G.ui.openMenu('chapters')); await p.waitForSelector('[data-k="tw_1"]');
+  await E(() => window.__remnant.G.ui.openMenu('modes')); await p.click('[data-k="mode_trial"]'); await p.waitForSelector('[data-k="tw_1"]');
   await p.click('[data-k="tw_1"]');
   await until(() => window.__remnant.world.classic.story.ch3.rounds.active && window.__remnant.world.classic.story.ch3.rounds.round === 1, null, 30000);
   await until(() => window.__remnant.world.canUseKit);

@@ -1,6 +1,6 @@
 // The pause menu by the arrows and buttons alone, as a controller drives it: every section, face, tab, a row and its
 // action are reached with the d-pad; Q and E walk the tabs and Z and X the heroes; Details gives the focus back; one
-// page's scroll never becomes another's; and behind the page the world is not drawn. Run after `npm run build`.
+// page's scroll never becomes another's; a setting, a slider, the map and a stall answer too; and behind the page the world is not drawn. Run after `npm run build`.
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium } from 'playwright';
@@ -82,8 +82,57 @@ try {
   for (const t of ['tab_bk_skills', 'tab_bk_abilities', 'tab_psalms', 'tab_bk_moves', 'tab_echoes']) { await press('KeyE'); assert.equal(await tab(), t, 'the tabs go on in order'); }
   assert.deepEqual(await E(() => [...document.querySelectorAll('.sec')].map((s) => s.dataset.k)), ['sec_journey', 'sec_heroes', 'sec_echoes', 'sec_pack', 'sec_collection', 'sec_settings']);
 
-  await press('Escape');
-  await until(() => !document.querySelector('#ui .menu'));
+  // ---- the other pages: a list, its dock, a card of details, a filter, a switch, a slider, and the map moved by the arrows
+  const openPage = async (t) => { await E((t) => window.__remnant.G.ui.openMenu(t), t); await page.waitForTimeout(200); };
+  await openPage('quests');
+  await go('ArrowRight', 'tab_quests', 2);
+  await press('ArrowDown'); assert.match(await focus(), /^q_/, 'under the tabs is the first quest');
+  await press('ArrowDown', 'Enter');
+  assert.equal(await E(() => document.querySelector('.kr.on').dataset.k), await focus(), 'a quest is chosen where the focus is');
+  await openPage('chapters');
+  await E(() => document.querySelector('[data-k=ch_2]').focus());
+  await press('Enter', 'ArrowRight');
+  assert.match(await focus(), /^ch_(go|replay)$/, 'beside the chapter is what can be done with it');
+  await openPage('modes');
+  await E(() => document.querySelector('[data-k=mode_trial]').focus());
+  await press('Enter');
+  await go('ArrowRight', 'mode_more', 4).catch(async () => { await go('ArrowDown', 'mode_more', 4); });
+  await press('Enter'); await until(() => document.activeElement?.dataset?.k === 'mode_more_card_close');
+  await press('Backspace'); assert.equal(await focus(), 'mode_more', 'Back from the rules gives the focus back');
+  await openPage('set_access');
+  await E(() => document.querySelector('[data-k=why_rf]').focus());
+  await press('Enter'); assert.equal(await E(() => document.activeElement.getAttribute('aria-expanded')), 'true', 'a name opens what the setting does');
+  await press('ArrowRight'); assert.equal(await focus(), 'rf', 'and beside it is its switch');
+  const was = await E(() => window.__remnant.settings.reduceFlashes);
+  await press('Enter'); assert.deepEqual([await E(() => window.__remnant.settings.reduceFlashes), await focus()], [!was, 'rf'], 'one press turns it, and the focus stays');
+  assert.equal(await E(() => document.querySelector('[data-k=why_rf]').getAttribute('aria-expanded')), 'true', 'what was opened stays open');
+  await openPage('set_sound');
+  await E(() => document.querySelector('[data-k=vm]').focus());
+  const loud = await E(() => window.__remnant.settings.master);
+  await press('ArrowLeft'); assert.ok(await E(() => window.__remnant.settings.master) < loud, 'left turns a slider down');
+  await openPage('map');
+  await E(() => document.querySelector('[data-k=map_view]').focus());
+  const picture = () => E(() => document.querySelector('.map-wrap canvas').toDataURL().length + document.querySelector('.map-wrap canvas').toDataURL().slice(-400));
+  const p1 = await picture();
+  await press('Enter'); await page.waitForTimeout(80); const p2 = await picture();
+  await press('ArrowRight', 'ArrowRight'); await page.waitForTimeout(80);
+  assert.equal(await focus(), 'map_view', 'pressed, the map keeps the arrows'); assert.ok(p2 !== p1 && (await picture()) !== p2, 'it draws nearer, and the arrows move it');
+  await press('Enter', 'ArrowDown'); assert.match(await focus(), /^map_(in|out|altars)$/, 'pressed again it lets them go');
+
+  // ---- a stall: E and Q turn its tabs, the d-pad reaches a row, its action and Leave; Back leaves
+  await press('Escape'); await until(() => !document.querySelector('#ui .menu'));
+  await E(() => window.__remnant.G.ui.openShop('smith')); await page.waitForTimeout(200);
+  assert.match(await focus(), /^tmp_/, 'Dov opens on the piece in hand');
+  await press('KeyE'); assert.equal(await tab(), 'shop_dismantle');
+  await go('ArrowRight', await E(() => document.querySelector('.kr').dataset.k), 6).catch(() => {});
+  await E(() => document.querySelector('.kr').focus());
+  const piece = await focus(); await press('Enter');
+  assert.deepEqual([await focus(), await E(() => document.querySelector('[data-k=dis_go]').textContent)], [piece, 'Dismantle 1'], 'a tick keeps the focus, and the button counts');
+  await press('ArrowRight'); assert.match(await focus(), /^(dis_go|part_clear)$/);
+  for (let i = 0; i < 12 && await focus() !== 'shop_leave'; i++) await press(i % 3 ? 'ArrowRight' : 'ArrowUp');
+  assert.equal(await focus(), 'shop_leave');
+  await press('Enter'); await until(() => !document.querySelector('#ui .menu'));
+
   const back = await E(async () => { const a = window.draws; await new Promise((r) => setTimeout(r, 900)); return { drawn: window.draws > a, shown: ['world', 'hud'].map((k) => window.__remnant.game.scene.getScene(k).scene.isVisible()) }; });
   assert.deepEqual(back, { drawn: true, shown: [true, true] }, 'after Resume the world is drawn again');
   assert.deepEqual(errors, [], 'no page errors');

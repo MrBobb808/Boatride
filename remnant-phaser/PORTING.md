@@ -432,7 +432,7 @@ Verified by `scripts/sound-pass.mjs`, which records every effect asked of the en
 
 ## Store and economy
 
-The store is the original's own shop, rebuilt in shared code (`remnant/src/game/economy.ts`, `game/elixirs.ts` and the shop screens in `ui/menus.ts`), so both editions have it.
+The store is the original's own shop, rebuilt in shared code (`remnant/src/game/economy.ts`, `game/elixirs.ts` and the shop screens in `ui/stall.ts`, `ui/trade.ts` and `ui/forge.ts`), so both editions have it.
 
 - **Where:** Ilan's stall, plus the pause menu's Pack → Store. The tab works anywhere except mid-fight, during a boss, a cutscene or the Trial.
 - **What's for sale:** the stock turns over at local midnight.
@@ -640,7 +640,7 @@ Verified by `scripts/waymarks.mjs`: the mechanics in a room it adds at run time 
 
 ## Psalms
 
-POLISH_PLAN §12d. The owner chose: 3 slots growing to 7, Psalms from bosses, and effects for combat, movement, and the Echoes and partner. Data and rules are in `src/game/psalms.ts`; the menu is `src/game/psalmsMenu.ts` (a Psalms section after Tirzah's, through `addMenuSection`).
+POLISH_PLAN §12d. The owner chose: 3 slots growing to 7, Psalms from bosses, and effects for combat, movement, and the Echoes and partner. Data and rules are in `src/game/psalms.ts`; the menu is `src/game/psalmsMenu.ts` (a page every hero has, through `addMenuTab`).
 
 - **One Psalm per boss**, granted with its spoils (`World.bossSpoils` → `grantForBoss`). Saves that beat bosses before Psalms existed receive them on load (`syncPsalms`: the spoils flag, `defeated_*`, or the story flag in `BEATEN`). Every hero wears the same Psalms: the stat ones are folded into each hero's own numbers (`psalmStats`, from `World.refreshStats` for Elior and `World.heroD` for the others), and the blow ones ride Tirzah's arrows and dagger, Uri's fire and Barak's lightning through `src/game/psalmBlows.ts` (`psalmEdge` before the blow, `psalmLanded` after). The Psalms page dims one that does nothing for the hero in play, with why (`psalmIdle`: for Uri, the Banner, the Cleansing and the Watch, since no Echo or partner comes out for him); the Wilderness wells do not offer those. They are saved as the optional `PhaserSave.psalms` (`owned`, `worn`).
 - **Slots:** 3, plus one per Psalter Page (key items `psalter_1`–`psalter_5`, registered at startup by `registerPsalms`), up to 7, so any four fill them; the one found last, wherever it was, has a legendary piece under it (`World.pieceUnder`). The Pages:
@@ -667,7 +667,7 @@ Verified by `scripts/psalms.mjs`.
 
 ## The Horde
 
-POLISH_PLAN §13a. A scene of its own (`src/scenes/Horde.ts`), entered from the title (`title_horde`), from the pause menu's Game modes (`addHordeMode` in `src/game/horde/entry.ts`, through the shared list's `extraModes` hook) and with `?horde`. It reads the journey's save and writes back only when a run ends.
+POLISH_PLAN §13a. A scene of its own (`src/scenes/Horde.ts`), entered from the title (`title_horde`), from the pause menu's Journey → Modes (`addHordeMode` in `src/game/horde/entry.ts`, through the shared page's `addMode`) and with `?horde`. It reads the journey's save and writes back only when a run ends.
 
 - **The view:** top-down. The camera shows 440 world px on the screen's shorter side, so it plays held upright or sideways; the world and the UI are separate layers with separate cameras (`Horde.wl` / `Horde.ul`).
   - The ground is a seamless generated tile per place, with rocks, bones and ruins wrapped around the camera (`ground.ts`).
@@ -843,7 +843,7 @@ POLISH_PLAN §14a. The table, drops and Codex rules are shared (`remnant/src/gam
 - **Drops:** `World.gearDrop` (elites `LEGEND_CHANCE.elite`, foes `.foe`), chests (`.chest`), `World.bossSpoils` (once a boss, flag `lg_spoils_<key>`; every time in the Trial arena; never in the boss rush), the Horde's monarch spoil (`Horde.bossFell`, banked with the run) and the Trial's wave prize (`grantWaveLoot`: every fifth wave, and 15% of the others). A dropped one calls `World.legendDropped` from the classic layer's `spawnLoot`.
 - **Effects:** `Legends.onHit` (his blows, her dagger, Barak's lightning), `onArrow` (her arrows), `onParry`, `onDodge` (and her Dawnstep, Uri's Flame Dash), `onSlam` (a plunge's landing), `kill` (Brimstone, also for foes the powers or Uri's fire fell), and Uri's and Barak's own: `onCombust` (Coals of Juniper: three patches of coals), `onChain` (the Returning Bolt: Chain Lightning's last foe leaps back to its first, from `discharge` in `barak.ts`) and `onDrop` (the Field of Static: four seconds of shocks where the Thunder Drop landed). Kindled Heart is read by `UriKit.update` (Heat cools half as fast, with a floor at Warm once reached). `Legends.refresh` reads the hero in play's worn gear (`wornLegends`; Uri's and Barak's from their kits) on every stat refresh and twice a second. Pools: 24 queued strikes, 24 fire patches, 14 seeking bolts, three swords, one static field; `clear()` on leaving a room.
 - **Whose powers:** `legendsFor(hero)` is what drops for a hero; `legendActsFor` what acts (Uri and Barak, in Elior's kinds of gear, also carry his). `World` and `Horde` set `setLegendWearer` so a drop of Elior's kinds rolls the fighting hero's powers (`dropHero`); the shared Trial prize uses it too. Uri's and Barak's powers imprint onto Elior's kinds of gear.
-- **Codex:** `sellItem` and `dismantleItem` call `learnLegend`; Dov's Imprint tab is `imprintPane` in the shared menus; Collection → Codex (`src/game/codexMenu.ts`, through `addMenuTab`) lists every power.
+- **Codex:** `sellItem` and `dismantleItem` call `learnLegend`; Dov's Imprint tab is `imprintPage` in the shared `ui/forge.ts`; Collection → Codex (`src/game/codexMenu.ts`, through `addMenuTab`) lists every power.
 - **Ranks:** `SaveData.codexRank` (2 or 3; a learned power without one is rank I; settled by `settleCodex` in `migrateSave`). `teaches` says what breaking a piece down would do, `learnLegend` does it; `ItemInst.taught` marks a piece that was sold (so a buyback cannot be sold again for a rank) or imprinted. The words and numbers are `legendRanks.ts`, which the first screen does not import. `Legends.refresh` reads each worn power's rank and `Legends.k(id)` is its multiplier. Rank III's changes: the Chariot's road slows (`bind`: the frost's `chill`, worn as `burn`), thunder bursts at its last foe, two lesser pillars, Gideon's swords remove hostile shots (`enemyShots`), Brimstone leaves the ground burning, two lesser falling stars, Uri's coals keep his Heat (`coalsKeep`), Barak's field pulls. The rest are ×1.3; the Kindled Heart cools at two fifths, then a third.
 - **What rank III is worth** (measured, `scripts/legends.mjs`, a row of six): rank II ×1.15 for all. Rank III: ×1.30 for the eight it only enlarges; Chariot, Gideon, Coals and Static Field ×1.15 (their change is not damage); Thunder ×1.34, Brimstone ×1.36, Falling Star ×1.44, Pillar ×1.47 (the extra strikes reach the crowd; the first foe takes ×1.15). ×1.29 on average over the sixteen that wound. In a whole fight, Elior at level 60 with seven powers worn, the same presses for sixteen seconds and his own blows counted: rank III over rank I is +11% on six foes and +9% on one.
 
@@ -971,10 +971,20 @@ Journey, Heroes, Echoes, Pack, Collection and Settings, each with its tabs, one 
   edition has Elior only, so it shows no faces and its section is named after him.
 - **Page ids** are what `openMenu` takes and never change meaning: `equipment`, `tz_equipment`, `ur_skills`, `psalms`,
   `progression` (Collection, Mastery) and the rest; `skills` is the tree, `abilities` the buttons and the super.
+- **The other pages** are a file each, named at the head of `ui/menus.ts`. Most are a list with its dock
+  (`ui/page.ts`: `listPage`, `dock`, `filters`). The dock never scrolls: where it is one line, or its text longer than
+  its room, the text waits behind Details, and what is pressed in that card shows there at once. A toast raised while a
+  page is up is said over the page.
+- **Modes** (Journey) lists every other way to play, with its best result; a host adds its own with `addMode`
+  (`ui/modes.ts`), as `chapterReplay` (`ui/chapters.ts`) gives Replay, the seal and the hidden rooms.
+- **Settings** are a line each (`setting`, `toggle`, `slider`, `strip` in `ui/kit.ts`): the name opens what it does. Tab
+  ids `set_sound`, `set_display`, `set_controls`, `set_access`, `set_game` and `system`; `openMenu('settings')` opens the
+  one last used. A new setting is one call in `ui/settingsPages.ts`.
+- **Map:** one chapter at a time on a canvas drawn only when something changes; the rooms' walls are painted once each.
 - **Parts:** `ui/kit.ts` with `kit.css` (icons, rows, the amount strip, the compare table, `details`, `twice`,
   `offerUndo`), `ui/fmt.ts` for every number, `ui/iconPaths.ts` for every icon (SVG in pages, canvas in the HUD).
   Colours, type and sizes are the tokens in `ui/tokens.css`, the only styles the first screen loads.
-- **Shape:** `shape()` in menus.ts sets `land` or `tall`, `big` (one column: large text on a short screen, or a narrow
+- **Shape:** `shape()` in `ui/shell.ts` sets `land` or `tall`, `big` (one column: large text on a short screen, or a narrow
   one) and `mini` (the dock is one line). Pages ask `PageCtx` for the last two and never measure the window.
 - **Strength of a piece:** the list sorts by what the hero would gain (`might` in `ui/statTips.ts`: blows and abilities
   against what he can take, caps counted), not by the item's own Power, which says nothing of its base, plus or
@@ -986,5 +996,5 @@ Journey, Heroes, Echoes, Pack, Collection and Settings, each with its tabs, one 
   a room's name and chapter; `roomIndex.ts` behind it is made by `node scripts/room-index.mjs --write` after a room is
   added, renamed or patched. The rooms and their patches (`roomPatches.ts`) load with the World.
 
-Verified by `scripts/menu-fit.mjs` (every page at four screens and two text sizes), `menu-pad.mjs`, `hero-gear.mjs`,
+Verified by `scripts/menu-fit.mjs` (every page and stall at four screens and two text sizes), `menu-pad.mjs`, `hero-gear.mjs`,
 `fmt.test.mjs`, `room-index.mjs` and `text-size.mjs`.

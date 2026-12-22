@@ -41,8 +41,8 @@ try {
   const {G}=window.__remnant;G.save.flags.ch5_done=true;G.save.level=100;for(const q of Object.values(G.save.quests))q.done=true;
   G.ui.dialogue=async()=>0;G.ui.lore=async()=>{};G.ui.itemGet=()=>{};G.ui.openMenu('chapters');
  });
- assert.equal(await page.locator('[data-k=ch_6]').count(),1);assert.equal(await page.locator('[data-k=ch_7]').count(),0);assert.equal(await page.locator('[data-k=ch_8]').count(),0);
- await page.locator('[data-k=ch_6]').click();
+ for(const n of [7,8]){await page.locator(`[data-k=ch_${n}]`).click();assert.equal(await page.locator('[data-k=ch_go]').count(),0,`Chapter ${n} is shut`);assert.ok(await page.locator('[data-k=ch_locked]').isDisabled());}
+ await page.locator('[data-k=ch_6]').click();await page.locator('[data-k=ch_go]').click();
  await page.waitForFunction(()=>window.__remnant.G.save.flags.ch6_intro&&!window.__remnant.G.inCutscene&&!window.__remnant.G.world.transitioning,{timeout:30000});
  assert.equal(await page.evaluate(()=>window.__remnant.G.world.room.id),'hiddekel_camp');
  const chapterSix = await page.evaluate(() => {
@@ -166,12 +166,12 @@ try {
  assert.deepEqual(gauntlet,{seven:'beast_monarch',eight:'plague_monarch',nine:'cinder_monarch',classic:'idol',isolated:true});
  const mobile=await browser.newContext({viewport:{width:932,height:430},isMobile:true,hasTouch:true,deviceScaleFactor:3}),phone=await boot(mobile);
  await phone.evaluate(()=>{const {G}=window.__remnant;G.save.flags.ch6_done=true;G.ui.dialogue=async()=>0;G.ui.openMenu('chapters');});
- await phone.locator('[data-k=ch_7]').tap();await phone.waitForFunction(()=>window.__remnant.G.save.flags.ch7_intro&&!window.__remnant.G.inCutscene&&!window.__remnant.G.world.transitioning);
- await phone.evaluate(()=>{const {G}=window.__remnant;G.save.flags.ch7_done=true;G.ui.openMenu('chapters');});await phone.locator('[data-k=ch_8]').tap();
+ await phone.locator('[data-k=ch_7]').tap();await phone.locator('[data-k=ch_go]').tap();await phone.waitForFunction(()=>window.__remnant.G.save.flags.ch7_intro&&!window.__remnant.G.inCutscene&&!window.__remnant.G.world.transitioning);
+ await phone.evaluate(()=>{const {G}=window.__remnant;G.save.flags.ch7_done=true;G.ui.openMenu('chapters');});await phone.locator('[data-k=ch_8]').tap();await phone.locator('[data-k=ch_go]').tap();
  await phone.waitForFunction(()=>window.__remnant.G.save.flags.ch8_intro&&!window.__remnant.G.inCutscene&&!window.__remnant.G.world.transitioning);
  await phone.evaluate(()=>{const {G}=window.__remnant;G.paused=true;G.world.load('plague_throne','left');G.world.boss.beginFight();G.world.boss.phase=3;G.world.boss.x=520;G.world.boss.startAttack('purge');G.world.player.x=G.world.boss.beaconX;G.world.player.update(1/60);G.camera.snapTo(360,300);});
  await phone.screenshot({path:'qa/ch8-beacon-phone.png'});
- await phone.evaluate(()=>{const {G}=window.__remnant;G.save.flags.ch8_done=true;G.inCutscene=false;G.ui.openMenu('chapters');});await phone.locator('[data-k=ch_9]').tap();
+ await phone.evaluate(()=>{const {G}=window.__remnant;G.save.flags.ch8_done=true;G.inCutscene=false;G.ui.openMenu('chapters');});await phone.locator('[data-k=ch_9]').tap();await phone.locator('[data-k=ch_go]').tap();
  await phone.waitForFunction(()=>window.__remnant.G.save.flags.ch9_intro&&!window.__remnant.G.inCutscene&&!window.__remnant.G.world.transitioning);
  await phone.evaluate(()=>{const {G}=window.__remnant;G.paused=true;G.world.load('cinder_throne','left');G.world.boss.beginFight();G.world.boss.x=520;G.world.boss.startAttack('hammer');G.world.player.x=360;G.world.player.update(1/60);G.camera.snapTo(420,300);});
  assert.equal(await phone.evaluate(()=>window.__remnant.fallenArt()),true);await phone.screenshot({path:'qa/ch9-azkar-phone.png'});assert.deepEqual(errors,[]);

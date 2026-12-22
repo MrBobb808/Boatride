@@ -293,7 +293,7 @@ try {
     for (const h of ['barak', 'tirzah', 'uri']) await E(page, (h) => { const p = window.__remnant.world.player; p.switchCd = 0; p.switchHero(h); }, h);
     await E(page, () => new Promise((r) => { let n = 0; const w = window.__remnant.world, t = () => { if (++n > 90) { w.events.off('postupdate', t); r(); } }; w.events.on('postupdate', t); }));
     assert.equal(await card(), null, 'no lesson comes twice');
-    await E(page, () => window.__remnant.G.ui.openMenu('settings')); await page.waitForSelector('[data-k=coach_replay]');
+    await E(page, () => window.__remnant.G.ui.openMenu('set_game')); await page.waitForSelector('[data-k=coach_replay]');
     // (A press in the same instant as the menu opens is the press that opened it, and is dropped.)
     await page.waitForTimeout(250);
     await E(page, () => { document.querySelector('[data-k=coach_replay]').click(); document.querySelector('[data-k=menu_resume]').click(); });
@@ -370,8 +370,8 @@ try {
       await foe();
       await until(page, () => window.__remnant.world.hud.btns.find((b) => b.a === 'parry').fade === 1);
       assert.equal((await btn('heavy')).live, false, `${name}: no Heavy button until it is asked for`);
-      await E(page, () => window.__remnant.G.ui.openMenu('settings')); await page.waitForSelector('[data-k=heavy_btnon]'); await page.waitForTimeout(250);
-      await E(page, () => { document.querySelector('[data-k=heavy_btnon]').click(); document.querySelector('[data-k=menu_resume]').click(); });
+      await E(page, () => window.__remnant.G.ui.openMenu('set_controls')); await page.waitForSelector('[data-k=heavy_btn]'); await page.waitForTimeout(250);
+      await E(page, () => { document.querySelector('[data-k=heavy_btn]').click(); document.querySelector('[data-k=menu_resume]').click(); });
       await until(page, () => window.__remnant.world.hud.btns.find((b) => b.a === 'heavy').fade === 1);
       // Clear of every other control, at every button size and in either hand.
       for (const set of [{ touchScale: 1 }, { touchScale: 0.8 }, { touchScale: 1.3 }, { touchScale: 1, leftHanded: true }]) {
@@ -402,7 +402,7 @@ try {
       await E(page, () => { window.__remnant.settings.smartButtons = false; });
       await until(page, () => window.__remnant.world.hud.btns.find((x) => x.a === 'heavy').live);
       // The editor has it, and keeps where it is put.
-      await E(page, () => { window.__remnant.settings.smartButtons = true; window.__remnant.G.ui.openMenu('settings'); }); await page.waitForSelector('[data-k=tc_edit]'); await page.waitForTimeout(250);
+      await E(page, () => { window.__remnant.settings.smartButtons = true; window.__remnant.G.ui.openMenu('set_controls'); }); await page.waitForSelector('[data-k=tc_edit]'); await page.waitForTimeout(250);
       await E(page, () => document.querySelector('[data-k=tc_edit]').click()); await page.waitForSelector('[data-ctl=heavy]');
       await E(page, () => {
         const c = document.querySelector('[data-ctl=heavy]'), r = c.getBoundingClientRect(), st = document.querySelector('.tce-stage'), x = r.left + r.width / 2, y = r.top + r.height / 2;

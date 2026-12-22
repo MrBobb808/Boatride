@@ -1,13 +1,16 @@
-// The Trials of Valor page in the pause menu (a grid of trophies, the title
-// and cape Elior wears), and the card and chime when a trophy is won.
+// The Trials of Valor page in the pause menu (the trophies, the title and
+// cape Elior wears), and the card and chime when a trophy is won.
 
 import { G } from '../game/ctx';
-import { h, btn } from './dom';
+import { h } from './dom';
+import { int } from './fmt';
+import { ic, row, kv, gauge, button, primary, details } from './kit';
+import { listPage, dock, filters, type PageCtx } from './page';
 import { iconUrl } from './icons';
 import { islandNotify } from './island';
 import { SFX, sfx, mtof } from '../audio/audio';
 import {
-  TROPHIES, VALOR_CATS, CAPES, valorOf, hasTrophy, trophyCount, titleOf, capesEarned, titlesEarned, onTrophy,
+  TROPHIES, VALOR_CATS, CAPES, valorOf, hasTrophy, titleOf, capesEarned, titlesEarned, onTrophy,
   type Trophy, type ValorCat,
 } from '../game/valor';
 
@@ -19,7 +22,7 @@ SFX.trophy = (a, t, v) => {
   a.osc('triangle', mtof(50), t + 0.05, 1.4, d, 0.06 * v, 0.03);
 };
 
-const reward = (t: Trophy) => [t.title ? `Title: ${t.title}` : '', t.cape ? `Cape: ${CAPES[t.cape].name}` : ''].filter(Boolean).join(' · ');
+const reward = (t: Trophy) => [t.title ? `Title: ${t.title}` : '', t.cape ? `Cape: ${CAPES[t.cape].name}` : ''].filter(Boolean).join(', ');
 
 // ---------------------------------------------------------------- the card when one is won
 
@@ -49,55 +52,33 @@ onTrophy((t) => {
 
 // ---------------------------------------------------------------- the page
 
-let filter: ValorCat | 'All' = 'All';
+const CAT_ICON: Record<ValorCat, string> = { Bosses: 'crown', Flawless: 'shield', Combat: 'sword', Growth: 'stats', Trial: 'trial', Journey: 'journey' };
+let filter: ValorCat | 'All' = 'All', on: string | null = null;
 
-export function valorTab(rerender: () => void): HTMLElement {
-  const s = G.save, v = valorOf(s);
-  const won = trophyCount(s), all = TROPHIES.length;
-  const titles = titlesEarned(s), capes = capesEarned(s);
-  const card = (t: Trophy) => {
-    const got = hasTrophy(s, t.id), secret = t.hidden && !got;
-    const p = t.prog?.(s);
-    const at = v.got[t.id];
-    return h('div', { class: 'trophy' + (got ? ' won' : '') + (secret ? ' secret' : ''), 'data-trophy': t.id, 'data-won': String(got) },
-      h('img', { src: iconUrl(secret ? 'sigil' : t.icon, got ? '#f6dea0' : '#6e6678'), alt: '' }),
-      h('div', { class: 'trophy-text' },
-        h('b', null, secret ? '???' : t.name),
-        h('span', { class: 'muted' }, secret ? 'A hidden trial. Its name is revealed when it is won.' : t.desc),
-        !got && p && p[1] > 1 && !secret ? h('div', { class: 'trophy-bar' }, h('i', { style: `width:${Math.round(Math.min(1, p[0] / p[1]) * 100)}%` }), h('small', null, `${Math.floor(p[0])}/${p[1]}`)) : null,
-        !secret && reward(t) ? h('small', { class: 'trophy-prize' }, reward(t)) : null,
-        got ? h('small', { class: 'up' }, at ? `Won ${new Date(at).toLocaleDateString()}` : 'Recognised from your journey') : null,
-      ));
-  };
-  const cats = VALOR_CATS.filter((c) => filter === 'All' || c === filter);
-  return h('div', { class: 'col scroll valor', style: 'flex:1' },
-    h('div', { class: 'box valor-head' },
-      h('div', null,
-        h('div', { class: 'eyebrow' }, 'Trophies of the journey'),
-        h('h3', null, `Trials of Valor · ${won}/${all}`),
-        h('div', { class: 'bar' }, h('i', { style: `width:${(won / all) * 100}%` })),
-        h('p', { class: 'muted' }, 'Feats of the whole journey. What your save already shows is credited; feats it never recorded (a fight without a scratch, parries, finishers, lamps) count from now on. Rewards are titles and cape colours.'),
-      ),
-      h('div', { class: 'valor-wear' },
-        h('b', null, 'Title'),
-        h('div', { class: 'modes' },
-          btn('None', () => { v.title = undefined; rerender(); }, 'btn small' + (!titleOf(s) ? ' primary' : ''), { 'data-k': 'title_none' }),
-          titles.map((t) => btn(t.title!, () => { v.title = t.id; rerender(); }, 'btn small' + (v.title === t.id ? ' primary' : ''), { 'data-k': 'title_' + t.id }))),
-        titles.length ? null : h('small', { class: 'muted' }, 'Win trophies marked with a title to wear one.'),
-        h('b', null, 'Cape'),
-        h('div', { class: 'modes' },
-          btn('Default', () => { v.cape = undefined; rerender(); }, 'btn small' + (!v.cape ? ' primary' : ''), { 'data-k': 'cape_none' }),
-          capes.map((c) => btn([h('i', { class: 'swatch', style: `background:${CAPES[c].c};border-color:${CAPES[c].trim}` }), CAPES[c].name], () => { v.cape = c; G.world.player.styleKey = ''; rerender(); }, 'btn small' + (v.cape === c ? ' primary' : ''), { 'data-k': 'cape_' + c }))),
-        h('small', { class: 'muted' }, capes.length ? 'A worn cape shows at any level, in both art styles; the Shadow Mantle covers it while active.' : 'Win trophies marked with a cape to wear one.'),
-      ),
-    ),
-    h('div', { class: 'modes valor-filter' }, (['All', ...VALOR_CATS] as const).map((c) => {
-      const n = c === 'All' ? won : TROPHIES.filter((t) => t.cat === c && hasTrophy(s, t.id)).length;
-      const of = c === 'All' ? all : TROPHIES.filter((t) => t.cat === c).length;
-      return btn(`${c} ${n}/${of}`, () => { filter = c; rerender(); }, 'btn small' + (filter === c ? ' primary' : ''), { 'data-k': 'vf_' + c });
-    })),
-    cats.map((c) => h('div', { class: 'box' }, h('h3', null, c),
-      c === 'Flawless' ? h('p', { class: 'muted valor-note' }, 'Parries and blocks are allowed. Story fights, the Boss Gauntlet and the Boss Rush all count.') : null,
-      h('div', { class: 'trophy-grid' }, TROPHIES.filter((t) => t.cat === c).map(card)))),
-  );
+/** Collection, Valor: the trophies by kind, those won first, and what they give to wear. */
+export function valorPage(c: PageCtx): HTMLElement {
+  const s = G.save, v = valorOf(s), won = (t: Trophy) => hasTrophy(s, t.id), hid = (t: Trophy) => !!t.hidden && !won(t);
+  const list = TROPHIES.filter((t) => filter === 'All' || t.cat === filter), part = (t: Trophy) => { const p = t.prog?.(s); return p && p[1] > 1 ? Math.min(1, p[0] / p[1]) : 0; };
+  const rows = [...list].sort((a, b) => Number(won(a)) - Number(won(b)) || Number(hid(a)) - Number(hid(b)) || part(b) - part(a)), sel = list.find((t) => t.id === on) ?? rows[0];
+  const title = (id?: string) => { v.title = id; c.rerender(); }, cape = (id?: string) => { v.cape = id; G.world.player.styleKey = ''; c.rerender(); };
+  const swatch = (id: string) => h('span', { class: 'tile', style: `color:${CAPES[id].trim};background:${CAPES[id].c}` });
+  const line = (t: Trophy) => { const p = t.prog?.(s), got = won(t); return row({ k: 'trophy_' + t.id, on: t === sel, off: !got, go: () => { on = t.id; c.rerender(); }, attrs: { 'data-trophy': t.id, 'data-won': String(got) }, lead: h('span', { class: 'tile dark' + (got ? ' gold' : '') }, ic(hid(t) ? 'sigil' : t.icon)), name: hid(t) ? '???' : t.name, sub: got ? [ic('check', 'tick'), 'Won'] as unknown as string : hid(t) ? 'A hidden trial' : p && p[1] > 1 ? `${int(Math.floor(p[0]))} of ${int(p[1])}` : 'Not yet won' }); };
+  return listPage({
+    side: filters([{ id: 'All', label: 'All', icon: 'modes' }, ...VALOR_CATS.map((x) => ({ id: x, label: x, icon: CAT_ICON[x] }))], filter, (id) => { filter = id as ValorCat; on = null; c.rerender(); }, 'vf_', 'Kinds of trial'), scroll: filter,
+    head: [h('span', { 'data-k': 'valor_count' }, `${list.filter(won).length} of ${list.length} won`), h('div', { class: 'tools' }, button('Title', () => wear('Title', titlesEarned(s).map((t) => ({ id: t.id, name: t.title! })), titleOf(s) ? v.title : undefined, title, 'title_', 'None', 'Win a trial that gives a title to wear one.'), { k: 'valor_title' }),
+      button('Cape', () => wear('Cape', capesEarned(s).map((x) => ({ id: x, name: CAPES[x].name, lead: swatch(x) })), v.cape, cape, 'cape_', 'Default', 'Win a trial that gives a cape, or buy one of Ilan, to wear it. It shows at any level; the Shadow Mantle covers it while it burns.'), { k: 'valor_cape' }))],
+    rows: rows.map(line),
+    dock: dock(c, {
+      title: hid(sel) ? '???' : sel.name, sub: `${sel.cat}, ${won(sel) ? (v.got[sel.id] ? `won ${new Date(v.got[sel.id]).toLocaleDateString()}` : 'known from your journey') : 'not yet won'}`,
+      text: () => { const p = sel.prog?.(s); return [h('p', null, hid(sel) ? 'A hidden trial. Its name is told when it is won.' : sel.desc), !won(sel) && !hid(sel) && p && p[1] > 1 ? h('div', null, kv('So far', `${int(Math.floor(p[0]))} of ${int(p[1])}`), gauge(part(sel))) : null,
+        !hid(sel) && sel.title ? kv('Title', sel.title) : null, !hid(sel) && sel.cape ? kv('Cape', CAPES[sel.cape].name) : null, sel.cat === 'Flawless' ? h('p', { class: 'dim' }, 'Parries and blocks are allowed. Story fights, the Boss Gauntlet and the Boss Rush all count.') : null]; },
+      act: !won(sel) || (!sel.title && !sel.cape) ? undefined : [
+        sel.title ? primary('Wear the title', () => title(sel.id), { k: 'wear_title', auto: true, off: v.title === sel.id ? 'Title worn' : null }) : null,
+        sel.cape ? (sel.title ? button : primary)('Wear the cape', () => cape(sel.cape), { k: 'wear_cape', off: v.cape === sel.cape ? 'Cape worn' : null }) : null],
+    }),
+  });
+}
+function wear(what: string, list: { id: string; name: string; lead?: Node }[], now: string | undefined, set: (id?: string) => void, k: string, none: string, says: string) {
+  const line = (id: string | undefined, name: string, lead?: Node) => row({ k: k + (id ?? 'none'), on: now === id, go: () => { close(); set(id); }, lead, name, side: now === id ? h('small', null, ic('check', 'in'), 'Worn') : null });
+  const close = details(what, [line(undefined, none), ...list.map((x) => line(x.id, x.name, x.lead)), h('p', null, says)], k + 'card');
 }

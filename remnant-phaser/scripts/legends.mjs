@@ -427,10 +427,13 @@ try {
   assert.ok(await E(page, () => !!document.querySelector('[data-k="codex_empty"]')), 'the Codex starts empty');
   await click(page, 'shop_dismantle');
   await click(page, 'dis_lg_old');
-  await click(page, 'dis_lg_old');
+  await click(page, 'dis_go');
+  await click(page, 'dis_go');
   assert.deepEqual(await E(page, () => window.__remnant.world.save.codex), ['thunder'], 'dismantling it wrote Voice of Thunder in the Codex');
   await click(page, 'shop_imprint');
   const cost = await E(page, () => { const s = window.__remnant.world.save; return { silver: s.silver, shards: s.materials.relic_dust }; });
+  await click(page, 'imprint_piece');
+  await click(page, 'onto_lg_new');
   await click(page, 'imp_lg_new');
   await click(page, 'imp_lg_new');
   const after = await E(page, () => { const s = window.__remnant.world.save; return { legend: s.inventory.find((i) => i.uid === 'lg_new')?.legend, silver: s.silver, shards: s.materials.relic_dust }; });
@@ -438,22 +441,26 @@ try {
   await page.screenshot({ path: 'qa/legend-imprint.png' });
   // ---- the ladder: the imprinted piece has nothing more to teach; each found one takes the power a rank deeper
   const codex = () => E(page, () => { const s = window.__remnant.world.save; return [s.codexRank?.thunder ?? 1, s.codex.filter((k) => k === 'thunder').length]; });
-  const breakDown = async (uid) => { await click(page, `dis_${uid}`); await click(page, `dis_${uid}`); };
+  const breakDown = async (uid) => { await click(page, `dis_${uid}`); await click(page, 'dis_go'); await click(page, 'dis_go'); };
   await E(page, () => { const w = window.__remnant.world, s = w.save; for (const [uid, id] of [['lg_2', 'iron_cap'], ['lg_3', 'chain_hauberk'], ['lg_4', 'chain_hauberk'], ['lg_worn2', 'iron_cap']]) s.inventory.push({ uid, id, rarity: 4, plus: 0, affixes: [], legend: 'thunder' }); s.equipment.helm = 'lg_worn2'; w.legends.refresh(); });
   const ranks = [await E(page, () => window.__remnant.world.legends.rank('thunder'))];
   await click(page, 'shop_dismantle');
+  await click(page, 'dis_lg_2');
   assert.match(await E(page, () => document.querySelector('[data-k="teach_lg_2"]').textContent), /rank II: \+15% damage/, 'the piece says what breaking it down gives');
+  await click(page, 'dis_lg_2');
   await breakDown('lg_new');
   assert.deepEqual(await codex(), [1, 1], 'the piece Dov imprinted taught nothing more');
   for (const uid of ['lg_2', 'lg_3']) { await breakDown(uid); ranks.push(await E(page, () => { const w = window.__remnant.world; w.legends.refresh(); return w.legends.rank('thunder'); })); }
   assert.deepEqual(ranks, [1, 2, 3], `each piece broken down deepened it, on the helm already worn (${ranks})`);
+  await click(page, 'dis_lg_4');
   assert.match(await E(page, () => document.querySelector('[data-k="teach_lg_4"]').textContent), /at rank III, its deepest/);
+  await click(page, 'dis_lg_4');
   await breakDown('lg_4');
   assert.deepEqual(await codex(), [3, 1], 'rank III is as deep as it goes');
   // Dov's Imprint tab shows the rank.
   await click(page, 'shop_imprint');
   assert.equal(await E(page, () => document.querySelector('[data-k="rank_thunder"]').dataset.rank), '3', 'the Imprint tab shows rank III');
-  assert.match(await E(page, () => document.querySelector('[data-k="codex_thunder"]').textContent), /Voice of Thunder III/);
+  assert.match(await E(page, () => document.querySelector('[data-k="codex_thunder"]').textContent), /Voice of Thunder.*Rank III/);
   await page.screenshot({ path: 'qa/legend-rank-imprint.png' });
   await page.getByRole('button', { name: 'Leave', exact: true }).click();
   console.log(`Codex: dismantled → learned; imprinted onto greaves for ${cost.silver - after.silver} silver and ${cost.shards - after.shards} shards`);
@@ -461,7 +468,7 @@ try {
   // ---- a sale bought back does not teach twice
   await E(page, () => { window.__remnant.world.save.inventory.push({ uid: 'lg_back', id: 'chain_hauberk', rarity: 4, plus: 0, affixes: [], legend: 'jericho' }); window.__remnant.G.ui.openShop('merchant'); });
   await click(page, 'shop_sell');
-  for (const step of ['sell_lg_back', 'sell_lg_back', 'back_0', 'sell_lg_back', 'sell_lg_back']) await click(page, step);
+  for (const step of ['sell_lg_back', 'sell_go', 'sell_go', 'part_back', 'back_go', 'part_all', 'sell_lg_back', 'sell_go', 'sell_go']) await click(page, step);
   const back = await E(page, () => { const s = window.__remnant.world.save; return [s.codex.includes('jericho'), s.codexRank.jericho ?? 1, s.inventory.some((i) => i.uid === 'lg_back')]; });
   assert.deepEqual(back, [true, 1, false], `sold, bought back and sold again, it is still at rank I (${back})`);
   await page.getByRole('button', { name: 'Leave', exact: true }).click();
@@ -478,13 +485,13 @@ try {
     await new Promise((r) => setTimeout(r, 250));
     document.querySelector('[data-k="gear_card_close"]').click();
     G.ui.openMenu('codex');
-    const count = document.querySelector('[data-k="codex_count"]').textContent, jericho = document.querySelector('[data-k="rank_jericho"]').textContent, gideon = document.querySelector('[data-k="rank_gideon"]').textContent;
+    const count = document.querySelector('[data-k="codex_count"]').textContent, read = async (id) => { await new Promise((r) => setTimeout(r, 60)); document.querySelector(`[data-k="power_${id}"]`).click(); return document.querySelector(`[data-k="rank_${id}"]`).textContent; }, jericho = await read('jericho'), gideon = await read('gideon');
     await new Promise((r) => setTimeout(r, 200));
     return { card, count, jericho, gideon };
   });
   await page.screenshot({ path: 'qa/legend-codex.png' });
   assert.match(said.card, /rank III/); assert.match(said.card, /leap no further it bursts/);
-  assert.match(said.count, /2 of 17 learned · 1 at rank III/);
+  assert.match(said.count, /2 of 17 learned, 1 at rank III/);
   assert.match(said.jericho, /Rank I of III.*Rank II.*\+15% damage/); assert.match(said.gideon, /Not yet learned/);
   await page.keyboard.press('Escape');
   await until(page, () => !document.querySelector('#ui .menu'));

@@ -24,7 +24,7 @@ import type { WorldApi, FoeLike, BossView } from '../game/types';
 import { chapterOf } from '../../../remnant/src/game/rooms';
 import { Shade } from '../game/shade';
 import { barTiles, barProps } from '../game/pilot';
-import { SECRETS, KEEPSAKES, secretByChest, findSecret, secretCount, secretsOf, secretNote } from '../game/secrets';
+import { SECRETS, KEEPSAKES, secretByChest, findSecret, secretCount, secretsOf } from '../game/secrets';
 import { keepsakeProps } from '../game/keepsakes';
 import { Waymarks } from '../game/waymarks';
 import { addWaymarks, WAYMARKS } from '../game/waymarkData';
@@ -33,7 +33,8 @@ import { psalmTally } from '../game/psalmBlows';
 const psalmApi = { wear, takeOff, slots, used, tally: psalmTally, idle: psalmIdle };
 import { addPsalmsMenu } from '../game/psalmsMenu';
 import { addHordeMode } from '../game/horde/entry';
-import { addWatchMode } from '../game/watch/entry';
+import { addWatchMode, notNow } from '../game/watch/entry';
+import { addMode } from '../../../remnant/src/ui/modes';
 import { waveLootPower } from '../../../remnant/src/game/balance';
 import { rollGear, reachedChapter, trialChapter, gearPower, gearRarityCap, type GearDepth } from '../../../remnant/src/game/loot';
 import { PERKS } from '../../../remnant/src/game/perks';
@@ -233,9 +234,13 @@ export class World extends Phaser.Scene implements WorldApi {
     const late = syncPsalms(this.save);
     this.refreshStats();
     addHeroMenus(this); addPsalmsMenu(this); addCodexMenu(); addRespec(this); addEliorMoves(this);
+    addMode({ id: 'wilds', name: 'The Wilderness', icon: 'wilds', shut: () => (trainingOpen() ? null : 'After the covenant relic, in Chapter I'),
+      best: () => { const w = this.save.wild, f = this.save.flags; return w?.run ? 'A run waits' : w?.heat ? `Heat ${w.heat} passed` : f.wild_wins ? 'The gate passed' : f.wild_best ? `Room ${f.wild_best}` : 'Not yet entered'; },
+      says: () => 'A run through rooms made new each time: gather manna and Strands, rest at the wells, and stand before a boss at the Morning Gate.',
+      start: { text: () => 'Enter the Wilderness', k: 'settings_wilds', go: () => wildsCard(this), off: () => notNow() ?? (isWild(this.room.id) || this.room.id === 'trial_arena' ? 'After this run' : null) } });
     addHordeMode(() => this.save, () => this.enterHorde());
     addWatchMode(() => this.save, () => { this.persist(); this.scene.stop('hud'); void startScene(this, 'watch', { from: 'world' }); });
-    if (late.length) this.time.delayedCall(2500, () => this.toast(`${late.length === 1 ? 'A Psalm' : `${late.length} Psalms`} from bosses you have beaten · Menu → Psalms`));
+    if (late.length) this.time.delayedCall(2500, () => this.toast(`${late.length === 1 ? 'A Psalm' : `${late.length} Psalms`} from bosses you have beaten`));
     this.controls = new Controls(this);
     this.controls.bot = this.auto;
     // The follow below (0.14, 0.12) blends the same at 60 and 120 Hz, and a shake rolls and settles instead of
@@ -264,7 +269,8 @@ export class World extends Phaser.Scene implements WorldApi {
       this.time.delayedCall(1200, () => this.toast(heat ? `Chapter ${c.roman} under the Refiner's Fire · heat ${heat}: ${FIRES.filter((f) => on.includes(f.id)).map((f) => f.name).join(', ')}. Fell its last boss to seal it.` : `Replaying Chapter ${c.roman}: its bosses and commanders stand again, matched to your strength. Rewards already won are not given twice.`));
       this.persist();
     });
-    chapterReplay.note = (c) => { const t = tierOf(sealOf(this.save, c.n)); return (t ? ` · Refined ${TIER_NAME[t]}` : '') + (c.reached() ? secretNote(this.save, c.n) : ''); };
+    chapterReplay.seal = (c) => { const t = tierOf(sealOf(this.save, c.n)); return t ? `Refined ${TIER_NAME[t]}` : null; };
+    chapterReplay.hidden = (c) => { const n = secretsOf(c.n).length; return n ? [secretCount(this.save, c.n), n] : null; };
     // ?fixedstep (tests only): the physics too advances exactly 1/60 s a frame, so jumps and dashes measure as on a
     // 60 fps phone however slow the frames are.
     // The bodies step on a fixed clock slowed to the game's pace. At 120 steps a second that was 96 real steps: one
@@ -1087,9 +1093,10 @@ export class World extends Phaser.Scene implements WorldApi {
     const tryStart = (left: number) => {
       if (!this.scene.isActive()) return;
       if ((this.transitioning || G.inCutscene || !G.world) && left > 0) { this.time.delayedCall(150, () => tryStart(left - 1)); return; }
-      const page = () => G.ui?.openMenu?.('chapters');
+      const page = () => G.ui?.openMenu?.('modes');
       switch (mode) {
-        case 'chapters': case 'daily': page(); break;
+        case 'chapters': G.ui?.openMenu?.('chapters'); break;
+        case 'daily': page(); break;
         case 'trial': if (trainingOpen()) startTraining(1); else page(); break;
         case 'gauntlet': if (trainingOpen()) startTraining(1, true); else page(); break;
         case 'extreme': if (trainingOpen()) startExtreme(); else page(); break;
@@ -1171,7 +1178,7 @@ export class World extends Phaser.Scene implements WorldApi {
       s.inventory.push(it);
       this.legends?.refresh();
       const hers = (ARCHER_SLOTS as string[]).includes(base.slot);
-      this.toast(`${base.name}${hers ? ' for Tirzah' : ''} · in your pack (Menu → ${hers ? 'Tirzah' : 'Elior'} → Equipment)`);
+      this.toast(`${base.name}${hers ? ' for Tirzah' : ''}, in your pack`);
     }
   }
 
@@ -1216,7 +1223,7 @@ export class World extends Phaser.Scene implements WorldApi {
     this.time.delayedCall(1100, () => {
       const title = echo?.evolved ? 'ECHO EVOLVED' : echo?.created ? 'ECHO PURIFIED' : 'ECHO REINFORCED';
       this.banner(title, sp && echo ? `${sp.stages[echo.echo.stage].name} · ${sp.cls}` : 'An Echo stands with you');
-      this.toast('Not a soul: a memory of its courage, cleansed of the Veil. Lead it from Menu → Echoes.');
+      this.toast('Not a soul: a memory of its courage, cleansed of the Veil. Lead it from Echoes, in the menu.');
       this.giveXp(60, e.x, e.y - 30);
     });
     this.persist();

@@ -164,7 +164,7 @@ Never ship files from `art/incoming/` directly.
     and fire on marked ground until the sky answers). `Prince14` is their shared humanoid base (marks, ghosts, host).
     The mountain's sky is torn only while `skyState.torn` (render/env14.ts). Verified by
     `remnant-phaser/scripts/ch14-bosses.mjs`.
-  - `game/difficulty.ts`: Settings → Challenge → Boss difficulty (Normal,
+  - `game/difficulty.ts`: Settings → Game → Boss difficulty (Normal,
     Hard by default, Merciless) scales every boss's health, damage and tempo.
   - `game/curve.ts`: one table per chapter of the level a straight-through
     player arrives at, foe health/damage/XP and the Fallen Crown bosses'
@@ -249,12 +249,12 @@ Never ship files from `art/incoming/` directly.
   from people rescued and chapters finished (`game/settlement.ts`,
   `game/restRoom.ts`, `render/envRest.ts`, `ui/settlement.ts`).
 - **Store and economy:** `game/economy.ts` is Ilan's store and salvage.
-  - Selling pays silver and materials, and Epic gear and up also pays Relic Shards (`relic_dust`). Dov dismantles for double materials. Locks are `SaveData.locked`. Sell all junk and session-only buyback are there too.
+  - Selling pays silver and materials, and Epic gear and up also pays Relic Shards (`relic_dust`). Dov dismantles for double materials. Locks are `SaveData.locked`. Choose junk and session-only buyback are there too.
   - The stock turns over each local day: three featured `curio_*` items scaled to the chapter, supplies, Balm vials, elixirs, the classic gear, tomes once per chapter, dyed capes and the Sealed Satchel. Purchases are recorded in `SaveData.store`.
   - Elixirs are timed buffs on the playtime clock (`game/elixirs.ts`, `SaveData.elixir`, folded in by `derive`).
   - Elixirs, Balm vials, tomes and the Sealed Satchel go into the pack when bought or brewed (`SaveData.pack`, `PACK`, `stow` and `usePack` in `game/economy.ts`). They are used from the pause menu's Pack → Items; a tome can be read by any of the four heroes for that hero's own points (`readers`, `readerHooks` in `state.ts`). Pack → Gear lists each hero's gear with Equip, opening on the hero in play.
   - The curios add four mods: `barter`, `salvage`, `mantleGain` and `parryHeal`.
-  - The screens are in `ui/menus.ts`: Ilan's stall, Dov's Dismantle tab, and the pause menu's Pack → Store, which is closed during fights.
+  - The screens: `ui/trade.ts` (Buy, Sell, Buy back and Dov's Dismantle: pieces are ticked and go together, a Legendary or better or one with a power asks twice), `ui/forge.ts` (Temper, Imprint, Reforge), `ui/crafting.ts`, `ui/pack.ts`. Pack → Store is closed during fights; locks are set in Pack → Gear or on Equipment.
   - Capes show on Elior in the Phaser build: `fighterRig.ts` dyes the cape when it bakes the sprite sheet.
   - Tirzah's gear (bows, quivers, daggers, hoods, garbs, amulets, charms) lives in the same `ITEMS` table with her own `ArcherSlot`s; Elior's `SLOTS` never take it. Her level, points, tree and gear are the optional `SaveData.archer`, used only by the Phaser build (`remnant-phaser/src/game/archer.ts`); `isWorn` covers both heroes.
   - Dov's Reforge tab (`game/reforge.ts`): re-rolls one rolled line of a piece within its own range for silver and Relic Shards, shows where the line sits and the chance of a better roll, and never makes a line worse. Verified by `remnant-phaser/scripts/reforge.mjs`.
@@ -287,8 +287,8 @@ Never ship files from `art/incoming/` directly.
 - **Trials of Valor and the daily challenge:** `game/valor.ts` holds the
   trophies (a boss trophy and a flawless title/cape per boss) and
   `game/daily.ts` one seeded ten-wave Trial run per day with its own board.
-  Valor is in the pause menu's Collection section; the daily challenge is on
-  the Chapters page (`ui/daily.ts`).
+  Valor is in the pause menu's Collection section; the daily challenge is in
+  Journey → Modes (`ui/modes.ts`; its board and result card `ui/daily.ts`).
 - **Smoothness:** `game/roomPrep.ts` bakes the rooms behind the doors in idle
   time so doors are instant; `core/frameBudget.ts` steps quality down only on
   sustained load. Touch controls can be moved and resized
@@ -310,11 +310,12 @@ Never ship files from `art/incoming/` directly.
   chapter's vocal song plays once per session where it is mapped, then its
   instrumental loops; bosses keep the adaptive score; a missing file falls back
   to the score. The service worker keeps songs in a `remnant-music` cache that
-  updates leave alone. Settings → Audio → Soundtrack (Songs / Score only) and
+  updates leave alone. Settings → Sound → Soundtrack (Songs / Score only) and
   Sung songs. Verified by `scripts/soundtrack.mjs` and
   `scripts/soundtrack.test.mjs`.
-- **Menus and first-time flow:** the pause menu (`ui/menus.ts`) has six sections with tabs: Journey, Heroes, Echoes,
-  Pack, Collection, Settings. Heroes has one set of pages for every hero (`ui/heroPages.ts`, drawn from a `HeroDef`:
+- **Menus and first-time flow:** the pause menu (`ui/menus.ts`, whose head says which file holds which page) has six
+  sections with tabs: Journey, Heroes, Echoes, Pack, Collection, Settings; the stalls are `ui/stall.ts`, the altar
+  `ui/altar.ts`. Most pages are a list and its dock (`listPage`, `dock` in `ui/page.ts`). Heroes has one set of pages for every hero (`ui/heroPages.ts`, drawn from a `HeroDef`:
   Elior's is `ui/eliorHero.ts`; the Phaser build adds the other three with `addHero` in
   `remnant-phaser/src/game/heroMenus.ts`), with a hero switcher when there is more than one. Page ids (`equipment`,
   `tz_equipment`, `psalms`, `progression`) are what `openMenu` takes. Build pages from `ui/kit.ts` and `kit.css`, write
@@ -401,7 +402,7 @@ Never ship files from `art/incoming/` directly.
   shows as a warm band on the health bar that every blow landed through `World.heroHit` wins back in part; it holds
   1 s, then drains over 3 s; hazards and guarded blows leave none. The honest roll (`RollChain` in swift.ts): a roll
   begun within 0.6 s of the last one's end is untouchable only for 0.12 s, a third for 0.06 s (the first keeps 0.28 s);
-  the Flame Dash and the Lightning Step chain the same way; Settings → Accessibility → Forgiving rolls
+  the Flame Dash and the Lightning Step chain the same way; Settings → Access → Forgiving rolls
   (`settings.forgivingRolls`, both settings files) keeps every roll whole. Verified by `scripts/swift.mjs`. Style that pays
   (§22): a foe's blow through a roll's untouchable frames (the air dash, Uri's Flame Dash and the Lightning Step too)
   is a Close Call (`Player.evaded`, `CLOSE_CALL`): a short slow-down (none with Reduce motion or Screen shake off), the
@@ -425,7 +426,7 @@ Never ship files from `art/incoming/` directly.
   menus or boss code, and what it asks of the rooms goes through `game/roomFacts.ts` (`node scripts/room-index.mjs --write`
   after a room is added or renamed). Only `ui/tokens.css` is loaded there; the menus' styles come with the journey.
   `scripts/first-screen.mjs` fails past 2.295 MB, styles counted (Phaser alone is 1.37 MB).
-- **Colour vision:** Settings → Accessibility → Colour vision (`settings.colorVision`: Off, Protanopia, Deuteranopia,
+- **Colour vision:** Settings → Access → Colour vision (`settings.colorVision`: Off, Protanopia, Deuteranopia,
   Tritanopia) corrects the colours each kind of colour blindness confuses, one 3×3 matrix (`ui/colorVision.ts`). The
   Phaser build makes it the last camera filter of every running scene (`remnant-phaser/src/game/colorVision.ts`) and an
   SVG filter on the menus; the original filters its page. Verified by `scripts/color-vision.mjs`.
@@ -761,7 +762,7 @@ remnant/FALLEN_CHAPTERS.md for mechanics and verification. The Trial of the Remn
 (`trial_arena`) is an endless Zombies-style rounds mode (`game/rounds.ts`) with
 a Game Over card and leaderboard (`game/board.ts`, `ui/leaderboard.ts`); it is
 also the endless way to level 100 and beyond.
-**Extreme Survival** (Chapters page, `startExtreme`) is the same Trial made
+**Extreme Survival** (Journey → Modes, `startExtreme`) is the same Trial made
 brutal by the `EXTREME` table in `game/rounds.ts`: deeper and tougher foes,
 Elites, more of them, no dropped blessings, harder incoming blows and its own
 board (`'extreme'` in `game/board.ts`). Verified by `scripts/extreme-survival.mjs`.

@@ -88,11 +88,14 @@ try {
   // ---- Echoes: the Archer steps back, joins the squad pick, and returns
   await click(page, 'sec_echoes');
   await click(page, 'ec_e_archer');
-  await click(page, 'ec_act');
+  await click(page, 'ec_out_e_archer');
   assert.deepEqual(await E(page, () => window.__remnant.world.save.active), ['e_sentinel'], 'the Archer moved to the reserve');
+  await click(page, 'ec_more');
   await click(page, 'ec_squad');
+  assert.match(await E(page, () => document.querySelector('[data-k=ec_squad]').textContent), /^Remove/, 'the open card says what is so now');
+  await click(page, 'ec_more_card_close');
   assert.deepEqual(await E(page, () => window.__remnant.world.save.squadPick), ['e_archer'], 'the Archer is in the squad pick');
-  await click(page, 'ec_act');
+  await click(page, 'ec_out_e_archer');
   assert.deepEqual((await E(page, () => window.__remnant.world.save.active)).sort(), ['e_archer', 'e_sentinel'], 'the Archer is active again');
   await page.screenshot({ path: 'qa/menu-echoes.png' });
   console.log('Echoes: reserve, squad pick and back to active');

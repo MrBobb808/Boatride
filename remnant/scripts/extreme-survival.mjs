@@ -39,8 +39,9 @@ try {
     G.world.load('sanctuary', 'start');
   });
   await page.waitForFunction(() => !window.__remnant.G.world.transitioning);
-  await page.evaluate(() => window.__remnant.G.ui.openMenu('chapters'));
-  assert.ok(/Extreme Survival/i.test(await page.locator('.box.extreme').innerText()), 'Extreme Survival is on the Chapters page');
+  await page.evaluate(() => window.__remnant.G.ui.openMenu('modes'));
+  await page.locator('[data-k=mode_extreme]').click();
+  assert.ok(/Extreme Survival/i.test(await page.locator('.dock').innerText()), 'Extreme Survival is on the Modes page');
   await page.locator('[data-k=extreme_start]').click();
   await page.waitForFunction(() => { const W = window.__remnant.G.world, R = W.story.ch3.rounds; return W.room.id === 'trial_arena' && R.active && !W.transitioning; }, null, { timeout: 15000 });
   const run = await page.evaluate(() => {
@@ -106,10 +107,11 @@ try {
   const plain = await page.evaluate(() => { const { G } = window.__remnant, W = G.world, R = W.story.ch3.rounds, p = W.player, s = G.save; p.invuln = 0; s.hp = G.d.maxHp; const h0 = s.hp; p.takeHit({ dmg: 40, poise: 0, kx: 0, ky: 0, dir: 0, kind: 'melee', unblockable: true }); const lost = h0 - s.hp; s.hp = G.d.maxHp; return { extreme: R.extreme, lost }; });
   assert.equal(plain.extreme, false);
   assert.ok(Math.abs(run.lost / plain.lost - 1.35) < 0.08, `blows land 35% harder (${run.lost} vs ${plain.lost})`);
-  await page.evaluate(() => { window.__remnant.G.world.story.ch3.rounds.stop(); window.__remnant.G.ui.openMenu('chapters'); });
+  await page.evaluate(() => { window.__remnant.G.world.story.ch3.rounds.stop(); window.__remnant.G.ui.openMenu('modes'); });
+  await page.locator('[data-k=mode_extreme]').click();
   await page.locator('[data-k=extreme_board]').click();
-  assert.ok(/Extreme Survival/i.test(await page.locator('.layer.dim .chapter').innerText()), 'the Extreme leaderboard opens');
-  assert.equal(await page.locator('.layer.dim .b-row:not(.b-head)').count(), 2, 'both runs listed');
+  assert.ok(/Extreme Survival/i.test(await page.locator('.layer.dim .kcard').innerText()), 'the Extreme leaderboard opens');
+  assert.equal(await page.locator('.layer.dim .b-row').count(), 2, 'both runs listed');
   assert.deepEqual(errors, []);
   console.log('extreme-survival: all checks passed');
 } finally {

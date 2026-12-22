@@ -96,7 +96,7 @@ try {
   await flags(page, STAGES.ch1);
   await page.evaluate(() => { const { G } = window.__remnant; G.world.restAtAltar(G.world.ents.find(e => e.idKey === 'sanctuary')); });
   await page.locator('[data-k=altar_travel]').click();
-  assert.match(await page.locator('.travel-group .eyebrow').first().textContent(), /Remnant's Rest/);
+  assert.match(await page.locator('[data-k^=travel_ch_]').first().textContent(), /Remnant's Rest/);
   await page.locator('[data-k=travel_remnant_rest]').click();
   await page.waitForFunction(() => window.__remnant.G.world.room.id === 'remnant_rest' && !window.__remnant.G.world.transitioning);
   await banner(page, 'REMNANT\'S REST');
@@ -155,7 +155,7 @@ try {
   const stock1 = await page.evaluate(async () => {
     const { G } = window.__remnant, W = G.world;
     await W.story.talk(W.ents.find(e => e.kind === 'ilan'));
-    return [...document.querySelectorAll('[data-k^=buy_]')].map(b => b.dataset.k);
+    return [...document.querySelectorAll('[data-offer]')].map(b => 'buy_' + b.dataset.offer);
   });
   assert.ok(stock1.includes('buy_covenant_fragment') && !stock1.includes('buy_pilgrim_boots'), 'tier 1 stock');
   await page.getByRole('button', { name: 'Leave', exact: true }).click();
@@ -188,12 +188,13 @@ try {
   for (const k of ['ilan', 'dov', 'ezra', 'talia', 'barak']) assert.ok(t2.npcs.includes(k), `${k} lives here at tier 2`);
   assert.ok(!t2.npcs.includes('hanan') && !t2.npcs.includes('arshan'));
   await page.evaluate(async () => { const { G } = window.__remnant, W = G.world; await W.story.talk(W.ents.find(e => e.kind === 'dov')); });
-  await page.getByRole('button', { name: 'Forge', exact: true }).click();
-  assert.equal(await page.locator('[data-k=cr_settlers_ward]').count(), 1, 'the settlement-only recipe at the Rest\'s forge');
-  assert.equal(await page.locator('[data-k=cr_rest_standard]').count(), 0, 'the festival standard waits for tier 4');
+  await page.locator('[data-k=shop_forge]').click();
+  assert.equal(await page.locator('[data-k=recipe_settlers_ward]').count(), 1, 'the settlement-only recipe at the Rest\'s forge');
+  assert.equal(await page.locator('[data-k=recipe_rest_standard]').count(), 0, 'the festival standard waits for tier 4');
   const forged = await page.evaluate(() => { const s = window.__remnant.G.save; s.materials.iron_scrap = 8; s.materials.covenant_fragment = 4; s.silver += 500; });
   void forged;
-  await page.getByRole('button', { name: 'Forge', exact: true }).click();
+  await page.locator('[data-k=shop_forge]').click();
+  await page.locator('[data-k=recipe_settlers_ward]').click();
   await page.locator('[data-k=cr_settlers_ward]').click();
   assert.equal(await page.evaluate(() => window.__remnant.G.save.inventory.filter(i => i.id === 'settlers_ward').length), 1, 'Settler\'s Ward forged');
   await page.getByRole('button', { name: 'Leave', exact: true }).click();
@@ -209,7 +210,7 @@ try {
   });
   assert.deepEqual(healer, { first: { hp: true, balm: true }, again: true }, 'the healer mends once per visit');
   // Elsewhere the old stall and forge are unchanged.
-  const elsewhere = await page.evaluate(() => { const { G } = window.__remnant; G.world.load('sanctuary', 'altar'); G.ui.openShop('merchant'); return [...document.querySelectorAll('[data-k^=buy_]')].map(b => b.dataset.k); });
+  const elsewhere = await page.evaluate(() => { const { G } = window.__remnant; G.world.load('sanctuary', 'altar'); G.ui.openShop('merchant'); return [...document.querySelectorAll('[data-offer]')].map(b => 'buy_' + b.dataset.offer); });
   assert.ok(!elsewhere.includes('buy_covenant_fragment'), 'the Rest\'s stock stays at the Rest');
   await page.getByRole('button', { name: 'Leave', exact: true }).click();
   await arrive(page);

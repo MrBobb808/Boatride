@@ -1,20 +1,16 @@
-// Journal → Bestiary: every kind of foe the player has slain, with a field
+// Collection, Bestiary: every kind of foe the player has slain, with a field
 // note and its base numbers, and the great foes they have beaten. Foes not
 // yet met stay hidden as "???", so the list is a collection to fill in.
 
 import { G } from '../game/ctx';
 import { ENEMY_STATS } from '../game/enemies';
 import type { EnemyKind } from '../game/tiles';
-import { h } from './dom';
 import { HUNT_STEPS } from '../game/progression';
+import { h } from './dom';
+import { int, pct } from './fmt';
+import { ic, row, kv } from './kit';
+import { listPage, dock, noDock, group, type PageCtx } from './page';
 
-/** The hunter's mark on this kind, and the next step of it. */
-function huntLine(n: number) {
-  const have = [...HUNT_STEPS].reverse().find(([at]) => n >= at), next = HUNT_STEPS.find(([at]) => n < at);
-  const text = (have ? `Hunter's mark: +${Math.round(have[1] * 100)}% damage to this kind.` : 'No hunter\'s mark yet.') + (next ? ` +${Math.round(next[1] * 100)}% at ${next[0]} slain.` : '');
-  return h('p', { class: have ? 'up' : 'muted', 'data-k': 'hunt_mark', style: 'font-size:0.88em' }, text);
-}
-import { img } from './icons';
 
 interface Entry { ch: number; icon: string; note: string }
 
@@ -75,53 +71,29 @@ const GREAT: { id: string; name: string; ch: number; boss: boolean }[] = [
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV'];
 const KINDS = Object.keys(NOTES) as EnemyKind[];
 
-export function bestiaryCount() {
-  const b = G.save.bestiary ?? {};
-  return KINDS.filter((k) => (b[k] ?? 0) > 0).length;
+/** The hunter's mark on this kind, and the next step of it. */
+function huntLine(n: number) {
+  const have = [...HUNT_STEPS].reverse().find(([at]) => n >= at), next = HUNT_STEPS.find(([at]) => n < at);
+  const text = (have ? `Hunter's mark: +${pct(have[1])} damage to this kind.` : 'No hunter\'s mark yet.') + (next ? ` +${pct(next[1])} at ${int(next[0])} slain.` : '');
+  return h('p', { class: have ? 'gain' : 'dim', 'data-k': 'hunt_mark' }, text);
 }
 
-/** Left: the list. Right: the selected entry. `sel` is a kind or a great-foe id. */
-export function bestiaryPanes(sel: string | null, pick: (id: string) => void): [HTMLElement, HTMLElement] {
-  const b = G.save.bestiary ?? {};
-  const beaten = G.save.defeated;
-  const known = (k: EnemyKind) => (b[k] ?? 0) > 0;
-  const row = (id: string, on: boolean, icon: string, name: string, sub: string, tag: string) =>
-    h('button', { class: 'row-item' + (id === sel ? ' sel' : ''), 'data-nav': '', 'data-k': 'b_' + id, onclick: () => pick(id) },
-      img(on ? icon : 'veil', on ? '#f6dea0' : '#4a4252'),
-      h('div', null, h('div', { class: 'nm', style: on ? '' : 'color:var(--muted)' }, on ? name : '???'), h('div', { class: 'sub' }, sub)),
-      h('span', { class: 'tag' }, tag));
-  const great = GREAT.filter((g) => beaten.includes(g.id));
-  const left = h('div', { class: 'list' },
-    h('div', { class: 'eyebrow' }, `Foes recorded: ${bestiaryCount()} of ${KINDS.length}`),
-    KINDS.map((k) => row(k, known(k), NOTES[k].icon, ENEMY_STATS[k].name, `Chapter ${ROMAN[NOTES[k].ch]}`, known(k) ? `×${b[k]}` : '')),
-    h('div', { class: 'eyebrow', style: 'margin-top:8px' }, `Great foes overcome: ${great.length} of ${GREAT.length}`),
-    great.length ? great.map((g) => row(g.id, true, g.boss ? 'crown' : 'sigil', g.name, `Chapter ${ROMAN[g.ch]} · ${g.boss ? 'Guardian' : 'Elite'}`, '✓'))
-      : h('div', { class: 'muted', style: 'font-size:0.9em' }, 'None yet.'),
-  );
-  let right: HTMLElement;
-  const k = sel as EnemyKind;
-  const g = GREAT.find((x) => x.id === sel);
-  if (sel && NOTES[k] && known(k)) {
-    const st = ENEMY_STATS[k];
-    const stat = (l: string, v: string | number) => h('div', null, h('div', { class: 'sub' }, l), h('b', null, `${v}`));
-    right = h('div', { class: 'box' },
-      h('div', { class: 'title-text' }, st.name),
-      h('div', { class: 'eyebrow' }, `Chapter ${ROMAN[NOTES[k].ch]} · slain ${b[k]}`),
-      h('p', null, NOTES[k].note),
-      huntLine(b[k] ?? 0),
-      h('div', { style: 'display:grid;grid-template-columns:repeat(3,1fr);gap:6px 10px;margin-top:6px' },
-        stat('Health', st.hp), stat('Strength', st.dmg), stat('Poise', st.poise),
-        stat('Experience', st.xp), stat('Silver', `${st.silver[0]}–${st.silver[1]}`)),
-      h('p', { class: 'muted', style: 'font-size:0.82em;margin-top:8px' }, 'Base numbers. Foes grow stronger in later chapters and in the Trial.'),
-    );
-  } else if (g && beaten.includes(g.id)) {
-    right = h('div', { class: 'box' },
-      h('div', { class: 'title-text' }, g.name),
-      h('div', { class: 'eyebrow' }, `Chapter ${ROMAN[g.ch]} · ${g.boss ? 'Guardian' : 'Elite'}`),
-      h('p', null, g.boss ? 'Overcome. Its chamber is quiet now.' : 'Overcome.'),
-    );
-  } else {
-    right = h('div', { class: 'box muted' }, sel ? 'Not yet met. Slay one to record it.' : 'Select a foe.');
-  }
-  return [left, right];
+let on: string | null = null;
+export function bestiaryPage(c: PageCtx) {
+  const b = G.save.bestiary ?? {}, known = (k: EnemyKind) => (b[k] ?? 0) > 0, met = KINDS.filter(known), great = GREAT.filter((g) => G.save.defeated.includes(g.id));
+  const sel = on && (NOTES[on as EnemyKind] || great.some((g) => g.id === on)) ? on : met[0] ?? null, k = sel as EnemyKind, g = great.find((x) => x.id === sel);
+  const line = (id: string, icon: string, name: string, sub: string, side: string, off = false) => row({ k: 'b_' + id, on: id === sel, off, go: () => { on = id; c.rerender(); }, lead: h('span', { class: 'tile dark' }, ic(icon)), name, sub, side: side ? [side, h('small', null, 'slain')] : null });
+  const st = sel && NOTES[k] && known(k) ? ENEMY_STATS[k] : null;
+  return listPage({
+    head: h('span', null, `${met.length} of ${KINDS.length} kinds met`),
+    // Met first; the rest are places still to fill.
+    rows: [...met.map((x) => line(x, NOTES[x].icon, ENEMY_STATS[x].name, `Chapter ${ROMAN[NOTES[x].ch]}`, int(b[x]!))), ...KINDS.filter((x) => !known(x)).map((x) => line(x, 'veil', '???', `Chapter ${ROMAN[NOTES[x].ch]}`, '', true)),
+      group(`Great foes overcome, ${great.length} of ${GREAT.length}`), ...(great.length ? great.map((x) => line(x.id, x.boss ? 'crown' : 'sigil', x.name, `Chapter ${ROMAN[x.ch]}, ${x.boss ? 'guardian' : 'elite'}`, '')) : [h('div', { class: 'empty' }, 'None yet.')])],
+    dock: st ? dock(c, {
+      title: st.name, sub: `Chapter ${ROMAN[NOTES[k].ch]}`, side: [h('span', { class: 'fig' }, int(b[k]!)), h('span', { class: 'sub' }, 'slain')],
+      text: () => [h('p', null, NOTES[k].note), huntLine(b[k] ?? 0),
+        h('div', null, kv('Health', int(st.hp)), kv('Strength', int(st.dmg)), kv('Poise', int(st.poise)), kv('Experience', int(st.xp)), kv('Silver', `${st.silver[0]} to ${st.silver[1]}`)), h('p', { class: 'dim' }, 'Before later chapters and the Trial make them stronger.')],
+    }) : g ? dock(c, { title: g.name, sub: `Chapter ${ROMAN[g.ch]}, ${g.boss ? 'guardian' : 'elite'}`, text: () => [h('p', null, g.boss ? 'Overcome. Its chamber is quiet now.' : 'Overcome.')] })
+      : noDock(sel ? 'Not yet met. Slay one to record it.' : 'Slay a foe to record it here.'),
+  });
 }

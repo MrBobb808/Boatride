@@ -6,7 +6,7 @@ const browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIG
 const p = await browser.newPage({ viewport: { width: 956, height: 440 } });
 const errors = []; p.on('pageerror', e => errors.push(e.stack)); p.on('console', m => { if (m.type() === 'error' && !m.text().includes('404')) errors.push(m.text()); });
 const until = (fn, arg) => p.waitForFunction(fn, arg, { timeout: 20000 });
-const menu = async () => { await p.evaluate(() => window.__remnant.G.ui.openMenu('chapters')); await p.waitForSelector('[data-k="tw_1"]'); };
+const menu = async (mode) => { await p.evaluate(() => window.__remnant.G.ui.openMenu('modes')); await p.click(`[data-k="mode_${mode}"]`); };
 async function leave() { await p.evaluate(() => window.__remnant.world.player.die()); await p.waitForSelector('[data-k="go_leave"]', { timeout: 20000 }); await p.click('[data-k="go_leave"]'); await until(() => window.__remnant.world.room.id !== 'trial_arena' && !window.__remnant.G.inCutscene); }
 try {
   await p.goto(base + '?debug&autostart&fresh'); await until(() => window.__remnant?.world?.player);
@@ -38,7 +38,7 @@ try {
     console.log(room + ': submerged swim, breath, real directional input and dash stroke; skills refused');
   }
   await p.evaluate(() => window.__remnant.world.loadRoom('sanctuary','start'));
-  await menu(); await p.click('[data-k="tw_1"]'); await until(() => window.__remnant.world.classic.story.ch3.rounds.active);
+  await menu('trial'); await p.click('[data-k="tw_1"]'); await until(() => window.__remnant.world.classic.story.ch3.rounds.active);
   await until(() => window.__remnant.world.classic.story.ch3.rounds.round === 1);
   await until(() => window.__remnant.world.classic.ents.some(e=>e.isFoe));
   await p.evaluate(() => { const w = window.__remnant.world, r = w.classic.story.ch3.rounds; r.contract = 'vigil'; r.contractComplete = false; w.player.hp = 20; window.balmBefore = w.save.balm; });
@@ -48,12 +48,12 @@ try {
   await leave();
   assert.ok(await p.evaluate(() => Object.keys(localStorage).some(k=>k.includes('board'))));
   console.log('Trial: selected through Chapters, wave one spawned, death opened results and board, Leave returned to campaign');
-  await menu(); await p.click('[data-k="extreme_start"]'); await until(() => window.__remnant.world.classic.story.ch3.rounds.extreme && window.__remnant.world.classic.story.ch3.rounds.round === 1);
+  await menu('extreme'); await p.click('[data-k="extreme_start"]'); await until(() => window.__remnant.world.classic.story.ch3.rounds.extreme && window.__remnant.world.classic.story.ch3.rounds.round === 1);
   await until(() => window.__remnant.world.classic.ents.some(e=>e.isFoe)); await leave();
   console.log('Extreme Survival: its own rules, wave and results/board');
-  await menu(); await p.click('[data-k="daily_practice"]'); await until(() => !!window.__remnant.world.classic.story.ch3.rounds.daily && window.__remnant.world.classic.story.ch3.rounds.round === 1); await leave();
+  await menu('daily'); await p.click('[data-k="daily_practice"]'); await until(() => !!window.__remnant.world.classic.story.ch3.rounds.daily && window.__remnant.world.classic.story.ch3.rounds.round === 1); await leave();
   console.log('Daily challenge: seeded practice wave and its result flow');
-  await menu(); await p.click('[data-k="bt_1"]'); await until(() => window.__remnant.world.classic.story.ch3.rounds.bossOnly && !!window.__remnant.world.classic.boss);
+  await menu('gauntlet'); await p.click('[data-k="bt_1"]'); await until(() => window.__remnant.world.classic.story.ch3.rounds.bossOnly && !!window.__remnant.world.classic.boss);
   await until(() => window.__remnant.world.classic.boss?.state === 'idle'); await leave();
   console.log('Boss Gauntlet: shared boss starts inside the Phaser arena and returns through its results');
   assert.deepEqual(errors, []); console.log('phaser modes/water: all checks passed');

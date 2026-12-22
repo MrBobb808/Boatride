@@ -117,7 +117,8 @@ try {
     assert.ok(out.answers, 'boss health answers a hero far past the chapter');
     // Chapter select shows the table's arrival levels.
     await page.evaluate(() => { const { G } = window.__remnant; G.save.flags.ch6_done = G.save.flags.ch7_intro = true; G.ui.openMenu('chapters'); });
-    assert.match(await page.locator('[data-k=ch_7]').locator('xpath=..').innerText(), new RegExp(`level ${C.chapterCurve(7).level}\\+`));
+    await page.locator('[data-k=ch_7]').click();
+    assert.match(await page.locator('[data-k=ch_level]').innerText(), new RegExp(`\\b${C.chapterCurve(7).level}$`));
     await page.keyboard.press('Escape');
     // Catch-up XP: only below the chapter's arrival level, never in the Trial.
     const xp = await page.evaluate((intended) => {
@@ -134,7 +135,7 @@ try {
   // ---------------------------------------------------------------- the VII–IX bosses on Hard at the arrival level
   {
     const page = await boot(await browser.newContext({ viewport: { width: 956, height: 440 } }), '?debug', 7);
-    await page.evaluate(() => window.__remnant.G.ui.openMenu('settings'));
+    await page.evaluate(() => window.__remnant.G.ui.openMenu('set_game'));
     await page.locator('[data-k=bdhard]').click();
     await page.keyboard.press('Escape');
     const FIGHT = async ({ n, lv, room, trig, seed: runSeed }) => {
@@ -215,7 +216,7 @@ try {
   {
     const page = await boot(await browser.newContext(PHONE));
     await page.evaluate(() => window.__remnant.G.ui.openMenu('character'));
-    const sections = { journey: ['quests', 'map', 'chapters'], elior: ['character', 'equipment', 'skills', 'abilities', 'moves'], echoes: ['echoes', 'imprints'], pack: ['items', 'gear', 'crafting', 'store'], collection: ['lore', 'bestiary', 'valor', 'progression'], settings: ['settings', 'system'] };
+    const sections = { journey: ['quests', 'map', 'chapters', 'modes'], elior: ['character', 'equipment', 'skills', 'abilities', 'moves'], echoes: ['echoes', 'imprints'], pack: ['items', 'gear', 'crafting', 'store'], collection: ['lore', 'bestiary', 'valor', 'progression'], settings: ['set_sound', 'set_display', 'set_controls', 'set_access', 'set_game', 'system'] };
     assert.equal(await page.locator('.menu-rail .sec').count(), 6);
     for (const [sec, tabs] of Object.entries(sections)) {
       await page.locator(`[data-k=sec_${sec}]`).tap();
@@ -309,7 +310,7 @@ try {
     assert.ok(seen !== 'coach_combo' && seen !== 'coach_dodge', `no repeat (${seen})`);
     assert.deepEqual(await page.evaluate(() => ({ combo: window.__remnant.G.save.coached.combo, dodge: window.__remnant.G.save.coached.dodge })), { combo: 2, dodge: 1 });
     // Settings → Replay tutorials arms them again; the toggle silences them.
-    await page.evaluate(() => window.__remnant.G.ui.openMenu('settings'));
+    await page.evaluate(() => window.__remnant.G.ui.openMenu('set_game'));
     await page.locator('[data-k=coach_replay]').scrollIntoViewIfNeeded();
     await page.locator('[data-k=coach_replay]').tap();
     assert.deepEqual(await page.evaluate(() => window.__remnant.G.save.coached), {});
@@ -317,15 +318,16 @@ try {
     await page.evaluate(() => window.__remnant.G.ui.closeMenu?.());
     await spawn();
     await page.locator('[data-k=coach_combo]').waitFor({ timeout: 10000 });
-    await page.evaluate(() => window.__remnant.G.ui.openMenu('settings'));
-    await page.locator('[data-k=coachoff]').scrollIntoViewIfNeeded();
-    await page.locator('[data-k=coachoff]').tap();
+    await page.evaluate(() => window.__remnant.G.ui.openMenu('set_game'));
+    await page.locator('[data-k=coach]').tap();
+    assert.equal(await page.locator('[data-k=coach]').getAttribute('aria-checked'), 'false');
     await page.keyboard.press('Escape');
     await page.waitForTimeout(300);
     assert.equal(await page.locator('.coach').count(), 0, 'tips off');
     // The Echo lesson: summon, then an order from the wheel.
-    await page.evaluate(() => window.__remnant.G.ui.openMenu('settings'));
-    await page.locator('[data-k=coachon]').tap();
+    await page.evaluate(() => window.__remnant.G.ui.openMenu('set_game'));
+    await page.locator('[data-k=coach]').tap();
+    assert.equal(await page.locator('[data-k=coach]').getAttribute('aria-checked'), 'true');
     await page.keyboard.press('Escape');
     await page.evaluate(() => { const { G } = window.__remnant; G.ui.closeMenu?.(); G.save.coached = { combo: 2, dodge: 1, parry: 1 }; for (const e of G.world.ents) if (e.isFoe) e.remove = true; window.__remnant.echo('sentinel'); });
     await page.locator('[data-k=coach_echo]').waitFor({ timeout: 10000 });

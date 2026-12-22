@@ -163,6 +163,7 @@ try {
   await page.locator('[data-k=role_mage]').click();
   assert.equal(await page.evaluate(() => window.__remnant.G.save.echoes[0].role), 'mage');
   await page.screenshot({ path: 'qa/echo-specializations-desktop.png' });
+  await page.locator('[data-k=ec_more]').click();
   await page.locator('[data-k=echo_rematch]').click();
   await page.waitForFunction(() => window.__remnant.G.world.story.ch3.rounds.rematchSpecies === 'knight' && !window.__remnant.G.world.transitioning);
   const rematch = await page.evaluate(() => {

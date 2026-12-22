@@ -42,7 +42,7 @@ try {
   assert.equal(await E(() => document.getElementById('ui').style.filter), '', 'the menus carry no filter while it is off');
 
   for (const kind of ['protanopia', 'deuteranopia', 'tritanopia']) {
-    await E(() => window.__remnant.G.ui.openMenu('settings'));
+    await E(() => window.__remnant.G.ui.openMenu('set_access'));
     await p.click(`[data-k="color_vision${kind}"]`);
     await until((k) => window.__remnant.colorVision().on && window.__remnant.colorVision().kind === k, kind, 10000);
     const st = await E(() => window.__remnant.colorVision());
@@ -74,7 +74,7 @@ try {
   for (const c of await E(CAMS)) assert.ok(c.isCm && c.active, `after a door, ${c.scene}'s camera still ends in the correction (${JSON.stringify(c)})`);
 
   // Off takes it away from the canvas and the menus.
-  await E(() => window.__remnant.G.ui.openMenu('settings'));
+  await E(() => window.__remnant.G.ui.openMenu('set_access'));
   await p.click('[data-k="color_visionoff"]');
   await until(() => !window.__remnant.colorVision().on, null, 10000);
   await p.waitForTimeout(400);
@@ -82,7 +82,7 @@ try {
   assert.equal(await E(() => document.getElementById('ui').style.filter), '', 'off: the menus lose the filter');
 
   // Remembered: the home screen opens with the choice.
-  await E(() => window.__remnant.G.ui.openMenu('settings'));
+  await E(() => window.__remnant.G.ui.openMenu('set_access'));
   await p.click('[data-k="color_visiondeuteranopia"]');
   await until(() => window.__remnant.colorVision().kind === 'deuteranopia', null, 10000);
   await p.goto(base + '?debug');

@@ -174,7 +174,8 @@ try {
   await click(page, 'sec_pack');
   await click(page, 'tab_gear');
   assert.ok(await E(page, () => document.querySelector('[data-k="gear_who_tirzah"]').getAttribute('aria-pressed') === 'true'), "Pack → Gear opens on Tirzah's gear while she fights");
-  await click(page, 'gear_equip_pack_bow');
+  await click(page, 'gear_pack_bow');
+  await click(page, 'tz_equip');
   assert.equal(await E(page, () => window.__remnant.world.save.archer.equipment.bow), 'pack_bow', 'the Rimebough equipped from Pack → Gear');
   assert.equal(await E(page, () => window.__remnant.world.player.bow.element()), 'frost', 'and her arrows carry its frost');
   await page.screenshot({ path: 'qa/pack-gear.png' });

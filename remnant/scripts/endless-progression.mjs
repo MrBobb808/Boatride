@@ -134,11 +134,12 @@ try {
   assert.ok(breaker.atk > sovereign.atk); assert.ok(ascended.atk > breaker.atk * 1.14);
   const armor = await equipWave(90, 'armor'); assert.ok(armor.hp > starter.hp + 600);
   await page.keyboard.press('Escape');
-  await page.evaluate(() => window.__remnant.G.ui.openMenu('chapters'));
+  await page.evaluate(() => window.__remnant.G.ui.openMenu('modes'));
+  await page.locator('[data-k=mode_trial]').click(); await page.locator('[data-k=mode_more]').click();
   assert.equal(await page.locator('.trial-rewards [data-wave]').count(), 10);
   await page.screenshot({ path: 'qa/trial-progression-desktop.png' });
   await page.keyboard.press('Escape');
-  console.log('Trophy weapons increase actual equipped damage; armor increases health; all ten milestones render in Chapters');
+  console.log('Trophy weapons increase actual equipped damage; armor increases health; all ten milestones render in the Trial's details');
 
   const xp = await page.evaluate(() => {
     const a = window.__remnant, { G } = a, W = G.world;

@@ -1,10 +1,11 @@
-// Settings → Controller: what is connected, and moving any action to any
+// Settings, Controls: what is connected, and moving any action to any
 // button. PlayStation pads (DualSense, DualShock) are named with ✕ ○ □ △ and
 // L1/R1; Xbox and other pads with A B X Y and LB/RB.
 
 import { input, ACTION_LABELS, PAD_REMAPPABLE, type Action } from '../core/input';
 import { settings, saveSettings } from '../core/settings';
-import { h, btn } from './dom';
+import { h } from './dom';
+import { button, setting, toggle, fold } from './kit';
 
 let waiting: Action | null = null;
 let rumbleNote = '';
@@ -33,62 +34,31 @@ function assign(a: Action, i: number) {
   saveSettings();
 }
 
-export function controllerBox(rerender: () => void): HTMLElement {
+/** Settings, Controls, Controller: what is connected and what it last sent, then every action with its button. */
+export function controllerPage(rerender: () => void): HTMLElement {
   const st = settings;
-  const status = h('p', { class: 'muted', role: 'status', 'data-controller-status': '', style: 'margin:0 0 6px;font-size:0.85em;overflow-wrap:anywhere' });
-  const reading = h('p', { class: 'muted', 'data-controller-reading': '', style: 'margin:0 0 8px;font-size:0.85em;font-variant-numeric:tabular-nums' });
-  const direct = h('a', { class: 'btn small', 'data-nav': '', href: 'https://mrbobb808.github.io/Boatride/', target: '_blank', rel: 'noopener' }, 'Open game directly');
-  const rows = PAD_REMAPPABLE.map((a) => h('div', { class: 'set-row' },
-    h('label', null, ACTION_LABELS[a] ?? a),
-    h('div', { class: 'bind' }, h('button', {
-      class: 'key' + (waiting === a ? ' listen' : ''), 'data-nav': '', 'data-k': 'pad_' + a,
-      onclick: () => {
-        if (waiting === a) {
-          cancelPadCapture();
-          rerender();
-          return;
-        }
-        waiting = a;
-        rerender();
-        input.capturePadButton((i) => {
-          waiting = null;
-          assign(a, i);
-          rerender();
-        });
-      },
-    }, waiting === a ? 'Press a button…' : input.padLabel(a))),
-  ));
-  const box = h('div', { class: 'box', 'data-controller-box': '' },
-    h('h3', null, 'Controller'),
-    status,
-    reading,
-    h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px' },
-      btn('Check controller', () => { input.poll(); refresh(); }, 'btn small', { 'data-k': 'pad_check' }), direct),
-    h('p', { class: 'muted', style: 'margin:0 0 6px;font-size:0.85em' },
-      'Pair in your device’s Bluetooth settings first. On a PS5 DualSense, hold PS and Create until the light flashes. Return to the game, tap Check controller, then press ✕ / A or move the left stick.'),
-    h('p', { class: 'muted', style: 'margin:0 0 6px;font-size:0.85em' },
-      'Select an action, then press the controller button you want for it. Menus always use ✕ / A to confirm and ○ / B to go back. Move and aim combos with the left stick (up + Attack launches, down + Attack plunges); the D-pad holds quick actions. The Shadow Mantle is L3 + R3 together unless you give it a button of its own. Leave the PS / Home button alone; the iPhone uses it.'),
-    rows,
-    h('div', { class: 'set-row' },
-      h('label', null, 'Rumble', h('small', null, 'Controller vibration on hits, parries, plunges, finishers, the Mantle and boss kills, where the browser supports it.')),
-      h('div', { class: 'seg' },
-        btn('On', () => { st.rumble = true; saveSettings(); rerender(); }, 'btn' + (st.rumble ? ' on' : ''), { 'data-k': 'rum_on' }),
-        btn('Off', () => { st.rumble = false; saveSettings(); rerender(); }, 'btn' + (!st.rumble ? ' on' : ''), { 'data-k': 'rum_off' }),
-        btn('Test', () => {
-          const can = input.canRumble();
-          if (can === null) rumbleNote = 'Connect a controller and press any button on it first.';
-          else if (!can) rumbleNote = 'This browser cannot make the controller vibrate. Safari on iPhone and iPad has not supported controller vibration so far (Safari on a Mac and Chrome do). Everything else works, and the game will rumble as soon as iOS allows it.';
-          else {
-            input.rumble(0.9, 0.9, 450, true);
-            rumbleNote = 'Sent a half-second rumble. If you felt nothing, check that the controller is charged and that Rumble is On.';
-          }
-          rerender();
-        }, 'btn', { 'data-k': 'rum_test' }),
-      ),
-    ),
-    rumbleNote ? h('p', { class: 'muted', 'data-k': 'rum_note', style: 'margin:0 0 6px;font-size:0.85em' }, rumbleNote) : null,
-    h('div', { style: 'margin-top:8px' }, btn('Reset controller buttons', () => { cancelPadCapture(); st.pad = {}; saveSettings(); rerender(); }, 'btn small', { 'data-k': 'pad_reset' })),
-  );
+  const status = h('p', { class: 'note', role: 'status', 'data-controller-status': '' }), reading = h('p', { class: 'note dim', 'data-controller-reading': '' });
+  const direct = h('a', { class: 'btn', 'data-nav': '', href: 'https://mrbobb808.github.io/Boatride/', target: '_blank', rel: 'noopener' }, 'Open game directly');
+  const bind = (a: Action) => h('button', { type: 'button', class: 'btn key' + (waiting === a ? ' listen' : ''), 'data-nav': '', 'data-k': 'pad_' + a, onclick: () => {
+    if (waiting === a) { cancelPadCapture(); rerender(); return; }
+    waiting = a; rerender();
+    input.capturePadButton((i) => { waiting = null; assign(a, i); rerender(); });
+  } }, waiting === a ? 'Press a button' : input.padLabel(a));
+  const test = () => {
+    const can = input.canRumble();
+    if (can === null) rumbleNote = 'Connect a controller and press any button on it first.';
+    else if (!can) rumbleNote = 'This browser cannot make the controller vibrate. Safari on iPhone and iPad has not supported it so far (Safari on a Mac and Chrome do). Everything else works, and the game will rumble as soon as iOS allows it.';
+    else { input.rumble(0.9, 0.9, 450, true); rumbleNote = 'Sent a half-second rumble. If you felt nothing, check that the controller is charged and that Rumble is on.'; }
+    rerender();
+  };
+  const box = h('div', { 'data-controller-box': '' }, status, reading, h('div', { class: 'also' }, button('Check controller', () => { input.poll(); refresh(); }, { k: 'pad_check' }), direct),
+    setting('Rumble', 'Shakes the controller on hits, parries, plunges, finishers, the Mantle and a boss\'s fall, where the browser can.', toggle(st.rumble, (v) => { st.rumble = v; saveSettings(); rerender(); }, 'rum', 'Rumble'), 'rum'),
+    setting('Test the rumble', '', button('Test', test, { k: 'rum_test' }), 'rum_test'), rumbleNote ? h('p', { class: 'note', 'data-k': 'rum_note' }, rumbleNote) : null,
+    fold('pad_help', 'Pairing, and what is fixed', false, h('p', { class: 'note' }, 'Pair in your device\'s Bluetooth settings first. On a PS5 DualSense, hold PS and Create until the light flashes. Return to the game, tap Check controller, then press ✕ / A or move the left stick.'),
+      h('p', { class: 'note' }, 'Menus always use ✕ / A to confirm and ○ / B to go back. Move and aim with the left stick (up + Attack launches, down + Attack plunges); the D-pad holds quick actions. The Shadow Mantle is L3 + R3 together unless you give it a button of its own. Leave the PS / Home button alone; the iPhone uses it.')),
+    h('p', { class: 'note' }, 'Press a line, then the button you want for it.'),
+    h('div', { class: 'cols' }, PAD_REMAPPABLE.map((a) => setting(ACTION_LABELS[a] ?? a, '', bind(a), a))),
+    setting('Reset controller buttons', '', button('Reset', () => { cancelPadCapture(); st.pad = {}; saveSettings(); rerender(); }, { k: 'pad_reset' }), 'pad_reset'));
   function refresh() {
     const messages = {
       connected: `Connected: ${prettyName(input.padName)}.`,
@@ -107,7 +77,7 @@ export function controllerBox(rerender: () => void): HTMLElement {
     direct.style.display = input.gamepadStatus === 'blocked' || input.gamepadStatus === 'unavailable' ? '' : 'none';
     for (const a of PAD_REMAPPABLE) {
       const button = box.querySelector(`[data-k="pad_${a}"]`)!;
-      const label = waiting === a ? 'Press a button…' : input.padLabel(a);
+      const label = waiting === a ? 'Press a button' : input.padLabel(a);
       if (button.textContent !== label) button.textContent = label;
     }
   }
