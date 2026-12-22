@@ -49,7 +49,7 @@ try{
  const next=String(BigInt(deployed)+1n);deployed=next;let releaseVersion;versionGate=new Promise(r=>releaseVersion=r);const requested=new Promise(r=>versionRequested=r);
  await page.locator('[data-k=check_updates]').tap();await requested;
  await page.evaluate(()=>{window.__remnant.G.world.bossActive=true;});releaseVersion();versionGate=null;
- await page.waitForFunction(()=>document.body.textContent.includes('Update ready. It will install at the next doorway.'));
+ await page.waitForFunction(()=>[...document.querySelectorAll('.toast')].some(t=>t.textContent==='Update ready It will install at the next doorway.'));
  await page.evaluate(()=>{const {G}=window.__remnant;G.world.bossActive=false;G.ui.openMenu('system');});await page.locator('[data-k=quit]').tap();await page.locator('[data-k=quit]').tap();
  await page.evaluate(()=>window.__updatePoll());
  await page.waitForFunction(build=>document.querySelector('meta[name=remnant-build]')?.content===build&&!!document.querySelector('.art-release'),next,{timeout:60000});

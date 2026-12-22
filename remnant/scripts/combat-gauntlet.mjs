@@ -28,7 +28,7 @@ try{
  assert.ok(result.sameCampaign&&result.sameSurvival);assert.equal(result.best,7);assert.equal(result.board[0].rounds,7);
  console.log('All six boss intros/deaths, repeat cycle, growing stats, suppressed adds, campaign isolation and separate board passed');
  await page.evaluate(()=>{const {G}=window.__remnant;G.paused=false;G.world.story.ch3.rounds.start(1,true);G.world.player.invuln=0;G.world.player.die();});
- await page.locator('[data-k=go_again]').waitFor();assert.ok(await page.getByText('BOSSES DEFEATED',{exact:true}).isVisible());await page.locator('[data-k=go_again]').click();
+ await page.locator('[data-k=go_again]').waitFor();assert.match(await page.locator('.fpage.res .big').innerText(),/^\d+\s+boss(es)? defeated/);await page.locator('[data-k=go_again]').click();
  await page.waitForFunction(()=>{const {G}=window.__remnant,R=G.world.story.ch3.rounds;return G.world.player.state!=='dead'&&R.active&&R.bossOnly&&R.from===1;});
  await page.evaluate(()=>window.__remnant.G.world.player.die());await page.locator('[data-k=go_leave]').waitFor();await page.locator('[data-k=go_leave]').click();
  await page.waitForFunction(()=>window.__remnant.G.world.room.id==='sanctuary'&&window.__remnant.G.world.player.state!=='dead');assert.ok(await page.evaluate(()=>!window.__remnant.G.world.story.ch3.rounds.active));
