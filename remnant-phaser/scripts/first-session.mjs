@@ -207,7 +207,7 @@ try {
           f++;
           const box = document.querySelector('.dialogue'), choices = box ? [...box.querySelectorAll('.choices button')] : [], lore = document.querySelector('.lore-card button');
           if (w.save.flags[scene.sets] && !box && !G.inCutscene) { if (down) send('Space', false); window.ran.done = true; window.ran.skips = w.skip.skipped - n0; window.ran.frames = f - (window.ran.from ?? 0); window.ran.secs = (performance.now() - window.ran.begun) / 1000; w.events.off('postupdate', tick); return; }
-          if (choices.length) { if (!choices[0].asked) { choices[0].asked = true; window.ran.asked++; if (down) { send('Space', false); down = false; } setTimeout(() => choices[scene.pick ?? 0].click(), 60); } return; }
+          if (choices.length) { if (!choices[0].asked) { choices[0].asked = true; window.ran.asked++; if (down) { send('Space', false); down = false; } /* past the 150 ms a new layer lets presses by (ui/dom.ts) */ setTimeout(() => choices[scene.pick ?? 0].click(), 220); } return; }
           // Held: one press, from the scene's first moments until it skips.
           if (skip) { if (!down && f > 3 && w.skip.skipped === n0) { send('Space', true); down = true; } else if (down && w.skip.skipped > n0) { send('Space', false); down = false; window.ran.from = f; } return; }
           if (lore) lore.click();

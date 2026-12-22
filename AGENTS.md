@@ -667,7 +667,7 @@ Never ship files from `art/incoming/` directly.
   that opens by itself lets the taps of play by (`sudden` on the shared `ui/runPage.ts` sheet). Its look is painted once in code by `art.ts` (`Pix`: whole pixels,
   one a world unit, three stones by land) and set in the rooms by `props.ts` as `wild-*` textures; `icons.ts` puts the
   same Strand, gift and Pattern icons on the cards (`offer`'s `pic`), and a card that names one shows it; the cards' few own
-  styles are `run.css`. Words set in a room keep clear of the HUD's column and its pause button (`World.hudTop`). Verified by
+  styles are `run.css`. Words set in a room keep clear of the HUD's column, pause button and objective chip (`World.hudTop`). Verified by
   `scripts/wilderness.mjs`, `wilderness-roads.mjs`, `wilderness-ground.mjs`, `wilderness-depth.mjs` and
   `wilderness-look.mjs`.
 - **The first session (Phaser build):** a new journey begins with three husks in the hall before the opening talk

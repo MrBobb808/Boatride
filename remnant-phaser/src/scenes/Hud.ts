@@ -47,8 +47,8 @@ addHostControl({ id: 'heavy', icon: 'heavy', size: 46, dx: 97, dy: 109, label: '
 const MAX_PIPS = 6;
 
 /** This frame's HUD boxes in screen pixels, [x, y, w, h] (zero when absent), for layout checks. */
-const column = [0, 0, 0, 0], pause = [0, 0, 0, 0];
-export const hudBoxes = { column, pause, top: [column, pause], boss: [0, 0, 0, 0], row: [0, 0, 0, 0], chip: [0, 0, 0, 0], deck: 0 };
+const column = [0, 0, 0, 0], pause = [0, 0, 0, 0], chip = [0, 0, 0, 0];
+export const hudBoxes = { column, pause, top: [column, pause, chip], boss: [0, 0, 0, 0], row: [0, 0, 0, 0], chip, deck: 0 };
 const box = (b: number[], x: number, y: number, w: number, h: number) => { b[0] = x; b[1] = y; b[2] = w; b[3] = h; };
 
 interface Btn {

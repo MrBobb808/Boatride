@@ -874,7 +874,7 @@ The run mode of the fast roguelite overhaul (POLISH_PLAN §22 phases 2 to 5). It
   `sudden`: it lets confirm, back and taps by until the hands at play have rested (`SETTLE`), since jump is confirm and
   dodge is back. A check that presses one waits 700 ms first (a scripted `.click()`, 160: `ghostClick` in `ui/dom.ts`).
 - The words by the doors stand before them (`doorProp`), never on the wall behind, where a phone's buttons are; they and
-  the side door's stand lower while they would lie under the HUD's column or its pause button (`clearHud`, `World.hudTop`).
+  the side door's stand lower while they would lie under the HUD's column, pause button or objective chip (`clearHud`, `World.hudTop`).
   A Passage's clock and the accursed chest's count are `wildClock`, in the HUD's line of rounds (`Hud.roundText`). The run card's lines are `data-nav`: a page of the
   menu with nothing to focus cannot be scrolled by a controller.
 - Saves: `WildRunSave.doors`, `curses` and `clock` (a Passage's seconds), all optional. `planOf(r)` rebuilds the road; a

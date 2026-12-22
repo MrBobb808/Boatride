@@ -139,6 +139,7 @@ try {
     await page.waitForFunction(() => window.__remnant.wilds.state() && !window.__remnant.world.transitioning && /^wild_/.test(window.__remnant.world.room.id), null, { timeout: 30000 });
     await E(page, () => { const well = Object.keys(window.__remnant.rooms).find((k) => /^wild_/.test(k) && /well/i.test(k + window.__remnant.rooms[k].name)); window.__remnant.warp(well, 'start'); });
     assert.ok(await fits('wild_well', 'the well'), 'Go on is on screen');
+    await page.waitForTimeout(700); // a card that opens by itself lets presses by until the hands at play have rested (ui/runPage.ts SETTLE)
     await page.click('[data-k=wild_go_on]');
     await E(page, () => { const p = window.__remnant.world.player; p.invuln = 0; p.hurt({ dmg: 1e6, dir: 1 }); });
     await fits('wild_end', 'the end of a run');

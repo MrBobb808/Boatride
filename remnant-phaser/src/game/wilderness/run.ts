@@ -661,7 +661,8 @@ export function wildTick(w: World, dt: number) {
 function firstFork(w: World) {
   if (w.save.flags.wild_fork) return;
   w.save.flags.wild_fork = true;
-  w.toast('Two doors. Choose one; there is no way back. "Stand ye in the ways, and see" (Jeremiah 6:16, KJV).');
+  // On the plate over the floor: the news' own place, upright, is where the high door's words stand.
+  w.hud.caption('Two doors, and no way back.\n“Stand ye in the ways, and see”\nJeremiah 6:16 (KJV)', 5);
 }
 
 /** The way on, for the marker, the edge arrow, the trail of light and the objective chip (game/guide.ts setHostGuide). */
