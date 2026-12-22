@@ -316,20 +316,24 @@ try {
     assert.equal(times[hero].hero, hero);
     for (const id of ['warded', 'stone', 'kindled', 'rallying']) assert.ok(times[hero][id] !== null, `AUTO with ${hero} fells a ${id} elite (${say(times)})`);
   }
-  // A whole marked round of Extreme, AUTO alone, its health kept full: it ends, and the next begins. The draws are
-  // seeded, so the round holds marked elites every time.
-  const round = await S(() => {
+  // A whole marked round of Extreme, AUTO alone, its health kept full: it ends, and the next begins. Each foe is an
+  // elite by a draw of its own, so now and then a round holds none: it is played again, on other dice.
+  const playRound = (seed) => S((seed) => {
     const { world: w } = window.__remnant, r = w.classic.story.ch3.rounds;
     for (const e of w.classic.ents) if (e.isFoe) e.remove = true;
     r.foes.length = 0; r.round = r.completed = 5; r.breakT = 0.01; w.auto.on = true;
-    const marked = new Set(), random = Math.random; let t = 0, a = 6;
+    const marked = new Set(), random = Math.random; let t = 0, a = seed;
     Math.random = () => { a = (a + 0x6d2b79f5) | 0; let x = Math.imul(a ^ (a >>> 15), 1 | a); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
     while (r.round < 7 && t < 60 * 420) { window.step(1); t++; if (r.round === 6) for (const f of r.foes) if (f.mark) marked.add(f); }
     Math.random = random;
     const out = { round: r.round, marked: marked.size, sec: Math.round(t / 60), left: r.left, kills: r.kills };
-    w.auto.on = false; r.stop(false);
+    w.auto.on = false;
     return out;
-  });
+  }, seed);
+  let round = await playRound(6);
+  for (let n = 1; n < 5 && round.round === 7 && !round.marked; n++) { console.log(`Extreme: round 6 held no elite (${say(round)}); again`); round = await playRound(6 + n * 101); }
+  // Only now: a stopped run is no longer Extreme.
+  await S(() => window.__remnant.world.classic.story.ch3.rounds.stop(false));
   assert.ok(round.round === 7 && round.marked > 0, `AUTO, its health kept full, clears a round of Extreme with marked elites in it (${say(round)})`);
 
   // ================================================================ the Refiner's Fire: Elites Marked
