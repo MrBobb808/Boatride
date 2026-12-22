@@ -87,6 +87,7 @@ try {
   // ---- the other pages: a list, its dock, a card of details, a filter, a switch, a slider, and the map moved by the arrows
   const openPage = async (t) => { await E((t) => window.__remnant.G.ui.openMenu(t), t); await page.waitForTimeout(200); };
   await openPage('quests');
+  await E(() => document.querySelector('[data-k=sec_journey]').focus());
   await go('ArrowRight', 'tab_quests', 2);
   await press('ArrowDown'); assert.match(await focus(), /^q_/, 'under the tabs is the first quest');
   await press('ArrowDown', 'Enter');

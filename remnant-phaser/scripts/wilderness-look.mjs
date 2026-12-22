@@ -269,7 +269,7 @@ try {
       if (![...r.querySelectorAll('header, footer, footer button')].every(seen)) return 'its head or its buttons are out of view';
       for (const e of r.querySelectorAll('*')) { const b = e.getBoundingClientRect(); if (b.width && (b.left < -1 || b.right > innerWidth + 1)) return `${e.dataset.k ?? e.tagName} past the side`; }
       for (const b of r.querySelectorAll('button')) if (b.scrollWidth > b.clientWidth + 1 || b.getBoundingClientRect().height < 44) return `${b.dataset.k} cut or small`;
-      mid.scrollTop = 0; const top = seen(kids[0]); mid.scrollTop = 1e5; const end = seen(kids.at(-1)); mid.scrollTop = 0;
+      const box = mid.getBoundingClientRect(); mid.scrollTop = 0; const top = kids[0].getBoundingClientRect().top >= box.top - 1; mid.scrollTop = 1e5; const end = kids.at(-1).getBoundingClientRect().bottom <= box.bottom + 1; mid.scrollTop = 0;
       return top && end ? 'fits' : `top ${top}, end ${end}`;
     };
     const open = (k, n = 150) => { for (let i = 0; i < n && !document.querySelector(`[data-k=${k}]`); i++) window.step(1); };

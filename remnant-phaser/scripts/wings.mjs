@@ -195,7 +195,7 @@ try {
     assert.deepEqual(page, [true, false], 'the Inscriptions pass over one this edition does not know');
     assert.ok(await se.evaluate(() => !!document.querySelector('[data-k=gift_wings]')), 'the card waits under the menu');
     await se.evaluate(() => { window.__remnant.G.ui.closeMenu?.(); window.__remnant.world.quitToTitle(); });
-    await se.waitForSelector('[data-k=home], .hm-rise', { state: 'attached', timeout: 60000 });
+    await se.waitForSelector('.hm-card', { state: 'attached', timeout: 60000 });
     assert.equal(await se.evaluate(() => !!document.querySelector('[data-k=gift_wings]')), false, 'and goes when he leaves for the title');
     await se.context().close();
   }

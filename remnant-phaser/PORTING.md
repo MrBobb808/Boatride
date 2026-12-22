@@ -901,22 +901,28 @@ The run mode of the fast roguelite overhaul (POLISH_PLAN §22 phases 2 to 5). It
   answer it as they do the room's own lamps.
 - The side door's `tell(share, last)` sets its lamps, hourglass and floor light from the share of its time left.
 - A guardian's `Weight` (guardian.ts) draws its shadow and a pool of eight billows, one pair a stride or a landing.
-- Icons: `emblemIcon` (Strands, gifts) and `patternIcon` (a scroll) in `icons.ts`; an overlay's `button(..., icon)` and
-  `row(...)` place them. On the ground the same art is drawn through `dropArt.draw`, a hook of the shared `props.ts`
+- Icons: `emblemIcon` (Strands, gifts) and `patternIcon` (a scroll) in `icons.ts`; an `offer`'s `pic` and `iconRow`
+  place them. On the ground the same art is drawn through `dropArt.draw`, a hook of the shared `props.ts`
   that the original edition leaves null. Verified by `scripts/wilderness-look.mjs`, which renders the same frame with
   and without each piece.
 
+## The home screen
 
-`src/scenes/Title.ts` with `src/game/home.ts`. The canvas keeps the glow, rising embers and Elior idling behind the wordmark (his action atlas, placed on the DOM's `.hm-stage` box); the rest is DOM (`hm-` classes). The journey card shows the chapter, room, level, silver and chapters complete, with Continue and New journey (a second tap when every slot is full), or Begin, plus any live-game slots to bring over. Under it, **Game modes**: a card each for Chapters, the Watch, the Horde, the Trial of the Remnant, Extreme Survival, the Boss Gauntlet, the Boss Rush and the Daily Challenge, with its record, or, when locked, what opens it (the shared checks run against the save through `withSave`). A card for a journey mode starts the world with `{ mode }`; `World.startMode` waits for the room to settle, then enters the Trial, the Gauntlet, Extreme Survival or the Rush, or opens the Chapters page (Chapters, the Daily Challenge). Upright the cards sit two to a row under the journey; sideways the journey takes a left column and the cards four to a row, without their sentences, so all eight fit. `data-k` hooks: `title_first`, `title_second`, `title_live_<i>`, `title_<mode>`. Verified by `scripts/home.mjs`.
+`src/scenes/Title.ts` with `src/game/home.ts` (styles `home.css`, icons `ui/homeIcons.ts`: the first screen loads no other
+menu styles). The canvas keeps the night and Elior idling behind the wordmark (his action atlas, placed on the DOM's
+`.hm-stage` box); the rest is DOM (`hm-` classes). On one side the journey: where you are, level, New Game+, silver, a cell
+a chapter, Continue (or Begin), then New journey (a second press), Back up and Restore, and any live-game slots to bring
+over. On the other, or under it upright, today's next call and ten rows: the nine ways to play and the Chronicle, each with
+its record, or what opens it (the shared checks run against the save through `withSave`). A new save sees only what is open.
+A row for a journey mode starts the world with `{ mode }`; `World.startMode` waits for the room to settle, then enters it. All
+calls and the Chronicle are `homeCards.ts`, fetched when opened. `data-k` hooks: `title_first`, `title_second`,
+`title_live_<i>`, `title_<mode>`. A mode's start fades the page and the camera before the scene changes (`Home.leave`).
+Verified by `scripts/home.mjs`.
 
-The page is one design system: panels (`.hm-panel`), a stat-chip row on the journey card (`.hm-meta` spans), mode cards
-with an icon badge, a thin accent rule and a quiet NEW pill (a lock mark when locked), the streak as a chip on Today.
-The parts rise in reading order on arrival (`.hm-rise`, `--i` staggers them; off under `prefers-reduced-motion`), the
-wordmark carries a slow sheen, and a mode's start fades the page and the camera before the scene changes
-(`Home.leave`). Behind it, `src/game/homeBackdrop.ts` paints the night once into canvas textures (sky, stars, moon,
-light shafts, far ridge with a castle and lit windows, fog banks, the near ridge where Elior stands, a vignette) and
-only moves them: the layers lean with the pointer and follow the page's scroll by depth, fog drifts, ash falls, and
-lightning strikes far off every 7–16 s (not with Reduce flashes).
+Behind it, `src/game/homeBackdrop.ts` paints the night once into canvas textures (sky, stars, moon, light shafts, far ridge
+with a castle and lit windows, fog banks, the near ridge where Elior stands, a vignette) and only moves them: the layers
+lean with the pointer and follow the page's scroll by depth, fog drifts, ash falls, and lightning strikes far off every
+7–16 s (not with Reduce flashes).
 
 ## The Item Crash
 
