@@ -73,6 +73,7 @@ try {
   await p.evaluate(()=>{const w=window.__remnant.world;w.save.flags.ch7_intro=true;w.save.flags.ch6_done=true;w.loadRoom('hunt_throne','start');w.classic.onBossDefeated(w.classic.boss);});
   await drain(()=>window.__remnant.world.save.flags.ch7_done&&!window.__remnant.G.inCutscene&&!!document.querySelector('.chapter h2'));
   const reward=await p.evaluate(()=>({silver:window.__remnant.world.save.silver,inventory:window.__remnant.world.save.inventory.length}));
+  await until(()=>!document.querySelector('.chapter.settling'));
   await p.keyboard.press('Escape');await until(()=>window.__remnant.world.room.id==='thaw_outpost'&&!window.__remnant.world.transitioning);
   await p.evaluate(()=>window.__remnant.world.classic.onBossDefeated({key:'beast_monarch',hp:0,remove:true}));
   assert.deepEqual(await p.evaluate(()=>({silver:window.__remnant.world.save.silver,inventory:window.__remnant.world.save.inventory.length})),reward,'chapter rewards cannot be duplicated');
