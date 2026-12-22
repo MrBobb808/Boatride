@@ -524,7 +524,7 @@ Never ship files from `art/incoming/` directly.
   into the bolt and arrives on the foes near him one by one, the world nearly still and letterboxed
   (`WorldApi.cinematic`), a blow and a claw back on each, the sky's bolt on the last; in the Beast a Strike with nothing
   at hand goes as the bolt to the foe ahead. In the Horde the Beast rides each Chain Lightning volley to its last foe
-  (`Arsenal.ride`). He keeps his own kit (below). In the Horde he fights with Chain Lightning (`spark`, evolved with Swift Feet
+  (`Arsenal.ride`), except from a monarch that stands spent, which the bolt strikes first. He keeps his own kit (below). In the Horde he fights with Chain Lightning (`spark`, evolved with Swift Feet
   into the Lightning of the LORD), STARS (`Arsenal.starfall`), the Flash Step and the Tempest Beast on the same
   sheets; the Trinity there is any three full gauges with the hero in play's. Verified by
   `remnant-phaser/scripts/barak.mjs` and `scripts/horde.mjs`.
@@ -540,8 +540,8 @@ Never ship files from `art/incoming/` directly.
   `AutoPilot` presses buttons through `Controls.bot` (real input still counts first), reaches, turns, strings blows,
   casts, transforms, spends the super, dodges, drinks Balm and takes the blessing between waves; it stands down outside
   the arena. Its presses belong to the hero they were chosen for (`AutoPilot.sync`), and only a player's own press opens
-  the Echo wheel (`Controls.pressedByHand`), which holds the world. In the Horde (`Horde.auto`, P or the AUTO chip by pause) it steers from the crowd to the drops, spends the
-  dash, skill and form, chooses level-up cards and goes on after a cleared stage. Verified by
+  the Echo wheel (`Controls.pressedByHand`), which holds the world. In the Horde (`Horde.auto`, P or the AUTO chip by pause) it steers from the crowd to the drops, reads a monarch's marks, spends the
+  dash, skill and form, holds a stage's altar, chooses level-up cards and goes on after a cleared stage. Verified by
   `remnant-phaser/scripts/auto-battle.mjs`.
 - **The Sundered Chains (Phaser build):** Elior's second weapon (`remnant-phaser/src/game/chains.ts`, POLISH_PLAN
   §20): twin kindled blades on chains, won with Chapter I (the flag `sundered_chains`). The `chain` action (the CHAINS
@@ -558,7 +558,16 @@ Never ship files from `art/incoming/` directly.
   after a big move is a tag combo, three full gauges (the hero in play's among them) the Trinity; level-ups
   can be rerolled or banished (§13d). A run banks silver, XP and gear into the
   save (`PhaserSave.horde` keeps the best stage). See POLISH_PLAN §13.
-  Between runs (`src/game/horde/board.ts`, NEXT_PLAN D1): a run leaves embers; from the second run it opens at the
+  Each monarch has its own fight (`src/game/horde/monarchs.ts` over the shared `boss.ts`; POLISH_PLAN §13e): Varkhos
+  bounds along marked lanes, Morvane leaves spore clouds, Azkar sends rings of fire with a gap; phases at half and a
+  fifth of health, a last move each, and an opening after every move (×1.25). What they mark on the ground is one pool,
+  `hazards.ts`, which AUTO reads too (`steer`). Keep every mark walkable at 96 px/s with no dash: `scripts/horde.mjs`
+  measures it. Each stage holds one optional event before its monarch (`src/game/horde/events.ts`, POLISH_PLAN §13f): the
+  old altar (a shrine: eight seconds in its ring for a free card), a caravan to guard for a chest of embers and gear, a
+  cursed brazier (gems doubled, three cursed elites). `stageEvent(seed, stage)` deals them: the date's seed for Today's
+  Horde, the run's own otherwise. AUTO holds the altar and guards the caravan while it is well, opens the caravan's chest,
+  and never lights the brazier. A mark never harms outside what is drawn. Three of a kind, over any runs, is a deed (`DEEDS` in board.ts, `HordeSave.events` / `start`) that opens a
+  relic to begin a run with. Between runs (`src/game/horde/board.ts`, NEXT_PLAN D1): a run leaves embers; from the second run it opens at the
   camp, where embers buy a permanent board (seven tracks; a full board is about ×1.66), hardships add embers (Iron
   Host, Legion, Thin Mail, from a best stage of 3), and the Long Night is a run with an end (its fifth monarch).
   Today's Horde (`dayHorde` in board.ts) is the camp's third choice: one hardship chosen by the date, embers ×1.25,

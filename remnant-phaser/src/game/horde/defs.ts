@@ -39,6 +39,12 @@ export const BOSS_NAMES: Record<BossId, [string, string]> = {
   cinder_monarch: ['AZKAR', 'Crown of Cinders'],
 };
 
+/**
+ * Each monarch's health, times the stage's. Measured so a fight lasts about as long as when the three shared one: the
+ * two that stand to cast are easier to reach than the one that bounds away, and every one takes more while it is spent.
+ */
+export const BOSS_HP: Record<BossId, number> = { beast_monarch: 210, plague_monarch: 235, cinder_monarch: 235 };
+
 /** How a foe moves: straight at the hero, heavy and slow, keeping its distance to shoot, lunging, or drifting. */
 export type FoeMode = 'chase' | 'tank' | 'ranged' | 'lunge' | 'drift';
 export interface FoeKind { sheet: string; row: number; ox: number; oy: number; hp: number; speed: number; dmg: number; xp: number; scale: number; mode: FoeMode; r: number; mass: number;
