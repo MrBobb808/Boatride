@@ -61,7 +61,7 @@ export function movesFor(hero: MovesHero, host: { save: PhaserSave }): ReturnTyp
       { title: 'Dodge and parry', rows: all.filter(guard).map(row) },
       { title: 'Abilities', rows: skills.map((d, i): MoveRow => {
         const at = slotOf(d.id, i), learned = level >= (d.level ?? 0);
-        return { name: d.name, how: how(`{skill${at + 1}}`), says: `${d.desc} ${d.cost} energy, ${d.cd} s.`, ok: learned && at >= 0, why: learned ? 'not on a button' : `level ${d.level}`, k: 'mv_skill' };
+        return { name: d.name, how: at >= 0 ? how(`{skill${at + 1}}`) : null, says: `${d.desc} ${d.cost} energy, ${d.cd} s.`, ok: learned && at >= 0, why: learned ? 'not on a button' : `level ${d.level}`, k: 'mv_skill' };
       }) },
       { title: 'When the gauges are full', rows: [
         { name: form[0], how: how('{transform}'), says: form[1], ok: open, why: 'level 25', k: 'mv_form' },

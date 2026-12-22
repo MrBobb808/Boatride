@@ -86,7 +86,7 @@ const MOVES: Record<StatKey, [string, string][]> = {
   str: [['Attack power', 'attack power']],
   agi: [['Attack speed', 'speed'], ['Critical chance', 'critical chance'], ['Critical damage', 'critical damage']],
   end: [['Health', 'health'], ['Damage reduction', 'reduction']],
-  res: [['Echo damage', 'Echo damage'], ['Super charge rate', 'super charge'], ['Parry window', 'parry window'], ['Critical damage', 'critical damage']],
+  res: [['Echo damage', 'Echo damage'], ['Super charge rate', 'super charge'], ['Parry window', 'parry'], ['Critical damage', 'critical damage']],
   wis: [['Ability power', 'ability power'], ['Covenant Energy', 'energy']],
 };
 /** What this press buys, in a few words; `capped` when nothing it moves can grow. */
@@ -358,7 +358,7 @@ export function abilitiesPage(H: HeroDef, c: PageCtx) {
 
 export function movesPage(H: HeroDef) {
   const { groups, lead } = H.moves();
-  const one = (r: MoveRow) => h('div', { class: 'mv' + (r.ok === false ? ' off' : ''), 'data-k': r.k ?? 'mv_row' }, h('div', { class: 'ln' }, h('span', { class: 'nm' }, r.name), h('span', { class: 'how' }, r.ok === false && r.why ? r.why : r.how)), h('div', { class: 'sub' }, r.says));
+  const one = (r: MoveRow) => h('div', { class: 'mv' + (r.ok === false ? ' off' : ''), 'data-k': r.k ?? 'mv_row' }, h('div', { class: 'ln' }, h('span', { class: 'nm' }, r.name), h('span', { class: 'how' }, r.how)), h('div', { class: 'sub' }, r.ok === false && r.why ? h('b', { class: 'soft', style: 'font-weight:600' }, `${r.why[0].toUpperCase()}${r.why.slice(1)}. `) : null, r.says));
   return h('div', { class: 'pg read scroll', 'data-scroll': '', 'data-k': `moves_${H.id}` }, lead ?? null, groups.map((g) => {
     const rows = h('div', { class: 'cols' }, g.rows.map(one));
     return g.fold ? h('details', { class: 'fold' }, h('summary', { 'data-nav': '', 'data-k': g.k ?? 'mv_more', tabindex: '0' }, ic('next'), `${g.title}, ${g.rows.filter((r) => r.ok !== false).length} of ${g.rows.length}`), rows) : [h('h2', null, g.title), rows];

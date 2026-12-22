@@ -68,7 +68,7 @@ function moves() {
   const WHY: Record<string, string> = { 'Sub-weapon': 'carry one first', 'Item Crash': 'carry a sub-weapon first', 'Phantom Step': 'after the covenant relic', 'Judgment Cross': 'after the covenant relic', 'The Sundered Chains': 'after Chapter I', Hook: 'after Chapter I' };
   const row = ([name, how, says, ok, group]: Technique): MoveRow => ({ name, how: caps(how, controlOf), says, ok, why: WHY[name] ?? (group === 'form' ? `level ${MANTLE_LV}` : 'not yet learned') });
   const of = (g: MoveGroupId) => rows.filter((r) => (r[4] ?? 'strikes') === g).map(row);
-  const fin = FINISHERS.map((f): MoveRow => ({ name: f.name, how: f.level > 1 ? `level ${f.level}${f.id === 'element' ? ', elemental weapon' : ''}` : 'from the start', says: f.desc, ok: s.level >= f.level, why: `level ${f.level}` }));
+  const fin = FINISHERS.map((f): MoveRow => ({ name: f.name, how: f.level > 1 ? (s.level >= f.level ? `level ${f.level}${f.id === 'element' ? ', elemental weapon' : ''}` : null) : 'from the start', says: f.desc, ok: s.level >= f.level, why: `level ${f.level}${f.id === 'element' ? ', elemental weapon' : ''}` }));
   return {
     lead: h('p', { class: 'note' }, `Best combo, ${int(s.bestCombo ?? 0)} hits.`),
     groups: [{ title: 'Strikes', rows: of('strikes') }, { title: 'In the air', rows: of('air') }, { title: 'Dodge and parry', rows: of('guard') }, { title: 'Transformed', rows: of('form') }, { title: 'Finishers', rows: fin, fold: true, k: 'mv_finishers' }],

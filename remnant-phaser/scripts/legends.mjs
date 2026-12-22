@@ -475,6 +475,7 @@ try {
     document.querySelector('[data-k="slot_helm"]').click();
     document.querySelector('[data-k="gear_details"]').click();
     const card = document.querySelector('[data-k="legend_line"]').textContent;
+    await new Promise((r) => setTimeout(r, 250));
     document.querySelector('[data-k="gear_card_close"]').click();
     G.ui.openMenu('codex');
     const count = document.querySelector('[data-k="codex_count"]').textContent, jericho = document.querySelector('[data-k="rank_jericho"]').textContent, gideon = document.querySelector('[data-k="rank_gideon"]').textContent;
