@@ -1,7 +1,8 @@
 // Legendary Powers: build-changing effects carried on gear, one per piece, up to seven worn at once.
 // Bosses always drop a legendary piece, elites often, chests sometimes, ordinary foes rarely. Breaking one down
 // (a sale or Dov's Dismantle) writes its power into the Codex for good, and Dov imprints a learned power onto
-// another piece. The effects themselves are the Phaser build's (remnant-phaser/src/game/legends.ts). Uri and Barak (Phaser
+// another piece. Another piece of a power already learned deepens it, to rank III (SaveData.codexRank; what the ranks do
+// is legendRanks.ts). The effects themselves are the Phaser build's (remnant-phaser/src/game/legends.ts). Uri and Barak (Phaser
 // build) wear Elior's kinds of gear and have powers of their own; Brimstone ('both') is any hero's.
 import { ITEMS, ARCHER_SLOTS, type ItemInst, type Rarity } from './data';
 import type { SaveData } from './state';
@@ -55,9 +56,16 @@ export const legendOf = (it: ItemInst | undefined | null) => (it?.legend ? LEGEN
 export const LEGEND_CHANCE = { boss: 1, elite: 0.35, chest: 0.2, foe: 0.012 } as const;
 export type LegendSource = keyof typeof LEGEND_CHANCE;
 
-/** A power for a piece of a hero's gear, leaning toward ones not yet learned. */
+/** The deepest a power goes. */
+export const RANK_MAX = 3;
+/** A power's rank in the Codex: 0 until it is learned, then I to III. */
+export const codexRank = (s: SaveData, id: string) => (s.codex?.includes(id) ? Math.min(RANK_MAX, Math.max(1, s.codexRank?.[id] ?? 1)) : 0);
+
+/** A power for a piece of a hero's gear, leaning toward ones not yet learned, and once all are, toward ones that can
+ * still deepen. */
 export function rollLegend(s: SaveData | null, hero: Wearer, random = Math.random) {
-  const all = legendsFor(hero), fresh = all.filter((k) => !s?.codex?.includes(k));
+  const all = legendsFor(hero), unlearned = all.filter((k) => !s?.codex?.includes(k));
+  const fresh = unlearned.length || !s ? unlearned : all.filter((k) => codexRank(s, k) < RANK_MAX);
   const pool = fresh.length && random() < 0.7 ? fresh : all;
   return pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))];
 }
@@ -86,13 +94,38 @@ export function wornLegends(s: SaveData, hero: Wearer, out: Set<string>, eq?: Pa
   return out;
 }
 
-/** Breaking a legendary piece down writes its power into the Codex. True when it is new there. */
+/** The rank breaking this piece down would bring its power to: 1 for one not yet learned, 2 or 3 for a further piece of
+ * one that is, 0 when it has nothing to teach. A piece teaches once (a sale bought back does not teach again), and a
+ * power Dov imprinted came from the Codex. */
+export function teaches(s: SaveData, it: Pick<ItemInst, 'legend' | 'taught'>) {
+  if (!it.legend || !LEGENDS[it.legend]) return 0;
+  const r = codexRank(s, it.legend);
+  return r === 0 ? 1 : it.taught || r >= RANK_MAX ? 0 : r + 1;
+}
+/** Breaking a legendary piece down writes its power into the Codex, or deepens it there. Returns the rank it came to,
+ * 0 when nothing changed. */
 export function learnLegend(s: SaveData, it: ItemInst) {
-  if (!it.legend || !LEGENDS[it.legend]) return false;
-  s.codex ??= [];
-  if (s.codex.includes(it.legend)) return false;
-  s.codex.push(it.legend);
-  return true;
+  const to = teaches(s, it);
+  if (!to) return 0;
+  const id = it.legend!;
+  if (to === 1) (s.codex ??= []).push(id);
+  else (s.codexRank ??= {})[id] = to;
+  it.taught = true;
+  return to;
+}
+/** Keep a loaded Codex well-formed: ranks whole, II or III, and a power with a rank is one that was learned. */
+export function settleCodex(s: SaveData) {
+  if (s.codex !== undefined && !Array.isArray(s.codex)) delete s.codex;
+  if (s.codex) s.codex = [...new Set(s.codex.filter((k) => typeof k === 'string'))];
+  const was = s.codexRank as unknown;
+  if (was === undefined) return;
+  s.codexRank = {};
+  if (was && typeof was === 'object' && !Array.isArray(was)) for (const [id, v] of Object.entries(was)) {
+    const r = Math.min(RANK_MAX, Math.floor(Number(v)));
+    if (!(r >= 2)) continue;
+    s.codexRank[id] = r;
+    if (!s.codex?.includes(id)) (s.codex ??= []).push(id);
+  }
 }
 
 /** What Dov asks to imprint a learned power onto a piece. */
@@ -116,5 +149,6 @@ export function imprint(s: SaveData, it: ItemInst, id: string, shardKey: string)
   s.silver -= c.silver;
   s.materials[shardKey] -= c.shards;
   it.legend = id;
+  it.taught = true;
   return true;
 }

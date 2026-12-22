@@ -672,9 +672,10 @@ export class UriKit {
     // Heat cools once he stops landing blows.
     this.heatRest += dt;
     const banked = this.rank('u_banked') ? 1 : 0, kept = Math.pow(0.8, Math.min(2, perkCount(this.w.save, 'uri', 'banked')));
-    // The Kindled Heart (a Legendary Power): half as fast, and never below Warm once he is there.
-    const kindled = !!this.w.legends?.has('kindled'), floor = kindled && this.heat >= HEAT_TIERS[0] ? HEAT_TIERS[0] : 0;
-    if (this.heatRest > HEAT_REST * (1 + banked * 0.5) && this.heat > floor) this.heat = Math.max(floor, this.heat - HEAT_COOL * dt * (this.heatTier === 3 ? 0.5 : 1) * (banked ? 2 / 3 : 1) * (kindled ? 0.5 : 1) * kept);
+    // The Kindled Heart (a Legendary Power): half as fast (less by rank), and never below Warm once he is there. The
+    // Coals of Juniper at rank III keep it while he stands by them.
+    const L = this.w.legends, kindled = !!L?.has('kindled'), floor = kindled && this.heat >= HEAT_TIERS[0] ? HEAT_TIERS[0] : 0;
+    if (this.heatRest > HEAT_REST * (1 + banked * 0.5) && this.heat > floor && !L?.coalsKeep(this.p.x, this.p.feet)) this.heat = Math.max(floor, this.heat - HEAT_COOL * dt * (this.heatTier === 3 ? 0.5 : 1) * (banked ? 2 / 3 : 1) * (L?.heatCool() ?? 1) * kept);
     for (const [f, sc] of this.scorch) { sc.t -= dt; if (sc.t <= 0 || !f.alive) this.scorch.delete(f); }
     this.updateUpdraft(dt);
     this.drawHeat(dt);

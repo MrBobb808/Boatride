@@ -11,6 +11,7 @@ import { getItem, itemMods, type Derived } from '../../../remnant/src/game/state
 import { ITEMS, ARCHER_SLOTS, SLOT_NAMES, STAT_KEYS, STAT_INFO, RARITY_NAMES, xpToNext, type ArcherSlot, type StatKey } from '../../../remnant/src/game/data';
 import { sfx } from '../classic/shim/audio';
 import { ARCHER_NODES, ARCHER_TREES, trank, canLearnArcher, learnArcher, allocateArcher, archerStats, archerLevel } from './archer';
+import { honePanel } from './respecMenu';
 import { ARCHER, ARCHER_IDS, archerUnlocked, type ArcherSkillId } from './abilities';
 import { abilityIconKey } from './abilityIcons';
 import type { PhaserSave } from './save';
@@ -121,7 +122,7 @@ export function addTirzahMenu(host: Host) {
       h('div', { style: 'margin-top:8px' }, btn(rk >= n.ranks ? 'Mastered' : can > 1 ? `Learn ${can} ranks · ${can * n.cost} points` : 'Learn', () => {
         if (learnArcher(s, n.id, kit.batch())) { sfx('levelup', { vol: 0.5 }); changed(kit); }
       }, 'btn primary', { disabled: !canLearnArcher(s, n.id), 'data-k': 'tz_learn' })));
-    return h('div', { class: 'col scroll', style: 'flex:1' }, h('div', { class: 'eyebrow', 'data-k': 'tz_skill_points' }, `${a.skillPoints} skill points for Tirzah`), detail, trees);
+    return h('div', { class: 'col scroll', style: 'flex:1' }, h('div', { class: 'eyebrow', 'data-k': 'tz_skill_points' }, `${a.skillPoints} skill points for Tirzah`), detail, honePanel(kit, 'tirzah'), trees);
   }
 
   function abilities(kit: MenuPageKit) {

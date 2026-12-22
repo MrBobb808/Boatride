@@ -36,7 +36,7 @@ import { altarName, travelGroups, travelBlocked, travelTo } from '../game/travel
 import { restStock, restRecipes } from '../game/settlement';
 import {
   storeOffers, buyOffer, storeBlocked, OFFER_KINDS, SHARD, keepReason, isLocked, toggleLock, needsConfirm, sellPrice, salvageOf,
-  sellItem, dismantleItem, junk, junkBelow, sellJunk, buyback, canBuyBack, buyBack, PACK, packCount, usePack, stow, BALM_CAP, type OfferKind,
+  sellItem, dismantleItem, junk, junkBelow, sellJunk, buyback, canBuyBack, buyBack, PACK, packCount, usePack, readers, stow, BALM_CAP, type OfferKind,
 } from '../game/economy';
 import { ELIXIRS, elixirOn, elixirLeft, type ElixirId } from '../game/elixirs';
 import { chaptersTab, gameModes } from './chapters';
@@ -44,7 +44,8 @@ import { progressionTab } from './progression';
 import { valorTab } from './valor';
 import { titleOf } from '../game/valor';
 import { GEAR_SETS } from '../game/progression';
-import { LEGENDS, legendOf, imprintCost, imprintable, imprint } from '../game/legendary';
+import { LEGENDS, legendOf, imprintCost, imprintable, imprint, codexRank, teaches, RANK_MAX } from '../game/legendary';
+import { ROMAN, rankText, rankHeld, rankedName, teachLine } from '../game/legendRanks';
 import { perkOf } from '../game/perks';
 import { bestiaryPanes, bestiaryCount } from './bestiary';
 import { controllerBox, cancelPadCapture } from './controller';
@@ -136,6 +137,17 @@ export function addMenuSection(sec: MenuSection, after: string, pages: Record<st
   TABS = SECTIONS.flatMap((x) => x.tabs);
   Object.assign(EXTRA_PAGES, pages);
 }
+/** A host build adds a page to one of the menu's own sections (the Phaser build's Codex, under Collection). */
+export function addMenuTab(section: string, tab: { id: string; label: string; icon: string }, page: (kit: MenuPageKit) => HTMLElement) {
+  const sec = SECTIONS.find((x) => x.id === section);
+  if (!sec || TABS.some((t) => t.id === tab.id)) return;
+  sec.tabs.push(tab);
+  TABS = SECTIONS.flatMap((x) => x.tabs);
+  EXTRA_PAGES[tab.id] = page;
+}
+/** A host build's panel under Elior's skill trees (the Phaser build's points past a full tree). */
+let skillPanel: ((kit: MenuPageKit) => HTMLElement) | null = null;
+export function setSkillPanel(fn: (kit: MenuPageKit) => HTMLElement) { skillPanel = fn; }
 const pageKit = (): MenuPageKit => ({ rerender: render, setTab, batch: () => pointBatch, pointBatchPicker, itemIcon, itemName, modLines, rarityStyle, lockButton });
 /** Old page names still open the right sub-tab. */
 const ALIASES: Record<string, string> = { journal: 'quests' };
@@ -379,13 +391,25 @@ function rarityStyle(r: number) {
 }
 
 function itemName(it: ItemInst) {
-  return ITEMS[it.id].name + (it.lootPower ? ` · Power ${it.lootPower}` : '') + (it.trialTier ? ` · Ascension ${it.trialTier}` : '') + (it.plus ? ` +${it.plus}` : '') + (it.legend && LEGENDS[it.legend] ? ` ✦ ${LEGENDS[it.legend].name}` : '') + (perkOf(it) ? ` ◆ ${perkOf(it)!.name}` : '');
+  return ITEMS[it.id].name + (it.lootPower ? ` · Power ${it.lootPower}` : '') + (it.trialTier ? ` · Ascension ${it.trialTier}` : '') + (it.plus ? ` +${it.plus}` : '') + (it.legend && LEGENDS[it.legend] ? ` ✦ ${rankedName(G.save, it.legend)}` : '') + (perkOf(it) ? ` ◆ ${perkOf(it)!.name}` : '');
 }
 
-/** A piece's Legendary Power, as the item cards show it. */
+/** A piece's Legendary Power, as the item cards show it: its rank in the Codex and what that adds, then what breaking
+ * this piece down would do. */
 export function legendLine(it: ItemInst) {
-  const l = legendOf(it);
-  return l ? h('p', { class: 'legend-line', style: `color:${l.color}`, 'data-k': 'legend_line' }, h('b', null, `✦ ${l.name}: `), l.desc) : null;
+  const l = legendOf(it), s = G.save;
+  if (!l || !it.legend) return null;
+  const r = codexRank(s, it.legend), held = rankHeld(it.legend, r);
+  return h('p', { class: 'legend-line', style: `color:${l.color}`, 'data-k': 'legend_line' }, h('b', null, `✦ ${l.name}${r ? ` · Rank ${ROMAN[r]}` : ''}: `), l.desc, held ? ` ${held}` : null,
+    h('span', { class: 'muted', style: 'display:block;font-size:0.9em;margin-top:2px', 'data-k': 'legend_next' }, teachLine(s, it)));
+}
+/** A power's rank, what it adds, and what the next one gives: the Codex page and Dov's Imprint tab. */
+export function rankLines(id: string) {
+  const r = codexRank(G.save, id), held = rankHeld(id, r);
+  return h('div', { 'data-k': 'rank_' + id, 'data-rank': String(r) },
+    h('div', { class: 'eyebrow' }, r ? `Rank ${ROMAN[r]} of III` : 'Not yet learned'),
+    held ? h('p', { class: 'up', style: 'margin:2px 0' }, held) : null,
+    h('p', { class: 'muted', style: 'margin:2px 0;font-size:0.9em' }, !r ? 'Break down a piece that carries it to learn it.' : r < RANK_MAX ? `Rank ${ROMAN[r + 1]}, from another piece broken down: ${rankText(id, r + 1)}` : 'Its deepest rank.'));
 }
 /** A piece's hero line (game/perks.ts), as the item cards show it. */
 export function perkLine(it: ItemInst) {
@@ -570,7 +594,7 @@ function skillsTab() {
       h('div', { class: 'box' }, h('h3', null, 'Ability loadout'), h('p', { class: 'muted' }, 'Select a slot, then equip a skill from the catalog. Each ability can occupy one slot.'), loadout,
         btn('Clear selected slot', () => { equipAbility(s, null, loadoutSlot); G.world.autosave(true); render(); }, 'btn small', { 'data-k': 'ability_clear', style: 'margin-top:8px' })), catalog, regeneration) :
     skillsPage === 'supers' ? h('div', { class: 'col' }, h('div', { class: 'box' }, h('h3', null, 'Choose your super move'), h('p', { class: 'muted' }, 'All four options use the same full Super gauge, charged through battle. The Shadow Mantle remains your separate transformation.'), !s.flags.relic_taken ? h('p', { class: 'muted' }, 'Recover the relic in the temple to unlock supers.') : null), supers) :
-    h('div', { class: 'col' }, h('div', { class: 'eyebrow' }, `${s.skillPoints} skill points available`), regeneration, detail, trees));
+    h('div', { class: 'col' }, h('div', { class: 'eyebrow' }, `${s.skillPoints} skill points available`), regeneration, detail, skillPanel?.(pageKit()) ?? null, trees));
 }
 
 // ---------------------------------------------------------------- the pack
@@ -581,7 +605,8 @@ const heroInPlay = () => ((G.save as { playableHero?: string }).playableHero ===
 /** Pack → Items: what was bought or brewed, used when you choose; materials and keepsakes below. */
 function itemsTab() {
   const s = G.save, ids = Object.keys(PACK).filter((id) => packCount(s, id) > 0);
-  const use = (id: string, hero?: 'elior' | 'tirzah') => {
+  const who = readers(s);
+  const use = (id: string, hero?: string) => {
     const said = usePack(s, id, hero);
     if (!said) { G.ui.toast(id === 'balm_vial' ? `You already carry ${BALM_CAP} Balm charges.` : 'Not now.'); return; }
     sfx('uiConfirm'); G.ui.toast(said, 'good');
@@ -592,12 +617,12 @@ function itemsTab() {
   const ex = elixirOn(s);
   const cards = ids.map((id) => {
     const def = PACK[id], n = packCount(s, id);
-    const actions = def.hero && s.archer
-      ? [btn(`${def.verb} as Elior`, () => use(id, 'elior'), 'btn small primary', { 'data-k': `use_${id}_elior` }), btn(`${def.verb} as Tirzah`, () => use(id, 'tirzah'), 'btn small primary', { 'data-k': `use_${id}_tirzah` })]
+    const actions = def.hero && who.length > 1
+      ? who.map((r) => btn(`${def.verb} as ${r.name}`, () => use(id, r.id), 'btn small primary', { 'data-k': `use_${id}_${r.id}`, style: 'min-height:44px' }))
       : [btn(def.verb, () => use(id), 'btn small primary', { 'data-k': 'use_' + id, disabled: id === 'balm_vial' && s.balmMax >= BALM_CAP })];
     return h('div', { class: 'ability-card', 'data-pack': id },
       h('div', { class: 'row', style: 'align-items:center;gap:10px' }, img(def.icon, def.color ?? '#f6dea0'), h('div', null, h('h3', null, def.name), h('div', { class: 'eyebrow' }, `× ${n}`))),
-      h('p', null, def.desc), h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' }, actions));
+      h('p', null, def.desc), h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, actions));
   });
   const mats = Object.entries(s.materials).filter(([, n]) => n > 0);
   return h('div', { class: 'col scroll', style: 'flex:1' },
@@ -1404,12 +1429,12 @@ function sellPane(dismantle: boolean) {
     const key = (dismantle ? 'dis_' : 'sell_') + it.uid;
     if ((dismantle || needsConfirm(it)) && confirmKey !== key) { confirmKey = key; sfx('ui'); renderAny(); return; }
     confirmKey = null;
-    const learns = !!it.legend && !s.codex?.includes(it.legend);
+    const rank = teaches(s, it);
     const got = dismantle ? dismantleItem(s, it) : sellItem(s, it)?.mats;
     if (!got) return;
     sfx(dismantle ? 'hitMetal' : 'pickup');
     G.ui.toast(Object.entries(got).map(([k, n]) => `${ITEMS[k].name} ×${n}`).join(' · '), 'loot');
-    if (learns) { sfx('loot'); G.ui.toast(`✦ ${LEGENDS[it.legend!].name} is written in the Codex · Dov can imprint it (Dov → Imprint)`, 'good'); }
+    if (rank) { sfx('loot'); G.ui.toast(rank === 1 ? `✦ ${LEGENDS[it.legend!].name} is written in the Codex · Dov can imprint it (Dov → Imprint)` : `✦ ${LEGENDS[it.legend!].name} deepens to rank ${ROMAN[rank]}: ${rankText(it.legend!, rank)}`, 'good'); }
     renderAny();
   };
   const rows = gear.map((it) => {
@@ -1419,7 +1444,7 @@ function sellPane(dismantle: boolean) {
         h('div', { class: 'nm', style: rarityStyle(it.rarity) }, itemName(it)),
         h('div', { class: 'sub' }, `${RARITY_NAMES[it.rarity]} ${SLOT_NAMES[ITEMS[it.id].slot as Slot]}` + (reason ? ` · ${reason}` : '')),
         reason ? null : h('div', { style: 'font-size:0.85em' }, dismantle ? null : h('span', { class: 'price' }, `${sellPrice(it)} silver`), matsView(salvageOf(it, dismantle))),
-        !reason && it.legend && LEGENDS[it.legend] ? h('div', { class: s.codex?.includes(it.legend) ? 'muted' : 'up', style: 'font-size:0.82em' }, s.codex?.includes(it.legend) ? `✦ ${LEGENDS[it.legend].name} is already in your Codex` : `✦ Teaches ${LEGENDS[it.legend].name} to your Codex`) : null),
+        !reason && it.legend && LEGENDS[it.legend] ? h('div', { class: teaches(s, it) ? 'up' : 'muted', style: 'font-size:0.82em', 'data-k': 'teach_' + it.uid }, `✦ ${teachLine(s, it)}`) : null),
       h('div', { style: 'display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end' },
         ITEMS[it.id].unique || isWorn(s, it.uid) ? null : lockButton(it),
         reason ? null : btn(arm ? (dismantle ? 'Break it down' : 'Confirm sale') : dismantle ? 'Dismantle' : 'Sell', () => act(it), 'btn small' + (arm ? ' primary' : ''), { 'data-k': key })));
@@ -1446,11 +1471,11 @@ function sellPane(dismantle: boolean) {
 let imprintSel: string | null = null;
 function imprintPane() {
   const s = G.save, codex = (s.codex ?? []).filter((k) => LEGENDS[k]);
-  const head = h('div', { class: 'muted', style: 'font-size:0.88em' }, 'Break a legendary piece down (sell it, or dismantle it here) and its power is written in your Codex for good. Dov can then imprint it onto any piece of the right hero\'s gear, for silver and Relic Shards. One power per piece; a new one replaces the old.');
+  const head = h('div', { class: 'muted', style: 'font-size:0.88em' }, 'Break a legendary piece down (sell it, or dismantle it here) and its power is written in your Codex for good. Dov can then imprint it onto any piece of the right hero\'s gear, for silver and Relic Shards. One power per piece; a new one replaces the old. Another piece of a power you know deepens it, to rank III, on everything that carries it; an imprinted piece teaches nothing more.');
   if (!codex.length) return h('div', { class: 'col', style: 'flex:1' }, head, h('div', { class: 'box muted', 'data-k': 'codex_empty' }, 'Your Codex is empty. Bosses always drop a legendary piece; elites often do.'));
   if (!imprintSel || !codex.includes(imprintSel)) imprintSel = codex[0];
   const sel = imprintSel, l = LEGENDS[sel];
-  const powers = h('div', { class: 'modes', style: 'margin:6px 0;flex-wrap:wrap' }, codex.map((k) => btn(`✦ ${LEGENDS[k].name}`, () => { imprintSel = k; confirmKey = null; renderAny(); }, 'btn small' + (k === sel ? ' primary' : ''), { 'data-k': 'codex_' + k, style: `color:${k === sel ? '' : LEGENDS[k].color}` })));
+  const powers = h('div', { class: 'modes', style: 'margin:6px 0;flex-wrap:wrap' }, codex.map((k) => btn(`✦ ${rankedName(s, k)}`, () => { imprintSel = k; confirmKey = null; renderAny(); }, 'btn small' + (k === sel ? ' primary' : ''), { 'data-k': 'codex_' + k, style: `color:${k === sel ? '' : LEGENDS[k].color}` })));
   const who = l.hero === 'both' ? 'any hero\'s gear' : l.hero === 'tirzah' ? 'Tirzah\'s gear' : l.hero === 'uri' ? 'Elior\'s kinds of gear (it acts while Uri wears it)' : l.hero === 'barak' ? 'Elior\'s kinds of gear (it acts while Barak wears it)' : 'Elior\'s gear';
   const pieces = imprintable(s, sel).sort((a, b) => Number(isWorn(s, b.uid)) - Number(isWorn(s, a.uid)) || b.rarity - a.rarity);
   const rows = pieces.map((it) => {
@@ -1458,7 +1483,7 @@ function imprintPane() {
     const ok = s.silver >= c.silver && (s.materials[SHARD] ?? 0) >= c.shards;
     return h('div', { class: 'row-item', style: 'cursor:default' }, itemIcon(it),
       h('div', null, h('div', { class: 'nm', style: rarityStyle(it.rarity) }, itemName(it) + (isWorn(s, it.uid) ? ' · equipped' : '')),
-        it.legend && LEGENDS[it.legend] ? h('div', { class: 'sub' }, `Replaces ✦ ${LEGENDS[it.legend].name}`) : null,
+        it.legend && LEGENDS[it.legend] ? h('div', { class: 'sub' }, `Replaces ✦ ${rankedName(s, it.legend)}`) : null,
         costView({ silver: c.silver, [SHARD]: c.shards })),
       btn(arm ? 'Imprint it' : 'Imprint', () => {
         if (!arm) { confirmKey = key; sfx('ui'); renderAny(); return; }
@@ -1468,7 +1493,7 @@ function imprintPane() {
       }, 'btn small' + (arm ? ' primary' : ''), { disabled: !ok, 'data-k': key }));
   });
   return h('div', { class: 'col', style: 'flex:1' }, head, powers,
-    h('div', { class: 'box', style: `border-color:${l.color}` }, h('b', { style: `color:${l.color}` }, `✦ ${l.name}`), h('p', { style: 'margin:4px 0 0' }, l.desc), h('div', { class: 'muted', style: 'font-size:0.85em' }, `Goes on ${who}.`)),
+    h('div', { class: 'box', style: `border-color:${l.color}` }, h('b', { style: `color:${l.color}` }, `✦ ${l.name}`), h('p', { style: 'margin:4px 0 0' }, l.desc), rankLines(sel), h('div', { class: 'muted', style: 'font-size:0.85em' }, `Goes on ${who}.`)),
     rows.length ? h('div', { class: 'list' }, rows) : h('div', { class: 'muted' }, `No piece of ${who} to take it.`));
 }
 
@@ -1514,24 +1539,42 @@ function storeTab() {
 
 // ---------------------------------------------------------------- altar menu
 
+/** A host build's own page of the altar's card (the Phaser build's Learn anew): its line in the list, and what it
+ * shows, redrawn by `redraw`. */
+interface AltarPage { id: string; label: string; sub: () => string; page: (redraw: () => void) => (HTMLElement | null)[] }
+let altarPage: AltarPage | null = null;
+export function setAltarPage(p: AltarPage) { altarPage = p; }
+
 export function openAltar(id: string) {
   const s = G.save;
   pause(true);
-  let travel = false;
+  /** The page showing past the first: travel, or the host's own. */
+  let away: 'travel' | 'host' | null = null;
   const card = h('div', { class: 'choice-card panel scroll altar' });
   const layer = h('div', { class: 'layer dim' }, card);
   const done = () => {
     popLayer(layer);
     pause(false);
   };
-  // Travel is a second page of the same card, so Back steps out of it first.
-  const show = (t: boolean) => {
-    travel = t;
+  // Travel is a second page of the same card, so Back steps out of it first; so is the host's own.
+  const show = (to: typeof away) => {
+    away = to;
     clear(card);
-    for (const el of t ? travelPage() : mainPage()) if (el) card.append(el);
+    for (const el of to === 'travel' ? travelPage() : to === 'host' ? hostPage() : mainPage()) if (el) card.append(el);
     card.scrollTop = 0;
     focusFirst(card);
   };
+  const hostPage = () => [
+    h('div', { class: 'eyebrow' }, altarName(id)),
+    h('h2', { class: 'title-text' }, altarPage!.label),
+    btn([h('b', null, 'Back'), h('span', null, altarName(id))], () => show(null), 'btn opt', { 'data-autofocus': '', 'data-k': 'altar_back', style: 'margin-top:10px' }),
+    ...altarPage!.page(() => {
+      const top = card.scrollTop, k = (document.activeElement as HTMLElement | null)?.dataset?.k;
+      show('host');
+      card.scrollTop = top;
+      if (k) (card.querySelector(`[data-k="${k}"]`) as HTMLElement | null)?.focus({ preventScroll: true });
+    }),
+  ];
   const mainPage = () => {
     const groups = travelGroups(id), blocked = travelBlocked();
     const count = groups.reduce((n, g) => n + g.stops.length, 0);
@@ -1541,8 +1584,9 @@ export function openAltar(id: string) {
       h('p', { class: 'muted' }, 'Health, Balm and Covenant Energy restored. Your Echoes are made whole. Foes of the Veil stir again. Progress saved.'),
       h('div', { class: 'opts' },
         btn([h('b', null, 'Continue')], () => done(), 'btn opt', { 'data-autofocus': '', 'data-k': 'altar_continue' }),
-        count ? btn([h('b', null, 'Travel'), h('span', null, blocked ?? `${count} kindled ${count === 1 ? 'altar' : 'altars'} to walk out at`)], () => show(true), 'btn opt', { disabled: !!blocked, 'data-k': 'altar_travel' }) : null,
+        count ? btn([h('b', null, 'Travel'), h('span', null, blocked ?? `${count} kindled ${count === 1 ? 'altar' : 'altars'} to walk out at`)], () => show('travel'), 'btn opt', { disabled: !!blocked, 'data-k': 'altar_travel' }) : null,
         s.statPoints || s.skillPoints ? btn([h('b', null, 'Spend points'), h('span', null, `${s.statPoints} stat · ${s.skillPoints} skill`)], () => { done(); openMenu(s.statPoints ? 'character' : 'skills'); }, 'btn opt') : null,
+        altarPage ? btn([h('b', null, altarPage.label), h('span', null, altarPage.sub())], () => show('host'), 'btn opt', { 'data-k': 'altar_' + altarPage.id }) : null,
         ...(() => {
           // The next chapter, once the one before it is finished.
           const nx = nextChapter();
@@ -1566,7 +1610,7 @@ export function openAltar(id: string) {
       h('div', { class: 'eyebrow' }, 'Travel'),
       h('h2', { class: 'title-text' }, 'Walk out at another altar'),
       blocked ? h('p', { class: 'muted' }, blocked) : null,
-      btn([h('b', null, 'Back'), h('span', null, altarName(id))], () => show(false), 'btn opt', { 'data-autofocus': '', 'data-k': 'travel_back', style: 'margin-top:10px' }),
+      btn([h('b', null, 'Back'), h('span', null, altarName(id))], () => show(null), 'btn opt', { 'data-autofocus': '', 'data-k': 'travel_back', style: 'margin-top:10px' }),
       h('div', { class: 'opts' },
         // One column per chapter, so a phone in landscape shows several side by side.
         travelGroups(id).map((g) => h('div', { class: 'travel-group', style: 'display:grid;gap:8px;align-content:start' },
@@ -1580,8 +1624,8 @@ export function openAltar(id: string) {
     ];
   };
   document.getElementById('ui')!.appendChild(layer);
-  show(false);
-  pushLayer({ el: layer, onBack: () => (travel ? show(false) : done()) });
+  show(null);
+  pushLayer({ el: layer, onBack: () => (away ? show(null) : done()) });
 }
 
 export { loadSlot, SLOT_COUNT, DEFAULT_KEYS };

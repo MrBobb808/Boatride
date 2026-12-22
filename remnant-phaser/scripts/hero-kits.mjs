@@ -2,7 +2,10 @@
 // and skill points, a tree of eighteen nodes and gear of their own, with Character, Equipment and Skill tree pages
 // in the pause menu. Points raise only that hero, gear worn by one is never worn by another, the menu opens on the
 // hero in play's pages, his tree reaches his moves (Barak's Long Leap: Chain Lightning finds one more foe), and it
-// all survives a reload.
+// all survives a reload. Learn anew: at any altar each hero takes back his skill points (tree cleared, and for Elior the
+// abilities the tree taught, their slots, Steadfast's Balm charge, the Second Banner's place and the Commander with it;
+// an ability he had without the tree stays) and his stat points, on a second press. Past the tree: once it is full,
+// points left over go into four lines of ten steps, +10% each and no further, for that hero alone.
 import { chromium } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
@@ -91,6 +94,87 @@ try {
   await until(page, () => window.__remnant?.world?.ready);
   const kept = await E(page, () => { const k = window.__remnant.world.save.kits; return [k.barak.skills.b_leap, k.uri.skills.u_flame, Object.values(k.barak.equipment).includes('bk_ring'), k.barak.level > 12]; });
   assert.deepEqual(kept, [1, 1, true, true], `the kits survive a reload (${kept})`);
+
+  // ---- Learn anew at an altar: Barak's points come back on the second press, and his tree and stats are clear
+  const anew = async () => { await E(page, () => window.__remnant.G.ui.openAltar('sanctuary')); await click(page, 'altar_anew'); };
+  const leave = async () => { await click(page, 'altar_back'); await click(page, 'altar_continue'); await until(page, () => !document.querySelector('#ui .altar')); };
+  const kit = () => E(page, () => { const k = window.__remnant.world.save.kits.barak; return { pts: k.skillPoints, stat: k.statPoints, skills: { ...k.skills }, stats: Object.values(k.stats).reduce((a, b) => a + b, 0) }; });
+  await until(page, () => window.__remnant.world.canUseKit !== false && !window.__remnant.world.transitioning);
+  const k0 = await kit();
+  await anew();
+  await click(page, 'anew_barak_skills');
+  assert.deepEqual(await kit(), k0, 'the first press only asks');
+  assert.match(await E(page, () => document.querySelector('[data-k="anew_barak_skills"]').textContent), /Yes, take 2 back/i);
+  await page.screenshot({ path: 'qa/learn-anew.png' });
+  await click(page, 'anew_barak_skills');
+  await click(page, 'anew_barak_stats'); await click(page, 'anew_barak_stats');
+  const k1 = await kit();
+  assert.deepEqual([k1.skills, k1.pts, k1.stats, k1.stat], [{}, k0.pts + 2, 30, k0.stat + k0.stats - 30], `every point back, the tree and stats clear (${JSON.stringify({ k0, k1 })})`);
+  assert.ok(await E(page, () => document.querySelector('[data-k="anew_barak_skills"]').disabled), 'nothing left to take back');
+  await leave();
+  console.log(`Learn anew: Barak took back 2 skill and ${k1.stat - k0.stat} stat points`);
+
+  // ---- Elior's tree and all that hangs on it (this save began with the Shield of Faith, so the tree cannot take it)
+  await E(page, () => { const w = window.__remnant.world, s = w.save, p = w.player; p.switchCd = 0; p.state = 'free'; p.switchHero('elior'); s.skillPoints = 30; s.balm = s.balmMax; for (const sp of ['sentinel', 'archer']) s.echoes.push({ uid: 'hk_' + sp, species: sp, level: 5, xp: 0, stage: 0, hp: 99, absorptions: 1 }); w.refreshStats(); });
+  const his = () => E(page, () => { const w = window.__remnant.world, s = w.save; return { pts: s.skillPoints, skills: Object.keys(s.skills).length, abilities: [...s.abilities].sort(), slots: [...s.equippedSkills], balm: s.balmMax, echoSlots: w.eliorD.echoSlots, commander: s.echoes.some((e) => e.commander), mult: w.eliorD.meleeMult }; });
+  const h0 = await his();
+  assert.ok(h0.abilities.includes('shield_faith') && !h0.abilities.includes('lion'), `he starts with the Shield and without the Lion (${h0.abilities})`);
+  await E(page, () => { window.__remnant.world.save.equippedSkills[2] = null; window.__remnant.G.ui.openMenu('skills'); });
+  await click(page, 'skills_training');
+  for (const id of ['w_edge', 'w_relentless', 'w_lion', 'g_skin', 'g_timing', 'g_balm', 'g_shield', 'c_kin', 'c_glory', 'c_recall', 'c_banner', 'c_sync', 'c_warden']) { await click(page, `sk_${id}`); await click(page, 'learn'); }
+  await click(page, 'sec_echoes');
+  await click(page, 'ec_cmd');
+  const h1 = await his();
+  assert.ok(h1.skills === 13 && h1.pts === 30 - 18 && h1.abilities.includes('lion') && h1.slots[2] === 'lion' && h1.balm === h0.balm + 1 && h1.echoSlots === h0.echoSlots + 1 && h1.commander && h1.mult > h0.mult, `thirteen nodes, their abilities, charge, place and Commander (${JSON.stringify(h1)})`);
+  await page.keyboard.press('Escape'); await until(page, () => !document.querySelector('#ui .menu'));
+  await anew();
+  await click(page, 'anew_elior_skills');
+  assert.match(await E(page, () => document.querySelector('[data-k="anew_asks"]').textContent), /Lion's Courage\.$/, 'the page names the abilities that go, and not the Shield');
+  await click(page, 'anew_elior_skills');
+  const h2 = await his();
+  assert.deepEqual(h2, { ...h0, slots: [h0.slots[0], h0.slots[1], null] }, `all of it undone, and the points back (${JSON.stringify(h2)})`);
+  await leave();
+  await E(page, () => window.__remnant.G.ui.openMenu('skills'));
+  for (const id of ['w_edge', 'w_relentless', 'w_lion']) { await click(page, `sk_${id}`); await click(page, 'learn'); }
+  assert.ok((await his()).slots[2] === 'lion', 'learned again, the Lion is back in the empty slot');
+  await page.keyboard.press('Escape'); await until(page, () => !document.querySelector('#ui .menu'));
+
+  // ---- Tirzah's too
+  const her = () => E(page, () => { const a = window.__remnant.world.save.archer; return { pts: a.skillPoints, skills: { ...a.skills } }; });
+  await E(page, () => { window.__remnant.world.save.archer.skillPoints = 5; window.__remnant.G.ui.openMenu('tz_skills'); });
+  for (const id of ['t_draw', 't_keen']) { await click(page, `tz_sk_${id}`); await click(page, 'tz_learn'); }
+  assert.deepEqual(await her(), { pts: 3, skills: { t_draw: 1, t_keen: 1 } });
+  await page.keyboard.press('Escape'); await until(page, () => !document.querySelector('#ui .menu'));
+  await anew(); await click(page, 'anew_tirzah_skills'); await click(page, 'anew_tirzah_skills'); await leave();
+  assert.deepEqual(await her(), { pts: 5, skills: {} }, "Tirzah's points came back");
+  console.log(`Learn anew: Elior's 13 nodes gave back 18 points, and the Lion, the Balm charge, the Banner's place and the Commander with them; Tirzah's 2`);
+
+  // ---- past the tree: only a full one opens the lines; ten steps each, +10% and no more, for Barak alone
+  await E(page, () => { const w = window.__remnant.world, p = w.player; p.switchCd = 0; p.state = 'free'; p.switchHero('barak'); w.save.kits.barak.skillPoints = 170; window.__remnant.G.ui.openMenu('bk_skills'); });
+  await click(page, 'points_50');
+  const TREE = ['b_spark', 'b_leap', 'b_keen', 'b_head', 'b_burst', 'b_fork', 'b_storm', 'b_reach', 'b_more', 'b_beast', 'b_sky', 'b_eye', 'b_vigor', 'b_hide', 'b_swift', 'b_focus', 'b_deep'];
+  for (const id of TREE) { await click(page, `bk_sk_${id}`); await click(page, 'bk_learn'); }
+  assert.ok(!(await E(page, () => !!document.querySelector('[data-k="hone_barak_edge"]'))), 'one node short, the lines are closed');
+  await click(page, 'bk_sk_b_palm'); await click(page, 'bk_learn');
+  const nums = () => E(page, () => { const w = window.__remnant.world, d = w.d, e = w.eliorD; return { blow: d.meleeMult, abil: d.abil, hp: d.maxHp, taken: 1 - d.dr, his: [e.meleeMult, e.abil, e.maxHp, e.dr], pts: w.save.kits.barak.skillPoints }; });
+  const n0 = await nums();
+  for (const id of ['edge', 'lamp', 'body', 'ward']) await click(page, `hone_barak_${id}`);
+  const n1 = await nums();
+  assert.equal(n0.pts - n1.pts, 40, 'forty points, ten a line');
+  assert.ok(await E(page, () => ['edge', 'lamp', 'body', 'ward'].every((k) => document.querySelector(`[data-k="hone_barak_${k}"]`).disabled)), 'and no more can go in');
+  const near = (a, b) => Math.abs(a - b) < 0.005;
+  assert.ok(near(n1.blow / n0.blow, 1.1) && near(n1.abil / n0.abil, 1.1) && near(n1.hp / n0.hp, 1.1) && (near(n1.taken / n0.taken, 0.904) || near(n1.taken, 0.1)), `in all +10% blows, abilities and health, and a tenth less damage taken (${JSON.stringify({ n0, n1 })})`);
+  assert.deepEqual(n1.his, n0.his, "Elior's own numbers did not move");
+  await E(page, () => document.querySelector('[data-k="hone_barak"]').scrollIntoView());
+  await page.screenshot({ path: 'qa/past-the-tree.png' });
+  await page.keyboard.press('Escape'); await until(page, () => !document.querySelector('#ui .menu'));
+  await E(page, () => window.__remnant.world.persist());
+  await page.reload();
+  await until(page, () => window.__remnant?.world?.ready);
+  assert.deepEqual(await E(page, () => window.__remnant.world.save.kits.barak.honed), { edge: 10, lamp: 10, body: 10, ward: 10 }, 'the lines survive a reload');
+  await anew(); await click(page, 'anew_barak_skills'); await click(page, 'anew_barak_skills'); await leave();
+  assert.deepEqual(await E(page, () => { const k = window.__remnant.world.save.kits.barak; return [k.skillPoints, k.honed ?? null, k.skills]; }), [170, null, {}], 'a reset gives the lines back with the tree');
+  console.log(`Past the tree: +${((n1.blow / n0.blow - 1) * 100).toFixed(0)}% blows, +${((n1.abil / n0.abil - 1) * 100).toFixed(0)}% abilities, +${((n1.hp / n0.hp - 1) * 100).toFixed(0)}% health, ×${(n1.taken / n0.taken).toFixed(3)} damage taken for 40 points, then no more`);
   assert.deepEqual(errors, []);
   console.log(`hero kits: Barak from level 12 to ${xp[0]} on his own, a point, a ring and Long Leap (Chain Lightning ×4); Uri's tree his own; saved`);
 } finally { await browser.close(); await close(); }
