@@ -26,7 +26,7 @@ import { SECRETS, KEEPSAKES, secretByChest, findSecret, secretCount, secretsOf, 
 import { keepsakeProps } from '../game/keepsakes';
 import { Waymarks } from '../game/waymarks';
 import { addWaymarks, WAYMARKS } from '../game/waymarkData';
-import { grantForBoss, syncPsalms, wears, wear, takeOff, slots, used, psalmStats, psalmIdle, MAX_SLOTS } from '../game/psalms';
+import { fellBefore, grantForBoss, syncPsalms, wears, wear, takeOff, slots, used, psalmStats, psalmIdle, MAX_SLOTS } from '../game/psalms';
 import { psalmTally } from '../game/psalmBlows';
 const psalmApi = { wear, takeOff, slots, used, tally: psalmTally, idle: psalmIdle };
 import { addPsalmsMenu } from '../game/psalmsMenu';
@@ -61,7 +61,8 @@ import { topLayer } from '../../../remnant/src/ui/dom';
 import { maybeRecap } from '../../../remnant/src/game/recap';
 import { tickCoach, LESSONS } from '../../../remnant/src/ui/coach';
 import { lendWings } from '../game/wings';
-import { teachWings, tickWingsCard } from '../game/wingsFx';
+import { OWNERS, flagOwner, nextCycle } from '../game/newGamePlus';
+import { teachWings, tickWingsCard, wingsCardUp } from '../game/wingsFx';
 import { valorTick, valorTrack } from '../../../remnant/src/game/valor';
 import { runBlessings } from '../../../remnant/src/game/blessings';
 import { Grid } from '../../../remnant/src/game/tiles';
@@ -346,7 +347,7 @@ export class World extends Phaser.Scene implements WorldApi {
         hud: hudBoxes, audio, music, songs, settings, offlineReady, Proj,
         archer: { archerStats, archerDrop, archerGainXp, learnArcher, allocateArcher, trank, newArcher, keepReason },
         psalms: { grantForBoss, syncPsalms, wears, ...psalmApi },
-        normalsFrom, phys, foeTokens, REACTIONS, waymarkData: { WAYMARKS, addWaymarks }, secrets: SECRETS, chapterOf, lessons: LESSONS, num, pct,
+        normalsFrom, phys, foeTokens, REACTIONS, waymarkData: { WAYMARKS, addWaymarks }, secrets: SECRETS, chapterOf, lessons: LESSONS, num, pct, cycle: { OWNERS, flagOwner, nextCycle },
         // Marks (the shared game/affixes.ts): marks.spawn('warded', 'soldier') sets a marked elite before the hero.
         marks: { MARKS, marksFor, rollMark, markFoe, markElite, markRoom, fireLines, STONE, WARD_GAP, LINE, spawn: (id?: MarkId, kind: EnemyKind = 'soldier', x = this.player.x + this.player.face * 110, y = this.player.feet) => { const e = this.classic.spawnEnemy(kind, x, y); markElite(e, id ?? rollMark(Math.random, kind)); return e; } },
         wilds: { start: (seed?: number, o?: { heat?: number; daily?: boolean }) => startWilds(this, seed, o), card: () => wildsCard(this), state: wildState, guide: wildGuide, resume: () => resumeWilds(this), abandon: () => abandonWilds(this), saved: () => this.save.wild?.run ?? null, plan: planRun, patterns: wildPatterns },
@@ -426,15 +427,16 @@ export class World extends Phaser.Scene implements WorldApi {
   }
 
   /** The Sundered Chains (game/chains.ts) are won with Chapter I: Dov forges the captives' broken chains into twin
-   * blades. A journey already past it has them from its next door. A flag, so the save needs no new field. */
+   * blades. A journey already past it has them from its next door, one in a later cycle among them (New Game+ once
+   * dropped them: game/newGamePlus.ts). A flag, so the save needs no new field. */
   private grantChains() {
     const s = this.save;
     // The fetters of Tyrus, broken, kindle them (Chapter XIII).
-    if (s.flags.sundered_chains && s.flags.ch13_done && !s.flags.chains_kindled) {
+    if (s.flags.sundered_chains && (s.flags.ch13_done || fellBefore(s, 'tyrus_prince')) && !s.flags.chains_kindled) {
       s.flags.chains_kindled = true;
       this.time.delayedCall(1400, () => { this.banner('THE CHAINS ARE KINDLED', 'The fetters of Tyrus burn in them now'); this.toast('The Sundered Chains burn deeper and hook from further off.'); });
     }
-    if (s.flags.sundered_chains || !CHAPTERS[0].done()) return;
+    if (s.flags.sundered_chains || !(CHAPTERS[0].done() || s.ng > 0)) return;
     s.flags.sundered_chains = true;
     this.time.delayedCall(1400, () => { this.banner('THE SUNDERED CHAINS', 'The chains that held the captives, forged into twin blades'); this.toast('Chains: the CHAINS button, or hold Down and press Heavy. A far foe is hooked.'); });
   }
@@ -768,8 +770,11 @@ export class World extends Phaser.Scene implements WorldApi {
     this.controls.poll();
     this.auto.sync(this.player.hero);
     if (this.transitioning) return;
-    if (this.classic.storyEnabled && !coldOpenOn()) tickCoach(rawDt);
-    tickWingsCard(this, rawDt);
+    // One thing taught at a time: the first fight, a tip or a hero's lesson, the wings' card, a reaction's line.
+    if (!coldOpenOn() && !this.reactions.speaking) {
+      if (this.classic.storyEnabled && !wingsCardUp()) tickCoach(rawDt);
+      tickWingsCard(this, rawDt);
+    }
     // The Echo wheel holds the world while it is up.
     if (this.hud.wheelOpen) { this.hud.wheelInput(dt); return; }
     // AUTO takes the blessing between waves too (a breath after it is offered, so it can be read): the first that
@@ -1146,7 +1151,7 @@ export class World extends Phaser.Scene implements WorldApi {
    * is no longer a chunk of its own). */
   get hudColumn(): readonly number[] { return hudBoxes.column; }
   foeSpoils(e: Enemy) { return isWild(this.room.id) ? wildSpoils(e) : 'all' as const; }
-  foeBlow(dmg: number) { return wildBlow(dmg, this.player.hp, this.player.maxHp); }
+  foeBlow(dmg: number) { return wildBlow(dmg, this.player.hp, this.player.maxHp, this.d.ward); }
   private wallBox = { x: 0, y: 0, w: 0, h: 0 };
   strikeWalls(x: number, y: number, r: number) { const b = this.wallBox; b.x = x - r; b.y = y - r; b.w = b.h = r * 2; this.waymarks.strike(b); }
   shockwave(x: number, y: number, r: number, d = 0.6) { this.visuals.shock(x, y, r, d); }
@@ -1600,13 +1605,15 @@ export class World extends Phaser.Scene implements WorldApi {
     this.banner(`✦ ${rankedName(this.save, l.legend!).toUpperCase()}`, `${ITEMS[l.item].name} · ${lg.desc}\n${teachLine(this.save, l)}`);
   }
 
-  /** A hidden room's cache opened (game/secrets.ts): what it kept goes straight to the pack, once in a journey. */
+  /** A hidden room's cache opened (game/secrets.ts): what it kept goes straight to the pack, once in a cycle. A keepsake
+   * or a Page already his from the one before is not told as new: the room's silver and materials are its pay then. */
   secretOpened(chest: string, x: number, y: number) {
     const s = secretByChest(chest);
     if (!s || !findSecret(this.save, s.id)) return;
     const n = secretCount(this.save, s.ch), of = secretsOf(s.ch).length, count = `Hidden room ${n} of ${of} in this chapter`;
     const spare = slots(this.save) >= MAX_SLOTS;
-    if (s.item) {
+    if (s.item && this.save.keyItems.includes(s.item)) this.banner('A HIDDEN ROOM', `${count} · What it kept is yours already`);
+    else if (s.item) {
       this.collect({ item: s.item });
       const k = KEEPSAKES.find((q) => q.id === s.item);
       if (k) this.banner(k.name.toUpperCase(), `${count} · It has a place in Remnant's Rest`);

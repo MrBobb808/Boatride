@@ -376,6 +376,10 @@ export function fromRange(e: Enemy, h: HitInfo): boolean {
   return Math.hypot(dx, Math.max(0, y - b.y, b.y - b.h - y)) > WARD_GAP;
 }
 
+/** Stone skin still whole: a quick blow is shrugged off, and nothing that rides on one takes hold (the Phaser build's
+ * reactions ask after the blow has landed: a heavy one has cracked it by then). */
+export const stoneWhole = (e: Enemy) => e.mark?.id === 'stone' && e.staggered <= 0 && G.time >= e.mark.crackedUntil;
+
 /** What a marked foe takes of a blow: the blow itself, a lesser one, or nothing (null: turned aside). */
 export function markHit(e: Enemy, h: HitInfo): HitInfo | null {
   const m = e.mark!;
@@ -393,7 +397,7 @@ export function markHit(e: Enemy, h: HitInfo): HitInfo | null {
     }
     return null;
   }
-  if (m.id === 'stone' && e.staggered <= 0 && G.time >= m.crackedUntil) {
+  if (stoneWhole(e)) {
     // A heavy blow, one that breaks a guard, or whatever its hero counts as heavy or a chain's last (`cracks`).
     if (h.heavy || h.guardBreak || h.cracks) {
       m.cracked = true; m.crackedUntil = G.time + STONE.crack;

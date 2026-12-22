@@ -162,7 +162,7 @@ export class Player {
   /** Air dashes and air jumps a landing restores: the Psalms of the Open Gate and the Four Winds add one each, and the
    * Bearing Wings (game/wings.ts) a jump of their own after the Eagle Plume's (or in its place, for one without it). */
   private airDashes() { return wears(this.w.save, 'open_gate') ? 2 : 1; }
-  private airJumpCount() { const s = this.w.save, n = (this.plume ? 1 : 0) + (hasWings(s) ? 1 : 0); return n && wears(s, 'four_winds') ? n + 1 : n; }
+  airJumpCount() { const s = this.w.save, n = (this.plume ? 1 : 0) + (hasWings(s) ? 1 : 0); return n && wears(s, 'four_winds') ? n + 1 : n; }
   private get plume() { return this.w.save.keyItems.includes('eagle_wings'); }
   /** The Bearing Wings' look, and the leaps they have borne (the coach's lesson and the checks read it). */
   private wingBeat: WingBeat;
@@ -915,7 +915,7 @@ export class Player {
       if (this.boltKind === 'descent' && f.alive) {
         this.face = -this.face; this.sprite.setFlipX(this.face < 0);
         const again = Math.max(1, Math.round(dmg * 0.6)), b2 = f.hp;
-        if (f.hit(again, -dir, 0.6, false, { poise: 30, ky: -160 })) this.w.heroHit(f, b2 !== undefined && f.hp !== undefined ? Math.max(0, b2 - f.hp) : again, true);
+        if (f.hit(again, -dir, 0.6, false, { poise: 30, ky: -160, cracks: true })) this.w.heroHit(f, b2 !== undefined && f.hp !== undefined ? Math.max(0, b2 - f.hp) : again, true);
         this.zaps.zap(f.box.left, f.box.top + 4, f.box.right, f.box.bottom - 4, { width: 2, life: 0.18, forks: 1, color: 0xdff7ff });
         this.comboHits++;
       }
@@ -1635,14 +1635,17 @@ export class Player {
       // Arriving from a swap: the first blow carries the momentum.
       const swap = this.swapStrikeT > 0 ? 1.5 : 1;
       const force = this.atk.force * this.atkMult * (counter ? 1.5 : 1) * swap;
+      // What weighs as a heavy blow on stone skin (`cracks`) and on a chilled foe (`breaks`): a heavy one, one that breaks
+      // a guard, a combo's last, a plunge and its slam.
+      const id = this.atk.id, ender = this.atk.finisher || this.combo === 2 || id === 'storm' || id === 'comet';
+      const weighty = ender || !!this.atk.heavy || !!this.atk.guardBreak || this.state === 'plunge' || id === 'cross';
       const beforeHp = f.hp;
-      if (f.hit(Math.round(dmg * swap), this.face, force, crit, { poise: this.atk.poise * this.atkMult * this.w.d.heavyPoiseMult * (this.atk.heavy && wears(ps, 'broken_idol') ? 1.4 : 1), kx: this.atk.kx * this.face, ky: this.atk.ky, launch: this.atk.launch, heavy: this.atk.heavy, guardBreak: this.atk.guardBreak, cracks: this.atk.heavy || this.atk.finisher || this.combo === 2, tag: isChainMove(this.atk.id) ? 'chain' : undefined })) {
+      if (f.hit(Math.round(dmg * swap), this.face, force, crit, { poise: this.atk.poise * this.atkMult * this.w.d.heavyPoiseMult * (this.atk.heavy && wears(ps, 'broken_idol') ? 1.4 : 1), kx: this.atk.kx * this.face, ky: this.atk.ky, launch: this.atk.launch, heavy: this.atk.heavy, guardBreak: this.atk.guardBreak, cracks: weighty, tag: isChainMove(this.atk.id) ? 'chain' : undefined })) {
         haptic('hit');
         landed = true;
         const dealt = beforeHp !== undefined && f.hp !== undefined ? Math.max(0, beforeHp - f.hp) : Math.round(dmg * swap);
-        // A combo's last blow, a plunge and its slam weigh as a heavy one on a chilled foe; the chains' fire on a wet one.
-        const id = this.atk.id, ender = this.atk.finisher || this.combo === 2 || id === 'storm' || id === 'comet';
-        this.w.heroHit(f, dealt, !!this.atk.heavy, crit, true, { breaks: ender || !!this.atk.heavy || this.state === 'plunge' || id === 'cross', el: isChainMove(id) ? 'fire' : undefined });
+        // The chains are fire, on a wet foe as on any.
+        this.w.heroHit(f, dealt, !!this.atk.heavy, crit, true, { breaks: weighty, el: isChainMove(id) ? 'fire' : undefined });
         if (this.armorLight > 0) this.w.spark(f.x, f.box.centerY, 0xffe6a8, 6);
         this.counterT = 0;
         this.swapStrikeT = 0;

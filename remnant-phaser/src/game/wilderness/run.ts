@@ -27,7 +27,8 @@ import { raiseGuardian, isBrood, isGuardian, type Guardian } from './guardian';
 import { doorProp, chestProp, altarProp, lineProp, barProp, hoardProp, sideProp, wellProp, Hidden, Vent, Wafer, px, ROAD_NAME } from './props';
 import { emblemIcon, iconRow, patternIcon } from './icons';
 import { powerFor, powerOffer, powerActs, type RunPower } from './powers';
-import { LEGENDS, legendary, type Wearer } from '../../../../remnant/src/game/legendary';
+import { LEGENDS, legendary, codexRank, type Wearer } from '../../../../remnant/src/game/legendary';
+import { rankedName, rankHeld } from '../../../../remnant/src/game/legendRanks';
 import { rollGear } from '../../../../remnant/src/game/loot';
 import { archerDrop } from '../archer';
 import { rollPerk } from '../gearPerks';
@@ -209,6 +210,9 @@ function keptPower(r: WildRunSave): RunPower | null {
   for (const [h, id] of Object.entries(r.power.by)) if (powerActs(id, h as Wearer)) by[h as Wearer] = id;
   return Object.keys(by).length ? { slot: r.power.slot, by } : null;
 }
+/** The lent power in words: it strikes at its rank in the Codex (Legends.refresh), so it is named and told with it. */
+const lentName = (id: string) => rankedName(G.save, id);
+const lentDesc = (id: string) => { const held = rankHeld(id, codexRank(G.save, id)); return LEGENDS[id].desc + (held ? ` ${held}` : ''); };
 /** The run's Legendary Power for the hero in play, over those of the gear worn (`Legends.refresh`); null with none. */
 export const wildPower = (hero: Wearer, worn: ReadonlySet<string>) => (run?.power ? powerFor(run.power, run.seed, hero, worn) : null);
 
@@ -276,6 +280,13 @@ export function abandonWilds(w: World) {
   w.persist();
   w.toast(`The run is left in the wilderness${place ? ` · place ${place} on today's board` : ''}${r.carried.length ? ` · lost unlearned: ${r.carried.map(patternName).join(', ')}` : ''}`);
   return true;
+}
+
+/** A new cycle begins: a run under way, or one that waits, ends as a fall would, with no card. */
+export function endWilds(w: World) {
+  if (!run || run.over) { abandonWilds(w); return; }
+  run.over = true;
+  rank(w, { found: run.found.size, kills: run.kills, t0: run.t0, ranked: run.ranked && run.day === dayKey() }, false);
 }
 
 /** A spare Balm vial of the run (A Second Jar), drunk once the journey's own are gone (Player.startHeal). */
@@ -568,11 +579,12 @@ function hoard(w: World, id: string, x: number, y: number) {
     (o.root.querySelector('button') as HTMLElement | null)?.focus();
   } });
 }
-/** A foe's blow about to land (Player.hurt): the accursed chest's bite over it, never the last of a full health. */
-export function wildBlow(dmg: number, hp: number, maxHp: number) {
+/** A foe's blow about to land (Player.hurt): the accursed chest's bite over it, never the last of a full health. No
+ * armour turns the bite, but the Ward line past a full tree (`Derived.ward`) takes its share off all that is taken. */
+export function wildBlow(dmg: number, hp: number, maxHp: number, ward = 1) {
   // A Passage holds no foes: its fire strikes as a foe's would, but the curse is not on it.
   if (!run || run.over || run.hex <= 0 || run.plan.stops[run.i] === 'passage') return dmg;
-  const bitten = dmg + Math.round(maxHp * HOARD.bite);
+  const bitten = dmg + Math.round(maxHp * HOARD.bite * ward);
   return hp >= maxHp - 0.5 ? Math.min(bitten, Math.ceil(hp) - 1) : bitten;
 }
 
@@ -650,7 +662,7 @@ export function wildTick(w: World, dt: number) {
   if (run.power && p.hero !== lentTo) {
     const was = lentTo; lentTo = p.hero;
     const id = run.power.by[p.hero];
-    if (was && id && id !== run.power.by[was]) w.toast(`This run lends ${HERO_NAME[p.hero]} ${LEGENDS[id].name}: ${LEGENDS[id].desc}`);
+    if (was && id && id !== run.power.by[was]) w.toast(`This run lends ${HERO_NAME[p.hero]} ${lentName(id)}: ${lentDesc(id)}`);
   }
   if (room.finish && !run.found.has(id) && !p.dead) {
     if (run.clock > 0 || p.x > room.start) run.clock += dt;
@@ -949,15 +961,15 @@ function wellCard(w: World, id: string, sudden = false) {
     if (r.i === 7) {
       const now = w.player.hero, had = r.power?.by[now];
       const offer = r.power ? [] : powerOffer(r.seed, now, w.legends.on);
-      o.say(r.power ? `Lent for this run: ${had ? `${LEGENDS[had].name}. ${LEGENDS[had].desc}` : 'a Legendary Power'}` : offer.length ? 'Take one Legendary Power, lent until this run ends:' : 'Your gear already carries every Legendary Power that would serve you.', head);
-      offer.forEach((pid, slot) => o.button(`wild_power_${pid}`, `${LEGENDS[pid].name}: ${LEGENDS[pid].desc}`, () => {
+      o.say(r.power ? `Lent for this run: ${had ? `${lentName(had)}. ${lentDesc(had)}` : 'a Legendary Power'}` : offer.length ? 'Take one Legendary Power, lent until this run ends:' : 'Your gear already carries every Legendary Power that would serve you.', head);
+      offer.forEach((pid, slot) => o.button(`wild_power_${pid}`, `${lentName(pid)}: ${lentDesc(pid)}`, () => {
         if (r.power) return;
         r.power = { slot, by: { [now]: pid } };
         lentTo = now;
         w.refreshStats();
         w.persist();
         w.playEffect('lootRare', { x: w.player.x });
-        w.toast(`${LEGENDS[pid].name}, for this run`);
+        w.toast(`${lentName(pid)}, for this run`);
         draw('wild_go_on');
       }));
     }
@@ -1147,7 +1159,7 @@ export function wildBossDown(w: World) {
 /** What the run card shows (card.ts): plain facts of the run under way, or null. */
 export function runView() {
   if (!run || run.over || !isWild(G.world?.room?.id ?? '')) return null;
-  const r = run, seen = (i: number) => !FORK_SLOTS.includes(i) || r.doors[FORK_SLOTS.indexOf(i)] !== null;
+  const r = run, lent = r.power?.by[(G.world.player.hero ?? 'elior') as Wearer], seen = (i: number) => !FORK_SLOTS.includes(i) || r.doors[FORK_SLOTS.indexOf(i)] !== null;
   let g = 0;
   return {
     i: r.i, land: r.plan.lands[r.i].name, now: stopName(r.plan, r.i), heat: r.heat, daily: r.daily, manna: r.manna, mult: mannaMult(),
@@ -1155,7 +1167,7 @@ export function runView() {
     road: r.plan.stops.map((stop, i) => ({ stop: seen(i) ? stop : null, land: r.plan.lands[i].name, grade: r.found.has(r.plan.ids[i]) ? RANKS[r.grades[g++] ?? 0] : '', here: i === r.i, past: i < r.i })),
     strands: (Object.keys(STRANDS) as StrandKind[]).map((k) => ({ id: k, ...STRANDS[k], n: r.strands[k] })),
     curses: r.curses.map((c) => CURSES[c]), gift: r.gift ? { id: r.gift, ...GIFTS[r.gift] } : null, psalms: [...runWorn].map((p) => PSALMS.find((x) => x.id === p)?.name ?? p), carried: r.carried.map((id) => ({ id, name: patternName(id) })),
-    hex: r.hex, power: r.power?.by[(G.world.player.hero ?? 'elior') as Wearer] ? LEGENDS[r.power.by[(G.world.player.hero ?? 'elior') as Wearer]!] : null,
+    hex: r.hex, power: lent ? { name: lentName(lent), desc: lentDesc(lent) } : null,
     /** The side door: at which well, until when, and the run's clock; null once passed or had. */
     side: r.i <= r.plan.side.slot && !r.got.has(`side:${r.plan.side.slot}`) ? { well: r.plan.side.slot === 3 ? 'first' : 'second', shut: mmss(r.plan.side.shut), now: mmss(runSecs(G.save as PhaserSave)), late: runSecs(G.save as PhaserSave) >= r.plan.side.shut } : null,
     fork: r.plan.stops[r.i] === 'fight' ? r.plan.forks[r.i + 1].map((d) => ROAD_NAME[d.stop as RoadKind]) : null,

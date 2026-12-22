@@ -174,7 +174,7 @@ export class Horde extends Phaser.Scene {
   private get reach() { return 42 * (1 + 0.4 * this.passives.magnet) * this.bb.reach; }
   private get fortune() { return 1 + 0.15 * this.passives.fortune; }
   private get xpNext() { return 5 + this.level * 6 + Math.floor(Math.pow(this.level, 1.6)); }
-  private baseMaxHp() { return Math.round((60 + Math.max(this.heroD.elior.maxHp, this.heroD.tirzah.maxHp) * 0.4) * (1 + 0.2 * this.passives.vigor) * this.bb.hp * (this.muts.includes('frail') ? 0.7 : 1)); }
+  private baseMaxHp() { return Math.round((60 + Math.max(...HEROES.map((h) => this.heroD[h].maxHp)) * 0.4) * (1 + 0.2 * this.passives.vigor) * this.bb.hp * (this.muts.includes('frail') ? 0.7 : 1)); }
 
   /** Adds a game object to the world (seen by the zoomed camera) or the UI (seen by the screen camera). */
   wl<T extends Phaser.GameObjects.GameObject>(o: T): T { this.worldLayer.add(o); return o; }
@@ -1086,7 +1086,7 @@ export class Horde extends Phaser.Scene {
     return g;
   }
 
-  private lootName(l: Loot) { return l.item && ITEMS[l.item] ? ITEMS[l.item].name + (l.legend && LEGENDS[l.legend] ? ` ✦ ${LEGENDS[l.legend].name}` : '') : l.silver ? `${num(l.silver)} silver` : 'a keepsake'; }
+  private lootName(l: Loot) { return l.item && ITEMS[l.item] ? ITEMS[l.item].name + (l.legend && LEGENDS[l.legend] ? ` ✦ ${rankedName(this.save, l.legend)}` : '') : l.silver ? `${num(l.silver)} silver` : 'a keepsake'; }
   /** The run's gems are worth more to the journey the deeper it went. */
   private bankXp() { return Math.round(this.gemXp * (2 + this.stage * 0.25)); }
 

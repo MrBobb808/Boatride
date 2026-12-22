@@ -478,7 +478,7 @@ Never ship files from `art/incoming/` directly.
   (a ring, a vent, a cracked wall) with a second way in for any hero (the Eagle Plume and an air dash; for the Kiln and
   the Ember Hollow a well-timed air dash alone; the Trumpet) and out of a plain jump's reach. They hold four legendary caches, four keepsakes (the keeping
   stone in Remnant's Rest, `src/game/keepsakes.ts`) and a Psalter Page (`World.secretOpened`). Found ones are
-  `PhaserSave.secretsFound` (optional, `settleSecrets`), paid once, counted on the Chapters page as "Hidden rooms n/3"
+  `PhaserSave.secretsFound` (optional, `settleSecrets`), paid once a cycle, counted on the Chapters page as "Hidden rooms n/3"
   (`secretNote`; the chapters' own "hidden caches" are another count). `RoomDef.secret` keeps a room off the map until
   entered and out of the explored count always; each is a dead end, so the
   guide never leads to one. Verified by `scripts/waymarks.mjs`.
@@ -569,6 +569,12 @@ Never ship files from `art/incoming/` directly.
   Tirzah, 114 Uri, 110 Barak) points go into four lines of ten steps (`HONE_IDS`, `honed` on `SaveData`,
   `ArcherSave` and `KitSave`, read by the shared `derive`): +10% blows, +10% abilities, +10% health and ×0.904 damage
   taken in all (outside the 90% cap on the rest: `Derived.ward`), then no more. Verified by `scripts/hero-kits.mjs` and `scripts/saves.mjs`.
+- **New Game+ (both builds):** `remnant/src/game/newGamePlus.ts` and `remnant-phaser/src/game/newGamePlus.ts` rule on
+  everything in the save: the player's (kept whole) or the cycle's (as on a new journey: rooms, altars, quests, chests
+  and hidden rooms, bosses, choices, shades, whose silver comes home, a Wilderness run or a replay under way). A new save
+  field must be put in `FIELDS` or its build does not compile; one no table knows is kept. A new mark in `flags` must be
+  named in `CYCLE_FLAGS`/`PLAYER_FLAGS` (or this build's `RULES`), else `scripts/newgame-plus.mjs`, which reads both source
+  trees, fails. Never add a once-only reward whose record is the cycle's.
 - **AUTO (Phaser build):** `remnant-phaser/src/game/autoBattle.ts`. In the survival modes (the Trial's arena: the
   Trial, Extreme, the Gauntlet, the Rush, the Daily Challenge) the AUTO chip or P lets the hero in play fight alone:
   `AutoPilot` presses buttons through `Controls.bot` (real input still counts first), reaches, turns, strings blows,
@@ -641,7 +647,7 @@ Never ship files from `art/incoming/` directly.
   stitched from `CHUNKS` (`gen.ts`; keep every rise and gap to three tiles, `scripts/wilderness-ground.mjs` searches 300
   seeds); about one fight room in four hides something behind a cracked wall (`plan.secrets`), one well has a side door
   that shuts by the run's clock (`plan.side`), one fight an accursed chest (`plan.hoard`, `HOARD`), and the second well
-  lends a Legendary Power for the run (`powers.ts`, `wildPower`). What a run has had is in `WildRunSave.got`, `hex` and
+  lends a Legendary Power for the run (`powers.ts`, `wildPower`; at its rank in the Codex, and told so). What a run has had is in `WildRunSave.got`, `hex` and
   `power` (optional), so a resume never pays twice (what a foe drops into the lasting save asks `wildSpoils`). A card
   that opens by itself lets the taps of play by (`overlay(key, true)`). Its look is painted once in code by `art.ts` (`Pix`: whole pixels,
   one a world unit, three stones by land) and set in the rooms by `props.ts` as `wild-*` textures; `icons.ts` puts the
@@ -654,8 +660,11 @@ Never ship files from `art/incoming/` directly.
   `game/sceneSkip.ts`, so a skipped scene still gives everything); the first time Tirzah, Uri or Barak is taken a short
   hands-on lesson comes on the coaching card (`lessons.ts`), and each has a Moves page (`movesMenu.ts`) made from the
   rows beside the kit's own moves (`moveInfo.ts`: a new move adds its `name`, `how` and `says`). The Horde and the Watch
-  open once with three cards (`firstCards.ts`). HEAVY is an optional touch button (`settings.heavyButton`, off; both
-  settings files), the only way to Uri's and Barak's Heavy on a phone. Seen lessons are `SaveData.coached`. Verified by
+  open once with three cards (`firstCards.ts`). HEAVY is a touch button in fights (`heavyButtonFor` in `moveInfo.ts`): Uri's
+  and Barak's by default, who have no other way to their Heavy on a phone, the others' when asked for; once the player
+  sets it (`settings.heavyButton`, absent until then; both settings files) his choice stands. Seen lessons are
+  `SaveData.coached`. One thing is taught at a time: the first fight, the coach's card, the wings' and a reaction's line
+  wait for each other (`World.update`). Verified by
   `scripts/first-session.mjs`, which also measures the time from Begin to the first blow. See PORTING.md.
 - **Home screen (Phaser build):** `remnant-phaser/src/scenes/Title.ts` and
   `src/game/home.ts`: the journey card (Continue / New journey / Begin, with chips for level, silver and chapters) and a
@@ -679,8 +688,9 @@ Never ship files from `art/incoming/` directly.
   (The Chariot's rank III road slows with the same `chill` but is fire: `roadSlow`, no Shatter.)
   Steam: fire on a Wet foe makes it reel and dries it. Shock: lightning on a Wet foe holds it a moment; Chain
   Lightning leaps once more from one (`barak.ts`), and frost holds it twice as long. A cooldown each on each foe, one a
-  blow, and on a boss only a little poise, never his last. A kit that knows more of its blow than heavy or light passes a
-  `BlowNote`. Verified by `scripts/reactions.mjs`.
+  blow, and on a boss (a Wilderness guardian is one) only a little poise, never his last. A blow a Mark undoes sets off
+  nothing (a ward turned it, whole stone shrugged it: `stoneWhole`). A kit that knows more of its blow than heavy or light
+  passes a `BlowNote`; its `breaks` and the blow's `HitInfo.cracks` must agree (the check compares every hero's blows). Verified by `scripts/reactions.mjs`.
 - **Bosses that read a habit (Phaser build):** `remnant-phaser/src/game/counsel.ts`: one tracker of what the hero in play
   has done over the last six seconds, and five bosses that each answer one habit with a move of their own: the Crimson
   Marshal (rolls chained: a held second cut), the Locust King (Balm drunk in his reach: a dive), the Weigher (one blow
@@ -688,7 +698,8 @@ Never ship files from `art/incoming/` directly.
   ground), the Prince of Grecia (staying far off: a charge that comes back). One line of his own the first time, a ring
   each time, never sooner than 13 s (10 on Merciless, 30 on Normal). The bosses ask through the shared
   `remnant/src/game/counsel.ts` (`answers`), which says no unless a host is set (`setCounsel`), so the original edition
-  plays as before; the Prince of Tyrus keeps his own reading. A new row is `ROWS`; what the fight itself asks for is not
+  plays as before; the Prince of Tyrus keeps his own reading. Each jump in the air past the first raises what counts as
+  hanging (`airShare`), so the Bearing Wings' longer leaps are not read as the habit. A new row is `ROWS`; what the fight itself asks for is not
   counted (`asked`), nor blows that come by themselves (`noteStyle`'s `pressed`); one press is one blow. Verified by `scripts/counsel.mjs`.
 - **The Refiner's Fire (Phaser build):** `remnant-phaser/src/game/fire.ts` (NEXT_PLAN C1), `PhaserSave.fire`. Replay on
   the Chapters page first offers conditions worth heat (tougher, fiercer, no Balm, marked elites in every room); with none it is the ordinary

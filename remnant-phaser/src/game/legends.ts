@@ -26,7 +26,7 @@ interface Fire { t: number; x: number; y: number; tick: number; r: number; mult:
 interface Bolt { on: boolean; x: number; y: number; vx: number; vy: number; t: number; target: FoeLike | null; hops: number; mult: number; css: string; img: Phaser.GameObjects.Image; glow: Phaser.GameObjects.Image; hit: Set<FoeLike> }
 
 const SIDES = [-1, 1] as const;
-/** A classic boss, or one of this build's own (the Crowns). */
+/** A classic boss (a guardian of the Wilderness is one), or one of this build's own (the Crowns). */
 const isBoss = (f: FoeLike) => !!(f as { e?: Entity }).e?.isBoss || 'phaseMarks' in f;
 const hex = (c: string) => parseInt(c.slice(1, 7), 16);
 /** The powers of the gear a hero wears, into `out`: Uri's and Barak's is their own kits' (game/heroKit.ts). */

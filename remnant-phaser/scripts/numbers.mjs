@@ -12,7 +12,7 @@ const browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIG
 await mkdir('qa', { recursive: true });
 const errors = [];
 const SCREENS = { 'iPhone SE': { ...devices['iPhone SE landscape'] }, 'iPhone 18 Pro': { ...devices['iPhone 15 Pro landscape'], viewport: { width: 874, height: 402 }, screen: { width: 874, height: 402 } } };
-const PAGES = ['character', 'equipment', 'skills', 'progression', 'crafting', 'store', 'items', 'gear', 'echoes', 'tz_character', 'tz_equipment', 'ur_character', 'ur_equipment', 'bk_character', 'bk_equipment', 'psalms', 'bestiary', 'system', 'chapters'];
+const PAGES = ['character', 'equipment', 'skills', 'progression', 'crafting', 'store', 'items', 'gear', 'echoes', 'tz_character', 'tz_equipment', 'ur_character', 'ur_equipment', 'bk_character', 'bk_equipment', 'tz_moves', 'ur_moves', 'bk_moves', 'codex', 'psalms', 'bestiary', 'system', 'chapters'];
 
 try {
   for (const [name, device] of Object.entries(SCREENS)) for (const textSize of name === 'iPhone SE' ? ['xxl'] : ['normal', 'xxl']) {

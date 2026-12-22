@@ -67,6 +67,8 @@ let card: HTMLElement | null = null;
 let calm = 0, upFor = 0;
 
 function shut() { card?.remove(); card = null; }
+/** The card is up: the coach and the reactions' lines wait for it (World.update, reactions.ts). */
+export const wingsCardUp = () => !!card;
 
 /** Not the moment for it: a scene, a menu, a boss, or a foe near enough to be fighting. */
 function busy(w: World) {

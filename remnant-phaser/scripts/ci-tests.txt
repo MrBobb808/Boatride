@@ -24,6 +24,7 @@ facing.mjs
 powers.mjs
 foes.mjs
 saves.mjs
+newgame-plus.mjs
 economy.mjs
 echoes.mjs
 echo-bond.mjs

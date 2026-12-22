@@ -197,6 +197,33 @@ try {
     await ctx.close();
   }));
 
+  if (!only || only.includes('wings')) {
+    // ---- with the Bearing Wings an ordinary leap hangs longer: five of them in twelve seconds, each of three jumps, are
+    // no more hanging in the air than five of two were; one who hardly comes down is still answered
+    const { E, ctx } = await open(PHONE);
+    const three = await E((room) => {
+      const w = window.__remnant.world, K = w.counsel, out = {}, held = () => { let up = 0; return { see: (p) => { if (!p.onGround) up++; }, get n() { return up; } }; };
+      /** A leap every `beat` frames, each jump he has held to the top of its rise; between leaps he closes and strikes. */
+      const leaps = (beat) => (p, b, press, c, i) => {
+        const at = i % beat, d = b.x - p.x, n = Math.floor(at / 18), jumps = p.airJumpCount() + 1; if (Math.abs(d) > 40) c.setTouchAxis(Math.sign(d), 0);
+        c.setTouch('jump', n < jumps && at % 18 < 16);
+        if (n >= jumps && p.onGround && i % 12 === 0) press(i % 24 ? 'heavy' : 'attack');
+      };
+      for (const [name, keys, beat] of [['two', ['eagle_wings'], 144], ['three', ['eagle_wings', 'bearing_wings'], 144], ['hangs', ['eagle_wings', 'bearing_wings'], 96]]) {
+        window.seed(3); window.fight(room); w.save.keyItems = [...keys]; w.save.lore.push('deu3211');
+        const up = held(), play = leaps(beat), t0 = K.t, frames = name === 'hangs' ? 2700 : 1700; let most = 0;
+        window.run(frames, (p, ...r) => { up.see(p); most = Math.max(most, K.air.share); play(p, ...r); });
+        out[name] = { secs: K.t - t0, up: up.n / frames, most, n: window.answers().length, jumps: w.player.airJumpCount() };
+      }
+      return out;
+    }, BOSSES.storm_prince.room);
+    assert.ok(three.two.jumps === 1 && three.three.jumps === 2 && three.three.up > three.two.up * 1.2, `the third jump keeps him longer in the air (${JSON.stringify(three)})`);
+    assert.ok(three.two.n === 0 && three.three.n === 0 && three.three.most > 0.55, `ordinary leaping is not read as hanging, though it fills more of the seconds than a two-jump hero may (${JSON.stringify(three)})`);
+    assert.ok(three.hangs.n >= 1, `one who hardly lands is answered with three jumps as with two (${JSON.stringify(three.hangs)})`);
+    await ctx.close();
+    console.log(`Three jumps: ${(three.three.up * 100).toFixed(0)}% of the time in the air at five leaps in twelve seconds (${(three.two.up * 100).toFixed(0)}% with two), never answered; ${(three.hangs.up * 100).toFixed(0)}%, answered`);
+  }
+
   if (!only || only.includes('once')) {
     // ---- one press is one blow to the Weigher, however long it goes on; what comes by itself is none of the hero's
     const { E, ctx } = await open(PHONE);

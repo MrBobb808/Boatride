@@ -24,10 +24,12 @@ import { openMenu, closeMenu, isMenuOpen, menuTab } from '../../../remnant/src/u
 import { settings, onSettingsChange } from '../classic/shim/settings';
 import { controlSpot, addHostControl } from '../../../remnant/src/ui/touch';
 import { hasChains } from '../game/chains';
+import { heavyButtonFor } from '../game/moveInfo';
 // The CHAINS button is this build's own: along the bottom row past the first skill, and movable like the rest.
 addHostControl({ id: 'chain', icon: 'chains', size: 50, dx: 228, dy: -26, label: 'Chains' });
-// Heavy, when asked for (Settings → Touch controls): in the ring's one free place, between Parry, Dodge and Balm.
-addHostControl({ id: 'heavy', icon: 'greatsword', size: 46, dx: 97, dy: 109, label: 'Heavy', when: () => settings.heavyButton === true });
+// Heavy (game/moveInfo.ts: Uri's and Barak's in fights unless it is switched off, the others' when asked for): in the
+// ring's one free place, between Parry, Dodge and Balm. The layout editor has it unless it is switched off.
+addHostControl({ id: 'heavy', icon: 'greatsword', size: 46, dx: 97, dy: 109, label: 'Heavy', when: () => settings.heavyButton !== false });
 import { drawIsland, islandSide } from '../../../remnant/src/ui/island';
 import { measureSafe as measureSharedSafe } from '../../../remnant/src/ui/safe';
 import { haptic } from '../../../remnant/src/core/haptics';
@@ -598,7 +600,7 @@ export class Hud extends Phaser.Scene {
     const names: Record<string, [string, string, string]> = {
       move: ['the left stick', 'A / D or the arrows', 'the left stick'],
       attack: ['STRIKE', 'J', '□ / X'], jump: ['JUMP', 'Space', '✕ / A'], dodge: ['DODGE', 'L', '○ / B'], interact: ['the context button', 'F', 'D-pad ↑'],
-      heavy: [settings.heavyButton ? 'HEAVY' : 'a held STRIKE', 'K', '△ / Y'], parry: ['PARRY', 'I', 'L1'], heal: ['BALM', 'H', 'D-pad ↓'],
+      heavy: [heavyButtonFor(this.world.player.hero) ? buttonFace('heavy', this.world.player.hero) : 'a held STRIKE', 'K', '△ / Y'], parry: ['PARRY', 'I', 'L1'], heal: ['BALM', 'H', 'D-pad ↓'],
       skill1: [namesOfSkills[0], 'Q', 'R1'], skill2: [namesOfSkills[1], 'E', 'L2'], skill3: [namesOfSkills[2], 'R', 'R2'],
       left: ['the stick', 'A / ←', 'the stick'], right: ['the stick', 'D / →', 'the stick'], chain: ['HOOK', 'Y', '↓ + △ / Y'], down: ['the stick down', 'S / ↓', 'down'], up: ['the stick up', 'W / ↑', 'up'],
     };
@@ -717,7 +719,7 @@ export class Hud extends Phaser.Scene {
         case 'interact': return !!this.interactLabel;
         case 'echo': return echoes || p.hero === 'uri';
         case 'switch': return echoes && fight && p.hero !== 'uri';
-        case 'heavy': return settings.heavyButton === true && (fight || this.coachAction === 'heavy');
+        case 'heavy': return heavyButtonFor(p.hero) && (fight || this.coachAction === 'heavy');
         case 'parry': case 'skill1': case 'skill2': case 'skill3': return fight;
         case 'heal': return !smart || (s.balm + wildVials() > 0 && p.hp < p.maxHp);
         case 'transform': return form && (!smart || p.mantleT > 0 || (s.mantle ?? 0) >= 100);

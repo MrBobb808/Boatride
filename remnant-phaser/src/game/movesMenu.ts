@@ -13,6 +13,7 @@ import { BARAK_MOVES } from './barak';
 import { URI_MOVES } from './uriKit';
 import { BOW_MOVES } from './bow';
 import { hasChains } from './chains';
+import { hasWings } from './wings';
 import { CRASH_COST } from './itemCrash';
 import { controlName, heavyInReach, withControls, type MoveInfo } from './moveInfo';
 import type { PhaserSave } from './save';
@@ -42,6 +43,11 @@ const KEY = 'display:inline-block;border:1px solid var(--gold);border-radius:5px
 /** "hold {heavy}, then let go" with each control as a key cap. */
 const how = (text: string, hero: MovesHero) => h('span', { class: 'mv-how' }, text.split(/(\{\w+\})/).filter(Boolean).map((t) => (/^\{\w+\}$/.test(t) ? h('span', { class: 'mv-key', style: KEY }, controlName(t.slice(1, -1) as Action, hero)) : t)));
 
+/** The jump the Bearing Wings lend every hero (wings.ts): after the Eagle Plume's, or in its place for one without it. */
+const wingJump = (s: PhaserSave): MoveInfo => (s.keyItems.includes('eagle_wings')
+  ? { name: 'Third Jump', how: '{jump} {jump} {jump}', says: 'The Bearing Wings: once more in the air after the second jump, a little higher.' }
+  : { name: 'Jump in the Air', how: '{jump} {jump}', says: 'The Bearing Wings: once more in the air. With the Eagle Plume it is a third jump.' });
+
 /** The moves the kit's own data lists, as the page shows them. */
 export const kitMoves = (hero: MovesHero): MoveInfo[] => [...Object.values(hero === 'barak' ? BARAK_MOVES : hero === 'uri' ? URI_MOVES : BOW_MOVES) as MoveInfo[], ...MORE[hero]];
 
@@ -49,7 +55,7 @@ export function movesPage(hero: MovesHero, host: { save: PhaserSave }, kit: Menu
   // A row is a stop for the keys and the pad, which scroll a page by moving through it.
   const s = host.save, row = (name: string, control: HTMLElement | string, says: string, k: string, ok = true, note = '') => h('div', { class: 'row-item', 'data-k': k, 'data-nav': '', tabindex: 0, style: 'grid-template-columns:1fr' + (ok ? '' : ';opacity:0.55') },
     h('div', null, h('div', { style: 'display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;justify-content:space-between' }, h('div', { class: 'nm' }, name + (ok ? '' : note)), h('div', null, control)), h('div', { class: 'sub' }, withControls(says, hero))));
-  const heavy = heavyInReach();
+  const heavy = heavyInReach(hero);
   const skills: (SkillDef & { level?: number })[] = hero === 'barak' ? STORM_IDS.map((id) => SKILLS[id]) : hero === 'uri' ? URI_SKILL_IDS.map((id) => URI_SKILLS[id]) : ARCHER_IDS.map((id) => ARCHER[id]);
   // Tirzah chooses three of six; the others keep each in its own slot.
   const slotOf = (id: string, i: number) => (hero === 'tirzah' ? (s.archerSkills ?? []).indexOf(id as never) : i);
@@ -57,10 +63,10 @@ export function movesPage(hero: MovesHero, host: { save: PhaserSave }, kit: Menu
   const sup = SUPER_MOVES[selectedSuper()], form = FORM[hero], open = formLevel({ ...s, playableHero: hero } as PhaserSave) >= 25;
   return h('div', { class: 'col scroll', style: 'flex:1', 'data-k': `moves_${hero}` },
     !heavy && hero !== 'tirzah' ? h('div', { class: 'box' },
-      h('p', { style: 'margin:0 0 8px' }, `${withControls('{heavy}', hero)} has no button on a touch screen until you ask for it. It shows in fights, beside Parry.`),
-      btn('Show the Heavy button', () => { settings.heavyButton = true; saveSettings(); kit.rerender(); }, 'btn primary', { 'data-k': 'moves_heavy_on' })) : null,
+      h('p', { style: 'margin:0 0 8px' }, `${withControls('{heavy}', hero)} is a button of its own on a touch screen, and you have it switched off. It shows in fights, beside Parry.`),
+      btn('Show the Heavy button', () => { delete settings.heavyButton; saveSettings(); kit.rerender(); }, 'btn primary', { 'data-k': 'moves_heavy_on' })) : null,
     h('div', { class: 'box' }, h('h3', null, `${NAME[hero]}'s moves`),
-      h('div', { class: 'list' }, kitMoves(hero).map((m) => row(m.name, how(m.how, hero), m.says, 'mv_row', heavy || !m.how.includes('{heavy}'), ' (needs the Heavy button)')))),
+      h('div', { class: 'list' }, [...kitMoves(hero), ...(hasWings(s) ? [wingJump(s)] : [])].map((m) => row(m.name, how(m.how, hero), m.says, 'mv_row', heavy || !m.how.includes('{heavy}'), ' (needs the Heavy button)')))),
     h('div', { class: 'box' }, h('h3', null, 'Abilities'),
       h('div', { class: 'list' }, skills.map((d, i) => {
         const at = slotOf(d.id, i), learned = level >= (d.level ?? 0);
@@ -76,10 +82,14 @@ export function movesPage(hero: MovesHero, host: { save: PhaserSave }, kit: Menu
 /** Elior's Move list is the shared one; what this build adds to him joins it. */
 export function addEliorMoves(host: { save: PhaserSave }) {
   const c = (t: string) => withControls(t);
-  addTechniques(() => [
-    ['The Sundered Chains', `${c('{chain}')} ×3${heavyInReach() ? c(', or {down} + {heavy}') : ''}`, 'Two long lashes and a slam through every foe in reach; once more, the cyclone.', hasChains(host.save)],
+  addTechniques(() => {
+    const wings = wingJump(host.save), rows: ReturnType<Parameters<typeof addTechniques>[0]> = [
+    ['The Sundered Chains', `${c('{chain}')} ×3${heavyInReach('elior') ? c(', or {down} + {heavy}') : ''}`, 'Two long lashes and a slam through every foe in reach; once more, the cyclone.', hasChains(host.save)],
     ['Hook', c('{chain} at a far foe'), 'A light foe is dragged to him; a heavy one carries him to it, into a strike.', hasChains(host.save)],
     ['Item Crash', c('{up} + {sub}'), `The sub-weapon made great, for ${num(CRASH_COST)} hearts.`, !!host.save.sub],
     ['Close Call', c('{dodge} through a blow'), 'The next strike within a moment lands half again harder.', true],
-  ]);
+    ];
+    if (hasWings(host.save)) rows.unshift([wings.name, c(wings.how), wings.says, true]);
+    return rows;
+  });
 }

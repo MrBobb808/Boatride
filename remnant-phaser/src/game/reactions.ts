@@ -6,9 +6,10 @@
 //   Steam    a fire blow on a Wet foe goes off in steam: it reels, and is dry.
 //   Shock    a lightning blow on a Wet foe holds it a moment.
 // `REACTIONS` is the whole table. Each waits its own cooldown on each foe, one blow sets off one of them, and a boss
-// gives only poise, never its last of it: no damage, no hold, and no kneel but by the hero's own next blow. World.heroHit
-// is the one door: `land` before the weapon's own element is laid on, `settle` after. The words, marks and particles are
-// pooled; a foe's state is made once, the first time it is wetted or struck. Phaser build only.
+// (or a guardian of the Wilderness) gives only poise, never its last of it: no damage, no hold, and no kneel but by the
+// hero's own next blow. A blow a Mark undoes sets off nothing: a Warded foe turned it aside, stone skin shrugged it.
+// World.heroHit is the one door: `land` before the weapon's own element is laid on, `settle` after. The words, marks and
+// particles are pooled; a foe's state is made once, the first time it is wetted or struck. Phaser build only.
 import Phaser from 'phaser';
 import type { ClassicLayer } from '../classic/layer';
 import type { FoeLike, WorldApi } from './types';
@@ -16,10 +17,12 @@ import type { Player } from './player';
 import type { Entity } from '../../../remnant/src/game/entity';
 import type { Element } from '../../../remnant/src/game/power';
 import { Enemy } from '../../../remnant/src/game/enemies';
+import { stoneWhole } from '../../../remnant/src/game/affixes';
 import { inWater, waterRoom } from '../../../remnant/src/game/water';
 import { TILE, isSolid } from '../../../remnant/src/game/tiles';
 import { fx, PK } from '../../../remnant/src/render/fx';
 import { settings } from '../classic/shim/settings';
+import { coldOpenOn } from './coldOpen';
 
 export type ReactionId = 'wet' | 'shatter' | 'steam' | 'shock';
 interface Row {
@@ -53,6 +56,9 @@ export const BOSS_POISE = 0.05;
 
 /** What a blow was, when the hero's kit knows better than its weapon. `breaks`: heavy enough to Shatter (default: heavy). */
 export interface BlowNote { breaks?: boolean; el?: Element | null }
+
+/** How long a line the coach says of a reaction has the screen to itself (s). */
+const LINE_T = 5;
 
 interface State { wet: number; dry: number; held: boolean; /** Its slowness is fire's, not frost's (the Chariot's road at rank III). */ road: boolean; at: Record<ReactionId, number> }
 interface Label { icon: Phaser.GameObjects.Image; text: Phaser.GameObjects.Text; id: ReactionId; t: number; x: number; y: number; w: number }
@@ -89,6 +95,8 @@ export class Reactions {
     if (!s) this.states.set(e, (s = { wet: 0, dry: 0, held: false, road: false, at: { wet: -99, shatter: -99, steam: -99, shock: -99 } }));
     return s;
   }
+  /** A line about a reaction is on screen: the tips and the wings' card wait (World.update). */
+  get speaking() { return this.t - this.taughtAt < LINE_T; }
   isWet(e: Entity | undefined) { return !!e && this.on && (this.states.get(e)?.wet ?? 0) > this.t; }
   /** A foe as the heroes' blows see it: is it Wet? */
   wetFoe(f: FoeLike) { return this.isWet(this.L.entityFor(f)); }
@@ -109,7 +117,7 @@ export class Reactions {
 
   /** A hero's blow has landed, its weapon's element not yet laid on. Returns what went off, if anything did. */
   land(f: FoeLike, e: Entity, breaks: boolean, el: Element | null): ReactionId | null {
-    if (!this.on || (f as { shade?: unknown }).shade) return null;
+    if (!this.on || (f as { shade?: unknown }).shade || (e instanceof Enemy && stoneWhole(e))) return null;
     if (breaks && this.frosted(e) && this.ready('shatter', e)) { this.shatter(e); return 'shatter'; }
     if (e.dying || !this.isWet(e)) return null;
     if (el === 'fire' && this.ready('steam', e)) { this.steam(e); return 'steam'; }
@@ -169,7 +177,8 @@ export class Reactions {
   private hurt(e: Entity, dmg: number, poise: number, p: Player) {
     const dir = Math.sign(e.x - p.x) || p.face, hp = e.hp;
     // No push of its own: it would take the place of the blow's, and keep in reach a foe the blow had thrown out of it.
-    e.takeHit({ dmg: Math.max(1, Math.round(dmg)), poise, kx: 0, ky: 0, dir, kind: 'ability', noKnock: true, src: this.L.playerView as unknown as Entity });
+    // Nor is it a cast from afar, however long the blade that set it off: a ward does not turn it (`under`).
+    e.takeHit({ dmg: Math.max(1, Math.round(dmg)), poise, kx: 0, ky: 0, dir, kind: 'ability', noKnock: true, tag: 'under', src: this.L.playerView as unknown as Entity });
     this.tally.dealt += Math.max(0, hp - e.hp);
   }
 
@@ -197,7 +206,7 @@ export class Reactions {
   private press(e: Entity, poise: number, hold = 0) {
     if (e.isBoss) {
       const b = ((e as { native?: unknown }).native ?? e) as { poise?: number; maxPoise?: number; state?: string; fighting?: boolean; ward?: boolean; invuln?: number };
-      if (b.poise === undefined || b.fighting === false || b.ward || b.state === 'kneel' || (b.invuln ?? 0) > 0) return;
+      if (b.poise === undefined || b.fighting === false || b.ward || b.state === 'kneel' || e.staggered > 0 || (b.invuln ?? 0) > 0) return;
       b.poise = Math.max(Math.min(1, b.poise), b.poise - Math.min(poise, (b.maxPoise ?? 0) * BOSS_POISE));
       return;
     }
@@ -231,7 +240,9 @@ export class Reactions {
 
   private teach(id: ReactionId) {
     const s = this.w.save;
-    if (debug || settings.coach === false || this.t - this.taughtAt < 5 || s.coached?.['rx_' + id]) return;
+    if (debug || settings.coach === false || this.speaking || s.coached?.['rx_' + id]) return;
+    // Nor over a tip, a hero's lesson or the wings' card (all of them `.coach`), nor in the first fight: it comes again.
+    if (coldOpenOn() || document.querySelector('.coach')) return;
     this.taughtAt = this.t;
     (s.coached ??= {})['rx_' + id] = 2;
     this.w.toast(REACTIONS[id].coach);

@@ -43,7 +43,8 @@ export interface Settings {
   buttonLabels: boolean;
   /** Touch buttons appear only when they apply (skills and parry in a fight, Balm when hurt, the Mantle and Super when ready). */
   smartButtons?: boolean;
-  /** A touch button for Heavy, shown in fights (the Phaser build). Off when absent: Elior's and Tirzah's is a held Strike. */
+  /** A touch button for Heavy, shown in fights (the Phaser build). Absent until the player chooses: then only Uri and
+   * Barak have it, who have no other way to theirs by touch (game/moveInfo.ts). */
   heavyButton?: boolean;
   /** The camera leads in the direction the hero faces. */
   lookAhead?: boolean;
@@ -237,6 +238,7 @@ export function saveSettings() {
 export function resetSettings() {
   const keys = structuredClone(DEFAULT_KEYS);
   Object.assign(settings, structuredClone(DEFAULTS), { keys });
+  delete settings.heavyButton;
   input.keys = settings.keys;
   applyPad();
   saveSettings();

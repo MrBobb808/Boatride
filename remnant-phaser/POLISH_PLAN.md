@@ -1386,9 +1386,15 @@ Wilderness every Den's elites carry one, and from the second land an elite in ab
 - Verified by `scripts/wilderness-look.mjs`, and looked at in seven lands and under the colour vision filters.
 
 **The first minute (steady upgrades, 21 December 2026) · BUILT.** Three husks before the opening talk, hold to skip a
-scene, a lesson and a Moves page for each hero, an optional HEAVY touch button, and first cards for the Horde and the
+scene, a lesson and a Moves page for each hero, a HEAVY touch button (Uri's and Barak's by default), and first cards for the Horde and the
 Watch. From Begin to the first landed blow: 55.9 s before, about 1.5 s now. PORTING.md, "The first session";
 `scripts/first-session.mjs`.
+
+**New Game+ keeps what was won (22 December 2026) · FIXED.** It named what to carry and dropped the rest: Tirzah, Uri's and
+Barak's kits, the Psalms, the Watch, the Horde's embers and board, the Day, its streak and Chronicle, the Fire's seals, the
+Wilderness's Patterns, the Bestiary, locks, capes, tomes, the pack, the chains and the Unshorn. Now it names what begins
+again and keeps everything else (`newGamePlus.ts` in both trees; AGENTS.md). What an earlier cycle lost can be given back
+only where a trophy proves it: the chains and their fire, the Unshorn, each fallen boss's Psalm. `scripts/newgame-plus.mjs`.
 
 **Saves:** every new field is optional (`PhaserSave.wild`); a run in progress is kept (`PhaserSave.wild.run`: its seed,
 room, manna, Strands, Psalms, gift and heat) so a closed app resumes it from the Wilderness card, at the door of that
