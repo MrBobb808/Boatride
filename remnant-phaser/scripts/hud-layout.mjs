@@ -79,6 +79,22 @@ try {
     await page.context().close();
   }
 
+  // ---- Settings, Size of the controls, at both ends: no button touches another, or the row, or the stick's place
+  for (const size of ['side', 'se', 'up', 'seup']) for (const touchScale of [0.8, 1.3]) {
+    const page = await open(size, { touchScale }), [W, H, safe] = SIZES[size];
+    await rich(page);
+    await E(page, () => { window.__remnant.settings.smartButtons = false; window.__remnant.world.hud.setInteract('Use'); });
+    await until(page, () => window.__remnant.world.hud.btns.every((b) => b.fade === 1 || b.a === 'interact') && window.__remnant.hud.row[2] > 0);
+    const all = await lanes(page), b = await E(page, () => { const h = window.__remnant.world.hud, k = devicePixelRatio, s = h.stick.base; return s?.visible ? [s.x / k, s.y / k, s.displayWidth / 2 / k] : null; });
+    for (const n of ['toast0', 'toast1', 'banner', 'chip']) delete all[n];
+    if (b) all.stick = { l: b[0] - b[2], t: b[1] - b[2], r: b[0] + b[2], b: b[1] + b[2], c: b };
+    const bad = crossing(all);
+    assert.deepEqual(bad, [], `${size} with the controls at ${touchScale}: none crosses (${JSON.stringify(bad.map((x) => x.split('×').map((n) => all[n])))})`);
+    for (const [n, q] of Object.entries(all)) if (q.c) assert.ok(q.c[2] >= 22 && q.l >= safe.left - 2 && q.r <= W - safe.right + 2 && q.b <= H - safe.bottom + 1, `${size} at ${touchScale}: ${n} is big enough and inside (${JSON.stringify(q)})`);
+    await page.context().close();
+  }
+  console.log('Controls at 0.8 and 1.3: none crosses, sideways or upright');
+
   // ---- a player who had moved a button keeps every other where it was
   {
     const mine = { attack: { x: 0.8, y: 0.62, s: 1.2 } };

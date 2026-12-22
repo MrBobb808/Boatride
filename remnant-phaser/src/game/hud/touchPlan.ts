@@ -34,12 +34,15 @@ export function rowSpot(i: number, W: number, H: number, touch: boolean, out: { 
 
 setTouchPlan((id, W, H, scale, out) => {
   if (!newPlan()) return false;
-  const side = W > H, s = (side ? SIDE : UP)[id], u = planUnit(W, H) * scale;
+  const side = W > H, s = (side ? SIDE : UP)[id], plan = planUnit(W, H);
   if (!s) return false;
   if (id === 'echo') { rowSpot(1, W, H, true, out); out.r = 22; return true; }
+  // Smaller buttons stop closing up where they would touch (none is under 44 px); upright the deck is full as it is, so
+  // larger ones only grow into the room between them.
+  const u = clamp(plan * scale, 0.84, side ? 2 : plan), size = side ? plan * scale : Math.min(plan * scale, plan * 1.1);
   // From the corner the thumb comes from: the safe area's bottom right, and for the stick its bottom left.
   out.cx = id === 'stick' ? safe.left + (s[0] - (side ? 62 : 0)) * u : W - safe.right - ((side ? 894 : 440) - s[0]) * u;
   out.cy = H - safe.bottom - ((side ? 420 : 922) - s[1]) * u;
-  out.r = Math.max(22, s[2] * u);
+  out.r = Math.max(22, s[2] * size);
   return true;
 });

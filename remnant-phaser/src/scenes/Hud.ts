@@ -18,6 +18,7 @@ import { openMenu, closeMenu, isMenuOpen, setPageHook } from '../../../remnant/s
 import { settings, onSettingsChange } from '../classic/shim/settings';
 import { controlSpot, addHostControl } from '../../../remnant/src/ui/touch';
 import { hasChains } from '../game/chains';
+import { still } from '../game/still';
 import { touchEditorOpen } from '../../../remnant/src/ui/touchEditor';
 import { drawIsland, islandSide } from '../../../remnant/src/ui/island';
 import { topLayer } from '../../../remnant/src/ui/dom';
@@ -345,6 +346,7 @@ export class Hud extends Phaser.Scene {
 
   /** The island's own status, on a phone that has one at its side. */
   private drawIslandStatus() {
+    if (still.on) return;
     const side = islandSide();
     if (!side) { this.islandImg?.setVisible(false); return; }
     const px = this.px, cw = this.scale.width / px, ch = this.scale.height / px;

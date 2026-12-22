@@ -11,6 +11,8 @@ const browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIG
 const errors = [];
 try {
   const page = await (await browser.newContext({ viewport: { width: 956, height: 440 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })).newPage();
+  // An iPhone's insets, so the status round the Dynamic Island is there too.
+  await (await page.context().newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets: { left: 62, right: 62, bottom: 20, top: 0 } });
   page.on('pageerror', (e) => errors.push(e.message));
   const E = (fn, arg) => page.evaluate(fn, arg);
   await page.goto(base + '?debug&nostory&autostart&fresh');
