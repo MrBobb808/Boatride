@@ -79,6 +79,8 @@ export interface RoomDef {
   seed: number;
   /** Interior rooms get a back wall instead of sky. */
   interior: boolean;
+  /** A host build's hidden room: on the map only once it has been entered, and never in the explored count. */
+  secret?: boolean;
 }
 
 /** Builds tile maps from rectangles so room layouts stay readable. */

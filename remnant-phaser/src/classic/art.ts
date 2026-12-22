@@ -29,7 +29,15 @@ export class RoomArt {
     const w = this.w, r = w.room;
     useRoomLook(r.biome, r.seed, r.interior);
     this.layers = buildParallax(r.biome, r.seed, r.interior, 405, 1);
-    this.cache = new TileCache(w.classic.grid, r.biome, r.interior, r.seed, r.ents, w.classic.solid, (c, n) => flag(c ?? '') && !(n && flag(n)));
+    this.cache = new TileCache(w.waymarks.artGrid(w.classic.grid), r.biome, r.interior, r.seed, r.ents, w.classic.solid, (c, n) => flag(c ?? '') && !(n && flag(n)));
+  }
+  /** Paint again only the baked pieces of the room these tiles touch: a wall falls mid-stride, with no hitch. */
+  repaint(x0: number, y0: number, x1: number, y1: number) {
+    const cache = this.cache, n = TileCache.CH / 16;
+    if (!cache) return;
+    for (let cy = Math.max(0, Math.floor(y0 / n)); cy <= Math.floor(y1 / n); cy++) for (let cx = Math.max(0, Math.floor(x0 / n)); cx <= Math.floor(x1 / n); cx++) {
+      const k = TileCache.key(cx, cy); releaseCanvas(cache.chunks.get(k)); cache.chunks.delete(k);
+    }
   }
   render() {
     const w = this.w, r = w.room, v = w.cameras.main.worldView, W = Math.ceil(v.width) + 2, H = Math.ceil(v.height) + 2, ox = Math.floor(v.x), oy = Math.floor(v.y);

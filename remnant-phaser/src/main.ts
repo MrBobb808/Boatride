@@ -12,8 +12,11 @@ import { Boot } from './scenes/Boot';
 import { Title } from './scenes/Title';
 import { patchChapterOne } from './game/pilot';
 import { registerPsalms } from './game/psalms';
+import { patchSecrets } from './game/secrets';
 // The Chapter I pilot reshapes the shared rooms for this build only (POLISH_PLAN §12c).
 patchChapterOne();
+// Chapters II, X and XIV hide three rooms each behind the waymarks (game/secrets.ts).
+patchSecrets();
 // Psalter Pages are key items, and two chests hold one (POLISH_PLAN §12d).
 registerPsalms();
 

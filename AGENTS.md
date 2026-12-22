@@ -445,6 +445,25 @@ Never ship files from `art/incoming/` directly.
   the shared Chapter I rooms at startup (Phaser only): the crypt–cistern loop
   behind a bar, and ledges for the Eagle Plume and the air dash. `?fixedstep`
   makes headless tests measure jumps at 60 fps.
+- **Waymarks (Phaser build):** traversal objects that answer a hero's own movement. They are rows of data
+  (`WAYMARKS`, `addWaymarks` in `remnant-phaser/src/game/waymarkData.ts`, in tiles), made live by
+  `src/game/waymarks.ts` when the room loads. A hook-ring lights (star, corner ticks, the CHAINS button on a phone)
+  when the Sundered Chains can catch it by a clear way in view, and carries Elior to its footing
+  (`Player.startRing`/`updateRing`/`dropRing`); a blow, a door, a switch, Jump or Dodge lets go. A warm vent carries
+  Uri up its column while he holds Jump (`UriKit.updateUpdraft`). A cracked wall falls to three blows of any hero
+  (`Waymarks.strike`, through `strikeLamps`/`strikeWalls`) on Chapter I's own `T.Cracked` tile and `broken:<room>`
+  record, and sets `wm_<id>`; what it `hides` stays stone in the picture, on the map and to the lamps till then.
+  Chests marked `secret` wear their own look (`src/classic/secretChest.ts`). See PORTING.md. Verified by
+  `scripts/waymarks.mjs`.
+- **Hidden rooms (Phaser build):** `remnant-phaser/src/game/secrets.ts` (`SECRETS`, `patchSecrets` at startup): nine
+  small rooms `hid_*`, three each in Chapters II, X and XIV, each past a mouth cut in a shared room behind one waymark
+  (a ring, a vent, a cracked wall) with a second way in for any hero (the Eagle Plume and an air dash; for the Kiln and
+  the Ember Hollow a well-timed air dash alone; the Trumpet) and out of a plain jump's reach. They hold four legendary caches, four keepsakes (the keeping
+  stone in Remnant's Rest, `src/game/keepsakes.ts`) and a Psalter Page (`World.secretOpened`). Found ones are
+  `PhaserSave.secretsFound` (optional, `settleSecrets`), paid once, counted on the Chapters page as "Hidden rooms n/3"
+  (`secretNote`; the chapters' own "hidden caches" are another count). `RoomDef.secret` keeps a room off the map until
+  entered and out of the explored count always; each is a dead end, so the
+  guide never leads to one. Verified by `scripts/waymarks.mjs`.
 - **Psalms (Phaser build):** `remnant-phaser/src/game/psalms.ts`: one per boss,
   worn in 3–7 slots (Psalter Pages), changing combat, movement and the
   Echoes; `PhaserSave.psalms`. Every hero wears them: the stat Psalms fold into each hero's numbers (`psalmStats`), the

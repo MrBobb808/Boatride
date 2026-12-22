@@ -49,6 +49,7 @@ import type { HumanStyle } from '../../../remnant/src/render/actors';
 import { WeaponPractice } from '../../../remnant/src/game/progression';
 import { sfx } from './shim/audio';
 import { migrateSave, getItem, makeItem, absorbEcho } from '../../../remnant/src/game/state';
+import { SecretChest } from './secretChest';
 import { Chest, LoreStone, Shrine, Altar, Drop, Pickup, Npc, RelicVisual } from '../../../remnant/src/game/props';
 import { syncRest } from '../../../remnant/src/game/settlement';
 import { runBlessings } from '../../../remnant/src/game/blessings';
@@ -78,6 +79,8 @@ export interface ClassicHost extends WorldApi {
   gearDrop(elite: boolean): Loot;
   /** A boss always leaves Tirzah something fine. */
   bossSpoils(key?: string): void;
+  /** A hidden room's cache was opened (game/secrets.ts). */
+  secretOpened?(chest: string, x: number, y: number): void;
   /** The Wilderness's last boss fell (game/wilderness/run.ts); true when the room is the run's. */
   wildBossFell?(): boolean;
   /** A legendary piece falls: its pillar of light, chime and name card. */
@@ -613,7 +616,7 @@ export class ClassicLayer {
     switch (e.t) {
       case 'npc': this.add(new Npc(e.k, x, y, e.face)); return true;
       case 'altar': this.add(new Altar(x, y, e.id)); return true;
-      case 'chest': this.add(new Chest(x, y, e.id, e.loot, e.secret)); return true;
+      case 'chest': this.add(e.secret ? new SecretChest(x, y, e.id, e.loot, () => !!this.host.waymarks?.covers(x, y), (id, cx, cy) => this.host.secretOpened?.(id, cx, cy)) : new Chest(x, y, e.id, e.loot)); return true;
       case 'lore': this.add(new LoreStone(x, y, e.id)); return true;
       case 'shrine': this.add(new Shrine(x, y, e.id, e.grants)); return true;
       case 'pickup': if (!G.save.opened.includes(e.id)) this.add(new Pickup(x, y, e.id, e.loot)); return true;
@@ -698,6 +701,9 @@ export class ClassicLayer {
       fx.dust(a * TILE + 8, b * TILE + 14, 3, 1.2);
     }
     fx.flash('#ffe6a8', 0.2);
+    // The painted room shows the opening too (it kept the wall's picture until the next visit).
+    const xs = tiles.map(([a]) => a), ys = tiles.map(([, b]) => b);
+    (this.host as unknown as { art?: { repaint(x0: number, y0: number, x1: number, y1: number): void } }).art?.repaint(Math.min(...xs) - 1, Math.min(...ys) - 1, Math.max(...xs) + 1, Math.max(...ys) + 1);
     this.story.onWallBroken(this.room.id, tiles);
     this.autosave();
     return true;

@@ -169,13 +169,16 @@ Checked in the repository on this date; each is addressed by the phase named.
 - [ ] **C4. Mastery.** (Partly built. Weapon mastery was already there: `remnant/src/game/progression.ts`, ten ranks per weapon family raised by landing hits, +3% damage a rank and perks at set ranks, on Elior → Mastery. The Bestiary's hunter's mark is new (`huntBonus`): a kind slain 25, 100 and 300 times takes 3%, 6% and 10% more from Elior's side, shown on its Bestiary entry; `scripts/mastery.mjs`. Each Echo already levels by itself, which is its species' track. Still to do: a cosmetic or a move at a weapon's top rank.) A track per weapon type and per Echo species, raised by using it: small bonuses, a new move or
   a cosmetic at set levels, and a reason to change build. The Bestiary pays a small bonus against a kind at kill
   counts. Mastery shows on the character page as one screen.
-- [ ] **C5. Bests, medals and something to show.** (The result card is built: `remnant/src/ui/share.ts` is the hook and button, `remnant-phaser/src/game/shareCard.ts` draws a 1080×1350 card (mode, date, result, rules, hero level, the build's three main pieces) and hands it to the share sheet, else saves it. On the Trial's, the Gauntlet's, Extreme's and the Rush's Game Over card, the ranked daily challenge's, and the Horde's results. `scripts/share.mjs`. Still to do: par times, secret counts and medals per chapter.) Per chapter: a clock with a par time, a count of secrets, a
+- [ ] **C5. Bests, medals and something to show.** (The result card is built: `remnant/src/ui/share.ts` is the hook and button, `remnant-phaser/src/game/shareCard.ts` draws a 1080×1350 card (mode, date, result, rules, hero level, the build's three main pieces) and hands it to the share sheet, else saves it. On the Trial's, the Gauntlet's, Extreme's and the Rush's Game Over card, the ranked daily challenge's, and the Horde's results. `scripts/share.mjs`. Secret counts are on the Chapters page for II, X and XIV. Still to do: par times and medals per chapter.) Per chapter: a clock with a par time, a count of secrets, a
   flawless-boss mark, and three medals. After any ranked run (the Daily Challenge, the day's boss, the day's Horde) a
   **result card** drawn to a canvas (the date, the rules, the score, the build's three main pieces) and handed to
   `navigator.share`. It is the leaderboard a static site can have: players compare the same seed by sending the card.
 - [ ] **C6. More of the interconnected chapters.** The Chapter I pilot (`pilot.ts`: a loop behind a bar, ledges for the
   Eagle Plume and the air dash) extended to Chapters II–VI: per chapter one loop, one ability-gated shortcut and three
-  hidden rooms with a lore scroll each. Secrets feed C5's count.
+  hidden rooms with a lore scroll each. Secrets feed C5's count. (The mechanics are built, `src/game/waymarks.ts`,
+  `scripts/waymarks.mjs`: hook-rings for the chains, warm vents for Uri's Updraft, cracked walls that hide a room, a
+  secret chest's look. The rooms are in II, X and XIV: nine, `src/game/secrets.ts`, each with a second way in, counted on the
+  Chapters page. Still to do: the other chapters, a loop and a shortcut each, and the lore scrolls.)
 
 ## Phase D: the other modes, each made to last
 

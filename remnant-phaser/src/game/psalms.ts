@@ -1,6 +1,6 @@
 // Psalms (POLISH_PLAN §12d, after Hollow Knight's charms): each boss leaves one, and each changes how you play:
 // combat, movement, or the Echoes and partner. Worn Psalms cost slots: three to begin, one more per Psalter Page
-// found (two hidden in secret chests, two from bosses), up to seven. Every hero wears the same Psalms.
+// found (three hidden in secret chests, two from bosses), up to seven. Every hero wears the same Psalms.
 // Saved as the optional PhaserSave.psalms; Psalter Pages are key items.
 import { ITEMS } from '../../../remnant/src/game/data';
 import { ROOMS } from '../shared';
@@ -34,10 +34,14 @@ export const PSALMS: Psalm[] = [
 ];
 export const PSALM = Object.fromEntries(PSALMS.map((p) => [p.id, p])) as Record<PsalmId, Psalm>;
 
-/** The four Psalter Pages: two in secret chests, two from bosses. */
+/** The five Psalter Pages: two in Chapter I's secret chests, two from bosses, and the fifth in a hidden room of Chapter
+ * II (game/secrets.ts pays it). */
 export const PAGE_CHESTS: Record<string, string> = { cistern_chest: 'psalter_1', road_far_roof: 'psalter_2' };
 export const PAGE_BOSSES: Record<string, string> = { marshal: 'psalter_3', storm_prince: 'psalter_4' };
 export const BASE_SLOTS = 3, MAX_SLOTS = 7;
+/** One Page more than the slots can grow: any four fill them, and the one found last has a legendary piece under it
+ * (World.pieceUnder), wherever it was. */
+export const PAGES = 5;
 
 /** Story flags that mark a boss beaten in saves from before Psalms (the rewards flag came later). */
 const BEATEN: Record<string, string> = { idol: 'idol_defeated', gatekeeper: 'gate_open', marshal: 'marshal_raised', locust_king: 'ch3_king_done', golden_image: 'ch4_image_done', weigher: 'ch5_weigher_done', storm_prince: 'ch6_storm_done', persia_prince: 'ch6_prince_done', grecia_prince: 'ch10_done', nation_gods: 'ch11_done', north_king: 'ch12_done', tyrus_prince: 'ch13_done', meshech_tubal: 'ch14_princes_done', siege_colossus: 'ch14_engine_done', gog_prince: 'ch14_gog_done' };
@@ -47,9 +51,9 @@ let ready = false;
 export function registerPsalms() {
   if (ready) return;
   ready = true;
-  for (const n of [1, 2, 3, 4]) {
+  for (let n = 1; n <= PAGES; n++) {
     const id = `psalter_${n}`;
-    ITEMS[id] = { id, name: 'Psalter Page', slot: 'key', rarity: 4, icon: 'book', value: 0, desc: 'A leaf of an old psalter. You can keep one Psalm more (Menu → Psalms).' } as (typeof ITEMS)[string];
+    ITEMS[id] = { id, name: 'Psalter Page', slot: 'key', rarity: 4, icon: 'book', value: 0, desc: `A leaf of an old psalter. Each opens room for one Psalm more, up to ${MAX_SLOTS} (Menu → Psalms).` } as (typeof ITEMS)[string];
   }
   for (const r of Object.values(ROOMS)) for (const e of r.ents) if (e.t === 'chest' && PAGE_CHESTS[e.id] && !e.loot.some((l) => l.item === PAGE_CHESTS[e.id])) e.loot.push({ item: PAGE_CHESTS[e.id] });
 }

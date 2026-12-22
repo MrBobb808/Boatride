@@ -69,6 +69,10 @@ export interface WorldApi {
   /** A hero's blow landed. `rally` false for a light tick (burning ground): it wins back no Rally and spends no Close Call. */
   heroHit(f: FoeLike, damage: number, heavy: boolean, crit?: boolean, rally?: boolean): void;
   strikeLamps(box: { x: number; y: number; w: number; h: number }): void;
+  /** A blow that breaks no lamps (Uri's fire) but chips a cracked wall within `r` of (x, y) (game/waymarks.ts). */
+  strikeWalls?(x: number, y: number, r: number): void;
+  /** Hook-rings, warm vents and cracked walls (game/waymarks.ts). */
+  waymarks?: import('./waymarks').Waymarks;
   /** Bring a new foe into the room (a boss's adds). */
   addFoe(f: FoeLike): void;
   /** Room width in pixels. */
