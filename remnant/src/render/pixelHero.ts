@@ -6,7 +6,7 @@
 // one small buffer, so it costs a few thousand array writes and a single blit.
 
 import type { Joints, Chain } from './skeleton';
-import type { HumanStyle, WeaponPts } from './actors';
+import { pixelPainter, type HumanStyle, type WeaponPts } from './actors';
 import { parseColor, glow, type Ctx } from './draw';
 
 const W = 128, H = 128;
@@ -771,6 +771,9 @@ export function setPixelDetail(tier: number) {
 /** The renderer turns pixel characters on with the pixel-art style. */
 export function setPixelArt(on: boolean) {
   enabled = on;
+  pixelPainter.paint = on ? paintPixelHumanoid : null;
+  pixelPainter.detail = setPixelDetail;
+  setPixelDetail(pixelPainter.tier);
 }
 
 export interface PixelExtras {

@@ -408,6 +408,14 @@ Never ship files from `art/incoming/` directly.
   the Phaser World). In the Phaser build a ranged foe winding up out of view (`Enemy.aiming()`) shows a red wedge at
   the screen's edge (`Hud.drawThreatPips`). New tells take their colours from `src/game/tells.ts`. Verified by
   `scripts/crowds.mjs`.
+- **Marks:** visible traits on elites (`remnant/src/game/affixes.ts`; `markFoe`, `markElite`, `markRoom`, `rollMark(random,
+  kind?)`, one draw of the function given), each a pip of its own shape and named once (`SaveData.coached`). Warded turns
+  aside shots and casts struck from further than `WARD_GAP` (`fromRange` says how that is decided; Uri's Geyser and
+  Pillar come up under it); Stone-skinned takes a quarter of a quick blow until a heavy one or a chain's last cracks it
+  (`HitInfo.cracks`: a new move that its hero counts as heavy must set it); Kindled's swing leaves a pooled line of fire;
+  Rallying is the Standard-Bearer's `Rally`. Refused by bosses, foes that leave an Echo and foes with a story name. Used
+  by Extreme Survival's elites from round 6 (`marksHost.extreme`, set by the Phaser build only), the Fire's Elites
+  Marked and the Wilderness (`rollEliteMarks`); `?debug`: `__remnant.marks.spawn('warded', 'soldier')`. Verified by `remnant-phaser/scripts/marks.mjs`.
 - **Performance (Phaser build):** measure before changing anything (POLISH_PLAN §19 phase 6): `scripts/perf.mjs`
   profiles the busiest scenes headless, and Settings → Show frame rate (`src/game/perfMeter.ts`) reads the frame and
   the script's share of it on the iPhone itself (headless Chromium's GPU is software, so only the device can say
@@ -586,8 +594,9 @@ Never ship files from `art/incoming/` directly.
 - **The Wilderness (Phaser build):** the run mode of the fast roguelite overhaul (POLISH_PLAN §22 phase 2), a home
   card (`wilds`, opened with the Trial). `src/game/wilderness/gen.ts` makes a run's rooms at its start (`planRun`, seeded):
   three lands (one from each tier of `LANDS`, named for the wildernesses of Exodus and Numbers, on the chapters' own
-  biomes and foes) of three fight rooms, each stitched from chunks a plain jump can cross (steps and pit walls three
-  tiles at most), a well after each land, and the Morning Gate (the Boss Rush's boss, `rushBoss`). The rooms go into
+  biomes and foes), each a fight that ends at two doors, the room chosen (an Elite Den, a Cursed Altar or a Passage:
+  `FORK_SLOTS`, `takeDoor`), a guardian (`guardian.ts`) and a well, all stitched from chunks a plain jump can cross
+  (steps and pit walls three tiles at most), and the Morning Gate (the Boss Rush's boss, `rushBoss`). The rooms go into
   `ROOMS` as `wild_*` and are removed when the run ends. `src/game/wilderness/run.ts` is the run: foes deeper hit
   harder and pay as the Trial does; they drop manna (`Loot.manna`) and a cleared room its Strand (`Loot.strand`: Zeal,
   Wisdom, Endurance, folded into every hero's numbers by `withStrands` in `World.d`); a well heals, offers one Psalm of
@@ -595,8 +604,8 @@ Never ship files from `art/incoming/` directly.
   (Exodus 16:20). A run never moves `save.room` (a reload wakes where it began), visits no map, lights no lamps, leaves
   no shade; a fall or the boss's fall ends it with a card (Again / Leave), and walking out by any other way ends it
   (`leftWilds`). The boss's fall skips the story and once-only spoils (`ClassicHost.wildBossFell`). Records:
-  `flags.wild_runs`, `wild_best`, `wild_wins`. Patterns (phase 3, `src/game/wilderness/patterns.ts`): a land's last
-  fight leaves a scroll (a Psalm the wells do not offer yet, or a gift a run can begin with: Water from the Rock, Quails
+  `flags.wild_runs`, `wild_best`, `wild_wins`. Patterns (phase 3, `src/game/wilderness/patterns.ts`): a land's
+  guardian leaves a scroll (a Psalm the wells do not offer yet, or a gift a run can begin with: Water from the Rock, Quails
   at Even, the Serpent of Brass, the Rod That Budded, the Pillar of a Cloud), the gate teaches one; a scroll is learned
   at a well for manna or lost with the run. The wells also sell lasting steps (A Second Jar, A Cord Begun, Another
   Lot). Kept in `PhaserSave.wild` (optional, `wildSave.ts`). Heat (phase 4, `src/game/wilderness/heat.ts`): the mode's
@@ -608,7 +617,21 @@ Never ship files from `art/incoming/` directly.
   Abandon it (ended as a fall would); a ranked run stays ranked only on its own date (`resumeWilds`, `abandonWilds`).
   Each fight room is graded by the best style rank of a blow landed in it: at A or better a card offers
   three Strands in an order from the seed and the room (`strandOffer`), one chosen, two at SSS; below A the room's own
-  drops (`scripts/style-pays.mjs`). Verified by `scripts/wilderness.mjs`.
+  drops (`scripts/style-pays.mjs`). A Passage has no foes and is graded by its time. An altar's curses (`CURSES`, two a
+  run at most) last to the run's end and multiply its manna (`mannaMult`); manna is rolled from the seed, never
+  `Math.random`. The doors taken and the curses are kept (`WildRunSave.doors`, `curses`, optional), and the pause menu's
+  Map page is the run card. Per-room code asks `isTrial(stop)` and `depthOf(i)`, never a count of fights; a room is won
+  only through `cleared()`. Ground is
+  stitched from `CHUNKS` (`gen.ts`; keep every rise and gap to three tiles, `scripts/wilderness-ground.mjs` searches 300
+  seeds); about one fight room in four hides something behind a cracked wall (`plan.secrets`), one well has a side door
+  that shuts by the run's clock (`plan.side`), one fight an accursed chest (`plan.hoard`, `HOARD`), and the second well
+  lends a Legendary Power for the run (`powers.ts`, `wildPower`). What a run has had is in `WildRunSave.got`, `hex` and
+  `power` (optional), so a resume never pays twice (what a foe drops into the lasting save asks `wildSpoils`). A card
+  that opens by itself lets the taps of play by (`overlay(key, true)`). Its look is painted once in code by `art.ts` (`Pix`: whole pixels,
+  one a world unit, three stones by land) and set in the rooms by `props.ts` as `wild-*` textures; `icons.ts` puts the
+  same Strand, gift and Pattern icons on the cards, and a card that names one shows it. Verified by
+  `scripts/wilderness.mjs`, `wilderness-roads.mjs`, `wilderness-ground.mjs`, `wilderness-depth.mjs` and
+  `wilderness-look.mjs`.
 - **Home screen (Phaser build):** `remnant-phaser/src/scenes/Title.ts` and
   `src/game/home.ts`: the journey card (Continue / New journey / Begin, with chips for level, silver and chapters) and a
   card per game mode (Chapters, the Watch, the Horde, the Trial, Extreme
@@ -625,7 +648,7 @@ Never ship files from `art/incoming/` directly.
   at three heights) and the Five Smooth Stones (1 Samuel 17:40, KJV; one stone a foe). Too few hearts: the ordinary
   throw. Verified by `scripts/item-crash.mjs`.
 - **The Refiner's Fire (Phaser build):** `remnant-phaser/src/game/fire.ts` (NEXT_PLAN C1), `PhaserSave.fire`. Replay on
-  the Chapters page first offers conditions worth heat (tougher, fiercer, no Balm); with none it is the ordinary
+  the Chapters page first offers conditions worth heat (tougher, fiercer, no Balm, marked elites in every room); with none it is the ordinary
   replay. They reach foes and bosses through `setFire` in the shared `game/might.ts` (1 and 1 unless a replay burns).
   The chapter's last boss (`FINAL_BOSS`) falling under heat seals it (Refined I/II/III at heat 1/3/5); each tier pays
   once. Verified by `scripts/fire.mjs`.

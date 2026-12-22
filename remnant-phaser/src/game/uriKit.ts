@@ -83,6 +83,8 @@ const VENT_ACCEL = 4200;
 
 export class UriKit {
   private shots: Shot[];
+  /** Where a shot met stone (kept, not made each time). */
+  private readonly wallBox = { x: 0, y: 0, w: 12, h: 16 };
   private grounds: Ground[];
   private bursts: Phaser.GameObjects.Sprite[];
   /** The cast under way (state 'flame'), its time, and whether its fire has left his hand. */
@@ -103,6 +105,8 @@ export class UriKit {
   private dashLen = 0.22;
   /** The blow under way is a chain's searing bolt (the Psalm of the Swarm strikes it twice). */
   private third = false;
+  /** The blow under way is fire out of the ground beneath its foe (the Geyser, the Pillar): no ward turns it. */
+  private under = false;
   /** Firestorm: seconds left and the next fall. */
   private stormT = 0;
   private stormTick = 0;
@@ -539,10 +543,10 @@ export class UriKit {
     this.w.floatText(x, f.box.top - 10, 'COMBUST', '#ff9a3a', true);
     this.w.hitstop(0.04);
     // A Combust lands inside another blow (strike): it is its own move, and the blow keeps its own after.
-    const m = this.move;
-    this.move = 'combust';
+    const m = this.move, u = this.under;
+    this.move = 'combust'; this.under = false;
     this.explode(x, y, 64, 1.6, 0.7);
-    this.move = m;
+    this.move = m; this.under = u;
     this.ignite(x, f.box.bottom, 2.5, 0.3, 34);
     this.w.legends?.onCombust(x, f.box.bottom);
     this.addHeat(10);
@@ -560,7 +564,9 @@ export class UriKit {
       this.w.shake(0.005, 140);
       this.w.playEffect('pillarFire', { x, vol: 0.9 });
       this.move = 'pillar';
+      this.under = true;
       for (const o of this.w.foes()) if (o.alive && Math.abs(o.x - x) < 40 && Math.abs(o.box.bottom - y) < 60) this.strike(o, 2.6, Math.sign(o.x - p.x) || p.face, 4, true, 40, -420);
+      this.under = false;
       this.ignite(x, y, 3, 0.35, 36);
     } else if (id === 'uri_ring') {
       // A ring of fire bursts out of him: it burns and throws back everything near, and leaves the ground alight.
@@ -613,7 +619,9 @@ export class UriKit {
     this.burst(x, y - 16, 0.7); this.burst(x, y - 46, 0.55);
     this.w.playEffect('fireBurst', { x, vol: 0.6 });
     this.move = 'geyser';
+    this.under = true;
     for (const f of this.w.foes()) if (f.alive && Math.abs(f.x - x) < 34 && Math.abs(f.box.bottom - y) < 50) this.strike(f, mult, 0, 3, true, 0, -300);
+    this.under = false;
     this.ignite(x, y, 2);
   }
 
@@ -629,7 +637,7 @@ export class UriKit {
     // Burning ground and other light ticks warm him a little, leave no mark and spend no readied crit.
     const light = mult < 0.5, rolled = this.power(mult), hp = f.hp, s = this.w.save;
     const e = psalmEdge(s, this.p, f, heavy, rolled.crit, this.w.d.critDmg, light), crit = e.crit, spent = e.spent, dmg = rolled.dmg * e.mult;
-    if (!f.hit(Math.max(1, Math.round(dmg)), dir, force, crit, { kind: 'proj', kx: dir * kx, ky, poise: (heavy ? 30 : 10) * e.poise })) return false;
+    if (!f.hit(Math.max(1, Math.round(dmg)), dir, force, crit, { kind: 'proj', kx: dir * kx, ky, poise: (heavy ? 30 : 10) * e.poise, cracks: heavy, tag: this.under ? 'under' : light ? 'ember' : undefined })) return false;
     this.tally.hits++;
     this.addHeat(light ? 0.6 : heavy ? 5 : 3, !light);
     let boom = false;
@@ -684,7 +692,9 @@ export class UriKit {
       const nx = s.x + s.vx * dt, ny = s.y + s.vy * dt, wave = s.kind === 'wave', pierce = wave || s.kind === 'bolt';
       // A fireball bursts on the first wall or foe; a wave or a bolt passes through foes and breaks on walls.
       const t = this.w.tileAt(Math.floor(nx / TILE), Math.floor(ny / TILE));
-      let end = s.life <= 0 || isSolid(t as T);
+      const stone = isSolid(t as T);
+      let end = s.life <= 0 || stone;
+      if (stone) { const b = this.wallBox; b.x = nx - 6; b.y = ny - 8; this.w.strikeWall?.(b); }
       if (!end) for (const f of this.w.foes()) {
         if (!f.alive || s.hits.has(f)) continue;
         const b = f.box, r = wave ? 18 : 8;

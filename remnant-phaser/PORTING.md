@@ -319,6 +319,24 @@ Phase 1 of the fast roguelite overhaul (POLISH_PLAN §22), for every hero in eve
   notes each cast as its own move (`move`, `SHOT_MOVE`); `stormHit` notes Barak's storm moves. Verified by
   `scripts/style-pays.mjs`.
 
+## Marks on elites (21 December 2026)
+
+The shared `remnant/src/game/affixes.ts`; what each Mark does is in AGENTS.md and POLISH_PLAN §22 phase 5.
+
+- **Hooks** in the `Enemy` base: `tickMark` in `update`, `markHit` in `takeHit` (after burns, before the guard: null is
+  "turned aside" and the blow has not landed, so it wins back no Rally, gauge, Heat or style), `markFalls` in `die`,
+  `drawMark` in `drawOverlay`. State is `Enemy.mark`; `FoeLike.mark` shows its id to the heroes and to AUTO.
+- **From range** (`fromRange`): a blade in the hand never is; anything thrown or cast is, when its striker stands more than
+  `WARD_GAP` from the foe's body. `HitInfo.tag` helps: `bolt` (Barak's lightning, struck as a blow but thrown), `under`
+  (Uri's Geyser and Pillar), `ember` (burning ground: turned without a glint).
+- **`HitInfo.cracks`** is what cracks stone, beside `heavy` and `guardBreak`: Elior's heavies, finishers and third blow,
+  the hook; Tirzah's kick, charged, back and knocking arrows; Uri's heavy fire (`strike`'s `heavy`: bolt, wave, open hand,
+  blasts); Barak's Arc Burst, Rising Volt, Thunder Drop, chains and bolts.
+- **The line of fire** waits for the foe's own swing to end (its `attackCd` leaps up), so the attack tokens limit it. Five
+  pooled `FireLine`s; `kind: 'proj'`, so a roll's untouchable frames pass and a Close Call counts.
+- **AUTO** goes to arm's length for a warded foe, and Tirzah for a stone one.
+- `scripts/marks.mjs` checks each hero against each Mark, the rules, the pips, Extreme with AUTO and the Fire.
+
 ## Dramatic lighting
 
 POLISH_PLAN §11b; the owner chose dramatic.
@@ -740,12 +758,14 @@ Verified by `scripts/horde.mjs`: upright touch (stick, DASH, buttons on screen),
 
 ## The Wilderness (21 December 2026)
 
-The run mode of the fast roguelite overhaul (POLISH_PLAN §22 phase 2). Two modules and small hooks:
+The run mode of the fast roguelite overhaul (POLISH_PLAN §22 phases 2 to 5). Its modules and small hooks:
 
-- `game/wilderness/gen.ts` (`planRun(seed)`): thirteen `RoomDef`s, `wild_<seed>_<i>`. A fight room is 64–88 tiles
-  wide, 22 high, its ground a column array built from chunks: flat, a step of one to three tiles (rows 14–18), a pit
-  only in the lowest ground (three wide, spikes, three tiles out), one-way ledges, a pillar. The left wall closes the
-  way back; the right edge is the exit. A well is 40 wide and level. The gate is the Trial arena's shape (floor at row
+- `game/wilderness/gen.ts` (`planRun(seed)`): thirteen places, `wild_<seed>_<i>`, and a second room (`…_<i>h`, the high door's) at
+  each of the three `FORK_SLOTS` (1, 5, 9), all made at once from the seed, so no choice changes what another room
+  holds. A fight room is 72–96 tiles
+  wide (24 more with a fork), 22 high, its ground a column array built from chunks (`CHUNKS`, below). The left wall closes the
+  way back; the right edge is the exit (a fork's two doors stand against a wall `FORK.wall`
+  tiles in from it). A well is 40 wide and level, the one with the side door 56, with a chamber up in the rock over its way out. The gate is the Trial arena's shape (floor at row
   18, 56 wide), because `spawnBoss` raises the boss at tile 36 on row 18.
 - `game/wilderness/run.ts`: the run's state lives in the module, not the save. `World.loadRoom` calls `leftWilds` first
   (any other room ends the run) and `enteredWild` last (foes scaled by depth and paid by `trialXpUnit`, the well, the
@@ -756,7 +776,7 @@ The run mode of the fast roguelite overhaul (POLISH_PLAN §22 phase 2). Two modu
 - Its cards (the well, the end) are DOM layers like Take heart's, centred with auto margins so they scroll from the
   top on a sideways phone. The home grid sideways is five to a row (nine cards in two rows).
 - Patterns (phase 3), `game/wilderness/patterns.ts`: sixteen to find, eleven Psalms the wells do not offer at first
-  (`BASE_PSALMS` are the six they do) and five gifts. A land's last fight leaves one as a scroll (`Loot.pattern`), the
+  (`BASE_PSALMS` are the six they do) and five gifts. A land's guardian leaves one as a scroll (`Loot.pattern`), the
   gate teaches one at once; a scroll is carried in the run and learned at a well for `LEARN_PRICE` manna. The lasting
   steps (`STEPS`: a spare Balm vial, Strands to begin with, a second draw of Psalms) are bought there too. Both are kept
   in `PhaserSave.wild` (optional); `wildSave.ts` holds its type and `settleWild`, apart from the tables, so the save's
@@ -785,6 +805,78 @@ The run mode of the fast roguelite overhaul (POLISH_PLAN §22 phase 2). Two modu
   (`run.grades`). Below `GRADE_CHOICE` (A) the room's own Strand drops (`strandOffer(seed, i)[0]`, as before); at A or
   better `gradeCard` (`data-k` `wild_grade_<kind>`) offers the three, two kept at SSS; back gives the room's own.
   `wilds.state()` reports `grades` and the room's `offer`; a saved run keeps them (`WildRunSave.grades`, optional). Verified by `scripts/style-pays.mjs`.
+- Forks and room kinds (phase 5): a land is `fight` (its far end is the fork), the room chosen (`den`, `altar` or
+  `passage`), `guardian`, `rest`. `plan.ids/stops/lands/rooms` are the thirteen walked, the low doors' until
+  `takeDoor(plan, slot, side)`; `enteredWild` calls it when a door's room loads (`doorTo`), so code that reads
+  `stops[i]` always sees the road taken. Use `isTrial(stop)` for "a room to clear" and `depthOf(i)` for how deep, never
+  `=== 'fight'` or a count. `cleared()` is the one place a room is won (counted, graded, paid), by the last foe or by a
+  Passage's far line. Manna is `mannaRoll(seed, room, nth)`, never `Math.random`; everything a run pays is times
+  `mannaMult()`.
+- `game/wilderness/props.ts` draws the doors, signs (`signArt` in `art.ts`, also on the run card), chest, altar and lines, and
+  holds a Passage's `Vent` (one shared `FirePillar` on a clock) and `Wafer`; `World.keep/addInteract/dropInteract` put
+  them in the room. They never touch `save.opened`: a chest opened or an altar used is in the run's `took`.
+- `game/wilderness/guardian.ts`: `raiseGuardian` makes a shared foe huge by wrapping its own instance (`strike`, `draw`,
+  `think`, `flinch`), so the foes' modules are untouched; `Guardian` runs beside it (the bar through `classic.boss`, the
+  second wind, the extra attack and its marks). `GUARDIANS` holds each one's size, health, tempo and attack. A hero over
+  it by more than `PERCH.rise` for `PERCH.wait` is leapt at whatever its own attack is, and it drops back through a ledge
+  after him; `BRACED` keeps blows alone from holding it down (Uri's fire did, from any distance).
+- Marks: `rollEliteMarks` in `run.ts` puts one on every elite of a Den (`markFoe(e, id, true)`: the elite's name is the
+  mode's own) and, from the second land, makes one marked elite in about half the fights (`markElite`).
+- The ground: `CHUNKS` is each piece's most columns and whether it digs (`low`: only from row 18); `stitch` deals them
+  from a shuffled hand, the tier's own piece (`SIGNATURE`: `ruin`, `stones`, `gallery`) in every room, and `fightRoom`
+  draws again while the order is one of `avoid` (the rooms walked just before). A new piece: add it to `CHUNKS` and
+  `lay`, keep its way through to rises and gaps of three tiles, and put roofs and lintels in `stone`, not in `ground`.
+  `plan.chunks` keeps the orders. `scripts/wilderness-ground.mjs` searches every room of 300 seeds with the hero's own
+  jump (`makeSearch` in `scripts/wild-bot.mjs`, which the walkers' `window.route` follows too).
+- Cracked walls: `plan.secrets[id]` (a quarter of the fight rooms, both roads'). The crack is the chapters' `C` tile; the
+  hollow behind stays stone in the rows until it falls. `World.strikeLamps` (every hero's blow and arrow) and
+  `strikeWall` (Uri's shots) reach `wildStrike`, which calls the classic layer's `breakWalls`; that asks
+  `host.wallFell()` before it writes `broken:<room>` into the save, and now paints the room's art again (it did not, in
+  the chapters either).
+- The side door: `plan.side`, a chamber over the way out of one of the first two wells, its gate `G` tiles worked by
+  `World.closeGate`. The run's clock is `runSecs`: `playtime` less `t0`, so it stands still under cards and in the save.
+- The accursed chest: `plan.hoard`, at the start of the second or third land's fight. `HOARD` is its count and its bite;
+  `Player.hurt` asks `WorldApi.foeBlow` once a blow is about to land. `run.hex` counts down in `wildFoeDied`.
+- The lent power: `game/wilderness/powers.ts`. `Legends.refresh` adds `wildPower(hero, worn)` to the gear's own.
+  `powerFor` keeps the power for a hero it acts for, else gives the one in the same place of what the seed offers him.
+- `WildRunSave.got` (`niche:<i>`, `side:<i>`, `hoard:<i>`, `elite:<i>:<n>`), `hex` and `power`, all optional, are what keeps any of it
+  from being paid twice. What is gained in a room not yet won and is not to be lost on resume must also go into
+  `run.entry` (the hidden manna, the curse's count). What a foe drops into the lasting save (silver, materials, gear) asks
+  `host.foeSpoils` first (`wildSpoils`): a Den elite's once a run, a guardian's brood's never.
+- Cards that open by themselves (`overlay(key, true)`) let confirm, back and taps by until the hands at play have rested
+  (`SETTLE`), since jump is confirm and dodge is back; pass their layer `onAction: o.steady`. A check that presses one
+  waits 700 ms first.
+- The words by the doors stand before them (`doorProp`), never on the wall behind, where a phone's buttons are; the side
+  door's change sides while they would lie under the HUD (`place`). The run card's lines are `data-nav`: a page of the
+  menu with nothing to focus cannot be scrolled by a controller.
+- Saves: `WildRunSave.doors`, `curses` and `clock` (a Passage's seconds), all optional. `planOf(r)` rebuilds the road; a
+  run without `doors` (kept before forks) at a fork's place goes back to the two doors, or stays if it had cleared it.
+- The guide: `setHostGuide(wildGuide)` (shared `guide.ts`) gives the marker, trail, arrow and chip a goal in a run;
+  `setHostMap(runPage)` (shared `menus.ts`) makes the pause menu's Map page the run card (`card.ts`), and the chip's
+  "what now?" card reads the run (`guideHint.ts`). The original edition sets neither. The Phaser build bakes a room as it
+  loads (`RoomArt.load`), not ahead, so a fork needs nothing of the shared `roomPrep.ts`.
+- Balance, measured with AUTO stepped headless (Elior, level 25, no gear, sixteen seeds; rooms AUTO wandered out of
+  left aside): the nine rooms' fighting takes about 340 s against 395 s before, and costs 3.5 of his health bars
+  against 3.6. By land, a first fight takes 23, 36 and 45 s, a Den or an Altar 25, 43 and 67 s, a guardian 23, 37 and
+  44 s. A Passage takes 13 to 18 s run steadily, so a run by two of them is the quicker and the poorer in manna.
+  Measured before the Marks and the deeper ground went in.
+  Verified by `scripts/wilderness-roads.mjs`, `wilderness-ground.mjs` and `wilderness-depth.mjs` (their walker is
+  `scripts/wild-bot.mjs`).
+- The look: `game/wilderness/art.ts` paints everything a run sets in its rooms on a `Pix` (whole pixels at one to a
+  world unit, flat tones lit from the right and above, `outline()` last). `stoneOf(biome)` picks one of three stones.
+  `props.ts` keeps each as a `wild-*` texture made the first time it is asked for, or a strip of frames with its
+  animation (`strip`: the keeper, the altar's flame, the lamps); never paint per frame, and never import `art.ts` from
+  the home screen. The keeper is the shared figure painter's (`drawHumanoid` with `setPixelArt` on for the bake alone,
+  since the Phaser build leaves it off; `pixelHero.ts` puts itself into `actors.ts`'s `pixelPainter` when turned on, so
+  the first screen does not carry it), baked facing each way so his light stays on the right.
+- Lights: a prop's `PropLight` adds to the shared light list each drawn frame, so the darkness and the dynamic lights
+  answer it as they do the room's own lamps.
+- The side door's `tell(share, last)` sets its lamps, hourglass and floor light from the share of its time left.
+- A guardian's `Weight` (guardian.ts) draws its shadow and a pool of eight billows, one pair a stride or a landing.
+- Icons: `emblemIcon` (Strands, gifts) and `patternIcon` (a scroll) in `icons.ts`; an overlay's `button(..., icon)` and
+  `row(...)` place them. On the ground the same art is drawn through `dropArt.draw`, a hook of the shared `props.ts`
+  that the original edition leaves null. Verified by `scripts/wilderness-look.mjs`, which renders the same frame with
+  and without each piece.
 
 
 `src/scenes/Title.ts` with `src/game/home.ts`. The canvas keeps the glow, rising embers and Elior idling behind the wordmark (his action atlas, placed on the DOM's `.hm-stage` box); the rest is DOM (`hm-` classes). The journey card shows the chapter, room, level, silver and chapters complete, with Continue and New journey (a second tap when every slot is full), or Begin, plus any live-game slots to bring over. Under it, **Game modes**: a card each for Chapters, the Watch, the Horde, the Trial of the Remnant, Extreme Survival, the Boss Gauntlet, the Boss Rush and the Daily Challenge, with its record, or, when locked, what opens it (the shared checks run against the save through `withSave`). A card for a journey mode starts the world with `{ mode }`; `World.startMode` waits for the room to settle, then enters the Trial, the Gauntlet, Extreme Survival or the Rush, or opens the Chapters page (Chapters, the Daily Challenge). Upright the cards sit two to a row under the journey; sideways the journey takes a left column and the cards four to a row, without their sentences, so all eight fit. `data-k` hooks: `title_first`, `title_second`, `title_live_<i>`, `title_<mode>`. Verified by `scripts/home.mjs`.

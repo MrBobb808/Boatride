@@ -1,4 +1,4 @@
-// Where the frame goes (POLISH_PLAN §19 phase 6; the performance-optimization skill: measure first). Plays three busy
+// Where the frame goes (POLISH_PLAN §19 phase 6; the performance-optimization skill: measure first). Plays four busy
 // scenes in headless Chromium and records, for each, the script's frame time (Phaser's step: update and draw calls),
 // the functions that take the most CPU (Chrome's sampling profiler) and the ones that allocate the most (its sampling
 // heap profiler). Headless Chromium draws with a software GPU, so these are CPU numbers: the iPhone's GPU is its own
@@ -32,6 +32,18 @@ const SCENES = {
       w.skills = { strike: 5, pillar: 5, phantom: 5, storm: 5, comet: 5 }; w.loadout = ['strike', 'pillar', 'phantom', 'storm', 'comet'];
       w.shadows = { sentinel: { lv: 10 }, knight: { lv: 10 }, archer: { lv: 10 }, lion: { lv: 10 }, brute: { lv: 10 } }; w.team = ['sentinel', 'knight', 'archer', 'lion', 'brute'];
       sc.band.rebuild(w); sc.startStage(95); });
+  },
+  // A Wilderness guardian awake (the lion of Paran, its shadow and dust), Elior unharmed.
+  async wilds(page) {
+    await page.goto(base + '?debug&nostory&autostart&fresh');
+    await until(page, () => window.__remnant?.world?.player?.onGround && !window.__remnant.world.transitioning);
+    await page.evaluate(() => { const r = window.__remnant, w = r.world; w.save.level = 40; w.refreshStats(); let s = 1; while (r.wilds.plan(s, 'q_').lands[4].id !== 'paran') s++; r.wilds.start(s);
+      window.__god = setInterval(() => { const p = w.player; if (p && !p.dead) p.hp = p.maxHp; }, 30); });
+    await until(page, () => window.__remnant.world.room.id.startsWith('wild_') && !window.__remnant.world.transitioning);
+    await page.evaluate(() => window.__remnant.world.goTo(window.__remnant.wilds.state().ids[6], 'left'));
+    await until(page, () => window.__remnant.world.room.id === window.__remnant.wilds.state().ids[6] && !window.__remnant.world.transitioning);
+    await page.evaluate(() => { const w = window.__remnant.world, g = w.classic.ents.find((e) => e.isFoe && e.kind); w.player.placeAt(g.x - 120, g.y, 1); });
+    await until(page, () => window.__remnant.wilds.state().guardian?.woken);
   },
   // Chapter XII's King of the North, with his horsemen, Elior unharmed.
   async north(page) {
