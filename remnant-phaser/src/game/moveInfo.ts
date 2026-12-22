@@ -1,0 +1,29 @@
+// How a move is written down: its name, the controls that make it, and what it does. Each kit keeps these beside its own
+// moves (BARAK_MOVES, URI_MOVES, BOW_MOVES), so a move is added with the way to make it; the Moves pages (movesMenu.ts)
+// and the first-time lessons (lessons.ts) read them. Controls are written as {action} and shown as the key, pad button
+// or touch button in use, the player's own bindings included.
+import { input, type Action } from '../../../remnant/src/core/input';
+import { settings } from '../classic/shim/settings';
+import type { PlayableHero } from './style';
+
+export interface MoveInfo { name: string; how: string; says: string }
+
+/** The word on a touch button, which follows the hero in play (Hud.ts writes the same under it). */
+const FACE: Partial<Record<Action, string>> = {
+  attack: 'STRIKE', heavy: 'HEAVY', jump: 'JUMP', dodge: 'DODGE', parry: 'PARRY', heal: 'BALM', echo: 'ECHOES', switch: 'SWITCH', transform: 'MANTLE', ultimate: 'SUPER', sub: 'SUB', chain: 'CHAINS',
+};
+const HERO_FACE: Record<PlayableHero, Partial<Record<Action, string>>> = {
+  elior: {}, tirzah: { attack: 'SHOOT', heavy: 'DRAW' }, uri: { attack: 'FIRE', heavy: 'WAVE', echo: 'ORC' }, barak: { attack: 'JAB', heavy: 'ARC' },
+};
+export const buttonFace = (a: Action, hero: PlayableHero) => HERO_FACE[hero][a] ?? FACE[a] ?? '';
+const STICK: Partial<Record<Action, string>> = { up: 'stick up', down: 'stick down', left: 'stick left', right: 'stick right', interact: 'the action button', skill1: 'skill 1', skill2: 'skill 2', skill3: 'skill 3', menu: '❚❚' };
+
+/** The control for an action on the device in the hand. */
+export const controlName = (a: Action, hero: PlayableHero = 'elior') => (input.lastDevice === 'touch' ? buttonFace(a, hero) || STICK[a] : input.label(a)) || a;
+/** `text` with its {action} marks as controls. */
+export const withControls = (text: string, hero: PlayableHero = 'elior') => text.replace(/\{(\w+)\}/g, (_m, a: string) => controlName(a as Action, hero));
+/** Does this hero have the HEAVY touch button? As the player has set it; until he does, all but Elior, whose Heavy
+ * moves a held Strike and the Chains button make too. Tirzah's Recall (Down + Heavy), Uri's and Barak's have no other way. */
+export const heavyButtonFor = (hero: PlayableHero) => settings.heavyButton ?? hero !== 'elior';
+/** Can the player press Heavy as this hero? Always, but for a touch screen without its button. */
+export const heavyInReach = (hero: PlayableHero) => input.lastDevice !== 'touch' || heavyButtonFor(hero);

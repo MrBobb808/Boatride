@@ -5,6 +5,7 @@ journey.mjs
 story-flow.mjs
 modes-water.mjs
 phone-progress.mjs
+first-session.mjs
 pacing.mjs
 action-kit.mjs
 animation-motion.mjs
@@ -23,6 +24,7 @@ facing.mjs
 powers.mjs
 foes.mjs
 saves.mjs
+newgame-plus.mjs
 economy.mjs
 echoes.mjs
 echo-bond.mjs
@@ -41,6 +43,7 @@ classic-bosses.mjs
 gods.mjs
 north.mjs
 tyrus.mjs
+counsel.mjs
 unshorn.mjs
 might.mjs
 replay.mjs
@@ -80,6 +83,7 @@ ch14-salt.mjs
 dyn-lighting.mjs
 barak.mjs
 item-crash.mjs
+reactions.mjs
 hero-kits.mjs
 auto-battle.mjs
 phys.mjs
@@ -91,3 +95,4 @@ ch14-walls.mjs
 wings.mjs
 numbers.mjs
 marks.mjs
+frame-guard.mjs

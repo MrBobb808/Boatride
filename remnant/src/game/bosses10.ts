@@ -32,6 +32,7 @@ import { music, TRACKS } from '../audio/music';
 import { lighting } from '../render/lighting';
 import { shakeScale } from '../core/settings';
 import { TILE } from './tiles';
+import { answers } from './counsel';
 import { Chain } from '../render/skeleton';
 import { Proj } from './projectiles';
 
@@ -212,6 +213,8 @@ export class GreciaPrince extends BossBase {
   chargeDir = 1;
   chargeTo = 0;
   final = false;
+  /** This charge answers a hero who keeps his distance: it wheels at the far side and comes back once (game/counsel.ts). */
+  again = false;
   furyN = 3;
   leapFrom = 0;
   leapTo = 0;
@@ -638,6 +641,11 @@ export class GreciaPrince extends BossBase {
 
   private choose(dist: number) {
     if (this.phase === 3 && this.since >= 2) return this.start('winds');
+    if (dist > 90 && answers(this, 'range')) {
+      this.start('charge');
+      this.again = true;
+      return;
+    }
     let pool: GAtk[];
     if (this.phase === 1) pool = dist > 190 ? ['charge', 'leap', 'charge', 'thrust'] : dist < 125 ? ['thrust', 'gore', 'thrust', 'leap'] : ['thrust', 'charge', 'gore', 'leap'];
     else pool = dist > 190 ? ['fury', 'horns', 'charge', 'leap'] : dist < 125 ? ['thrust', 'gore', 'horns', 'fury'] : ['fury', 'horns', 'thrust', 'gore', 'leap'];
@@ -655,6 +663,7 @@ export class GreciaPrince extends BossBase {
     this.n = 0;
     this.struck = false;
     this.final = false;
+    this.again = false;
     this.told = 0;
     this.activeTell = -1;
     this.hitSet.clear();
@@ -763,7 +772,13 @@ export class GreciaPrince extends BossBase {
           this.st = 0;
           this.aimCharge(this.n === this.furyN - 1);
           sfx('galeCharge', { pan: W.pan(this.x), vol: 0.5, pitch: 0.7 + this.n * 0.1 });
-        } else if (!fury && t > 0.55) this.end(0.8);
+        } else if (this.again && t > 0.24) {
+          this.again = false;
+          this.step = 0;
+          this.st = 0;
+          this.aimCharge(false);
+          sfx('galeCharge', { pan: W.pan(this.x), vol: 0.5, pitch: 0.7 });
+        } else if (!fury && !this.again && t > 0.55) this.end(0.8);
         break;
       }
       case 'gore': {

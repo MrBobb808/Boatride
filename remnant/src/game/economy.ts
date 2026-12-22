@@ -10,7 +10,7 @@
 
 import { G, flag } from './ctx';
 import { ITEMS, AFFIX_POOL, RARITY_AFFIX_COUNT, type ItemInst, type Rarity, type Slot } from './data';
-import { addMaterial, makeItem, derive, isWorn, type SaveData } from './state';
+import { addMaterial, makeItem, derive, isWorn, readerHooks, type SaveData } from './state';
 import { chapterCurve } from './curve';
 import { chapterOf } from './rooms';
 import { RNG, uid } from '../core/math';
@@ -39,11 +39,13 @@ export const BALM_CAP = 6;
 
 // ---------------------------------------------------------------- pricing
 
+/** The last chapter the store has wares for. */
+const CHAPTERS_STOCKED = 14;
 /** The chapter the store stocks for: the furthest one reached. */
 export function storeChapter(s: SaveData) {
   let here = 1;
   try { here = chapterOf(s.room); } catch { /* an unknown room stocks for the chapters done */ }
-  return Math.min(14, Math.max(reachedChapter(s.flags), here));
+  return Math.min(CHAPTERS_STOCKED, Math.max(reachedChapter(s.flags), here));
 }
 
 /** Silver prices grow with the chapter, as foes' silver does. XI–XIV pay less a foe for holding more of them, so
@@ -328,9 +330,12 @@ export function storeOffers(s: SaveData, extra: { id: string; price: number; mat
 
   // Tomes, once per chapter.
   const tome = (id: string, name: string, why: string, price: number) => {
-    const key = `${id}_${ch}`, done = s.store?.tomes?.includes(key);
+    // New Game+ keeps the record, so the chapters to come may have had theirs bought already.
+    const had = (n: number) => !!s.store?.tomes?.includes(`${id}_${n}`), key = `${id}_${ch}`;
+    let next = ch + 1;
+    while (next <= CHAPTERS_STOCKED && had(next)) next++;
     out.push({ key: 'tome_' + id, kind: 'tome', name, why, icon: 'book', rarity: 4, silver: discount(price * f),
-      closed: done ? 'Read this chapter. Another copy turns up next chapter.' : undefined,
+      closed: !had(ch) ? undefined : `You have had this chapter's copy. ${next > CHAPTERS_STOCKED ? 'Ilan has no more of them.' : `Another turns up ${next === ch + 1 ? 'next chapter' : 'in a later chapter'}.`}`,
       give: (sv) => { (today(sv).tomes ??= []).push(key); return stow(sv, 'tome_' + id); } });
   };
   tome('insight', 'Tome of Insight', 'One skill point, for whichever hero reads it. One copy per chapter.', 900);
@@ -401,13 +406,15 @@ export function stow(s: SaveData, id: string, n = 1) {
   p[id] = packCount(s, id) + n;
   return `${PACK[id]?.name ?? id} · in your pack (Menu → Pack)`;
 }
-/** Use one from the pack: drink, read, open. `hero` reads a tome for Tirzah where she has her own points.
+/** Who can read a tome: Elior, Tirzah where she has her own points, and a host build's others (Uri and Barak). */
+export const readers = (s: SaveData) => [{ id: 'elior', name: 'Elior' }, ...(s.archer ? [{ id: 'tirzah', name: 'Tirzah' }] : []), ...readerHooks];
+/** Use one from the pack: drink, read, open. `hero` (one of `readers`) reads a tome for his or her own points.
  * Returns the toast, or null if it can't be used now. */
-export function usePack(s: SaveData, id: string, hero: 'elior' | 'tirzah' = 'elior'): string | null {
+export function usePack(s: SaveData, id: string, hero = 'elior'): string | null {
   const def = PACK[id];
   if (!def || packCount(s, id) <= 0) return null;
   let said: string;
-  const her = hero === 'tirzah' && !!s.archer;
+  const other = readerHooks.find((r) => r.id === hero), her = hero === 'tirzah' && !!s.archer;
   if (id.startsWith('elixir_')) {
     const e = ELIXIRS[id.slice(7) as ElixirId];
     if (!e) return null;
@@ -416,11 +423,11 @@ export function usePack(s: SaveData, id: string, hero: 'elior' | 'tirzah' = 'eli
     if (s.balmMax >= BALM_CAP) return null;
     s.balmMax++; s.balm++; said = 'Balm charges: ' + s.balmMax;
   } else if (id === 'tome_insight') {
-    if (her) s.archer!.skillPoints++; else s.skillPoints++;
-    said = `+1 skill point for ${her ? 'Tirzah' : 'Elior'}`;
+    (other?.points(s) ?? (her ? s.archer! : s)).skillPoints++;
+    said = `+1 skill point for ${other?.name ?? (her ? 'Tirzah' : 'Elior')}`;
   } else if (id === 'tome_discipline') {
-    if (her) s.archer!.statPoints += 3; else s.statPoints += 3;
-    said = `+3 stat points for ${her ? 'Tirzah' : 'Elior'}`;
+    (other?.points(s) ?? (her ? s.archer! : s)).statPoints += 3;
+    said = `+3 stat points for ${other?.name ?? (her ? 'Tirzah' : 'Elior')}`;
   } else if (id === 'satchel') said = openSatchel(s, storeChapter(s));
   else return null;
   s.pack![id] = packCount(s, id) - 1;

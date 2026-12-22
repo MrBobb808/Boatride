@@ -9,6 +9,7 @@
 // Meshech and Tubal, the engine of the north, and Gog, who is ended by the sky and not by Elior.
 
 import { G, flag, setFlag, placeBanner, type DialogueLine } from './ctx';
+import { sceneWait } from './sceneSkip';
 import { fx } from '../render/fx';
 import { sfx } from '../audio/audio';
 import { music } from '../audio/music';
@@ -56,7 +57,7 @@ export const CH14_SECRETS = [
   'summit_cache', 'hamongog_spoil', 'threshold_lintel', 'riverbed_cache', 'orchard_cache',
 ];
 
-const wait = (sec: number) => new Promise<void>((r) => setTimeout(r, sec * 1000));
+const wait = sceneWait;
 const inCh14 = () => CH14_ROOM_IDS.has(G.world.room.id);
 const lore = async (id: string) => { const s = G.save; if (!s.lore.includes(id)) s.lore.push(id); await G.ui.lore(id); };
 

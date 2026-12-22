@@ -90,12 +90,17 @@ export function grantForBoss(s: PhaserSave, key: string) {
   return out;
 }
 
+/** Has this boss fallen to him in the story, in this cycle or one before it? Its trophy (valor.ts) outlasts them all.
+ * New Game+ once dropped (newGamePlus.ts) the Psalms, the chains' fire and the Unshorn: what he won then is his again by this. */
+export const fellBefore = (s: PhaserSave, boss: string) => s.valor?.got?.[`defeat_${boss}`] !== undefined;
+
 /** Saves with bosses already beaten receive their Psalms (and Pages) on load. Returns the Psalms granted. */
 export function syncPsalms(s: PhaserSave) {
   state(s);
   const got: Psalm[] = [];
   for (const x of PSALMS) {
-    const beaten = s.flags[`tz_spoils_${x.boss}`] || s.flags[`defeated_${x.boss}`] || s.defeated?.includes(x.boss) || (BEATEN[x.boss] && s.flags[BEATEN[x.boss]]);
+    const beaten = s.flags[`tz_spoils_${x.boss}`] || s.flags[`defeated_${x.boss}`] || s.defeated?.includes(x.boss) || (BEATEN[x.boss] && s.flags[BEATEN[x.boss]])
+      || fellBefore(s, x.boss);
     if (beaten) { const g = grantForBoss(s, x.boss); if (g.psalm) got.push(g.psalm); }
   }
   // A worn set that no longer fits (never expected) keeps the first Psalms that do.
@@ -111,7 +116,7 @@ export function syncPsalms(s: PhaserSave) {
 export function psalmStats(s: PhaserSave, d: Derived, echoes = true) {
   if (echoes && wears(s, 'banner')) d.echoDmg *= 1.25;
   if (echoes && wears(s, 'cleansing')) d.echoHp *= 1.3;
-  if (wears(s, 'high_places')) d.dr = Math.min(0.85, d.dr + 0.08);
+  if (wears(s, 'high_places')) d.dr = Math.max(d.dr, Math.min(0.85, d.dr + 0.08));
   if (wears(s, 'firmament')) d.critDmg *= 1.15;
   if (wears(s, 'fetters')) d.heavyPoiseMult *= 1.2;
   if (wears(s, 'bucklers')) d.maxHp = Math.round(d.maxHp * 1.12);

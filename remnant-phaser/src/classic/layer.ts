@@ -8,7 +8,7 @@
 
 import Phaser from 'phaser';
 import { GAME_PACE } from '../game/pace';
-import { activeSlot, selectSlot } from '../game/save';
+import { activeSlot, selectSlot, settle } from '../game/save';
 import { offlineStatusText } from '../game/update';
 import { G, flag } from './shim/ctx';
 import { settings, shakeScale } from './shim/settings';
@@ -37,6 +37,7 @@ import { HeroPowers } from './hero';
 import { tickStatus } from '../../../remnant/src/game/power';
 import { Proj } from '../../../remnant/src/game/projectiles';
 import { Story } from '../../../remnant/src/game/story';
+import { sceneSkip } from '../../../remnant/src/game/sceneSkip';
 import { initUI, hooks } from '../../../remnant/src/ui/ui';
 import { closeMenu } from '../../../remnant/src/ui/menus';
 import { h as el, btn } from '../../../remnant/src/ui/dom';
@@ -48,7 +49,7 @@ import { ITEMS, RARITY_COLORS } from '../../../remnant/src/game/data';
 import type { HumanStyle } from '../../../remnant/src/render/actors';
 import { WeaponPractice } from '../../../remnant/src/game/progression';
 import { sfx } from './shim/audio';
-import { migrateSave, getItem, makeItem, absorbEcho } from '../../../remnant/src/game/state';
+import { getItem, makeItem, absorbEcho } from '../../../remnant/src/game/state';
 import { SecretChest } from './secretChest';
 import { Chest, LoreStone, Shrine, Altar, Drop, Pickup, Npc, RelicVisual } from '../../../remnant/src/game/props';
 import { syncRest } from '../../../remnant/src/game/settlement';
@@ -436,7 +437,7 @@ export class ClassicLayer {
             if (choice !== 1) return;
             this.host.persist(); const key = slot === 0 ? 'remnant-phaser.save.v2' : `remnant-phaser.save.slot${slot}`;
             try { const old = localStorage.getItem(key); if (old) localStorage.setItem(`remnant-phaser.before-preview-restore.slot${slot}`, old); localStorage.setItem(key, raw); } catch { G.ui.toast('Storage is unavailable. Your current journey is kept.'); return; }
-            closeMenu(); selectSlot(slot); G.slot = slot; migrateSave(save); this.host.save = save; G.save = save; this.host.refreshStats(); this.host.loadRoom(save.room, save.spawn);
+            closeMenu(); selectSlot(slot); G.slot = slot; settle(save); this.host.save = save; G.save = save; this.host.refreshStats(); this.host.loadRoom(save.room, save.spawn);
           });
         }, 'btn small', { 'data-k': `recover_preview_${slot}` }));
       } catch {}
@@ -520,6 +521,9 @@ export class ClassicLayer {
     if (!uiStarted) { initUI(); installNav(); uiStarted = true; }
     G.ui = { ...hooks,
       bossBar: (n: string | null, s = '') => h.hud.bossBar(n, s),
+      // A scene being skipped (game/skipScene.ts) shows no scripture card (its words are in the Inscriptions) and fades at once.
+      lore: (id: string) => (sceneSkip.on ? Promise.resolve() : hooks.lore(id)),
+      fade: (to: number, dur: number) => hooks.fade(to, sceneSkip.on ? 0.04 : dur),
       cinematicBars: (on: boolean) => { hooks.cinematicBars(on); h.hud.cinematicBars(on); },
       refreshHud: () => h.refreshStats(),
       echoWheel: (on: boolean) => { if (on) (h.hud as any).openWheel(); else (h.hud as any).closeWheel(); },
@@ -774,7 +778,7 @@ export class ClassicLayer {
       if (!e.isFoe || e.dying || e.remove || set.has(e.id) || !overlaps(box, e.hurtbox())) continue;
       set.add(e.id);
       const before = e.hp;
-      if (e.takeHit(h)) { n++; onHit?.(e, Math.max(0, before - e.hp)); }
+      if (e.takeHit(h)) { n++; if (h.tag === 'water') this.host.reactions?.soak(e, true); onHit?.(e, Math.max(0, before - e.hp)); }
     }
     return n;
   }

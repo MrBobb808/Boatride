@@ -450,6 +450,8 @@ try {
     // ---- one a stage, dealt so that three stages hold all three; announced; over before the monarch
     const deal = await E(v, () => {
       const h = window.__remnant.horde, D = window.__ev, e = h.event, seen = [];
+      // Two seeds by name: two dealt by dice are the same twelve stages once in 140 runs.
+      e.seed = 'one';
       for (let n = 1; n <= 12; n++) { e.stage(n); seen.push([e.plan.id, e.plan.at]); }
       e.seed = 'another'; const other = []; for (let n = 1; n <= 12; n++) { e.stage(n); other.push(e.plan.id); }
       h.startStage(1); h.swarm.clear(); h.hp = h.maxHp = 1e9; const at = e.plan.at; let began = 0, from = 0, said = '', was = 'wait', monarch = 0;

@@ -564,6 +564,12 @@ seven worn; bosses always drop one, elites often, chests sometimes, foes rarely;
   ones fold into each hero's numbers, the blow ones (Broken Idol, Swarm, Balance, Hunt, Refiner) ride Tirzah's, Uri's
   and Barak's blows (`psalmBlows.ts`), the Open Gate and the Wind reach Uri's Flame Dash, and the Psalms page dims
   what still does nothing for the hero in play (for Uri, the Echoes' two and the Watch).
+- **Ranks** (the next-level roadmap's Steady upgrades): a further piece of a learned power, broken down, deepens it to
+  rank II (+15%) and III, on everything that carries it. Rank III changes eight powers (Elior's Chariot, Thunder,
+  Pillar and Gideon, Brimstone, Tirzah's Falling Star, Uri's Coals, Barak's Field) and is +30% for the rest. There is
+  no limit on how many are worn. Numbers measured in PORTING.md, "Legendary Powers".
+- **Learn anew** at any altar (skill and stat points back, free, each hero) and **past the tree** (four capped lines,
+  +10% each in all): `scripts/hero-kits.mjs`; PORTING.md.
 
 ### 14b. Gear that keeps pace (shipped: `scripts/gear-pace.mjs`)
 
@@ -1298,6 +1304,30 @@ the next and pays a cape. A seeded daily run with its own board (`game/board.ts`
   end card lists the grades. A best grade per boss in Valor waits (it needs its own page in Valor).
 - Verified by `scripts/style-pays.mjs`.
 
+**Reactions between elements · BUILT** (roadmap "Steady upgrades"; `src/game/reactions.ts`, table and rules in
+PORTING.md). A chilled foe Shatters under a heavy blow, a plunge or a combo's last blow. A Wet one (water, rain, holy
+water) goes off in Steam under fire, is held a moment by lightning, lets Chain Lightning leap once more and keeps frost
+twice as long. Every hero can set one off alone, in every mode that runs on the journey's World.
+- *Kept small.* Thirty-second fights at 60 fps, the same seeds with the reactions on and off, foes that cannot fall:
+  Shatter is 4 to 5% of what a frost spear deals (two foes caught by each burst counted), and with the poise it takes
+  the whole comes to +9% on three foes that stand their ground; Uri's fire on Wet foes 0.99 to 1.00 of before, Barak
+  in the rain 0.99 to 1.03, a storm greatsword 0.99. Against foes that move, the frost fight averaged +13% over 17
+  pairs, but it falls into two shapes (Elior backed to a wall, or the foes) that differ by far more than the reaction;
+  like against like it is +4%. The share is held under a tenth by `scripts/reactions.mjs`.
+- *Not yet.* The Horde's version waits until these have been played (roadmap §4).
+- Verified by `scripts/reactions.mjs`.
+
+**Bosses that read a habit · BUILT** (roadmap "Steady upgrades"; `src/game/counsel.ts`, table in PORTING.md). Five
+bosses of the Rush each notice one habit and answer it with a move of their own: the Marshal chained rolls, the Locust
+King Balm drunk in his reach, the Weigher one blow over and over, the Prince of the Storm hanging in the air, the Prince
+of Grecia staying far off. One spoken line a fight, a tell each time, 13 s apart at least on Hard.
+- *Kept near today's.* Twenty seconds of scripted, varied play draw no answer from any of them. AUTO against
+  each of the five in the Rush's arena, three 32-second stretches with the reading on and three with it off, as Elior and
+  as Tirzah: six of the ten fights drew no answer at all; in the four that did (17 answers), the blows taken weighed 16.8
+  of his plain blows a minute with it and 17.8 without. The same fight varies by a third from one stretch to the next.
+- *Not yet.* The Gauntlet's other bosses, the native Crowns and the Horde's monarchs do not read.
+- Verified by `scripts/counsel.mjs`.
+
 **Phase 5, forks and guardians · BUILT** (roadmap Big swing A, second step; `gen.ts`, `run.ts`, `guardian.ts`,
 `props.ts`, `card.ts`). Still thirteen rooms walked, but each land is now a fight, a room chosen, a guardian and a well.
 - *The fork.* A land's first fight ends at two doors, one on the ground and one on a shelf two plain jumps up, each with
@@ -1354,6 +1384,17 @@ Wilderness every Den's elites carry one, and from the second land an elite in ab
   Pattern on a scroll. The same on the ground and on every card.
 - *A guardian's size.* A heavy shadow under it, and dust from each of its steps.
 - Verified by `scripts/wilderness-look.mjs`, and looked at in seven lands and under the colour vision filters.
+
+**The first minute (steady upgrades, 21 December 2026) · BUILT.** Three husks before the opening talk, hold to skip a
+scene, a lesson and a Moves page for each hero, a HEAVY touch button (by default for all but Elior), and first cards for the Horde and the
+Watch. From Begin to the first landed blow: 55.9 s before, about 1.5 s now. PORTING.md, "The first session";
+`scripts/first-session.mjs`.
+
+**New Game+ keeps what was won (22 December 2026) · FIXED.** It named what to carry and dropped the rest: Tirzah, Uri's and
+Barak's kits, the Psalms, the Watch, the Horde's embers and board, the Day, its streak and Chronicle, the Fire's seals, the
+Wilderness's Patterns, the Bestiary, locks, capes, tomes, the pack, the chains and the Unshorn. Now it names what begins
+again and keeps everything else (`newGamePlus.ts` in both trees; AGENTS.md). What an earlier cycle lost can be given back
+only where a trophy proves it: the chains and their fire, the Unshorn, each fallen boss's Psalm. `scripts/newgame-plus.mjs`.
 
 **Saves:** every new field is optional (`PhaserSave.wild`); a run in progress is kept (`PhaserSave.wild.run`: its seed,
 room, manna, Strands, Psalms, gift and heat) so a closed app resumes it from the Wilderness card, at the door of that

@@ -32,6 +32,7 @@ import { UriWall } from '../game/watch/uriWall';
 import { ShadowBand, pickFoe, SHADOW_ORDER, ESSENCE_OF, BOSS_ESSENCE, UNLOCK_COST, SHADOW_MAX, levelCost, owned, shadowName, type ShadowId } from '../game/watch/shadows';
 import type { EchoRole } from '../../../remnant/src/game/data';
 import { startScene } from '../game/scenes';
+import { cardsDue, firstCards } from '../game/firstCards';
 import { lateArt, finishLateArt } from '../game/lateArt';
 
 /** The wall's world: 300 × 176 units (narrow, so the fighters read large on a phone), the ground at 146; Elior stands
@@ -85,6 +86,8 @@ export class Watch extends Phaser.Scene {
   awayRelics: A.RelicDrop[] = [];
   mantleT = 0;
   private from: 'title' | 'world' = 'title';
+  /** The first visit's cards are up: the way to take them down. */
+  private cards: (() => void) | null = null;
   private hero!: Phaser.GameObjects.Sprite;
   private keys = { base: '', mantle: '' };
   private hp = 100;
@@ -237,6 +240,9 @@ export class Watch extends Phaser.Scene {
     });
     music.play(sceneOf(D.gateOf(this.w.stage)).music);
     if (away && (away.coins > 0 || away.to !== away.from)) this.ui.welcome(away, awaySecs);
+    // The first time: what to do, what grows and what ends it (game/firstCards.ts). The wall waits behind them.
+    else if (cardsDue(this.save, 'watch')) { this.cards = firstCards(this.save, 'watch', () => { this.cards = null; }); this.persist(); }
+    this.events.once('shutdown', () => { this.cards?.(); this.cards = null; });
     if (new URLSearchParams(location.search).has('debug')) (window as unknown as { __remnant: Record<string, unknown> }).__remnant = { ...((window as unknown as { __remnant?: Record<string, unknown> }).__remnant ?? {}), game: this.game, watch: this, watchPace: pace, watchPick: pickFoe, watchStats: D.watchStats, watchMigrate: D.migrateWatch, watchAscension: A };
   }
 
@@ -392,6 +398,7 @@ export class Watch extends Phaser.Scene {
   update(_t: number, delta: number) {
     // A controller's buttons drive the panel (the shared menu navigation; game/watch/ui.ts).
     input.poll(); input.flush();
+    if (this.cards) return;
     const dt = Math.min(delta / 1000, 0.05), n = this.cine ? 1 : this.w.speed ?? 1;
     // A heavy ability's blow holds the world a moment (its light plays on).
     if (this.stopT > 0) { this.stopT -= dt; this.stepFx(dt); return; }

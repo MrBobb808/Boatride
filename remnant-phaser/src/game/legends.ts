@@ -1,39 +1,54 @@
 // Legendary Powers in a fight (the table and the drops are the shared game/legendary.ts): the powers on the
 // fighting hero's worn gear, and what each does. Effects are deliberately loud (pillars, lightning, meteors,
-// swords of light) but every pool is fixed: nothing is made in the frame loop.
+// swords of light) but every pool is fixed: nothing is made in the frame loop. A power hits as hard as its rank in the
+// Codex makes it, and at rank III eight of them do something more (the shared game/legendRanks.ts says what).
 import Phaser from 'phaser';
 import { fx, PK } from '../../../remnant/src/render/fx';
-import { wornLegends } from '../../../remnant/src/game/legendary';
+import { wornLegends, codexRank } from '../../../remnant/src/game/legendary';
+import { rankMult, KINDLED_COOL } from '../../../remnant/src/game/legendRanks';
 import { wildPower } from './wilderness/run';
 import type { PhaserSave } from './save';
 import type { PlayableHero } from './style';
 import type { FoeLike, WorldApi } from './types';
+import type { Entity } from '../../../remnant/src/game/entity';
+import { ROAD_CHILL } from './reactions';
+import { isSolid, TILE, type T } from '../shared';
 
 /** What the powers need from the hero. Uri's and Barak's own powers (Coals, Kindled Heart, the Returning Bolt, the
  * Field of Static) hang on hooks their kits call: onCombust, onChain, onDrop; uriKit.ts reads Kindled Heart itself. */
 interface Hero { x: number; y: number; feet: number; face: number; hero: PlayableHero; dead: boolean; power(): number }
 
 /** A strike queued a moment ahead: a falling star, a pillar, a rain arrow. */
-interface Strike { t: number; on: boolean; kind: 'star' | 'pillar' | 'rain' | 'brim'; x: number; y: number; mult: number }
+interface Strike { t: number; on: boolean; kind: 'star' | 'star2' | 'pillar' | 'pillar2' | 'rain' | 'brim'; x: number; y: number; mult: number }
 /** A patch of the Chariot's road of fire, or of Uri's coals. */
-interface Fire { t: number; x: number; y: number; tick: number; r: number; mult: number; css: string }
+interface Fire { t: number; x: number; y: number; tick: number; r: number; mult: number; css: string; /** The Chariot's road at rank III: it slows who crosses it. */ bind: boolean }
 /** A seeking bolt: the Hawk's split arrows, its spirit, the Wind Volley. */
 interface Bolt { on: boolean; x: number; y: number; vx: number; vy: number; t: number; target: FoeLike | null; hops: number; mult: number; css: string; img: Phaser.GameObjects.Image; glow: Phaser.GameObjects.Image; hit: Set<FoeLike> }
 
+const SIDES = [-1, 1] as const;
+/** A classic boss (a guardian of the Wilderness is one), or one of this build's own (the Crowns). */
+const isBoss = (f: FoeLike) => !!(f as { e?: Entity }).e?.isBoss || 'phaseMarks' in f;
 const hex = (c: string) => parseInt(c.slice(1, 7), 16);
 /** The powers of the gear a hero wears, into `out`: Uri's and Barak's is their own kits' (game/heroKit.ts). */
 export const gearLegends = (s: PhaserSave, h: PlayableHero, out: Set<string>) => wornLegends(s, h, out, h === 'uri' || h === 'barak' ? s.kits?.[h]?.equipment ?? {} : undefined);
 /** How far Barak's field of static reaches from where he landed. */
 const FIELD_R = 64;
+/** The Coals of Juniper's colour, which also marks them among the burning patches. */
+const COALS = '#ff7a2a';
+/** What rank III's extra strikes are worth beside the power's own. */
+const LESSER_PILLAR = 0.16, LESSER_STAR = 0.22, LAST_LEAP = 0.2, EMBERS = 0.06;
 
 export class Legends {
   /** The powers in play: the fighting hero's worn gear. */
   readonly on = new Set<string>();
   /** How often each power has fired (for the checks). */
   readonly tally: Record<string, number> = {};
+  /** Each worn power's rank and what it multiplies its damage by, read with the gear. */
+  private ranks: Record<string, number> = {};
+  private mults: Record<string, number> = {};
   private refreshT = 0;
   private strikes: Strike[] = Array.from({ length: 24 }, () => ({ t: 0, on: false, kind: 'star' as const, x: 0, y: 0, mult: 0 }));
-  private fires: Fire[] = Array.from({ length: 24 }, () => ({ t: 0, x: 0, y: 0, tick: 0, r: 16, mult: 0.3, css: '#ff9a3a' }));
+  private fires: Fire[] = Array.from({ length: 24 }, () => ({ t: 0, x: 0, y: 0, tick: 0, r: 16, mult: 0.3, css: '#ff9a3a', bind: false }));
   /** Barak's field of static where a Thunder Drop landed. */
   private field = { t: 0, x: 0, y: 0, tick: 0, spark: 0 };
   private bolts: Bolt[] = [];
@@ -75,25 +90,31 @@ export class Legends {
     const p = this.hero(), s = this.w.save;
     if (!p || !s) return;
     gearLegends(s, p.hero, this.on);
+    // The one a Wilderness run lends is on no gear, but strikes at the rank the Codex has written of it.
     const lent = wildPower(p.hero, this.on);
     if (lent) this.on.add(lent);
+    // A piece whose power is not in the Codex yet acts at rank I.
+    for (const id of this.on) { const r = Math.max(1, codexRank(s, id)); this.ranks[id] = r; this.mults[id] = rankMult(id, r); }
   }
+  /** A worn power's rank (0 when it is not worn). */
+  rank(id: string) { return this.on.has(id) ? this.ranks[id] ?? 1 : 0; }
+  private k(id: string) { return this.mults[id] ?? 1; }
   has(id: string) { return this.on.has(id); }
   private count(id: string) { this.tally[id] = (this.tally[id] ?? 0) + 1; }
 
   // ---------------------------------------------------------------- damage
 
   private dmg(mult: number) { return Math.max(1, Math.round(this.hero().power() * mult)); }
-  /** Wound every foe within `r` of (x, y). Returns how many it struck. */
-  private blast(x: number, y: number, r: number, mult: number, o: { kx?: number; ky?: number; poise?: number; skip?: FoeLike | null; pull?: boolean } = {}) {
+  /** Wound every foe within `r` of (x, y). Returns how many it struck. `adds`: a boss takes the wound and keeps its poise. */
+  private blast(x: number, y: number, r: number, mult: number, o: { kx?: number; ky?: number; poise?: number; skip?: FoeLike | null; pull?: boolean; adds?: boolean } = {}) {
     let n = 0;
     const dmg = this.dmg(mult);
     for (const f of this.w.foes()) {
       if (!f.alive || f === o.skip) continue;
       const b = f.box, dx = Math.max(b.left - x, 0, x - b.right), dy = Math.max(b.top - y, 0, y - b.bottom);
       if (dx * dx + dy * dy > r * r) continue;
-      const dir = Math.sign(f.x - x) || 1, push = o.pull ? -dir : dir;
-      if (f.hit(dmg, push, 1.2, false, { kind: 'ability', kx: push * (o.kx ?? 60), ky: o.ky ?? -40, poise: o.poise ?? 12 })) { n++; this.slain(f); }
+      const dir = Math.sign(f.x - x) || 1, push = o.pull ? -dir : dir, firm = o.adds && isBoss(f);
+      if (f.hit(dmg, push, firm ? 0 : 1.2, false, { kind: 'ability', kx: push * (o.kx ?? 60), ky: o.ky ?? -40, poise: firm ? 0 : o.poise ?? 12 })) { n++; this.slain(f); }
     }
     return n;
   }
@@ -113,7 +134,7 @@ export class Legends {
     if (!this.on.size) return;
     const p = this.hero(), x = f.x, y = f.box.centerY;
     if (o.crit && this.has('thunder') && this.thunderCd <= 0) this.thunder(f);
-    if (o.heavy && this.has('pillar') && this.pillarCd <= 0) { this.pillarCd = 0.45; this.queue('pillar', x, f.box.bottom, 0.12, 1.5); }
+    if (o.heavy && this.has('pillar') && this.pillarCd <= 0) { this.pillarCd = 0.45; this.pillar(x, f.box.bottom); }
     if (o.ender && this.has('gideon')) {
       if (this.swordsT <= 0) { this.w.playEffect('swordWord', { x: p.x }); fx.holyBurst(p.x, p.feet - 24, 14, 1.2); this.count('gideon'); }
       this.swordsT = 6;
@@ -128,11 +149,11 @@ export class Legends {
   /** One of her arrows struck. */
   onArrow(f: FoeLike, o: { crit: boolean; charged: boolean; x: number; y: number; dir: number }) {
     if (!this.on.size) return;
-    if (o.charged && this.has('falling_star')) this.star(o.x, o.y);
-    if (o.crit && this.has('hawk_spirit')) this.loose(o.x, o.y, -o.dir * 40, -160, f, 3, 1.0, '#c8f0e4', 'hawk_spirit');
+    if (o.charged && this.has('falling_star')) this.star(o.x, o.y, f.box.bottom);
+    if (o.crit && this.has('hawk_spirit')) this.loose(o.x, o.y, -o.dir * 40, -160, f, 3, this.k('hawk_spirit'), '#c8f0e4', 'hawk_spirit');
     if (this.has('arrow_rain') && ++this.arrows % 6 === 0) this.rain(f);
     if (!f.alive) {
-      if (this.has('hawk_split')) { this.count('hawk_split'); for (let i = 0; i < 3; i++) this.loose(o.x, o.y, o.dir * 120 * Math.cos((i - 1) * 0.7), -120 + (i - 1) * 90, f, 1, 0.6, '#a6efdc', ''); this.w.playEffect('wingbeat', { x: o.x }); }
+      if (this.has('hawk_split')) { this.count('hawk_split'); for (let i = 0; i < 3; i++) this.loose(o.x, o.y, o.dir * 120 * Math.cos((i - 1) * 0.7), -120 + (i - 1) * 90, f, 1, 0.6 * this.k('hawk_split'), '#a6efdc', ''); this.w.playEffect('wingbeat', { x: o.x }); }
       this.kill(f);
     }
   }
@@ -147,7 +168,7 @@ export class Legends {
     this.w.flashLight?.(p.x, y, 220, '#ffe6a8', 0.5);
     this.w.playEffect('trumpet', { x: p.x });
     this.w.shake(0.012, 220);
-    this.blast(p.x, y, 130, 2, { kx: 280, ky: -170, poise: 60 });
+    this.blast(p.x, y, 130, 2 * this.k('jericho'), { kx: 280, ky: -170, poise: 60 });
   }
 
   /** A dodge (or her Dawnstep). */
@@ -157,7 +178,7 @@ export class Legends {
       const p = this.hero(), back = -p.face;
       this.count('wind_volley');
       this.w.playEffect('arrowRain', { x: p.x, vol: 0.8 });
-      for (let i = 0; i < 5; i++) { const a = (i - 2) * 0.22; this.loose(p.x, p.feet - 24, back * 340 * Math.cos(a), 340 * Math.sin(a) - 30, null, 1, 0.5, '#dff4ff', ''); }
+      for (let i = 0; i < 5; i++) { const a = (i - 2) * 0.22; this.loose(p.x, p.feet - 24, back * 340 * Math.cos(a), 340 * Math.sin(a) - 30, null, 1, 0.5 * this.k('wind_volley'), '#dff4ff', ''); }
     }
   }
 
@@ -166,7 +187,7 @@ export class Legends {
     if (!this.has('samson')) return;
     this.count('samson');
     this.w.playEffect('bossSlam', { x, vol: 0.7 });
-    for (let i = 0; i < 6; i++) { const side = i % 2 ? 1 : -1, d = 34 + Math.floor(i / 2) * 42; this.queue('star', x + side * d, feet, 0.1 + i * 0.07, 1.2); }
+    for (let i = 0; i < 6; i++) { const side = i % 2 ? 1 : -1, d = 34 + Math.floor(i / 2) * 42; this.queue('star', x + side * d, feet, 0.1 + i * 0.07, 1.2 * this.k('samson')); }
   }
 
   /** Uri's Combust: the Coals of Juniper are left where it burst. */
@@ -174,8 +195,16 @@ export class Legends {
     if (!this.has('coals')) return;
     this.count('coals');
     fx.embers(x, feet - 6, 24, '#ff7a2a', 18);
-    for (let i = -1; i <= 1; i++) this.fire(x + i * 26, feet, 3.2, 20, 0.35, '#ff7a2a');
+    for (let i = -1; i <= 1; i++) this.fire(x + i * 26, feet, 3.2, 20, 0.35 * this.k('coals'), COALS);
   }
+  /** Uri stands by his own coals at rank III: his Heat keeps (uriKit.ts). */
+  coalsKeep(x: number, feet: number) {
+    if (this.rank('coals') < 3) return false;
+    for (const f of this.fires) if (f.t > 0 && f.css === COALS && Math.abs(f.x - x) < 60 && Math.abs(f.y - feet) < 40) return true;
+    return false;
+  }
+  /** How fast his Heat cools under the Kindled Heart (1 without it). */
+  heatCool() { return this.has('kindled') ? KINDLED_COOL[this.rank('kindled')] : 1; }
 
   /** Barak's Chain Lightning reached its last foe: the Returning Bolt leaps back to the first. */
   onChain(first: FoeLike, last: FoeLike) {
@@ -185,7 +214,7 @@ export class Legends {
     fx.hitSparks(first.x, first.box.centerY, Math.sign(first.x - last.x) || 1, '#bff0ff', 10);
     this.w.flashLight?.(first.x, first.box.centerY, 110, '#8fdcff', 0.25);
     this.w.playEffect('thunder', { x: first.x, vol: 0.45, pitch: 1.3 });
-    this.smite(first, 0.9, Math.sign(first.x - last.x) || 1);
+    this.smite(first, 0.9 * this.k('returning_arc'), Math.sign(first.x - last.x) || 1);
   }
 
   /** Barak's Thunder Drop landed: the Field of Static. */
@@ -199,11 +228,12 @@ export class Legends {
 
   /** A foe fell to the hero or a power: Brimstone. The burst comes a beat later (so a chain cascades, and no blast
    * runs inside another's loop over the foes). */
-  kill(f: FoeLike) {
+  kill(f: FoeLike) { this.fell(f.x, f.box.centerY); }
+  fell(x: number, y: number) {
     if (!this.has('brimstone') || this.brimBudget <= 0) return;
     this.brimBudget--;
     this.count('brimstone');
-    this.queue('brim', f.x, f.box.centerY, 0.06, 1);
+    this.queue('brim', x, y, 0.06, 1);
   }
   private brim(x: number, y: number) {
     fx.ring(x, y, 6, 70, '#ff6a3a', 0.4, 4);
@@ -211,7 +241,15 @@ export class Legends {
     fx.column(x, y + 20, 34, 90, '#ff7a3a', 0.5);
     this.w.flashLight?.(x, y, 140, '#ff9a3a', 0.35);
     this.w.playEffect('fireBurst', { x, vol: 0.7 });
-    this.blast(x, y, 70, 1, { ky: -120 });
+    this.blast(x, y, 70, this.k('brimstone'), { ky: -120 });
+    // Rank III: the ground under it burns on for a moment.
+    if (this.rank('brimstone') >= 3) this.fire(x, this.floorUnder(x, y), 1.6, 30, EMBERS, '#ff6a3a');
+  }
+  /** The floor below a point, within a few tiles (the point itself over a pit). */
+  private floorUnder(x: number, y: number) {
+    const tx = Math.floor(x / TILE), ty = Math.floor(y / TILE);
+    for (let i = 0; i < 5; i++) if (isSolid(this.w.tileAt(tx, ty + i) as T)) return (ty + i) * TILE;
+    return y;
   }
 
   // ---------------------------------------------------------------- the powers
@@ -236,10 +274,26 @@ export class Legends {
       if (!next) break;
       struck.add(next);
       this.bolt(from.x, from.box.centerY, next.x, next.box.centerY);
-      this.smite(next, 0.8, Math.sign(next.x - from.x) || 1, true);
+      this.smite(next, 0.8 * this.k('thunder'), Math.sign(next.x - from.x) || 1, true);
       fx.hitSparks(next.x, next.box.centerY, 1, '#e6dcff', 8);
       from = next; leaps++;
     }
+    // Rank III: it bursts where it can leap no further, and staggers whoever stands there. Not a boss: alone, every
+    // proc ends on it, three a second, and it would kneel half the fight.
+    if (this.rank('thunder') >= 3) {
+      const x = from.x, y = from.box.centerY;
+      fx.ring(x, y, 6, 60, '#c9b8ff', 0.35, 4);
+      fx.hitSparks(x, y, 1, '#e6dcff', 14);
+      this.w.flashLight?.(x, y, 130, '#c9b8ff', 0.3);
+      this.count('thunder3');
+      this.blast(x, y, 56, LAST_LEAP, { ky: -60, poise: 40, adds: true });
+    }
+  }
+  /** The Pillar of Fire, and at rank III a lesser one on either side. */
+  private pillar(x: number, floor: number) {
+    this.queue('pillar', x, floor, 0.12, 1.5 * this.k('pillar'));
+    if (this.rank('pillar') < 3) return;
+    for (const side of SIDES) this.queue('pillar2', x + side * 58, floor, 0.26, 1.5 * LESSER_PILLAR);
   }
   /** A jagged bolt of lightning in short streaks. */
   private bolt(x0: number, y0: number, x1: number, y1: number) {
@@ -259,26 +313,28 @@ export class Legends {
     this.w.playEffect('stormGust', { x });
   }
 
-  private star(x: number, y: number) {
+  private star(x: number, y: number, floor: number) {
     this.count('falling_star');
     fx.holyBurst(x, y, 20, 1.3);
     fx.ring(x, y, 6, 64, '#fff6dc', 0.4, 4);
     fx.ring(x, y, 4, 40, '#ffd27a', 0.3, 3);
     this.w.flashLight?.(x, y, 170, '#fff6dc', 0.35);
     this.w.playEffect('elemHoly', { x });
-    this.blast(x, y, 60, 1.6, { ky: -150, poise: 30 });
+    this.blast(x, y, 60, 1.6 * this.k('falling_star'), { ky: -150, poise: 30 });
+    // Rank III: a lesser star falls on either side of it.
+    if (this.rank('falling_star') >= 3) for (const side of SIDES) this.queue('star2', x + side * 62, floor, 0.2, 1.6 * LESSER_STAR);
   }
 
   private rain(f: FoeLike) {
     this.count('arrow_rain');
     this.w.playEffect('arrowRain', { x: f.x });
-    for (let i = 0; i < 10; i++) this.queue('rain', f.x + (Math.random() - 0.5) * 90, f.box.bottom, 0.15 + i * 0.07, 0.4);
+    for (let i = 0; i < 10; i++) this.queue('rain', f.x + (Math.random() - 0.5) * 90, f.box.bottom, 0.15 + i * 0.07, 0.4 * this.k('arrow_rain'));
   }
 
   /** A burning patch on the floor (the Chariot's road, Uri's coals). */
-  private fire(x: number, y: number, t: number, r: number, mult: number, css: string) {
+  private fire(x: number, y: number, t: number, r: number, mult: number, css: string, bind = false) {
     const f = this.fires.find((o) => o.t <= 0) ?? this.fires.reduce((a, o) => (o.t < a.t ? o : a));
-    f.t = t; f.x = x; f.y = y; f.tick = 0; f.r = r; f.mult = mult; f.css = css;
+    f.t = t; f.x = x; f.y = y; f.tick = 0; f.r = r; f.mult = mult; f.css = css; f.bind = bind;
   }
 
   private queue(kind: Strike['kind'], x: number, y: number, delay: number, mult: number) {
@@ -300,6 +356,19 @@ export class Legends {
       this.w.playEffect('fireball', { x, vol: 0.6 });
       this.w.shake(0.008, 120);
       this.blast(x, y - 16, 40, s.mult, { ky: -200, poise: 24 });
+    } else if (s.kind === 'star2') {
+      // The Falling Star's lesser two, at rank III.
+      fx.streak(x - 30, y - 200, x, y, '#fff6dc', 0.25, 4);
+      fx.ring(x, y - 6, 4, 38, '#ffd27a', 0.3, 3, 0.5);
+      fx.holyBurst(x, y - 8, 8, 0.8);
+      this.count('star2');
+      this.blast(x, y - 16, 36, s.mult, { ky: -90, poise: 12 });
+    } else if (s.kind === 'pillar2') {
+      // The Pillar's lesser two, at rank III: half as tall, and they do not launch.
+      fx.column(x, y, 26, 100, '#ff7a3a', 0.6);
+      fx.embers(x, y - 20, 10, '#ff9a3a', 12);
+      this.count('pillar2');
+      this.blast(x, y - 40, 12, s.mult, { ky: -60, poise: 24 });
     } else if (s.kind === 'pillar') {
       fx.column(x, y, 46, 190, '#ff7a3a', 0.8);
       fx.column(x, y, 18, 210, '#ffe6a8', 0.6);
@@ -336,6 +405,17 @@ export class Legends {
     return best;
   }
 
+  /** The Chariot's road at rank III: a foe on it moves and strikes slowly until a moment after it is off (the frost's
+   * own slowing, worn as fire: it does not Shatter, reactions.ts). */
+  private bind(p: Fire) {
+    for (const f of this.w.foes()) {
+      const e = (f as { e?: Entity }).e, b = f.box;
+      if (!e || !f.alive || b.right < p.x - p.r || b.left > p.x + p.r || Math.abs(b.bottom - p.y) > 28) continue;
+      if (e.chill < ROAD_CHILL) { e.chill = ROAD_CHILL; this.w.reactions?.roadSlow(e); }
+      e.burn = Math.max(e.burn, 1);
+    }
+  }
+
   // ---------------------------------------------------------------- each frame
 
   update(dt: number) {
@@ -352,7 +432,7 @@ export class Legends {
       this.roadT -= dt; this.roadDrop -= dt;
       if (this.roadDrop <= 0) {
         this.roadDrop = 0.05;
-        this.fire(p.x, p.feet, 1.8, 16, 0.3, '#ff9a3a');
+        this.fire(p.x, p.feet, 1.8, 16, 0.3 * this.k('chariot'), '#ff9a3a', this.rank('chariot') >= 3);
         fx.column(p.x, p.feet, 22, 46, '#ff9a3a', 0.4);
       }
     }
@@ -360,7 +440,7 @@ export class Legends {
       if (f.t <= 0) continue;
       f.t -= dt; f.tick -= dt;
       if (Math.random() < dt * 22) fx.spawn(PK.Flame, f.x + (Math.random() - 0.5) * f.r, f.y - 2, (Math.random() - 0.5) * 10, -40 - Math.random() * 40, 0.5, 4, 1, Math.random() < 0.5 ? f.css : '#ffcf6b', -30);
-      if (f.tick <= 0) { f.tick = 0.25; this.blast(f.x, f.y - 12, f.r, f.mult, { kx: 10, ky: -20, poise: 4 }); }
+      if (f.tick <= 0) { f.tick = 0.25; this.blast(f.x, f.y - 12, f.r, f.mult, { kx: 10, ky: -20, poise: 4 }); if (f.bind) this.bind(f); }
     }
 
     // Barak's field of static: it shocks what stands in it a few times a second.
@@ -375,7 +455,9 @@ export class Legends {
       if (fd.tick <= 0) {
         fd.tick = 0.3;
         fx.ring(fd.x, fd.y - 4, 8, FIELD_R, '#8fdcff', 0.25, 2, 0.3);
-        if (this.blast(fd.x, fd.y - 14, FIELD_R, 0.3, { kx: 15, ky: -30, poise: 8 })) this.w.playEffect('thunder', { x: fd.x, vol: 0.25, pitch: 1.6 });
+        const draw = this.rank('static_field') >= 3;
+        // Rank III: it draws them in to its middle.
+        if (this.blast(fd.x, fd.y - 14, FIELD_R + (draw ? 16 : 0), 0.3 * this.k('static_field'), { kx: draw ? 90 : 15, ky: -30, poise: 8, pull: draw })) this.w.playEffect('thunder', { x: fd.x, vol: 0.25, pitch: 1.6 });
       }
     }
 
@@ -394,7 +476,17 @@ export class Legends {
           if ((this.swordHit.get(f) ?? 0) > this.clock) continue;
           this.swordHit.set(f, this.clock + 0.35);
           fx.hitSparks(x, y, Math.sign(f.x - cx) || 1, '#fff1c4', 5);
-          this.smite(f, 0.45, Math.sign(f.x - cx) || 1);
+          this.smite(f, 0.45 * this.k('gideon'), Math.sign(f.x - cx) || 1);
+        }
+      }
+      // Rank III: a sword meets an arrow or a bolt and it falls.
+      if (this.rank('gideon') >= 3) for (const o of this.w.enemyShots()) {
+        for (const sw of this.swords) {
+          if (o.remove || Math.abs(o.x - sw.x) > 12 + o.w / 2 || Math.abs(o.y - sw.y) > 14 + o.h / 2) continue;
+          o.remove = true;
+          this.count('gideon3');
+          fx.hitSparks(o.x, o.y, Math.sign(o.x - cx) || 1, '#fff1c4', 8);
+          this.w.playEffect('perfectChime', { x: o.x, vol: 0.3, pitch: 1.5 });
         }
       }
     } else if (this.swords[0].visible) { for (const s of this.swords) s.setVisible(false); for (const g of this.swordGlow) g.setVisible(false); this.swordHit.clear(); }
@@ -407,7 +499,7 @@ export class Legends {
       if (wd.tick <= 0) {
         wd.tick = 0.2;
         fx.ring(wd.x, wd.y + 10, 10, 90, '#9fd8ff', 0.3, 3, 0.35);
-        this.blast(wd.x, wd.y, 110, 0.3, { kx: 140, ky: -60, poise: 8, pull: true });
+        this.blast(wd.x, wd.y, 110, 0.3 * this.k('whirlwind'), { kx: 140, ky: -60, poise: 8, pull: true });
       }
     }
 

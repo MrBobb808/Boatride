@@ -10,24 +10,27 @@ import { getItem, itemMods, type Derived } from '../../../remnant/src/game/state
 import { ITEMS, SLOTS, SLOT_NAMES, STAT_KEYS, STAT_INFO, RARITY_NAMES, xpToNext, type Slot, type StatKey } from '../../../remnant/src/game/data';
 import { sfx } from '../classic/shim/audio';
 import { KIT_NODES, KIT_TREES, KIT_NAME, KIT_COLOR, kitOf, kitStats, krank, canLearnKit, learnKit, allocateKit, equipKit, kitWearer, type KitHero } from './heroKit';
+import { honePanel } from './respecMenu';
 import type { PhaserSave } from './save';
+import type { movesPage } from './movesMenu';
 
 interface Host { save: PhaserSave; eliorD: Derived; refreshStats(): void; persist(): void }
 
 const SLOT_ICON: Record<string, string> = { weapon: 'sword', helm: 'helm', armor: 'armor', gauntlets: 'gauntlet', boots: 'boot', relic: 'lamp', ring: 'ring' };
 /** The page ids of each hero's sections (Hud.ts opens a hero's own page when the menu opens while he fights). */
-export const KIT_PAGES: Record<KitHero, { character: string; equipment: string; skills: string }> = {
-  uri: { character: 'ur_character', equipment: 'ur_equipment', skills: 'ur_skills' },
-  barak: { character: 'bk_character', equipment: 'bk_equipment', skills: 'bk_skills' },
+export const KIT_PAGES: Record<KitHero, { character: string; equipment: string; skills: string; moves: string }> = {
+  uri: { character: 'ur_character', equipment: 'ur_equipment', skills: 'ur_skills', moves: 'ur_moves' },
+  barak: { character: 'bk_character', equipment: 'bk_equipment', skills: 'bk_skills', moves: 'bk_moves' },
 };
 const LINE: Record<KitHero, string> = {
   uri: 'Uri levels on his own while he fights, three times as fast while he is behind Elior. Each level brings 3 stat points and a skill point for his tree.',
   barak: 'Barak levels on his own while he fights, three times as fast while he is behind Elior. Each level brings 3 stat points and a skill point for his tree.',
 };
 
-export function addKitMenus(host: Host) { for (const hero of ['uri', 'barak'] as KitHero[]) addKitMenu(host, hero); }
+/** `moves` is handed in (movesMenu.ts): it reads the kits themselves, which the HUD, naming these pages, need not load. */
+export function addKitMenus(host: Host, moves: typeof movesPage) { for (const hero of ['uri', 'barak'] as KitHero[]) addKitMenu(host, hero, moves); }
 
-function addKitMenu(host: Host, hero: KitHero) {
+function addKitMenu(host: Host, hero: KitHero, moves: typeof movesPage) {
   const P = hero === 'uri' ? 'ur' : 'bk', color = KIT_COLOR[hero], name = KIT_NAME[hero];
   let slot: Slot = 'weapon', sel: string | null = null, node = KIT_NODES.find((n) => n.hero === hero)!.id;
   const changed = (kit: MenuPageKit) => { host.refreshStats(); host.persist(); kit.rerender(); };
@@ -130,7 +133,7 @@ function addKitMenu(host: Host, hero: KitHero) {
       h('div', { style: 'margin-top:8px' }, btn(rk >= n.ranks ? 'Mastered' : can > 1 ? `Learn ${can} ranks · ${can * n.cost} points` : 'Learn', () => {
         if (learnKit(s, hero, n.id, kit.batch())) { sfx('levelup', { vol: 0.5 }); changed(kit); }
       }, 'btn primary', { disabled: !canLearnKit(s, hero, n.id), 'data-k': `${P}_learn` })));
-    return h('div', { class: 'col scroll', style: 'flex:1' }, h('div', { class: 'eyebrow', 'data-k': `${P}_skill_points` }, `${k.skillPoints} skill points for ${name}`), detail, trees);
+    return h('div', { class: 'col scroll', style: 'flex:1' }, h('div', { class: 'eyebrow', 'data-k': `${P}_skill_points` }, `${num(k.skillPoints)} skill points for ${name}`), detail, honePanel(kit, hero), trees);
   }
 
   const pages = KIT_PAGES[hero];
@@ -138,5 +141,6 @@ function addKitMenu(host: Host, hero: KitHero) {
     { id: pages.character, label: 'Character', icon: 'stats' },
     { id: pages.equipment, label: 'Equipment', icon: 'sword' },
     { id: pages.skills, label: 'Skill tree', icon: 'skills' },
-  ] }, hero === 'uri' ? 'tirzah' : 'uri', { [pages.character]: character, [pages.equipment]: equipment, [pages.skills]: skills });
+    { id: pages.moves, label: 'Moves', icon: 'attack' },
+  ] }, hero === 'uri' ? 'tirzah' : 'uri', { [pages.character]: character, [pages.equipment]: equipment, [pages.skills]: skills, [pages.moves]: (kit) => moves(hero, host, kit) });
 }

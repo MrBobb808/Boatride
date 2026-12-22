@@ -122,6 +122,10 @@ function move(dir: 'left' | 'right' | 'up' | 'down') {
     return;
   }
   const r = cur.getBoundingClientRect();
+  // A card taller than its page's view is read to its end before the focus leaves it.
+  const page = dir === 'up' || dir === 'down' ? cur.closest<HTMLElement>('.scroll') : null, view = page?.getBoundingClientRect();
+  const turn = () => { const at = page!.scrollTop; page!.scrollBy(0, (dir === 'down' ? 0.7 : -0.7) * page!.clientHeight); return page!.scrollTop !== at; };
+  if (view && (dir === 'down' ? r.bottom > view.bottom + 8 : r.top < view.top - 8) && turn()) return;
   const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
   let best: HTMLElement | null = null;
   let bs = Infinity;
@@ -135,14 +139,22 @@ function move(dir: 'left' | 'right' | 'up' | 'down') {
     if (dir === 'left') { if (dx >= -4) continue; main = -dx; cross = Math.abs(dy); }
     if (dir === 'down') { if (dy <= 4) continue; main = dy; cross = Math.abs(dx); }
     if (dir === 'up') { if (dy >= -4) continue; main = -dy; cross = Math.abs(dx); }
+    // A row that only says something (it carries its own tabindex) is as wide as its page: facing it is enough, however
+    // far off its middle.
+    if (e.hasAttribute('tabindex') && (dir === 'left' || dir === 'right' ? q.top <= cy && q.bottom >= cy : q.left <= cx && q.right >= cx)) {
+      main = Math.max(0, dir === 'right' ? q.left - r.right : dir === 'left' ? r.left - q.right : dir === 'down' ? q.top - r.bottom : r.top - q.bottom);
+      cross *= 0.05;
+    }
     const score = main + cross * 2.2;
     if (score < bs) { bs = score; best = e; }
   }
+  // Nor does it leave the page while a heading or a last line, which takes no focus, is still out of view.
+  if (best && view && !page!.contains(best) && turn()) return;
   if (best) {
     best.focus();
     best.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     sfx('ui', { vol: 0.5 });
-  }
+  } else if (view) turn();
 }
 
 let navInstalled = false;

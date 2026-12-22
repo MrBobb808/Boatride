@@ -4,7 +4,7 @@
 // with silver and shards, scaled to the chapter), elixirs that wear off,
 // tomes once per chapter, Balm vials, capes that show on Elior, brewing and
 // shard-fusing from salvage, the store closed mid-fight, a new day's
-// restock and a save round-trip. Run after `npm run build`.
+// restock and a save round-trip. A tome can be read by any of the four heroes, for that hero's own points. Run after `npm run build`.
 import { chromium } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
@@ -119,6 +119,17 @@ try {
   assert.ok(Math.abs(m1 / m0 - 1.2) < 1e-6 && (await has(page, 'pack_elixir')), `Elixir of Might: ×1.2 once drunk (${m0} → ${m1})`);
   await click(page, 'use_tome_insight_tirzah');
   assert.deepEqual(await E(page, () => { const s = window.__remnant.world.save; return [s.skillPoints, s.archer.skillPoints > 0]; }), [0, true], 'Tirzah read the Tome of Insight');
+  // ---- Uri and Barak read tomes too, each for his own points
+  await E(page, () => { const { world: w, G } = window.__remnant, s = w.save; Object.assign(s.pack, { tome_insight: 2, tome_discipline: 2 }); G.ui.openMenu('items'); });
+  const pts = () => E(page, () => { const s = window.__remnant.world.save, f = (o) => [o.skillPoints, o.statPoints]; return { elior: f(s), tirzah: f(s.archer), uri: f(s.kits.uri), barak: f(s.kits.barak) }; });
+  await click(page, 'use_tome_insight_uri');
+  await click(page, 'use_tome_discipline_barak');
+  const t0 = await pts();
+  await click(page, 'use_tome_insight_barak');
+  await click(page, 'use_tome_discipline_uri');
+  const t1 = await pts();
+  assert.deepEqual(t1, { ...t0, uri: [t0.uri[0], t0.uri[1] + 3], barak: [t0.barak[0] + 1, t0.barak[1]] }, `each tome went to the hero who read it (${JSON.stringify({ t0, t1 })})`);
+  console.log('Tomes: Barak read Insight (+1 skill point), Uri Discipline (+3 stat points), and no one else gained');
   await click(page, 'use_balm_vial');
   assert.equal(await E(page, () => window.__remnant.world.save.balmMax), 4, 'a fourth Balm charge');
   assert.deepEqual(await E(page, () => window.__remnant.world.save.pack), {}, 'the pack is empty again');

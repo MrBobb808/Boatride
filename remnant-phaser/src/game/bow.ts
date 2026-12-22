@@ -12,7 +12,19 @@ import { ArcherKit } from './archerKit';
 import { psalmEdge, psalmLanded } from './psalmBlows';
 import type { ArrowType } from './save';
 import { perkCount } from './gearPerks';
+import type { MoveInfo } from './moveInfo';
 const STANDARD: readonly ArrowType[] = ['standard'];
+/** How each shot is made and what it does (the Moves page; moveInfo.ts), by the arrow's own move id. */
+export const BOW_MOVES: Record<string, MoveInfo> = {
+  bow_quick: { name: 'Arrow', how: '{attack}', says: 'A quick shot. Mid range lands hardest, and the head always crits.' },
+  bow_pierce: { name: 'Piercing Shot', how: 'hold {attack}, then let go', says: 'Passes through three foes. 6 Energy.' },
+  bow_perfect: { name: 'Perfect Shot', how: 'hold {attack}, let go at the gold glint', says: 'Always a crit, faster, and it costs nothing.' },
+  bow_volley: { name: 'Spread', how: '{up} + {attack}', says: 'Three arrows in a fan. 10 Energy.' },
+  bow_backflip: { name: 'Backflip Shot', how: '{dodge}, then {attack}', says: 'She springs away and looses as she goes.' },
+  bow_dive: { name: 'Diving Arrow', how: '{down} + {attack} in the air', says: 'Spikes a foe downward, with a small hop up.' },
+  dagger: { name: 'Dagger', how: '{attack} beside a foe', says: 'Two cuts, then a kick that opens the range again.' },
+  recall: { name: 'Recall', how: '{down} + {heavy}', says: 'Every arrow standing in a foe tears out and flies home, striking what is in the way.' },
+};
 /** `back`: a Dawnstep's point-blank arrow (breaks guard). `dawn`: shot under the Wings, drawn with a trail of light.
  * `x0`/`y0`: where it was loosed, for True Aim. `recall`: an arrow pulled back to her. `spike`: the diving arrow. */
 interface Arrow { x:number; y:number; vx:number; vy:number; life:number; damage:number; pierce:number; hits:Set<FoeLike>; move:string; back:boolean; dawn:boolean; finisher:boolean; x0:number; y0:number; recall:boolean; spike:boolean;
@@ -87,8 +99,8 @@ export class Bow {
   private creakT = 0;
   /** Under the Wings her arrows find crits more often, and each crit carries her behind the foe for the jab. */
   wingsCrit = 0.2;
-  /** Counts for the archer checks: True Aim, precision, shot down, interrupted, pinned. */
-  readonly tally = { trueAim: 0, precise: 0, shotDown: 0, interrupted: 0, pinned: 0, recalled: 0, perfect: 0, dagger: 0 };
+  /** Counts for the archer checks and the first lesson: True Aim, precision, shot down, interrupted, pinned; arrows loosed, full draws, backflips. */
+  readonly tally = { trueAim: 0, precise: 0, shotDown: 0, interrupted: 0, pinned: 0, recalled: 0, perfect: 0, dagger: 0, shots: 0, held: 0, flips: 0 };
   /** A light streak behind each flying arrow, and the sparks it sheds. */
   private streaks: Phaser.GameObjects.Image[];
   private trail: Phaser.GameObjects.Particles.ParticleEmitter;
@@ -247,7 +259,7 @@ export class Bow {
         let damage=a.damage*(rolled&&!a.back?this.w.d.critDmg:1)*pe.mult*(trueAim?sw[2]:1)*this.kit.damageFor(nearest)*tree;
         if(a.finisher&&hp!==undefined&&body&&!body.isBoss&&body.maxHp&&hp<body.maxHp*0.4)damage=Math.max(damage,hp+1);
         if(nearest.hit(Math.round(damage),Math.sign(a.vx),a.back?3:a.pierce>1?2.5:0.8,crit,{kind:'proj',kx:Math.sign(a.vx)*(a.back||a.knock?140:55),ky:a.spike?260:a.knock?-220:a.back?-60:0,poise:((a.back||a.knock?60:a.pierce>1?24:8)+(precise?(this.r('t_heads')?32:16):0))*poiseK,guardBreak:a.back||a.guard,launch:a.knock,cracks:a.back||a.knock||a.pierce>1})) {
-          this.w.heroHit(nearest,hp!==undefined&&nearest.hp!==undefined?Math.max(0,hp-nearest.hp):damage,false,crit);
+          this.w.heroHit(nearest,hp!==undefined&&nearest.hp!==undefined?Math.max(0,hp-nearest.hp):damage,false,crit,true,{breaks:a.back||a.knock||a.pierce>1});
           psalmLanded(this.w.save,this.p,nearest,crit,spent,damage,Math.sign(a.vx)||1,false);
           if(a.back&&!nearest.alive)this.w.finale(nearest.x,nearest.box.centerY,a.finisher?1.2:0.9);
           else if(crit&&!a.back)this.dawn?.critStep(nearest);
@@ -305,6 +317,7 @@ export class Bow {
         // The string creaks tighter the longer she holds.
         this.creakT-=dt;if(this.creakT<=0&&this.charge<1.2){this.creakT=0.17;this.w.playEffect('bowCreak',{x:p.x,pitch:0.8+this.charge*0.55+Math.random()*0.05,vol:0.5+this.charge*0.5});}
         if(!c.down(this.chargeKey)||this.charge>=1.2) {
+          if(this.charge>=0.55)this.tally.held++;
           const perfect=c.down(this.chargeKey)===false&&this.charge>=pw[0]&&this.charge<=pw[1];
           this.fire(perfect?'pierce':this.charge>=0.55?'pierce':'quick',perfect?'bow_perfect':undefined,perfect);this.drawing=false;this.recovery=0.28;
         }
@@ -333,7 +346,7 @@ export class Bow {
     if((this.flipT>0||(c.pressed('attack')&&p.sinceDodge<0.25))&&!p.water.swimming){
       this.flipT=0;p.face=p.swingFacing();
       p.body.setVelocity(-p.face*190,-300);
-      this.fire('quick','bow_backflip');this.recovery=0.32;this.drawing=false;p.state='bow';return true;
+      this.fire('quick','bow_backflip');this.tally.flips++;this.recovery=0.32;this.drawing=false;p.state='bow';return true;
     }
     // Down + Strike in the air: a diving arrow that spikes foes downward, and a small hop up.
     if(c.pressed('attack')&&c.down('down')&&!p.onGround&&!p.water.swimming){
@@ -442,6 +455,7 @@ export class Bow {
   }
   private fire(kind:'quick'|'pierce'|'volley'|'dive',move:string=`bow_${kind}`,perfect=false) {
     const p=this.p,s=this.w.save;
+    this.tally.shots++;
     if(kind==='volley'&&(this.volleyCd>0||s.ce<10)){this.w.toast(this.volleyCd>0?'Spread shot is recharging.':'Spread shot needs 10 Energy.');kind='quick';}
     // Under the Wings every charged shot is free.
     const wings=!!this.dawn?.active;

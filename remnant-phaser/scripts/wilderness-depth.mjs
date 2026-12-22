@@ -150,12 +150,15 @@ try {
     const it = w.save.inventory.at(-1); out.piece = { n: w.save.inventory.length - inv, id: it.id, legend: it.legend, rarity: it.rarity, codex: JSON.stringify(w.save.codex ?? []) === codex }; out.hex = s().hex;
     window.step(60); out.hud = w.hud.guideText?.text; out.again = w.interactables.some((i) => i.label === 'Look on the chest');
     out.bitten = blow(max * 0.1); window.step(60); out.spikes = blow(max * 0.1, max, { hazard: true }); window.step(60);
+    // The Ward line past a full tree takes its share off the bite as off all else.
+    w.save.honed = { ward: 10 }; w.refreshStats(); out.warded = blow(max * 0.1); out.ward = w.d.ward; delete w.save.honed; w.refreshStats(); window.step(60);
     out.full = blow(max * 5); out.alive = !w.player.dead; out.max = max; window.step(60);
     return out;
   }, seedH);
   assert.ok(/35%/.test(chest.text) && /8 foes/.test(chest.text) && /KJV/.test(chest.text) && chest.focus === 'wild_hoard_leave' && chest.tall && chest.left, `its card says what it costs, opens on Leave it, and leaving costs nothing (${JSON.stringify(chest)})`);
   assert.ok(chest.piece.n === 1 && chest.piece.legend && chest.piece.rarity >= 4 && chest.piece.codex && chest.hex === 8 && !chest.again && /ACCURSED · 8 foes/.test(chest.hud), `opened, it gives one legendary piece, and the count stands on the screen (${JSON.stringify(chest)})`);
   assert.ok(Math.abs(chest.bitten - chest.plain - chest.max * 0.35) <= 2 && chest.spikes < chest.plain * 1.5 && chest.alive && chest.full === chest.max - 1, `each foe's blow bites 35% of a whole health deeper, not a trap's, and from full health it never kills (${JSON.stringify(chest)})`);
+  assert.ok(chest.ward < 0.91 && Math.abs(chest.warded - chest.bitten * chest.ward) <= 3, `Ward takes a tenth off the bite too (${JSON.stringify(chest)})`);
   // Closed and taken up again: the piece is not given twice, and the whole count is borne again with the foes.
   const pieces = await E(() => window.__remnant.world.save.inventory.length);
   const h1 = await again();
@@ -230,8 +233,11 @@ try {
     // A seed that offers Elior the Pillar of Fire, which is not Tirzah's.
     let seed = 1, list; for (; !(list = at(seed)).includes('pillar'); seed++) window.click('wild_go_on');
     out.slot = list.indexOf('pillar'); out.before = w.legends.has('pillar');
+    // Known to the Codex at rank II: the well says so, and it strikes at that rank.
+    w.save.codex = ['pillar']; w.save.codexRank = { pillar: 2 }; seen.codex = JSON.stringify(w.save.codex);
+    list = at(seed); out.ranked = [document.querySelector('[data-k=wild_power_pillar]').textContent, w.legends.rank('pillar')];
     window.click('wild_power_pillar'); out.none = buttons().length; out.line = document.querySelector('[data-k=wild_well]').textContent; window.click('wild_go_on');
-    out.on = w.legends.has('pillar'); out.kept = { inv: w.save.inventory.length === seen.inv, codex: JSON.stringify(w.save.codex ?? []) === seen.codex };
+    out.on = w.legends.has('pillar'); out.rank = [w.legends.rank('pillar'), w.legends.mults.pillar]; out.kept = { inv: w.save.inventory.length === seen.inv, codex: JSON.stringify(w.save.codex ?? []) === seen.codex };
     // It works: his heavy blow raises it.
     const st = s(); window.enter(st.ids[8]);
     const f = window.foes().find((e) => !e.mark && w.player.canPlace(e.x - 26, e.y)) ?? window.foes()[0]; f.maxHp = f.hp = 1e6; const n0 = w.legends.tally.pillar ?? 0;
@@ -247,6 +253,7 @@ try {
   assert.equal(lent.first, 0, 'the first well lends none');
   for (const h of HEROES) assert.ok(lent.offers[h][0].length === 3 && lent.offers[h][0].every((id) => HIS[h].test(id)) && lent.offers[h][0].join() === lent.offers[h][1].join(), `${h} is offered three that act for him, the same for the same seed (${lent.offers[h][0]})`);
   assert.ok(!lent.before && lent.on && lent.none === 0 && /Pillar of Fire/.test(lent.line) && lent.kept.inv && lent.kept.codex && lent.fired > 0, `the Pillar taken works at once, on no gear and in no Codex (${JSON.stringify(lent)})`);
+  assert.ok(/^Pillar of Fire II: /.test(lent.ranked[0]) && /\+15% damage\.$/.test(lent.ranked[0]) && lent.ranked[1] === 0 && lent.rank[0] === 2 && Math.abs(lent.rank[1] - 1.15) < 1e-6 && /Pillar of Fire II\. .*\+15% damage\./.test(lent.line) && /Pillar of Fire II/.test(lent.card), `it is offered, told and struck at its rank in the Codex (${JSON.stringify({ ranked: lent.ranked, rank: lent.rank, line: lent.line })})`);
   assert.ok(lent.uri === 'pillar' && lent.barak === 'pillar' && lent.elior === 'pillar' && HIS.tirzah.test(lent.tirzah) && lent.tirzah !== 'pillar' && HEROES.every((h) => lent[h + 'On']), `it stays with whoever can wield it, and Tirzah's own takes its part for her (${JSON.stringify({ uri: lent.uri, tirzah: lent.tirzah, barak: lent.barak })})`);
   assert.ok(/Pillar of Fire/.test(lent.card) && lent.fits, 'the run card names it, and fits at the largest text');
   await page.screenshot({ path: 'qa/wilderness-depth-card.png' });

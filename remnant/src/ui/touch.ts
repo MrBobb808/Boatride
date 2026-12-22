@@ -81,15 +81,17 @@ let bossPhase = 0;
 const owner = new Map<number, TBtn>();
 
 /** The controls the layout editor can move. */
-export interface ControlSpec { id: string; icon: string; size: number; label: string; corner: boolean }
+export interface ControlSpec { id: string; icon: string; size: number; label: string; corner: boolean;
+  /** A control the player has to ask for: whether it is in use (the editor shows it then). */
+  when?: () => boolean }
 export const CONTROL_SPECS: ControlSpec[] = BTNS.map((b) => ({ id: b.id, icon: b.icon, size: b.size, label: b.label, corner: !!b.corner }));
 /** Controls a host build draws itself (the Phaser build's CHAINS button): placed and edited like the rest, never
  * built by this file, so the original's own controls are unchanged. */
 const HOST: TBtn[] = [];
-export function addHostControl(b: { id: string; icon: string; size: number; dx: number; dy: number; label: string }) {
+export function addHostControl(b: { id: string; icon: string; size: number; dx: number; dy: number; label: string; when?: () => boolean }) {
   if (HOST.some((q) => q.id === b.id)) return;
   HOST.push(b);
-  CONTROL_SPECS.push({ id: b.id, icon: b.icon, size: b.size, label: b.label, corner: false });
+  CONTROL_SPECS.push({ id: b.id, icon: b.icon, size: b.size, label: b.label, corner: false, when: b.when });
 }
 
 /** Scale shared by every control: the size setting times the screen height. */

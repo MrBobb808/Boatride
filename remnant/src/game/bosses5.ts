@@ -27,6 +27,7 @@ import { approach, clamp, rand, sign, lerp, choose, easeOutCubic, easeInQuad, ea
 import { Proj } from './projectiles';
 import { lighting } from '../render/lighting';
 import { shakeScale } from '../core/settings';
+import { answers } from './counsel';
 import { Glyph, InkMark, drawGlyph, INK } from './feast';
 
 /** Hover height of the smoke skirt's foot above the floor. */
@@ -61,6 +62,8 @@ interface Actor {
   write: number;
   /** Beam lifted from the shoulders to over the head (0..1). */
   lift: number;
+  /** This count answers one blow struck over and over: it opens under the hero, both ways (game/counsel.ts). */
+  tally: boolean;
   tx: number;
   bob: number;
 }
@@ -78,7 +81,7 @@ interface Pan {
 
 interface Letter { x: number; y: number; idx: number; t: number; owner: number }
 
-const newActor = (x: number, pan: number): Actor => ({ x, vx: 0, state: 'idle', atk: null, last: null, st: 0, cd: 1.2, step: 0, struck: false, pan, tilt: 0, write: 0, lift: 0, tx: x, bob: rand(0, 6) });
+const newActor = (x: number, pan: number): Actor => ({ x, vx: 0, state: 'idle', atk: null, last: null, st: 0, cd: 1.2, step: 0, struck: false, pan, tilt: 0, write: 0, lift: 0, tally: false, tx: x, bob: rand(0, 6) });
 
 const gradCache = new Map<string, CanvasGradient>();
 function grad(ctx: Ctx, key: string, make: (ctx: Ctx) => CanvasGradient) {
@@ -381,6 +384,11 @@ export class Weigher extends BossBase {
   }
 
   private choose(a: Actor, i: number, n: number, dist: number) {
+    if (i === 0 && answers(this, 'repeat')) {
+      this.start(a, i, 'count');
+      a.tally = true;
+      return;
+    }
     let pool: WAtk[];
     if (n === 2) pool = i === 0 ? ['letters', 'count', 'letters'] : ['swing', 'hammer', 'hammer'];
     else if (this.phase === 1) pool = dist < 150 ? ['swing', 'swing', 'count', 'letters'] : ['letters', 'count', 'swing'];
@@ -398,6 +406,7 @@ export class Weigher extends BossBase {
     a.st = 0;
     a.step = 0;
     a.struck = false;
+    a.tally = false;
     this.hitSet.clear();
     // A new order: any line this body left unfinished fades.
     for (let j = this.letters.length - 1; j >= 0; j--) if (this.letters[j].owner === i) this.letters.splice(j, 1);
@@ -439,13 +448,15 @@ export class Weigher extends BossBase {
           a.step = 1;
           // The count runs from the player away from him.
           const dir = sign(p.x - a.x) || 1;
-          a.tx = clamp(p.x - dir * 30, 40, W.grid.w * 16 - 40 - (k - 1) * 46 * Math.max(0, dir));
+          if (a.tally) a.tx = p.x;
+          else a.tx = clamp(p.x - dir * 30, 40, W.grid.w * 16 - 40 - (k - 1) * 46 * Math.max(0, dir));
         }
         const want = Math.min(k, Math.floor(t / 0.2) + 1);
         while (a.step <= want && a.step <= k) {
           const j = a.step - 1;
           const dir = sign(p.x - a.x) || 1;
-          const x = clamp(a.tx + dir * j * 46, 30, W.grid.w * 16 - 30);
+          // The answer opens under his feet and runs out on both sides, one and then the other.
+          const x = clamp(a.tx + (a.tally ? (j % 2 ? 1 : -1) * Math.ceil(j / 2) : dir * j) * 46, 30, W.grid.w * 16 - 30);
           const m = new InkMark(x, fy, this.dmg * 0.85, this, 0.9, 20);
           m.numeral = j + 1;
           W.add(m);

@@ -4,6 +4,7 @@
 // people are fictional.
 
 import { G, flag, setFlag } from './ctx';
+import { sceneWait } from './sceneSkip';
 import { fx } from '../render/fx';
 import { sfx } from '../audio/audio';
 import { music } from '../audio/music';
@@ -36,7 +37,7 @@ export const QUESTS2: QuestDef[] = [
 export const CH2_LORE = ['gen111', 'gen113', 'gen114', 'gen116', 'gen117', 'gen119'];
 export const CH2_SECRETS = ['plain_ledge', 'kiln_loft', 'tower_alcove'];
 
-const wait = (sec: number) => new Promise<void>((r) => setTimeout(r, sec * 1000));
+const wait = sceneWait;
 
 export function inChapter2() {
   return CH2_ROOM_IDS.has(G.world.room.id);

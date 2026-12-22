@@ -28,7 +28,7 @@ export interface HitInfo {
   noKnock?: boolean;
   /** Burn or bleed damage over time: no flinch, no poise, no sparks. */
   dot?: boolean;
-  /** What made the blow, for a target that cares (the Phaser build's chains say 'chain'). */
+  /** What made the blow, for a target that cares (the Phaser build's chains say 'chain', holy water 'water'). */
   tag?: string;
   /** Counted as heavy in its hero's hands, or the last of a chain: it cracks stone skin (game/affixes.ts). */
   cracks?: boolean;

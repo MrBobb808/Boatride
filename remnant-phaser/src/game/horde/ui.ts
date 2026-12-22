@@ -82,7 +82,7 @@ export class HordeUI {
     this.texts.event = ul(h.add.text(0, 0, '', font(12, '#f6dea0')).setOrigin(0.5, 0));
     this.texts.boss = ul(h.add.text(0, 0, '', font(12, '#ffb9a8')).setOrigin(0.5, 0));
     this.banner = ul(h.add.text(0, 0, '', { ...font(26, '#f6dea0'), fontStyle: 'bold' }).setOrigin(0.5).setAlpha(0));
-    this.bannerSub = ul(h.add.text(0, 0, '', { ...font(13, '#ddd4c6'), fontStyle: 'italic' }).setOrigin(0.5).setAlpha(0));
+    this.bannerSub = ul(h.add.text(0, 0, '', { ...font(13, '#ddd4c6'), fontStyle: 'italic', align: 'center' }).setOrigin(0.5, 0).setAlpha(0));
     this.toastText = ul(h.add.text(0, 0, '', { ...font(12), backgroundColor: 'rgba(14,10,18,0.78)', padding: { x: 10 * this.k, y: 5 * this.k } }).setOrigin(0.5).setAlpha(0));
     this.autoBtn = ul(h.add.text(0, 0, 'AUTO', { ...font(10, '#ffe9a8'), backgroundColor: 'rgba(48,36,12,0.82)', padding: { x: 8 * this.k, y: 4 * this.k } }).setOrigin(1, 0.5).setName('hz_auto'));
     for (const a of ['dash', 'skill', 'form', 'switch'] as Act[]) {
@@ -138,7 +138,7 @@ export class HordeUI {
     this.edge.bx = bx - big * 3.4; this.edge.by = by - big * 2.8 - 30 * k;
     const by0 = H * (portrait ? 0.32 : 0.37);
     this.banner.setPosition(W / 2, by0);
-    this.bannerSub.setPosition(W / 2, by0 + 30 * k);
+    this.bannerSub.setPosition(W / 2, by0 + 21 * k).setWordWrapWidth(Math.min(W - 32 * k, 560 * k));
     this.toastText.setPosition(W / 2, H * (portrait ? 0.62 : 0.72));
   }
 

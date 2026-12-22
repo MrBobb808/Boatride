@@ -7,6 +7,7 @@
 
 import { trank, heroLevel } from './archer';
 import Phaser from 'phaser';
+import { sceneSkip } from '../../../remnant/src/game/sceneSkip';
 import { stormHit, type StormMove, barakFrame, barakStrike, BARAK_MOVES, THUNDERHEAD_T, struck, type BarakMoveId } from './barak';
 import { krank } from './heroKit';
 import { LightningFx } from './lightningFx';
@@ -161,7 +162,7 @@ export class Player {
   /** Air dashes and air jumps a landing restores: the Psalms of the Open Gate and the Four Winds add one each, and the
    * Bearing Wings (game/wings.ts) a jump of their own after the Eagle Plume's (or in its place, for one without it). */
   private airDashes() { return wears(this.w.save, 'open_gate') ? 2 : 1; }
-  private airJumpCount() { const s = this.w.save, n = (this.plume ? 1 : 0) + (hasWings(s) ? 1 : 0); return n && wears(s, 'four_winds') ? n + 1 : n; }
+  airJumpCount() { const s = this.w.save, n = (this.plume ? 1 : 0) + (hasWings(s) ? 1 : 0); return n && wears(s, 'four_winds') ? n + 1 : n; }
   private get plume() { return this.w.save.keyItems.includes('eagle_wings'); }
   /** The Bearing Wings' look, and the leaps they have borne (the coach's lesson and the checks read it). */
   private wingBeat: WingBeat;
@@ -314,14 +315,13 @@ export class Player {
     const L = this.powers?.L, s = this.w.save;
     if (L) { const out = s.flags.army_out; if (this.hero === 'uri') { L.dismissEchoes(); s.flags.army_out = out; } else if (out === true) L.summonEchoes(true); }
     this.w.spark(this.x,this.y,this.hero === 'barak' ? 0x88dfff : this.hero === 'tirzah' ? 0xa6efdc : this.hero === 'uri' ? 0xff8a3a : 0xffd27a,12);
-    this.w.toast(this.hero === 'tirzah' ? 'Tirzah · bow and arrow · hold Strike to charge; Up + Strike for spread'
-      : this.hero === 'uri' ? 'Uri and his shaman · Strike: fireball · Heavy: wave (hold: Great Fireball; Blazing: Supernova) · Down + Heavy: Geyser · Dodge: Flame Dash (Strike in it: Comet Fan) · Hold Jump falling: Updraft'
-      : this.hero === 'barak' ? 'Barak · Strike ×3: the Spark String (Up: Rising Volt) · Heavy: Chain Lightning (hold: Thunderhead) · in the air: Static Palm, Down: Thunder Drop · Dodge, then Strike: Flash Jab'
-      : 'Elior · ' + STYLE_NAMES[this.combatStyle]);
+    // How each fights is taught by doing it (lessons.ts) and kept on the Moves page: a toast only names who came.
+    this.w.toast(this.hero === 'tirzah' ? 'Tirzah · the bow' : this.hero === 'uri' ? 'Uri and his shaman · fire' : this.hero === 'barak' ? 'Barak · lightning' : 'Elior · ' + STYLE_NAMES[this.combatStyle]);
     return true;
   }
-  noteStyle(move:string,air=!this.onGround) {
-    const rank=this.styleMeter.rank;this.styleMeter.hit(move,air);this.comboT=1.7;
+  /** A move landed. `pressed` false: it came by itself (a chant, a storm's falls), and a boss that reads habits does not. */
+  noteStyle(move:string,air=!this.onGround,pressed=true) {
+    const rank=this.styleMeter.rank;this.styleMeter.hit(move,air);if(pressed)this.w.counsel?.blow(move);this.comboT=1.7;
     this.w.save.bestStyle=Math.max(this.w.save.bestStyle??0,this.styleMeter.rank);
     if(this.styleMeter.rank>rank)this.w.floatText(this.x,this.body.top-14,RANKS[this.styleMeter.rank]+' STYLE','#f6dea0');
   }
@@ -376,7 +376,7 @@ export class Player {
   /** A moment untouchable (an Echo exchange). */
   grantInvuln(t: number) { this.invuln = Math.max(this.invuln, t); }
   /** A roll, Flame Dash or Lightning Step of `len` s begins: how long it is untouchable (`full` unless chained). */
-  beginRoll(full: number) { return this.rolls.begin(full, settings.forgivingRolls === true); }
+  beginRoll(full: number) { const safe = this.rolls.begin(full, settings.forgivingRolls === true); this.w.counsel?.rolled(this.rolls.n); return safe; }
   /** A roll, or a dash that stands for one, is under way (the honest roll counts from when it really ends). */
   get rolling() { return this.state === 'dodge' || (this.state === 'flame' && this.flame.cast === 'dash') || (this.state === 'bolt' && this.boltKind === 'step'); }
 
@@ -407,6 +407,17 @@ export class Player {
     this.aura.destroy();
     for (const g of Object.values(this.glow)) g.destroy();
     this.rect.destroy();
+  }
+
+  /** A scene walks him to `scriptX` (faster when it is being skipped), hopping a step in the way: the scene waits up to
+   * ten seconds for him to arrive, and the relic's dais is one tile up. */
+  private scriptWalk() {
+    const b = this.body, dx = this.scriptX! - this.x;
+    if (Math.abs(dx) < 3) { this.scriptX = null; b.setVelocityX(0); return; }
+    this.face = Math.sign(dx);
+    b.setVelocityX(this.face * (sceneSkip.on ? Math.min(320, Math.abs(dx) * 30) : this.scriptSpeed));
+    const wall = (up: number) => isSolid(this.w.tileAt(Math.floor((this.x + this.face * 9) / TILE), Math.floor((this.feet - up) / TILE)) as T);
+    if (this.onGround && wall(4) && !wall(20) && !wall(36)) b.setVelocityY(-JUMP_V * 0.66);
   }
 
   /** Spikes and the Veil: a tile hazard under or inside the body. */
@@ -478,7 +489,7 @@ export class Player {
     this.powers?.senseWater(dt);
     if (this.powers?.update(dt)) { this.draw(dt); return; }
 
-    if (this.scriptX !== null) { const dx = this.scriptX - this.x; if (Math.abs(dx) < 3) { this.scriptX = null; b.setVelocityX(0); } else { this.face = Math.sign(dx); b.setVelocityX(this.face * this.scriptSpeed); } this.draw(dt); return; }
+    if (this.scriptX !== null) { this.scriptWalk(); this.draw(dt); return; }
     if (G.inCutscene && this.state === 'free') { b.setVelocityX(0); this.draw(dt); return; }
     if (!G.inCutscene && this.powers) this.powers.clip = '';
     // Dawnstep: Dodge while an arrow's mark is fresh blinks her behind that foe.
@@ -778,6 +789,9 @@ export class Player {
     if (id === 'palm') { this.palms++; this.body.setVelocityY(Math.min(this.body.velocity.y, -60)); }
   }
 
+  /** The move of Barak's under way, or nothing (the Thunder Drop from where it lands). */
+  get barakDoing(): BarakMoveId | '' { return this.state !== 'lightning' || (this.barakMove === 'drop' && !this.dropLanded) ? '' : this.barakMove; }
+
   /** A rank in Barak's own tree (game/heroKit.ts). */
   private brank(id: string) { return krank(this.w.save, 'barak', id); }
   private get palmMax() { return this.brank('b_palm') ? 4 : 3; }
@@ -901,7 +915,7 @@ export class Player {
       if (this.boltKind === 'descent' && f.alive) {
         this.face = -this.face; this.sprite.setFlipX(this.face < 0);
         const again = Math.max(1, Math.round(dmg * 0.6)), b2 = f.hp;
-        if (f.hit(again, -dir, 0.6, false, { poise: 30, ky: -160 })) this.w.heroHit(f, b2 !== undefined && f.hp !== undefined ? Math.max(0, b2 - f.hp) : again, true);
+        if (f.hit(again, -dir, 0.6, false, { poise: 30, ky: -160, cracks: true })) this.w.heroHit(f, b2 !== undefined && f.hp !== undefined ? Math.max(0, b2 - f.hp) : again, true);
         this.zaps.zap(f.box.left, f.box.top + 4, f.box.right, f.box.bottom - 4, { width: 2, life: 0.18, forks: 1, color: 0xdff7ff });
         this.comboHits++;
       }
@@ -1012,7 +1026,8 @@ export class Player {
     if (linked && this.barakMove === 'palm' && (c.pressed('heavy') || (c.pressed('attack') && c.down('down')))) this.barakQueued = 'drop';
     else if (linked && c.pressed('attack')) { if (!this.barakQueued) this.barakQueued = 'next'; else this.barakMore = Math.min(1, this.barakMore + 1); }
     if (linked && this.barakQueued && this.arcReleased && this.st >= now.impact + 0.04) {
-      if (this.barakQueued === 'drop' || (this.barakMove === 'palm' && this.onGround)) { if (!this.onGround) this.startBarak('drop'); else this.toFree(); return; }
+      // A palm's press that comes due on the ground opens the ground string (chooseBarak), as Elior's air strikes do.
+      if (this.barakQueued === 'drop') { if (!this.onGround) this.startBarak('drop'); else this.toFree(); return; }
       // The burst goes on into the Chain Rush and the volt into the Sky Pursuit; with nothing to reach, the press is spent.
       if (this.barakMove === 'burst') { if (this.gatherBolt(3, 200, 150)) this.startBolt('rush'); else this.barakQueued = ''; return; }
       if (this.barakMove === 'volt') { if (this.voltFoe?.alive && this.gatherBolt(1, 260, 0, false, this.voltFoe)) this.startBolt('pursuit'); else this.barakQueued = ''; return; }
@@ -1096,12 +1111,14 @@ export class Player {
       // The chains answer out of any swing: sword into chains, and chains into each other.
       if (this.chainQueued) { this.chainQueued = false; if (this.chooseChain(a.id)) return; }
       if (this.heavyQueued && this.onGround && [m.combo[2].id, m.extra.id].includes(a.id)) { this.startMove(m.storm); return; }
+      if (this.heavyQueued && a.air && this.onGround) { this.startCharge('heavy'); return; }
       if (this.heavyQueued && a.air && a.id === m.air[2].id) { this.startMove(m.rend); return; }
       if (a.id === m.combo[2].id && c.down('attack') && !this.queued && this.onGround) { this.startMove(m.storm); return; }
       if (this.queued) {
         if (a.id === 'pstrike' && this.phantomN >= 3 && this.ce >= 10) { this.startCross(); return; }
         if (a.id === m.dash.id) { this.startMove(m.comet); return; }
-        if (a.air) {
+        // Landed before it came out, the press opens the ground string: an air strike is for the air.
+        if (a.air && !this.onGround) {
           if (this.airAttacks < 3) { this.startMove(m.air[this.airAttacks++]); return; }
           if (a.id === m.air[2].id) { this.startMove(m.rend); return; }
         } else if (this.onGround) {
@@ -1501,7 +1518,7 @@ export class Player {
     this.kindle(f);
     dayCount(this.w.save, 'chain_hooks');
     haptic('hit');
-    this.w.heroHit(f, before !== undefined && f.hp !== undefined ? Math.max(0, before - f.hp) : dmg, true, false);
+    this.w.heroHit(f, before !== undefined && f.hp !== undefined ? Math.max(0, before - f.hp) : dmg, true, false, true, { el: 'fire' });
     this.w.hitstop(STOP.heavy);
     this.w.burst(h.cx, h.cy, 2);
     this.w.flashLight?.(h.cx, h.cy, 120, '#ff9a3c', 0.35);
@@ -1618,12 +1635,17 @@ export class Player {
       // Arriving from a swap: the first blow carries the momentum.
       const swap = this.swapStrikeT > 0 ? 1.5 : 1;
       const force = this.atk.force * this.atkMult * (counter ? 1.5 : 1) * swap;
+      // What weighs as a heavy blow on stone skin (`cracks`) and on a chilled foe (`breaks`): a heavy one, one that breaks
+      // a guard, a combo's last, a plunge and its slam.
+      const id = this.atk.id, ender = this.atk.finisher || this.combo === 2 || id === 'storm' || id === 'comet';
+      const weighty = ender || !!this.atk.heavy || !!this.atk.guardBreak || this.state === 'plunge' || id === 'cross';
       const beforeHp = f.hp;
-      if (f.hit(Math.round(dmg * swap), this.face, force, crit, { poise: this.atk.poise * this.atkMult * this.w.d.heavyPoiseMult * (this.atk.heavy && wears(ps, 'broken_idol') ? 1.4 : 1), kx: this.atk.kx * this.face, ky: this.atk.ky, launch: this.atk.launch, heavy: this.atk.heavy, guardBreak: this.atk.guardBreak, cracks: this.atk.heavy || this.atk.finisher || this.combo === 2, tag: isChainMove(this.atk.id) ? 'chain' : undefined })) {
+      if (f.hit(Math.round(dmg * swap), this.face, force, crit, { poise: this.atk.poise * this.atkMult * this.w.d.heavyPoiseMult * (this.atk.heavy && wears(ps, 'broken_idol') ? 1.4 : 1), kx: this.atk.kx * this.face, ky: this.atk.ky, launch: this.atk.launch, heavy: this.atk.heavy, guardBreak: this.atk.guardBreak, cracks: weighty, tag: isChainMove(this.atk.id) ? 'chain' : undefined })) {
         haptic('hit');
         landed = true;
         const dealt = beforeHp !== undefined && f.hp !== undefined ? Math.max(0, beforeHp - f.hp) : Math.round(dmg * swap);
-        this.w.heroHit(f, dealt, this.atk.heavy, crit);
+        // The chains are fire, on a wet foe as on any.
+        this.w.heroHit(f, dealt, !!this.atk.heavy, crit, true, { breaks: weighty, el: isChainMove(id) ? 'fire' : undefined });
         if (this.armorLight > 0) this.w.spark(f.x, f.box.centerY, 0xffe6a8, 6);
         this.counterT = 0;
         this.swapStrikeT = 0;
@@ -1644,7 +1666,6 @@ export class Player {
         this.w.hitstop(crit ? STOP.crit : this.atk.heavy ? STOP.heavy : this.combo === 2 ? STOP.ender : STOP.light);
         // The chain's last blow lands with weight: Judgment Cross and the third Phantom strike always,
         // a combo finisher when it fells its foe. Ordinary hits stay steady.
-        const id = this.atk.id, ender = this.atk.finisher || this.combo === 2 || id === 'storm' || id === 'comet';
         if (id === 'cross' || (id === 'pstrike' && this.phantomN >= 3) || (ender && !f.alive)) this.w.finale(f.x, f.box.centerY, id === 'cross' ? 1.4 : id === 'pstrike' ? 0.8 : 1);
         this.w.legends?.onHit(f, { crit, heavy: !!this.atk.heavy, ender });
         if (this.formT > 0) this.punchImpact(f, crit, ender || !!this.atk.heavy);

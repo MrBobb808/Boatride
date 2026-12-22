@@ -26,12 +26,15 @@ import { shakeScale } from '../core/settings';
 import { moveBody } from './physics';
 import { SENT_BASE, SENT_DIMS } from './enemies';
 import { marshalStyle } from './tanks';
+import { answers } from './counsel';
 
 export type BossKey = 'gatekeeper' | 'marshal' | 'locust_king' | 'golden_image' | 'weigher' | 'storm_prince' | 'persia_prince' | 'beast_monarch' | 'plague_monarch' | 'cinder_monarch' | 'grecia_prince' | 'nation_gods' | 'north_king' | 'tyrus_prince' | 'meshech_tubal' | 'siege_colossus' | 'gog_prince' | 'salt_warden';
 
 /** Shared lifecycle for the Chapter II bosses: intro, phases, kneel, defeat. */
 /** The Marshal is drawn larger than a man: a commander, not a soldier. */
 const MARSHAL_SCALE = 1.5;
+/** His answer to a chained roll: how long the second cut hangs overhead, and how long before it falls it glints. */
+const HELD_T = 0.74, HELD_GLINT = 0.32;
 
 export abstract class BossBase extends Entity {
   /** Shaded into pixel art by render/bossPixel.ts in the pixel style. */
@@ -1325,6 +1328,8 @@ export class Marshal extends BossBase {
   styleBoss: HumanStyle;
   styleCracked: HumanStyle;
   edgeN = 0;
+  /** The combo under way answers a habit of rolling: two cuts, the second held (game/counsel.ts). */
+  held = false;
   grounded = true;
   /** Set by the story once the duel is won. */
   yielded = false;
@@ -1477,6 +1482,12 @@ export class Marshal extends BossBase {
 
   private choose(dist: number) {
     let pool: MAtk[];
+    if (dist < 130 && answers(this, 'roll')) {
+      this.start('combo');
+      this.held = true;
+      this.steps = 2;
+      return;
+    }
     if (this.phase === 1) pool = dist < 80 ? ['combo', 'combo', 'lunge'] : dist < 200 ? ['lunge', 'leap', 'combo'] : ['leap', 'lunge'];
     else pool = dist < 80 ? ['combo', 'combo', 'blink', 'leap'] : dist < 200 ? ['lunge', 'edge', 'blink', 'leap'] : ['edge', 'blink', 'leap'];
     let a = choose(pool);
@@ -1491,6 +1502,7 @@ export class Marshal extends BossBase {
     this.st = 0;
     this.step = 0;
     this.edgeN = 0;
+    this.held = false;
     this.hitSet.clear();
     this.steps = this.phase >= 3 ? 4 : 3;
     const p = G.world.player;
@@ -1536,10 +1548,19 @@ export class Marshal extends BossBase {
       case 'combo': case 'riposte': {
         // Down-cut, rising cut, thrust (and in the last phase, a second down-cut).
         const riposte = this.atk === 'riposte';
-        const kind = riposte ? 2 : this.step % 3;
-        const tel = (riposte ? 0.22 : this.step === 0 ? 0.48 : kind === 2 ? 0.36 : 0.3) / sp;
+        // Answering a roller, the second cut is another down-cut, held overhead until the next roll is spent.
+        const hang = this.held && this.step === 1;
+        const kind = riposte ? 2 : hang ? 0 : this.step % 3;
+        const tel = hang ? HELD_T / Math.min(sp, 1.15) : (riposte ? 0.22 : this.step === 0 ? 0.48 : kind === 2 ? 0.36 : 0.3) / sp;
         const act = 0.12, rec = this.step === this.steps - 1 || riposte ? 0.55 : 0.12;
         b.vx = approach(b.vx, 0, 900 * dt);
+        if (hang && t < tel) {
+          if (t < tel - HELD_GLINT) {
+            // He turns with the roll and walks after it, blade up; once it glints he is set.
+            this.face = sign(dx) || this.face;
+            b.vx = Math.abs(dx) > 44 ? this.face * 130 : 0;
+          } else if (t - dt < tel - HELD_GLINT) sfx('chargeFull', { pan: W.pan(this.x), pitch: 0.8, vol: 0.7 });
+        }
         if (t < tel) {
           this.rate = 12;
           this.target = kind === 0 ? MP.overhead : kind === 1 ? MP.low : MP.draw;
@@ -1548,7 +1569,7 @@ export class Marshal extends BossBase {
           this.rate = 30;
           this.target = kind === 0 ? MP.downcut : kind === 1 ? MP.rising : MP.thrust;
           if (t - dt < tel) {
-            b.vx = f * (kind === 2 ? 300 : 180);
+            b.vx = f * (kind === 2 || hang ? 300 : 180);
             sfx(kind === 2 ? 'swingSpear' : 'swingHeavy', { pan: W.pan(this.x), pitch: 0.85 });
             if (kind === 0) this.swingFx(-2.6, 0.9, 38);
             else if (kind === 1) this.swingFx(1.0, -2.4, 36);
@@ -1563,7 +1584,7 @@ export class Marshal extends BossBase {
           this.step++;
           this.st = 0;
           this.hitSet.clear();
-          if (riposte || this.step >= this.steps || Math.abs(dx) > 110) this.endAttack(riposte ? 0.8 : 1.1);
+          if (riposte || this.step >= this.steps || (Math.abs(dx) > 110 && !this.held)) this.endAttack(riposte ? 0.8 : 1.1);
         }
         break;
       }
@@ -1951,6 +1972,7 @@ export class Marshal extends BossBase {
       const hd = this.hand();
       const t = this.st;
       if ((this.atk === 'combo' && this.step === 0 && t < 0.4 / this.spd) || (this.atk === 'lunge' && t < 0.42) || (this.atk === 'edge' && t % (0.5 / Math.min(this.spd, 1.2) + 0.35) < 0.4) || (this.atk === 'riposte' && t < 0.2)) this.glint(ctx, hd.x, hd.y - 6, '#ff3a4a');
+      if (this.held && this.step === 1 && t > HELD_T / Math.min(this.spd, 1.15) - HELD_GLINT && t < HELD_T / Math.min(this.spd, 1.15)) { const tp = this.tip(); this.glint(ctx, tp.x, tp.y, '#ff3a4a', 1.3); }
       if (this.atk === 'blink' && this.step === 2 && t - (0.18 + 0.42 / this.spd) < 0.28) this.glint(ctx, this.x, this.y - 50, '#ff3a4a', 1.2);
     }
     if (this.staggerFlash > 0) {

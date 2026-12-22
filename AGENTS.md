@@ -254,7 +254,7 @@ Never ship files from `art/incoming/` directly.
   - Selling pays silver and materials, and Epic gear and up also pays Relic Shards (`relic_dust`). Dov dismantles for double materials. Locks are `SaveData.locked`. Sell all junk and session-only buyback are there too.
   - The stock turns over each local day: three featured `curio_*` items scaled to the chapter, supplies, Balm vials, elixirs, the classic gear, tomes once per chapter, dyed capes and the Sealed Satchel. Purchases are recorded in `SaveData.store`.
   - Elixirs are timed buffs on the playtime clock (`game/elixirs.ts`, `SaveData.elixir`, folded in by `derive`).
-  - Elixirs, Balm vials, tomes and the Sealed Satchel go into the pack when bought or brewed (`SaveData.pack`, `PACK`, `stow` and `usePack` in `game/economy.ts`). They are used from the pause menu's Pack → Items; a tome can be read by either hero. Pack → Gear lists each hero's gear with Equip, opening on the hero in play.
+  - Elixirs, Balm vials, tomes and the Sealed Satchel go into the pack when bought or brewed (`SaveData.pack`, `PACK`, `stow` and `usePack` in `game/economy.ts`). They are used from the pause menu's Pack → Items; a tome can be read by any of the four heroes for that hero's own points (`readers`, `readerHooks` in `state.ts`). Pack → Gear lists each hero's gear with Equip, opening on the hero in play.
   - The curios add four mods: `barter`, `salvage`, `mantleGain` and `parryHeal`.
   - The screens are in `ui/menus.ts`: Ilan's stall, Dov's Dismantle tab, and the pause menu's Elior → Store, which is closed during fights.
   - Capes show on Elior in the Phaser build: `fighterRig.ts` dyes the cape when it bakes the sprite sheet.
@@ -270,7 +270,12 @@ Never ship files from `art/incoming/` directly.
   Uri's or Barak's powers while he fights (`setLegendWearer`, `dropHero`), and the Chronicle's piece rolls for a hero
   the player uses (`giveLegend` in `day.ts`). Breaking one down writes its power into the Codex (`SaveData.codex`);
   Dov's Imprint tab puts a learned power on other gear. The effects are the Phaser build's
-  (`remnant-phaser/src/game/legends.ts`). Verified by `remnant-phaser/scripts/legends.mjs`.
+  (`remnant-phaser/src/game/legends.ts`). Ranks (`game/legendRanks.ts`, `SaveData.codexRank`): each further piece of a
+  learned power broken down deepens it, to rank III, on every piece that carries it: rank II ×1.15 damage, rank III
+  ×1.3 or a change in how it works (`RANK_III_CHANGE`; the Chariot's road slows, the swords cut arrows). A piece
+  teaches once (`ItemInst.taught`: sold and bought back, or imprinted, it deepens nothing). Drops lean to powers not
+  yet learned, then to ones below rank III. The Phaser build shows them all in Collection → Codex
+  (`codexMenu.ts`). Verified by `remnant-phaser/scripts/legends.mjs`.
 - **Gear that keeps pace:** `game/loot.ts` (`rollGear(minBoost, at?)`): with a depth (`GearDepth`: the hero in play's
   level and the chapter) a drop's Power is `gearPower` (Tirzah's `archerLootPower` is the same numbers), the pool widens
   with the chapter (plain pieces only, never a keepsake), rarity rises a step at VI and XI and reaches Covenant from VII.
@@ -315,7 +320,8 @@ Never ship files from `art/incoming/` directly.
   build can add its own through `addMenuSection` (the Phaser build adds
   Tirzah's, and opens it while she fights).
   Menus are layers (`pushLayer`, `ui/dom.ts`) that a controller or the keys work: a
-  focused control, the d-pad, ✕/○; a layer may name its own controls (`nav`). The
+  focused control, the d-pad, ✕/○; a layer may name its own controls (`nav`). A page scrolls by the focus moving, so
+  rows that only say something carry `data-nav` and `tabindex` too. The
   Phaser build's home screen and Watch are layers too, and Settings → Text size
   scales their text (`--fs-k`; Normal, Large, Extra large, Largest ×1.5; POLISH_PLAN §19 phases 5 and 8,
   `scripts/pad-menus.mjs`, `scripts/text-size.mjs`: every page must fit an iPhone SE at Largest).
@@ -368,6 +374,8 @@ Never ship files from `art/incoming/` directly.
   - Never break `SaveData` compatibility.
   - Add new fields as optional and fill them in `migrateSave` (`game/state.ts`)
     or `migrate` (`game/save.ts`).
+  - Phaser build: every way a journey comes into play (the home screen, a slot or a code from the menu) goes through
+    `settle` in `remnant-phaser/src/game/save.ts`; put a new repair there.
   - Phaser build: every write keeps the save it replaces under `<key>.bak`, and a save that will not read is
     replaced by it on load (`remnant-phaser/src/game/saveGuard.ts`); damaged amounts are repaired, never refused
     (`settle` in `src/game/save.ts`, `migrateWatch`).
@@ -420,6 +428,9 @@ Never ship files from `art/incoming/` directly.
   profiles the busiest scenes headless, and Settings → Show frame rate (`src/game/perfMeter.ts`) reads the frame and
   the script's share of it on the iPhone itself (headless Chromium's GPU is software, so only the device can say
   what its GPU costs).
+- **One bad frame (Phaser build):** `remnant-phaser/src/game/frameGuard.ts` catches an error thrown in a scene's step or
+  in the frame, reports it once as an uncaught one and lets the next frame come: Phaser asks for the next frame only
+  after this one returns, so one error used to freeze the game for good. Verified by `scripts/frame-guard.mjs`.
 - **First screen (Phaser build):** `main.ts` registers only Boot and Title; the journey (World with its Hud), the Horde
   and the Watch are their own chunks, loaded by `src/game/scenes.ts` (`startScene`, never `scene.start` for those) and
   warmed while the home screen idles so they are cached offline. Phaser (4.3) is compiled from its own source without World3D or Matter (`leanPhaser` in `vite.config.ts`, POLISH_PLAN §21): import it only as `import Phaser from 'phaser'`, and use no 3D or Matter. Keep the first screen's imports light: a helper the
@@ -470,7 +481,7 @@ Never ship files from `art/incoming/` directly.
   (a ring, a vent, a cracked wall) with a second way in for any hero (the Eagle Plume and an air dash; for the Kiln and
   the Ember Hollow a well-timed air dash alone; the Trumpet) and out of a plain jump's reach. They hold four legendary caches, four keepsakes (the keeping
   stone in Remnant's Rest, `src/game/keepsakes.ts`) and a Psalter Page (`World.secretOpened`). Found ones are
-  `PhaserSave.secretsFound` (optional, `settleSecrets`), paid once, counted on the Chapters page as "Hidden rooms n/3"
+  `PhaserSave.secretsFound` (optional, `settleSecrets`), paid once a cycle, counted on the Chapters page as "Hidden rooms n/3"
   (`secretNote`; the chapters' own "hidden caches" are another count). `RoomDef.secret` keeps a room off the map until
   entered and out of the explored count always; each is a dead end, so the
   guide never leads to one. Verified by `scripts/waymarks.mjs`.
@@ -548,11 +559,25 @@ Never ship files from `art/incoming/` directly.
   `remnant-phaser/scripts/barak.mjs` and `scripts/horde.mjs`.
 - **Uri's and Barak's kits (Phaser build):** `remnant-phaser/src/game/heroKit.ts` (`PhaserSave.kits`, `settleKits`):
   each keeps his own level (begun at the journey's; ×3 XP while behind Elior), stat and skill points, an 18-node tree in
-  three branches and gear of his own, with Character, Equipment and Skill tree sections in the pause menu
+  three branches and gear of his own, with Character, Equipment, Skill tree and Moves sections in the pause menu
   (`heroKitMenu.ts`; keys `ur_*`, `bk_*`; the menu opens on the hero in play's page). A piece worn by one hero is never
   worn by another (`wornHooks` in the shared `state.ts`). Their nodes reach their moves (`krank` in `uriKit.ts`,
   `barak.ts`, `player.ts`); `formLevel` opens their forms at the journey's level or their own. The Horde uses the same
   kits. Verified by `remnant-phaser/scripts/hero-kits.mjs`.
+- **Learn anew and past the tree (Phaser build):** `remnant-phaser/src/game/respec.ts` (rules), `respecMenu.ts` (the
+  altar's page, `setAltarPage`; the panel under every skill tree, `setSkillPanel` for Elior's). Any altar gives any
+  hero's skill points or stat points back for nothing, on a second press; Elior's reset also takes what the tree gave
+  (its abilities and their slots, Steadfast's Balm charge, the Second Banner's place, the Commander): a node that gives
+  something new outside `skills` must be undone in `resetSkills`. Once a hero's tree is full (230 points for Elior, 122
+  Tirzah, 114 Uri, 110 Barak) points go into four lines of ten steps (`HONE_IDS`, `honed` on `SaveData`,
+  `ArcherSave` and `KitSave`, read by the shared `derive`): +10% blows, +10% abilities, +10% health and ×0.904 damage
+  taken in all (outside the 90% cap on the rest: `Derived.ward`), then no more. Verified by `scripts/hero-kits.mjs` and `scripts/saves.mjs`.
+- **New Game+ (both builds):** `remnant/src/game/newGamePlus.ts` and `remnant-phaser/src/game/newGamePlus.ts` rule on
+  everything in the save: the player's (kept whole) or the cycle's (as on a new journey: rooms, altars, quests, chests
+  and hidden rooms, bosses, choices, shades, whose silver comes home, a Wilderness run or a replay under way). A new save
+  field must be put in `FIELDS` or its build does not compile; one no table knows is kept. A new mark in `flags` must be
+  named in `CYCLE_FLAGS`/`PLAYER_FLAGS` (or this build's `RULES`), else `scripts/newgame-plus.mjs`, which reads both source
+  trees, fails. Never add a once-only reward whose record is the cycle's.
 - **AUTO (Phaser build):** `remnant-phaser/src/game/autoBattle.ts`. In the survival modes (the Trial's arena: the
   Trial, Extreme, the Gauntlet, the Rush, the Daily Challenge) the AUTO chip or P lets the hero in play fight alone:
   `AutoPilot` presses buttons through `Controls.bot` (real input still counts first), reaches, turns, strings blows,
@@ -625,13 +650,25 @@ Never ship files from `art/incoming/` directly.
   stitched from `CHUNKS` (`gen.ts`; keep every rise and gap to three tiles, `scripts/wilderness-ground.mjs` searches 300
   seeds); about one fight room in four hides something behind a cracked wall (`plan.secrets`), one well has a side door
   that shuts by the run's clock (`plan.side`), one fight an accursed chest (`plan.hoard`, `HOARD`), and the second well
-  lends a Legendary Power for the run (`powers.ts`, `wildPower`). What a run has had is in `WildRunSave.got`, `hex` and
+  lends a Legendary Power for the run (`powers.ts`, `wildPower`; at its rank in the Codex, and told so). What a run has had is in `WildRunSave.got`, `hex` and
   `power` (optional), so a resume never pays twice (what a foe drops into the lasting save asks `wildSpoils`). A card
   that opens by itself lets the taps of play by (`overlay(key, true)`). Its look is painted once in code by `art.ts` (`Pix`: whole pixels,
   one a world unit, three stones by land) and set in the rooms by `props.ts` as `wild-*` textures; `icons.ts` puts the
   same Strand, gift and Pattern icons on the cards, and a card that names one shows it. Verified by
   `scripts/wilderness.mjs`, `wilderness-roads.mjs`, `wilderness-ground.mjs`, `wilderness-depth.mjs` and
   `wilderness-look.mjs`.
+- **The first session (Phaser build):** a new journey begins with three husks in the hall before the opening talk
+  (`remnant-phaser/src/game/coldOpen.ts`, through `storyHost` in the shared `story.ts`); a scene is skipped by holding a
+  finger or a button till a ring fills (`skipScene.ts`; story code waits through `sceneWait` in the shared
+  `game/sceneSkip.ts`, so a skipped scene still gives everything); the first time Tirzah, Uri or Barak is taken a short
+  hands-on lesson comes on the coaching card (`lessons.ts`), and each has a Moves page (`movesMenu.ts`) made from the
+  rows beside the kit's own moves (`moveInfo.ts`: a new move adds its `name`, `how` and `says`). The Horde and the Watch
+  open once with three cards (`firstCards.ts`). HEAVY is a touch button in fights (`heavyButtonFor` in `moveInfo.ts`): by
+  default for all but Elior, for Tirzah's Recall and Uri's and Barak's Heavy have no other way on a phone; once the player
+  sets it (`settings.heavyButton`, absent until then; both settings files) his choice stands. Seen lessons are
+  `SaveData.coached`. One thing is taught at a time: the first fight, the coach's card, the wings' and a reaction's line
+  wait for each other (`World.update`). Verified by
+  `scripts/first-session.mjs`, which also measures the time from Begin to the first blow. See PORTING.md.
 - **Home screen (Phaser build):** `remnant-phaser/src/scenes/Title.ts` and
   `src/game/home.ts`: the journey card (Continue / New journey / Begin, with chips for level, silver and chapters) and a
   card per game mode (Chapters, the Watch, the Horde, the Trial, Extreme
@@ -647,6 +684,26 @@ Never ship files from `art/incoming/` directly.
   `SubProj`s: Dagger Storm, Axe Wheel, Holy Flood (flasks from the top of the view), Grand Cross (a pillar, crosses out
   at three heights) and the Five Smooth Stones (1 Samuel 17:40, KJV; one stone a foe). Too few hearts: the ordinary
   throw. Verified by `scripts/item-crash.mjs`.
+- **Reactions between elements (Phaser build):** `remnant-phaser/src/game/reactions.ts`, one table (`REACTIONS`) that
+  `World.heroHit` asks on every blow (`land` before the weapon's element is laid on, `settle` after); each one a hero
+  sets off alone. Wet: in water, under falling rain (not under a roof) or struck by holy water, for 6 s. Shatter: a
+  chilled foe under a heavy blow, a plunge or a chain's last blow; the chill is spent and its neighbours are caught.
+  (The Chariot's rank III road slows with the same `chill` but is fire: `roadSlow`, no Shatter.)
+  Steam: fire on a Wet foe makes it reel and dries it. Shock: lightning on a Wet foe holds it a moment; Chain
+  Lightning leaps once more from one (`barak.ts`), and frost holds it twice as long. A cooldown each on each foe, one a
+  blow, and on a boss (a Wilderness guardian is one) only a little poise, never his last. A blow a Mark undoes sets off
+  nothing (a ward turned it, whole stone shrugged it: `stoneWhole`). A kit that knows more of its blow than heavy or light
+  passes a `BlowNote`; its `breaks` and the blow's `HitInfo.cracks` must agree (the check compares every hero's blows). Verified by `scripts/reactions.mjs`.
+- **Bosses that read a habit (Phaser build):** `remnant-phaser/src/game/counsel.ts`: one tracker of what the hero in play
+  has done over the last six seconds, and five bosses that each answer one habit with a move of their own: the Crimson
+  Marshal (rolls chained: a held second cut), the Locust King (Balm drunk in his reach: a dive), the Weigher (one blow
+  over and over: his count, under your feet), the Prince of the Storm (hanging in the air: a downbeat that spares the
+  ground), the Prince of Grecia (staying far off: a charge that comes back). One line of his own the first time, a ring
+  each time, never sooner than 13 s (10 on Merciless, 30 on Normal). The bosses ask through the shared
+  `remnant/src/game/counsel.ts` (`answers`), which says no unless a host is set (`setCounsel`), so the original edition
+  plays as before; the Prince of Tyrus keeps his own reading. Each jump in the air past the first raises what counts as
+  hanging (`airShare`), so the Bearing Wings' longer leaps are not read as the habit. A new row is `ROWS`; what the fight itself asks for is not
+  counted (`asked`), nor blows that come by themselves (`noteStyle`'s `pressed`); one press is one blow. Verified by `scripts/counsel.mjs`.
 - **The Refiner's Fire (Phaser build):** `remnant-phaser/src/game/fire.ts` (NEXT_PLAN C1), `PhaserSave.fire`. Replay on
   the Chapters page first offers conditions worth heat (tougher, fiercer, no Balm, marked elites in every room); with none it is the ordinary
   replay. They reach foes and bosses through `setFire` in the shared `game/might.ts` (1 and 1 unless a replay burns).

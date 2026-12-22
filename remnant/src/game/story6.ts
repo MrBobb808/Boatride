@@ -9,6 +9,7 @@
 // it is not his hand that casts the great prince down.
 
 import { G, flag, setFlag, placeBanner } from './ctx';
+import { sceneWait } from './sceneSkip';
 import { fx } from '../render/fx';
 import { sfx } from '../audio/audio';
 import { music } from '../audio/music';
@@ -60,7 +61,7 @@ export interface PersiaBoss {
   yieldNow(): void;
 }
 
-const wait = (sec: number) => new Promise<void>((r) => setTimeout(r, sec * 1000));
+const wait = sceneWait;
 const inCh6 = () => CH6_ROOM_IDS.has(G.world.room.id);
 
 registerGuide(() => {

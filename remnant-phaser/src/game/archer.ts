@@ -7,7 +7,7 @@
 // stay Elior's.
 
 import {
-  derive, makeItem, itemMods, getItem, type SaveData, type Derived, type ArcherSave,
+  derive, makeItem, itemMods, getItem, settleHoned, honed, type SaveData, type Derived, type ArcherSave,
 } from '../../../remnant/src/game/state';
 import { ITEMS, STAT_KEYS, ARCHER_SLOTS, xpToNext, type ArcherSlot, type Rarity, type StatKey, type ModKey, type Slot } from '../../../remnant/src/game/data';
 import type { Loot } from '../../../remnant/src/game/tiles';
@@ -107,15 +107,15 @@ export function archerStats(s: SaveData, elior: Derived): Derived {
   const a = s.archer;
   if (!a) return elior;
   // No weapon mastery and none of Elior's tree: her own tree is applied below.
-  const d = derive({ ...s, level: a.level, xp: a.xp, stats: a.stats, skills: {}, equipment: a.equipment, weaponMastery: {} });
+  const d = derive({ ...s, level: a.level, xp: a.xp, stats: a.stats, skills: {}, equipment: a.equipment, weaponMastery: {}, honed: a.honed });
   const r = (id: string) => a.skills[id] ?? 0;
   d.meleeMult *= 1 + r('t_draw') * 0.08;
   d.crit = Math.min(0.75, d.crit + r('t_keen') * 0.03);
   d.critDmg += r('t_keen') * 0.1;
   d.speed *= 1 + r('t_fleet') * 0.04;
   d.maxHp = Math.round(d.maxHp * (1 + r('t_vigor') * 0.04));
-  d.dr = Math.min(0.9, 1 - (1 - d.dr) * Math.pow(0.95, r('t_hide')));
-  d.abil += r('t_focus') * 0.06;
+  d.dr = Math.min(1 - 0.1 * d.ward, 1 - (1 - d.dr) * Math.pow(0.95, r('t_hide')));
+  d.abil += r('t_focus') * 0.06 * (1 + honed(a.honed, 'lamp') * 0.01);
   d.maxCe += r('t_focus') * 10;
   d.skillRecharge *= r('t_deep') ? 1.15 : 1;
   // The covenant's numbers stay Elior's: they belong to the Echoes and the store.
@@ -170,6 +170,7 @@ export function settleArcher(s: SaveData) {
   const sk = a.skills && typeof a.skills === 'object' ? a.skills : {};
   a.skills = {};
   for (const [id, rk] of Object.entries(sk)) { const n = NODE.get(id); if (n && num(rk) > 0) a.skills[id] = Math.min(n.ranks, num(rk)); }
+  settleHoned(a);
   const eq = a.equipment && typeof a.equipment === 'object' ? a.equipment : {};
   a.equipment = {};
   for (const slot of ARCHER_SLOTS) { const it = getItem(s, eq[slot]); if (it && ITEMS[it.id]?.slot === slot) a.equipment[slot] = it.uid; }

@@ -12,7 +12,7 @@ import { islandKeepOut } from './island';
 
 const NAMES: Record<string, string> = {
   stick: 'Move stick', attack: 'Attack', jump: 'Jump', parry: 'Parry', dodge: 'Dodge', skill1: 'Skill 1', skill2: 'Skill 2', skill3: 'Skill 3',
-  heal: 'Balm', rally: 'Super', echo: 'Echoes', interact: 'Use', switch: 'Switch', mantle: 'Mantle', sub: 'Sub-weapon', menu: 'Menu', map: 'Map', voice: 'Voice',
+  heal: 'Balm', rally: 'Super', echo: 'Echoes', interact: 'Use', switch: 'Switch', mantle: 'Mantle', sub: 'Sub-weapon', menu: 'Menu', map: 'Map', voice: 'Voice', chain: 'Chains', heavy: 'Heavy',
 };
 const S_MIN = 0.6, S_MAX = 1.8;
 
@@ -26,7 +26,7 @@ export function openTouchEditor(onClose?: () => void) {
   let scale = settings.touchScale, opacity = settings.touchOpacity;
   const lh = settings.leftHanded;
   let sel = 'attack';
-  const ids = ['stick', ...CONTROL_SPECS.map((c) => c.id)];
+  const ids = ['stick', ...CONTROL_SPECS.filter((c) => c.when?.() ?? true).map((c) => c.id)];
   const els: Record<string, HTMLDivElement> = {};
   const stage = h('div', { class: 'tce-stage' });
   const island = h('div', { class: 'tce-island' });

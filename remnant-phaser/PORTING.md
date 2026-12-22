@@ -405,7 +405,7 @@ Verified by `scripts/tirzah-dagger.mjs` (the queued and longer-reach dagger).
 
 Whatever Ilan's store sells to be used later now waits in the pack (`SaveData.pack`, the shared `game/economy.ts` `PACK`, `stow` and `usePack`). That covers elixirs, Balm vials, tomes and the Sealed Satchel. Brewed elixirs go there too.
 
-- **Pack → Items** drinks, uses, reads or opens them. A tome can be read as Elior or as Tirzah. Materials and keepsakes are listed below.
+- **Pack → Items** drinks, uses, reads or opens them. A tome can be read by any of the four heroes, for that hero's own points (`readers`; Uri and Barak join through `readerHooks`). Materials and keepsakes are listed below.
 - **Pack → Gear** lists every piece for Elior or Tirzah, with Equip; it opens on the hero in play.
 - **Opening the menu while Tirzah fights** turns Elior's Character, Equipment and Skills into hers (`Hud.togglePause`, `menuTab`).
 - **The Balm cap** counts vials waiting in the pack, and so does the next vial's price.
@@ -556,9 +556,41 @@ POLISH_PLAN §12a.
 
   Buttons fade in and out where they stand (`Btn.fade`); only `live` ones take touches, and a held button stays until let go. A button with a foe or the hero behind it drops to 40% (`Btn.behind`). With the setting off, every button shows as before.
 - **Look-ahead** (`settings.lookAhead`, on by default; Settings → Display). `World.leadCamera` sets the follow offset to lead the way the hero faces, by up to 72 world px (16% of the view), easing at 2.4/s. It switches sides only after the facing has held for 0.22 s, and it is off in story shots and boss framing. A new room starts already leading.
+- **HEAVY** (`heavyButtonFor(hero)` in `moveInfo.ts`; Settings → Touch controls → Heavy button: Auto, On, Off). `settings.heavyButton` is absent until the player chooses: Auto shows it for all but Elior, and a choice of On or Off holds for all four. Elior's Heavy moves can be made with a held Strike and CHAINS, and Tirzah's draw with a held Strike, but on a phone the button is the one way to her Recall, to Uri's Flame Wave, Great Fireball, Supernova and Geyser, and to Barak's Chain Lightning and Thunderhead. It follows the rules for Parry (fights only, with Smart buttons on) and sits between Parry, Dodge and Balm, clear of every control at every size on an iPhone SE and an 18 Pro. It is a host control with a `when` (`addHostControl`): the layout editor shows it unless it is off.
 - **Zoom:** on touch, the normal camera distance shows 270 world px of height instead of 300.
 
-Verified by `scripts/phone-controls.mjs`.
+Verified by `scripts/phone-controls.mjs`, and the Heavy button by `scripts/first-session.mjs`.
+
+## The first session
+
+Measured by `scripts/first-session.mjs`, reading the talk at 200 words a minute: from Begin to the first landed blow took
+55.9 s (44 s of it nine lines of talk) and takes about 1.5 s of play now.
+
+- **Three husks first** (`src/game/coldOpen.ts`). A new journey begins in play: three light husks come down through the
+  sanctuary's roof, a hint names Strike as the device has it, and when the last is down the opening talk goes on word for
+  word. The fight belongs to the hero that began it: the hall loaded again (another slot from the menu) ends it. The hook is `storyHost.beforeOpening` in the shared `story.ts`, which only this build sets. Elior cannot fall to
+  them and the hall's door waits. `flags.cold_open` is set as it begins: a journey left half way opens on the talk, and
+  New Game+ and a journey from before never see it.
+- **Hold to skip** (`src/game/skipScene.ts`; the shared `game/sceneSkip.ts`). A finger, or any button that moves the talk
+  on, held 0.9 s in a scene fills a ring. The scene is not cut: it runs to its own end with its waits (`sceneWait`, which
+  every story file uses) and camera moves (`cinema.ts`) cut short and its talk passed over, so it gives everything it
+  gives. A line with choices is still asked. New story code must wait through `sceneWait`, never its own timer.
+  A scripted walk now hops a one-tile step (`Player.scriptWalk`): at the relic's dais he used to stand against it till
+  the scene's ten-second limit, twice.
+- **A lesson for each hero** (`src/game/lessons.ts`), the first time Tirzah, Uri or Barak is taken: three or four prompts
+  on the coaching card, one at a time, each cleared by the move itself (`Lesson.prompts` in the shared `ui/coach.ts`).
+  With the Heavy button switched off none asks for Heavy. The card lets touches through but for Skip, and on a small
+  screen names only the step under way, so it stands above the buttons it asks for at every text size. Leaving the hero before trying anything keeps it for next time.
+- **Moves pages** (`src/game/movesMenu.ts`) for Tirzah, Uri and Barak, made from rows kept beside each kit's own moves
+  (`BOW_MOVES`, `URI_MOVES`, `BARAK_MOVES`; the shape and the names of controls in `moveInfo.ts`) and their ability
+  catalogs. They show the key, pad button or touch button in use, moved bindings included. Elior's Move list is the
+  shared page with this build's own rows (`addTechniques`).
+- **First cards** (`src/game/firstCards.ts`): three for the Horde and three for the Watch (what you do, what grows, what
+  ends it), put away by a tap, a key or a pad button, before the first foe. On a short screen they lie wide, and words
+  that still run past the card are read on by the next press.
+- What has been seen is `SaveData.coached`; `settleLessons` in `save.ts` marks what an older journey has already played,
+  once (`flags.lessons_v1`). Coaching tips off turns the lessons and cards off, Replay tutorials brings them back, and
+  scripted `?debug` runs see them only with `&coach`.
 
 ## The shade and the altar
 
@@ -621,7 +653,7 @@ The roadmap's Big swing B, in two steps: the mechanics here, and the hidden room
 - **Placing one:** a plain jump rises about 3.9 rows (4.7 with the vault onto a ledge) and the Plume's two about 7 (7.8). Keep a mouth's floor at least six rows over any footing under it, or the gap past seven tiles. Where higher ground stands over a mouth, give it an eave four tiles wide, or a hero falling past steers in. A window under an eave wants to be four rows high (the Cleft's), or the second way asks too fine a timing. Upright, a phone sees four tiles to a side: a ring must come into view within a leap of its ledge.
 - **Off the chapters' lists:** `chapterOf` knows them (`CH2_ROOM_IDS`, `CH14_ROOM_IDS`, `FallenChapter.hidden`), so foes, gear, replays and the fall's altar follow the chapter. `RoomDef.secret` keeps them off the map until entered, and out of "Explored" always.
 - **Counted apart:** "Hidden rooms n/3" on the Chapters page and in the find's banner. These chapters have "hidden caches" of their own (`CH2_SECRETS`, Chapter X's `caches`, `CH14_SECRETS`), in chests of the same look, so the rooms are never called secrets or caches in the game's text.
-- **Paid once:** opening the cache adds its id to the optional `PhaserSave.secretsFound`; `settleSecrets` drops unknown ids and puts back any whose chest is in `opened`. The gift goes straight to the pack, not onto the floor.
+- **Paid once a cycle:** New Game+ fills the hidden rooms' chests like every other and starts the count over (a keepsake or a Page already his is not given or told again). Opening the cache adds its id to the optional `PhaserSave.secretsFound`; `settleSecrets` drops unknown ids and puts back any whose chest is in `opened`. The gift goes straight to the pack, not onto the floor.
 - The shaft Under the Cloud had no way out for a hero who fell to its foot (eleven rows); a one-way step at row 29 gives the Plume one.
 
 Verified by `scripts/waymarks.mjs`: the mechanics in a room it adds at run time (`__remnant.waymarkData`), then every hidden room.
@@ -705,7 +737,7 @@ POLISH_PLAN §13a. A scene of its own (`src/scenes/Horde.ts`), entered from the 
   - Foes left far behind reappear ahead.
   - Surges ring the hero every 30 s; an elite with a chest comes every 34 s.
 - **Stages** (`defs.ts` `BIOMES`): six places in turn (the Ashen Fields, Shinar, the Valley of Bones, the Frozen Wood, the Blighted Marsh, the Foundry Waste), each with its foes, music and monarch.
-  - Foe health and harm rise by stage (`stageHp`, `stageDmg`), measured against the run's starting strength, so a strong journey is strong but never untouchable.
+  - Foe health and harm rise by stage (`stageHp`, `stageDmg`), measured against the run's starting strength (the strongest of the four heroes, `runPower`), so a strong journey is strong but never untouchable.
   - The monarch arrives when the stage's time runs out: the Fallen Crowns' atlases, each with a fight of its own (below).
   - A fallen monarch takes the field with it, leaves gear, and opens the stage-clear card: onward or leave.
 - **The monarchs** (POLISH_PLAN §13e). `boss.ts` is what they share: a walk (faster when left behind, never as fast as a hero), a weighted choice of move by phase and distance (never the same twice running), phases at 50% and 20% of health that no blow carries it past (it holds there until the turn is made in `update`, however many land in one step), and after every move an opening (kneeling in a closing gold ring: it takes ×1.25 and its touch is harmless). `monarchs.ts` is what each does: `begin` lays a move's marks, `act` steps it.
@@ -836,8 +868,10 @@ The run mode of the fast roguelite overhaul (POLISH_PLAN §22 phases 2 to 5). It
 - The side door: `plan.side`, a chamber over the way out of one of the first two wells, its gate `G` tiles worked by
   `World.closeGate`. The run's clock is `runSecs`: `playtime` less `t0`, so it stands still under cards and in the save.
 - The accursed chest: `plan.hoard`, at the start of the second or third land's fight. `HOARD` is its count and its bite;
-  `Player.hurt` asks `WorldApi.foeBlow` once a blow is about to land. `run.hex` counts down in `wildFoeDied`.
-- The lent power: `game/wilderness/powers.ts`. `Legends.refresh` adds `wildPower(hero, worn)` to the gear's own.
+  `Player.hurt` asks `WorldApi.foeBlow` once a blow is about to land; only the Ward line past a full tree lessens the bite. `run.hex` counts down in `wildFoeDied`.
+- The lent power: `game/wilderness/powers.ts`. `Legends.refresh` adds `wildPower(hero, worn)` to the gear's own, before it
+  reads the ranks: a lent power strikes at its rank in the Codex (I if it has none), and the well, the run card and the
+  toasts name it with that rank and what it adds (`rankedName`, `rankHeld`).
   `powerFor` keeps the power for a hero it acts for, else gives the one in the same place of what the seed offers him.
 - `WildRunSave.got` (`niche:<i>`, `side:<i>`, `hoard:<i>`, `elite:<i>:<n>`), `hex` and `power`, all optional, are what keeps any of it
   from being paid twice. What is gained in a room not yet won and is not to be lost on resume must also go into
@@ -900,6 +934,59 @@ the Holy Flood (seven flasks from the top of the view across its width), the Gra
 crosses out both ways at three heights) and the Five Smooth Stones (1 Samuel 17:40, KJV: one aimed at each of the five
 nearest foes). Verified by `scripts/item-crash.mjs`.
 
+## Reactions between elements
+
+`src/game/reactions.ts` (roadmap "Reactions between elements"), Phaser only; the shared code gained one word, the
+`tag: 'water'` on holy water's hits. `World.heroHit` is the one door: `Reactions.land` reads the foe as the blow found it
+(before `HeroPowers.onHit` lays the weapon's element on, so a frost blade's own last blow can Shatter), then `settle`
+clears a spent chill. The Chariot's road at rank III slows with the same `chill` but is fire (`roadSlow`): it neither
+Shatters nor is held by the wet. A neighbour the burst fells feeds Brimstone (`Legends.fell`). The blow's element is the hero's (`World.blowElement`: Uri fire, Barak lightning, Tirzah her
+arrow's, Elior his weapon's); a kit that knows better passes a `BlowNote` (`breaks`: a combo's last blow, a plunge, her
+piercing arrow; `el`: the chains' fire). Light ticks (`rally` false) set nothing off.
+
+| | Set off by | Does | Again after |
+|---|---|---|---|
+| Wet | water at the feet, rain under open sky (read five times a second), holy water (`ClassicLayer.hitEnemies`) | 6 s; a drop beside the health bar; Chain Lightning +1 leap a cast (`discharge`), frost held 4.4 s | 5 s dry after Steam |
+| Shatter | a breaking blow on a chilled foe | 0.6 of a blow and 4 poise, 0.2 to three within 64 px, no push, the chill spent | 5 s |
+| Steam | fire on a Wet foe | 40 poise, a 0.55 s reel, dry | 8 s |
+| Shock | lightning on a Wet foe | 10 poise, held 0.6 s | 6 s |
+
+Cooldowns are per foe, one reaction a blow. A boss (native or classic) loses at most a twentieth of its poise and never
+the last point of it, takes no damage and no hold, and waits longer; so does a guardian of the Wilderness, whose `isBoss`
+is set. A Warded foe's turned blow never reaches `heroHit`, and `land` passes over whole stone skin (`stoneWhole`, the
+shared affixes.ts), which has cracked by then if the blow was a heavy one. In `Player.strike` one value (`weighty`) is both
+the blow's `cracks` and its note's `breaks`. A burst's own wounds are tagged `under`, so a ward beside it does not turn them. An armoured foe that did not flinch is not held; an
+elite is held half as long. Words, marks and drops are fixed pools (a blow through a crowd says the word once and marks
+the rest), particles are the shared `fx` pool, Shock's arcs are `Player.zaps`. The one-time lines are
+`SaveData.coached['rx_*']`, so Replay tutorials brings them back. `reactions.on` exists for weighing a fight with and
+without them. Verified by `scripts/reactions.mjs`.
+
+**Landed with a strike waiting** (`updateAttack`, `updateBarak`): a press queued in an air strike that comes due on the
+ground opens the ground string (a heavy, the charged blow; Barak's palm, the Spark String), where it used to play the
+air's next blow on the floor. Verified by `scripts/combat-moves.mjs`.
+
+## Bosses that read a habit
+
+`src/game/counsel.ts` (roadmap "Bosses that read a habit"). The bosses live in `remnant/src/game`; when free to act each
+asks `answers(this, habit)` (`remnant/src/game/counsel.ts`), and only a host that called `setCounsel` can say yes. The
+World makes the `Counsel`, feeds it (`Player.beginRoll`, `Player.noteStyle`, its own ten samples a second) and clears it
+with the room. A yes spends the cooldown, rings the boss and, the first time in a fight, speaks his line
+(`Hud.caption(text, secs)`: under his bar, clear of the touch buttons and the tips, at Settings → Text size).
+
+| Boss | Habit (Hard) | Answer | The way out |
+|---|---|---|---|
+| Crimson Marshal | two chained rolls in 5 s | a combo of two cuts, the second held overhead 0.74 s; it glints 0.32 s before it falls | wait for the glint, roll once |
+| Locust King | Balm drunk within 250 px | one dive at once, hanging 0.66 s over its mark so the drinker can move | off the mark as he drops |
+| Weigher | eight blows of one kind running (a whole string is one kind; one press is one blow, and the shaman's chants and the Firestorm's falls are none) | his count opens underfoot and runs out both ways | walk out one way |
+| Prince of the Storm | off the ground 55% of the time | both wings beaten down: strikes only who is off the stones, above a drawn line | come down |
+| Prince of Grecia | beyond 92 px, not closing, half the time | his charge, wheeling to come back once | jump or roll it, twice |
+
+The shares are of the last 6 s of fighting that count (at least 3.5): not his intro, his knees or a cutscene, nor the
+Storm's time aloft and Grecia's winds, which ask for the habit themselves. A leap with the Bearing Wings hangs 1.41 times as
+long (0.93 s to 1.31 s), so for a hero with two jumps in the air the 55% is 78% (`airShare`; never above 90%). Switching hero forgets everything. `SHARP`
+holds the three difficulties (13, 10 and 30 s between answers; Normal also asks for far more of a habit). Damage is each
+move's own. Verified by `scripts/counsel.mjs`.
+
 ## The Watch
 
 POLISH_PLAN §18. An idle game of its own (`src/scenes/Watch.ts`, scene key `watch`), entered from the title (`title_watch`) and from Settings → Game modes (`addWatchMode` in `src/game/watch/entry.ts`). A fresh Elior at Watch level 1 keeps a ruined wall: foes walk in from the right, he strikes on his own, every kill pays coins, and coins buy upgrades.
@@ -945,9 +1032,11 @@ POLISH_PLAN §14a. The table, drops and Codex rules are shared (`remnant/src/gam
 - **Drops:** `World.gearDrop` (elites `LEGEND_CHANCE.elite`, foes `.foe`), chests (`.chest`), `World.bossSpoils` (once a boss, flag `lg_spoils_<key>`; every time in the Trial arena; never in the boss rush), the Horde's monarch spoil (`Horde.bossFell`, banked with the run) and the Trial's wave prize (`grantWaveLoot`: every fifth wave, and 15% of the others). A dropped one calls `World.legendDropped` from the classic layer's `spawnLoot`.
 - **Effects:** `Legends.onHit` (his blows, her dagger, Barak's lightning), `onArrow` (her arrows), `onParry`, `onDodge` (and her Dawnstep, Uri's Flame Dash), `onSlam` (a plunge's landing), `kill` (Brimstone, also for foes the powers or Uri's fire fell), and Uri's and Barak's own: `onCombust` (Coals of Juniper: three patches of coals), `onChain` (the Returning Bolt: Chain Lightning's last foe leaps back to its first, from `discharge` in `barak.ts`) and `onDrop` (the Field of Static: four seconds of shocks where the Thunder Drop landed). Kindled Heart is read by `UriKit.update` (Heat cools half as fast, with a floor at Warm once reached). `Legends.refresh` reads the hero in play's worn gear (`wornLegends`; Uri's and Barak's from their kits) on every stat refresh and twice a second. Pools: 24 queued strikes, 24 fire patches, 14 seeking bolts, three swords, one static field; `clear()` on leaving a room.
 - **Whose powers:** `legendsFor(hero)` is what drops for a hero; `legendActsFor` what acts (Uri and Barak, in Elior's kinds of gear, also carry his). `World` and `Horde` set `setLegendWearer` so a drop of Elior's kinds rolls the fighting hero's powers (`dropHero`); the shared Trial prize uses it too. Uri's and Barak's powers imprint onto Elior's kinds of gear.
-- **Codex:** `sellItem` and `dismantleItem` call `learnLegend`; Dov's Imprint tab is `imprintPane` in the shared menus.
+- **Codex:** `sellItem` and `dismantleItem` call `learnLegend`; Dov's Imprint tab is `imprintPane` in the shared menus; Collection → Codex (`src/game/codexMenu.ts`, through `addMenuTab`) lists every power.
+- **Ranks:** `SaveData.codexRank` (2 or 3; a learned power without one is rank I; settled by `settleCodex` in `migrateSave`). `teaches` says what breaking a piece down would do, `learnLegend` does it; `ItemInst.taught` marks a piece that was sold (so a buyback cannot be sold again for a rank) or imprinted. The words and numbers are `legendRanks.ts`, which the first screen does not import. `Legends.refresh` reads each worn power's rank and `Legends.k(id)` is its multiplier. Rank III's changes: the Chariot's road slows (`bind`: the frost's `chill`, worn as `burn`), thunder bursts at its last foe (a boss is wounded by the burst and loses no poise to it), two lesser pillars, Gideon's swords remove hostile shots (`enemyShots`), Brimstone leaves the ground burning, two lesser falling stars, Uri's coals keep his Heat (`coalsKeep`), Barak's field pulls. The rest are ×1.3; the Kindled Heart cools at two fifths, then a third.
+- **What rank III is worth** (measured, `scripts/legends.mjs`, a row of six): rank II ×1.15 for all. Rank III: ×1.30 for the eight it only enlarges; Chariot, Gideon, Coals and Static Field ×1.15 (their change is not damage); Thunder ×1.34, Brimstone ×1.36, Falling Star ×1.44, Pillar ×1.47 (the extra strikes reach the crowd; the first foe takes ×1.15). ×1.29 on average over the sixteen that wound. In a whole fight, Elior at level 60 with seven powers worn, the same presses for sixteen seconds and his own blows counted: rank III over rank I is +11% on six foes and +9% on one.
 
-Verified by `scripts/legends.mjs`: a boss's drop and its moment, the elite and foe rates, each of Elior's eight and Tirzah's six powers firing from its hook and wounding foes, his powers asleep while she fights, a power on Barak's own helm acting for Barak, Uri's and Barak's four from their real moves, drops and the Chronicle's piece rolling for Barak, the blow Psalms on Uri's, Barak's and Tirzah's blows, the Bucklers on Barak, the Psalms page's dimming, dismantling into the Codex, Dov's imprint for silver and shards, and the save keeping both.
+Verified by `scripts/legends.mjs`: a boss's drop and its moment, the elite and foe rates, each of Elior's eight and Tirzah's six powers firing from its hook and wounding foes, his powers asleep while she fights, a power on Barak's own helm acting for Barak, Uri's and Barak's four from their real moves, drops and the Chronicle's piece rolling for Barak, the blow Psalms on Uri's, Barak's and Tirzah's blows, the Bucklers on Barak, the Psalms page's dimming, dismantling into the Codex, Dov's imprint for silver and shards, each power's worth at each rank, rank III's changes, the ladder through Dov's forge onto a helm already worn, a buyback and an imprint teaching nothing more, the lean of the drops, the card, the Codex page and the banner naming the rank, and the save keeping it all.
 
 ## Gear that keeps pace
 
@@ -1020,6 +1109,30 @@ pause button) it steers away from the crowd and to the drops, spends the dash, t
 level-up card (a weapon or passive first) and goes on after a cleared stage. Verified by `scripts/auto-battle.mjs`.
 
 Barak’s chapter ability art uses C19–C23. Both combat atlases contain four frames per row for Spark Jab, Chain Lightning, guard, Flash Step, Piercing Current, Thunderclap, Forked Spear and Skybreaker, in that order. A separate four-frame strip covers the shift into Tempest Beast.
+
+**Learn anew** (`src/game/respec.ts`, `respecMenu.ts`): the altar's card has a page of the host's own (`setAltarPage`). One row a hero begun, his skill tree and his stats each reset on a second press, free. `resetSkills` gives back every rank's cost and the lines below, and for Elior undoes what `learn` did outside `skills`: abilities and their slots (`treeAbilities`; a save that was given the Shield of Faith, `flags.shield_given` or its three early abilities together, keeps it), `balmMax`, the Echo place and the Commander. Stats go back to 5 each. **Past the tree:** with every node mastered, `hone` puts points into Edge, Lamp, Body and Ward (`HONE_IDS` in the shared `state.ts`, ten steps each); `derive` reads them from the hero's own `honed`, so all four heroes and the partner carry them. In all +10% blows, abilities and health and ×0.904 damage taken: about a fifth more toughness, at any level: Ward multiplies what the 90% cap on armor, Endurance and Iron Skin leaves (`Derived.ward`). In the Horde, Body (the strongest of the four heroes' healths is the run's) and Ward count.
+
+## New Game+
+
+`remnant/src/game/newGamePlus.ts` makes the save a new cycle begins with (`newGamePlus(old, host?)`), from a copy of the old
+one: the cycle's fields go back to a new journey's, its marks are struck from `flags`, everything else stays. This build's
+`src/game/newGamePlus.ts` adds its own fields and marks (`RULES`) and `nextCycle`: a Wilderness run under way is dropped
+(`endWilds` first ranks a ranked one, as a fall would), the silver in his shades goes back to his purse, and an unanswered
+call for the day's boss or the Fire, which need a finished chapter, is exchanged for one still open (`redrawLocked` in day.ts).
+
+- **The cycle's fields:** `room`, `spawn`, `altar`, `altarsLit`, `visited`, `opened`, `defeated`, `secrets`, `quests`,
+  `choices`, `affinity`, `hp`, `balm` (he begins rested); `replay`, `restAt`, `partnerOut`, `shades`, `secretsFound`,
+  `wild.run`, and the Rest's `seen` and `quests`. `keyItems` lets go of Mara's ledger only.
+- **The cycle's marks:** the story's (every `ch<n>_…`, Chapter I to VI's own names, what unseals each throne), bosses fallen
+  and their spoils (`defeated_`, `lg_spoils_`, `tz_spoils_`, `falls_`, `heart_`), walls and bars, the Rest's residents, a
+  Trial's way in, and who stood at his side (`army_out`, `uri_orc`).
+- **Compiled:** both `FIELDS` tables are `Record`s over every key of their save, so a field left out stops the build. Marks
+  are checked by `scripts/newgame-plus.mjs`, which reads what either tree writes; one worked out as the game runs is listed
+  there with what it can be. What nothing names is kept.
+- **Not paid twice:** milestones, trophies, seals, deeds, tomes, Ilan's one-time pieces, Ezra's gift and every tutorial go
+  by records that are the player's. Bosses, chapter rewards, chests and hidden rooms pay again, for they stand again.
+- **Won back:** `grantChains` (any later cycle), and by the trophies of earlier ones (`fellBefore` in psalms.ts) the chains'
+  fire, the Unshorn and the Psalms.
 
 ## Physics in WebAssembly
 

@@ -26,7 +26,7 @@ import { SECRETS, KEEPSAKES, secretByChest, findSecret, secretCount, secretsOf, 
 import { keepsakeProps } from '../game/keepsakes';
 import { Waymarks } from '../game/waymarks';
 import { addWaymarks, WAYMARKS } from '../game/waymarkData';
-import { grantForBoss, syncPsalms, wears, wear, takeOff, slots, used, psalmStats, psalmIdle, MAX_SLOTS } from '../game/psalms';
+import { fellBefore, grantForBoss, syncPsalms, wears, wear, takeOff, slots, used, psalmStats, psalmIdle, MAX_SLOTS } from '../game/psalms';
 import { psalmTally } from '../game/psalmBlows';
 const psalmApi = { wear, takeOff, slots, used, tally: psalmTally, idle: psalmIdle };
 import { addPsalmsMenu } from '../game/psalmsMenu';
@@ -40,6 +40,7 @@ import { barakStrike } from '../game/barak';
 import type { Loot, EnemyKind } from '../../../remnant/src/game/tiles';
 import { haptic } from '../../../remnant/src/core/haptics';
 import { LEGENDS, LEGEND_CHANCE, legendary, setLegendWearer } from '../../../remnant/src/game/legendary';
+import { rankedName, teachLine } from '../../../remnant/src/game/legendRanks';
 import { catchUpXp } from '../../../remnant/src/game/curve';
 import { tickElixir, keepReason, storeChapter, priceScale, storeOffers } from '../../../remnant/src/game/economy';
 import { FINISHERS } from '../../../remnant/src/game/finishers';
@@ -60,7 +61,8 @@ import { topLayer } from '../../../remnant/src/ui/dom';
 import { maybeRecap } from '../../../remnant/src/game/recap';
 import { tickCoach, LESSONS } from '../../../remnant/src/ui/coach';
 import { lendWings } from '../game/wings';
-import { teachWings, tickWingsCard } from '../game/wingsFx';
+import { OWNERS, flagOwner, nextCycle } from '../game/newGamePlus';
+import { teachWings, tickWingsCard, wingsCardUp } from '../game/wingsFx';
 import { valorTick, valorTrack } from '../../../remnant/src/game/valor';
 import { runBlessings } from '../../../remnant/src/game/blessings';
 import { Grid } from '../../../remnant/src/game/tiles';
@@ -73,6 +75,8 @@ import { syncArcher, ARCHER, ARCHER_IDS, type SkillId } from '../game/abilities'
 import { archerStats, archerLevel, heroLevel, heroLevelOf, archerGainXp, archerDrop, learnArcher, allocateArcher, trank, newArcher, ARCHER_KEEPSAKES } from '../game/archer';
 import { kitOf, kitStats, kitGainXp, KIT_NAME, KIT_COLOR } from '../game/heroKit';
 import { addTirzahMenu, useAbilityTextures } from '../game/tirzahMenu';
+import { addCodexMenu } from '../game/codexMenu';
+import { addRespec } from '../game/respecMenu';
 import { addKitMenus } from '../game/heroKitMenu';
 import { Partner } from '../game/partner';
 import { lighting } from '../classic/shim/lighting';
@@ -85,6 +89,9 @@ import { smoothShake, frameFreeFollow } from '../game/feel';
 import { GAME_PACE } from '../game/pace';
 import { GuideTrail } from '../game/guideTrail';
 import { Legends } from '../game/legends';
+import { Reactions, REACTIONS, type BlowNote } from '../game/reactions';
+import { Counsel } from '../game/counsel';
+import { weaponElement } from '../../../remnant/src/game/power';
 import { Awakening } from '../game/awakening';
 import { setMightLevel, setFire } from '../../../remnant/src/game/might';
 import { MARKS, marksFor, rollMark, markFoe, markElite, markRoom, marksHost, fireLines, STONE, WARD_GAP, LINE, type MarkId } from '../../../remnant/src/game/affixes';
@@ -107,6 +114,10 @@ import { Visuals } from '../game/visuals';
 import { Feedback } from '../game/feedback';
 import { startScene } from '../game/scenes';
 import { lateArt, finishLateArt } from '../game/lateArt';
+import { SkipScene } from '../game/skipScene';
+import { installColdOpen, tickColdOpen, coldOpenOn } from '../game/coldOpen';
+import { heroLessons } from '../game/lessons';
+import { addEliorMoves, movesPage } from '../game/movesMenu';
 
 const VIEW_H = 300;
 
@@ -167,9 +178,15 @@ export class World extends Phaser.Scene implements WorldApi {
   guideTrail!: GuideTrail;
   /** The Legendary Powers on the fighting hero's gear (game/legends.ts). */
   legends!: Legends;
+  /** What a wet or chilled foe does under the next blow (game/reactions.ts). */
+  reactions!: Reactions;
+  /** What the hero in play keeps doing, for the bosses that read a habit (game/counsel.ts). */
+  counsel!: Counsel;
   /** The Unshorn's awakening in the King of the North's fight (game/awakening.ts). */
   awakening!: Awakening;
   feedback!: Feedback;
+  /** Hold to skip a scene (game/skipScene.ts). */
+  skip!: SkipScene;
   /** The room's classic boss, while it stands. */
   cboss: ClassicBoss | null = null;
   private cbossKey: ClassicBossKey | null = null;
@@ -195,7 +212,7 @@ export class World extends Phaser.Scene implements WorldApi {
   private fresh = false;
   private ready = false;
   /** A game mode picked on the home screen, started once the journey has loaded. */
-  private mode: HomeMode | null = null;
+  mode: HomeMode | null = null;
 
   constructor() { super('world'); }
 
@@ -227,7 +244,7 @@ export class World extends Phaser.Scene implements WorldApi {
     // Bosses beaten before Psalms existed leave theirs now.
     const late = syncPsalms(this.save);
     this.refreshStats();
-    addTirzahMenu(this); addKitMenus(this); useAbilityTextures(this.textures); addPsalmsMenu(this);
+    addTirzahMenu(this, movesPage); addKitMenus(this, movesPage); useAbilityTextures(this.textures); addPsalmsMenu(this); addCodexMenu(); addRespec(this); addEliorMoves(this);
     addHordeMode(() => this.save, () => this.enterHorde());
     addWatchMode(() => this.save, () => { this.persist(); this.scene.stop('hud'); void startScene(this, 'watch', { from: 'world' }); });
     if (late.length) this.time.delayedCall(2500, () => this.toast(`${late.length === 1 ? 'A Psalm' : `${late.length} Psalms`} from bosses you have beaten · Menu → Psalms`));
@@ -249,6 +266,8 @@ export class World extends Phaser.Scene implements WorldApi {
     this.visuals = new Visuals(this);
     this.guideTrail = new GuideTrail(this);
     this.legends = new Legends(this, () => this.player);
+    this.reactions = new Reactions(this, this.classic, () => this.player);
+    this.counsel = new Counsel(this, this.classic, () => this.player);
     // A legendary drop of Elior's kinds of gear carries Uri's or Barak's powers while he fights.
     setLegendWearer(() => this.player?.hero ?? 'elior');
     this.awakening = new Awakening(this);
@@ -284,10 +303,14 @@ export class World extends Phaser.Scene implements WorldApi {
     }
     this.feedback = new Feedback(this);
     this.partner = new Partner(this);
+    this.skip = new SkipScene();
+    this.events.once('shutdown', () => this.skip.destroy());
+    installColdOpen(this);
+    heroLessons(this);
     // A Wilderness run outlives no World: kept in the save (persist ran on the way out), let go from memory, so the
     // next World's first room does not end it and its card offers to take it up again.
     this.events.once('shutdown', () => { stashWild(this.save); forgetWild(); });
-    this.events.once('shutdown', () => { this.feedback.destroy(); this.visuals.destroy(); this.art.destroy(); this.classic.destroy(); this.partner.destroy(); this.legends.destroy(); this.waymarks.destroy(); });
+    this.events.once('shutdown', () => { this.feedback.destroy(); this.visuals.destroy(); this.art.destroy(); this.classic.destroy(); this.partner.destroy(); this.legends.destroy(); this.reactions.destroy(); this.counsel.destroy(); this.waymarks.destroy(); });
     // The HUD scene starts on the next step; the first room waits for it.
     this.ready = false;
     this.scene.launch('hud');
@@ -324,7 +347,7 @@ export class World extends Phaser.Scene implements WorldApi {
         hud: hudBoxes, audio, music, songs, settings, offlineReady, Proj,
         archer: { archerStats, archerDrop, archerGainXp, learnArcher, allocateArcher, trank, newArcher, keepReason },
         psalms: { grantForBoss, syncPsalms, wears, ...psalmApi },
-        normalsFrom, phys, foeTokens, waymarkData: { WAYMARKS, addWaymarks }, secrets: SECRETS, chapterOf, lessons: LESSONS, num, pct,
+        normalsFrom, phys, foeTokens, REACTIONS, waymarkData: { WAYMARKS, addWaymarks }, secrets: SECRETS, chapterOf, lessons: LESSONS, num, pct, cycle: { OWNERS, flagOwner, nextCycle },
         // Marks (the shared game/affixes.ts): marks.spawn('warded', 'soldier') sets a marked elite before the hero.
         marks: { MARKS, marksFor, rollMark, markFoe, markElite, markRoom, fireLines, STONE, WARD_GAP, LINE, spawn: (id?: MarkId, kind: EnemyKind = 'soldier', x = this.player.x + this.player.face * 110, y = this.player.feet) => { const e = this.classic.spawnEnemy(kind, x, y); markElite(e, id ?? rollMark(Math.random, kind)); return e; } },
         wilds: { start: (seed?: number, o?: { heat?: number; daily?: boolean }) => startWilds(this, seed, o), card: () => wildsCard(this), state: wildState, guide: wildGuide, resume: () => resumeWilds(this), abandon: () => abandonWilds(this), saved: () => this.save.wild?.run ?? null, plan: planRun, patterns: wildPatterns },
@@ -371,6 +394,8 @@ export class World extends Phaser.Scene implements WorldApi {
     this.player?.flame.clearRoom();
     this.waymarks.clear();
     this.legends.clear();
+    this.reactions.clear();
+    this.counsel.clear();
     this.feedback.clear();
     for (const c of this.colliders) c.destroy();
     this.colliders = [];
@@ -402,15 +427,16 @@ export class World extends Phaser.Scene implements WorldApi {
   }
 
   /** The Sundered Chains (game/chains.ts) are won with Chapter I: Dov forges the captives' broken chains into twin
-   * blades. A journey already past it has them from its next door. A flag, so the save needs no new field. */
+   * blades. A journey already past it has them from its next door, one in a later cycle among them (New Game+ once
+   * dropped them: game/newGamePlus.ts). A flag, so the save needs no new field. */
   private grantChains() {
     const s = this.save;
     // The fetters of Tyrus, broken, kindle them (Chapter XIII).
-    if (s.flags.sundered_chains && s.flags.ch13_done && !s.flags.chains_kindled) {
+    if (s.flags.sundered_chains && (s.flags.ch13_done || fellBefore(s, 'tyrus_prince')) && !s.flags.chains_kindled) {
       s.flags.chains_kindled = true;
       this.time.delayedCall(1400, () => { this.banner('THE CHAINS ARE KINDLED', 'The fetters of Tyrus burn in them now'); this.toast('The Sundered Chains burn deeper and hook from further off.'); });
     }
-    if (s.flags.sundered_chains || !CHAPTERS[0].done()) return;
+    if (s.flags.sundered_chains || !(CHAPTERS[0].done() || s.ng > 0)) return;
     s.flags.sundered_chains = true;
     this.time.delayedCall(1400, () => { this.banner('THE SUNDERED CHAINS', 'The chains that held the captives, forged into twin blades'); this.toast('Chains: the CHAINS button, or hold Down and press Heavy. A far foe is hooked.'); });
   }
@@ -729,6 +755,7 @@ export class World extends Phaser.Scene implements WorldApi {
     if (!this.ready) return;
     if (FIXED_STEP) delta = 1000 / 60;
     const rawDt = Math.min(delta / 1000, 1 / 30);
+    this.skip.update(rawDt);
     const dt = rawDt * this.classic.simulationScale;
     this.physics.world.timeScale = 1 / this.classic.simulationScale;
     this.parallax();
@@ -743,8 +770,11 @@ export class World extends Phaser.Scene implements WorldApi {
     this.controls.poll();
     this.auto.sync(this.player.hero);
     if (this.transitioning) return;
-    if (this.classic.storyEnabled) tickCoach(rawDt);
-    tickWingsCard(this, rawDt);
+    // One thing taught at a time: the first fight, a tip or a hero's lesson, the wings' card, a reaction's line.
+    if (!coldOpenOn() && !this.reactions.speaking) {
+      if (this.classic.storyEnabled && !wingsCardUp()) tickCoach(rawDt);
+      tickWingsCard(this, rawDt);
+    }
     // The Echo wheel holds the world while it is up.
     if (this.hud.wheelOpen) { this.hud.wheelInput(dt); return; }
     // AUTO takes the blessing between waves too (a breath after it is offered, so it can be read): the first that
@@ -766,9 +796,12 @@ export class World extends Phaser.Scene implements WorldApi {
     if (this.auto.on && !this.autoAllowed) { this.auto.toggle(); this.toast('AUTO off'); }
     if (this.auto.on && !G.inCutscene) this.auto.think(dt, this.player, this.save, this.foes());
     this.player.update(dt);
+    tickColdOpen(this, dt);
     wildTick(this, rawDt);
     this.waymarks.update(dt);
     this.legends.update(dt);
+    this.reactions.update(dt);
+    this.counsel.update(dt);
     this.awakening.update(rawDt);
     this.leadCamera(rawDt);
     for (const f of this.foeList) if (!f.removed) f.update(dt * this.classic.nativeScale(f));
@@ -906,6 +939,8 @@ export class World extends Phaser.Scene implements WorldApi {
   }
 
   private checkExits() {
+    // Three husks are in the hall, and people behind him: its door waits (game/coldOpen.ts).
+    if (coldOpenOn()) return;
     // No door lets him out of a fight, whatever carried him to it (nor in the original).
     if (this.gateClosed) return;
     const b = this.player.body;
@@ -1066,7 +1101,19 @@ export class World extends Phaser.Scene implements WorldApi {
     this.classic.add(new Proj('lightwave', p.x + p.face * 14, p.feet - 14, 'player', p.skillPower() * 0.8, { vx: p.face * 380, life: 0.55, w: 18, h: 30, poise: 10 }));
   }
   playEffect(name: string, o: { x?: number; vol?: number; pitch?: number } = {}) { sfx(name, { pan: o.x === undefined ? 0 : this.classic.pan(o.x), vol: o.vol, pitch: o.pitch }); }
-  heroHit(f: FoeLike, damage: number, heavy: boolean, crit = false, rally = true) { if (rally) this.player?.rallyHit(damage); const e = this.classic.entityFor(f); if (e) this.classic.hero?.onHit(e, damage, heavy, crit); this.visuals.impact(f.x, f.box.centerY, heavy, crit); if (crit || heavy) this.flashLight(f.x, f.box.centerY, crit ? 120 : 80, '#ffe6a8', 0.2); }
+  heroHit(f: FoeLike, damage: number, heavy: boolean, crit = false, rally = true, note?: BlowNote) {
+    if (rally) this.player?.rallyHit(damage);
+    const e = this.classic.entityFor(f);
+    if (e) {
+      // The foe as the blow found it answers first (Shatter, Steam, Shock); then the weapon's own element is laid on.
+      const went = rally ? this.reactions.land(f, e, note?.breaks ?? heavy, note?.el ?? this.blowElement()) : null;
+      this.classic.hero?.onHit(e, damage, heavy, crit);
+      this.reactions.settle(e, went);
+    }
+    this.visuals.impact(f.x, f.box.centerY, heavy, crit); if (crit || heavy) this.flashLight(f.x, f.box.centerY, crit ? 120 : 80, '#ffe6a8', 0.2);
+  }
+  /** What the hero in play strikes with: Uri fire, Barak lightning, the others what they carry. */
+  private blowElement() { const p = this.player; return p.hero === 'uri' ? 'fire' as const : p.hero === 'barak' ? 'storm' as const : p.hero === 'tirzah' ? p.bow.element() : weaponElement(); }
 
   // ---------------------------------------------------------------- light (POLISH_PLAN §11b)
 
@@ -1104,7 +1151,7 @@ export class World extends Phaser.Scene implements WorldApi {
    * is no longer a chunk of its own). */
   get hudColumn(): readonly number[] { return hudBoxes.column; }
   foeSpoils(e: Enemy) { return isWild(this.room.id) ? wildSpoils(e) : 'all' as const; }
-  foeBlow(dmg: number) { return wildBlow(dmg, this.player.hp, this.player.maxHp); }
+  foeBlow(dmg: number) { return wildBlow(dmg, this.player.hp, this.player.maxHp, this.d.ward); }
   private wallBox = { x: 0, y: 0, w: 0, h: 0 };
   strikeWalls(x: number, y: number, r: number) { const b = this.wallBox; b.x = x - r; b.y = y - r; b.w = b.h = r * 2; this.waymarks.strike(b); }
   shockwave(x: number, y: number, r: number, d = 0.6) { this.visuals.shock(x, y, r, d); }
@@ -1554,16 +1601,19 @@ export class World extends Phaser.Scene implements WorldApi {
     this.slowTime(0.9, 0.3);
     haptic('heavy');
     islandRipple(lg.color);
-    this.banner(`✦ ${lg.name.toUpperCase()}`, `${ITEMS[l.item].name} · ${lg.desc}`);
+    // Its rank in the Codex, and what breaking this one down would do for it.
+    this.banner(`✦ ${rankedName(this.save, l.legend!).toUpperCase()}`, `${ITEMS[l.item].name} · ${lg.desc}\n${teachLine(this.save, l)}`);
   }
 
-  /** A hidden room's cache opened (game/secrets.ts): what it kept goes straight to the pack, once in a journey. */
+  /** A hidden room's cache opened (game/secrets.ts): what it kept goes straight to the pack, once in a cycle. A keepsake
+   * or a Page already his from the one before is not told as new: the room's silver and materials are its pay then. */
   secretOpened(chest: string, x: number, y: number) {
     const s = secretByChest(chest);
     if (!s || !findSecret(this.save, s.id)) return;
     const n = secretCount(this.save, s.ch), of = secretsOf(s.ch).length, count = `Hidden room ${n} of ${of} in this chapter`;
     const spare = slots(this.save) >= MAX_SLOTS;
-    if (s.item) {
+    if (s.item && this.save.keyItems.includes(s.item)) this.banner('A HIDDEN ROOM', `${count} · What it kept is yours already`);
+    else if (s.item) {
       this.collect({ item: s.item });
       const k = KEEPSAKES.find((q) => q.id === s.item);
       if (k) this.banner(k.name.toUpperCase(), `${count} · It has a place in Remnant's Rest`);

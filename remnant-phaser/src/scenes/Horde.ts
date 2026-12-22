@@ -14,6 +14,7 @@ import { ITEMS, type Rarity } from '../../../remnant/src/game/data';
 import { rollGear } from '../../../remnant/src/game/loot';
 import { rollPerk } from '../game/gearPerks';
 import { legendary, LEGENDS, setLegendWearer } from '../../../remnant/src/game/legendary';
+import { rankedName, teachLine } from '../../../remnant/src/game/legendRanks';
 import type { Loot } from '../../../remnant/src/game/tiles';
 import { dpr } from '../game/screen';
 import { music } from '../classic/shim/music';
@@ -35,6 +36,7 @@ import { monarch } from '../game/horde/monarchs';
 import { Hazards } from '../game/horde/hazards';
 import { StageEvents } from '../game/horde/events';
 import { Pickups, type DropKind } from '../game/horde/pickups';
+import { cardsDue, firstCards } from '../game/firstCards';
 import { HordeUI, overlay, el, type Act } from '../game/horde/ui';
 import { startScene } from '../game/scenes';
 import { lateArt, finishLateArt } from '../game/lateArt';
@@ -147,7 +149,7 @@ export class Horde extends Phaser.Scene {
   /** Foe speed scale (a frost relic or a monarch's death can hold them). */
   foeSpeed = 1;
   private heroD!: Record<HeroId, Derived>;
-  /** Run-start strength, which the stages' foes are measured against. */
+  /** Run-start strength (the strongest of the four, as the run's health is), which the stages' foes are measured against. */
   private runPower = 1;
   private nums: { t: Phaser.GameObjects.Text; life: number; vy: number }[] = [];
   private numT = 0;
@@ -167,11 +169,12 @@ export class Horde extends Phaser.Scene {
   get plenty() { return this.passives.plenty; }
   private get speed() { return 96 * (1 + 0.08 * this.passives.swift) * (this.formT > 0 ? KIT[this.heroId].form[2] : 1); }
   private get crit() { return Math.min(0.6, this.d.crit + 0.06 * this.passives.precision); }
-  private get armor() { return Math.min(0.65, 0.08 * this.passives.armor + Math.min(0.3, this.d.dr * 0.5)); }
+  /** His own reduction counts for little here; the Ward line past his tree counts whole (state.ts HONE_IDS). */
+  private get armor() { return 1 - (1 - Math.min(0.65, 0.08 * this.passives.armor + Math.min(0.3, this.d.dr * 0.5))) * this.d.ward; }
   private get reach() { return 42 * (1 + 0.4 * this.passives.magnet) * this.bb.reach; }
   private get fortune() { return 1 + 0.15 * this.passives.fortune; }
   private get xpNext() { return 5 + this.level * 6 + Math.floor(Math.pow(this.level, 1.6)); }
-  private baseMaxHp() { return Math.round((60 + Math.max(this.heroD.elior.maxHp, this.heroD.tirzah.maxHp) * 0.4) * (1 + 0.2 * this.passives.vigor) * this.bb.hp * (this.muts.includes('frail') ? 0.7 : 1)); }
+  private baseMaxHp() { return Math.round((60 + Math.max(...HEROES.map((h) => this.heroD[h].maxHp)) * 0.4) * (1 + 0.2 * this.passives.vigor) * this.bb.hp * (this.muts.includes('frail') ? 0.7 : 1)); }
 
   /** Adds a game object to the world (seen by the zoomed camera) or the UI (seen by the screen camera). */
   wl<T extends Phaser.GameObjects.GameObject>(o: T): T { this.worldLayer.add(o); return o; }
@@ -190,7 +193,7 @@ export class Horde extends Phaser.Scene {
     setLegendWearer(() => this.hero?.hero ?? 'elior');
     const eliorD = stats(this.save);
     this.heroD = { elior: eliorD, tirzah: archerStats(this.save, eliorD), uri: uriStats(this.save, eliorD), barak: kitStats(this.save, 'barak', eliorD) };
-    this.runPower = Math.max(this.power('elior'), this.power('tirzah'));
+    this.runPower = Math.max(...HEROES.map((h) => this.power(h)));
     const hs = hordeOf(this.save);
     this.bb = boardBonus(hs); this.muts = activeMuts(hs); this.night = hs.mode === 'night'; this.daily = false; this.held = false; this.embersWon = 0;
     this.reset();
@@ -241,7 +244,13 @@ export class Horde extends Phaser.Scene {
     this.shaman.show(this.heroId === 'uri');
     this.startStage(1);
     // The camp: from the second run on, the board, the hardships and the kind of run are chosen before the first foe.
-    if (hs.runs > 0 && !new URLSearchParams(location.search).has('nocamp')) this.openCamp(); else this.pendingLevels += this.bb.levels;
+    const open = () => { if (hs.runs > 0 && !new URLSearchParams(location.search).has('nocamp')) this.openCamp(); else this.pendingLevels += this.bb.levels; };
+    // The first time: what to do, what grows and what ends it (game/firstCards.ts), before the first foe.
+    if (cardsDue(this.save, 'horde')) {
+      this.pauseField(true);
+      this.overlay = firstCards(this.save, 'horde', () => { this.overlay = null; this.pauseField(false); open(); });
+      writeSave(this.save);
+    } else open();
     if (new URLSearchParams(location.search).has('debug')) (window as unknown as { __remnant: Record<string, unknown> }).__remnant = { ...((window as unknown as { __remnant?: Record<string, unknown> }).__remnant ?? {}), game: this.game, horde: this };
   }
 
@@ -364,7 +373,7 @@ export class Horde extends Phaser.Scene {
     this.evolve();
     this.rerolls++; this.banishes++;
     this.ui.banners(`${b.name} FALLS`, 'Its crown is broken', 2.2);
-    if (spoil.legend && LEGENDS[spoil.legend]) { const l = LEGENDS[spoil.legend]; this.time.delayedCall(1300, () => { sfx('lootRare'); this.ui.banners(`✦ ${l.name.toUpperCase()}`, `${ITEMS[spoil.item!].name} · a Legendary Power, banked with the run`, 2.4); }); }
+    if (spoil.legend && LEGENDS[spoil.legend]) { const id = spoil.legend; this.time.delayedCall(1300, () => { sfx('lootRare'); this.ui.banners(`✦ ${rankedName(this.save, id).toUpperCase()}`, `${ITEMS[spoil.item!].name} · a Legendary Power, banked with the run. ${teachLine(this.save, spoil)}`, 2.4); }); }
     b.destroy();
     this.boss = null;
     music.play('victory');
@@ -1077,7 +1086,7 @@ export class Horde extends Phaser.Scene {
     return g;
   }
 
-  private lootName(l: Loot) { return l.item && ITEMS[l.item] ? ITEMS[l.item].name + (l.legend && LEGENDS[l.legend] ? ` ✦ ${LEGENDS[l.legend].name}` : '') : l.silver ? `${num(l.silver)} silver` : 'a keepsake'; }
+  private lootName(l: Loot) { return l.item && ITEMS[l.item] ? ITEMS[l.item].name + (l.legend && LEGENDS[l.legend] ? ` ✦ ${rankedName(this.save, l.legend)}` : '') : l.silver ? `${num(l.silver)} silver` : 'a keepsake'; }
   /** The run's gems are worth more to the journey the deeper it went. */
   private bankXp() { return Math.round(this.gemXp * (2 + this.stage * 0.25)); }
 
