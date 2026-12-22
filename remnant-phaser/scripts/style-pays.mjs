@@ -48,12 +48,11 @@ try {
     p.hurt({ dmg: 60, dir: 1 });
     const wound = p.rally.pool;
     window.step(150); p.invuln = 0;
-    // What a blow is worth: the hero's power, by the counter that every blow of his own carries (Player.counterMult).
-    const drained = p.rally.pool, hp = p.hp, base = p.power() * p.counterMult;
+    const drained = p.rally.pool, hp = p.hp, base = p.power();
     window.tap('dodge'); window.step(3);
     const rolling = p.state, landed = window.swing();
     const slow = w.classic.slowT;
-    return { wound, drained, rolling, landed, hp, after: p.hp, calls: p.closeCalls, counter: p.closeCallT, pool: p.rally.pool, slow, ratio: p.power() * p.counterMult / base };
+    return { wound, drained, rolling, landed, hp, after: p.hp, calls: p.closeCalls, counter: p.closeCallT, pool: p.rally.pool, slow, ratio: p.power() / base };
   });
   assert.equal(cc.rolling, 'dodge', `he is rolling (${JSON.stringify(cc)})`);
   assert.ok(!cc.landed && cc.after === cc.hp, `the blow passes through the roll (${JSON.stringify(cc)})`);
