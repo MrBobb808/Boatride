@@ -136,6 +136,9 @@ export function addMenuSection(sec: MenuSection, after: string, pages: Record<st
   TABS = SECTIONS.flatMap((x) => x.tabs);
   Object.assign(EXTRA_PAGES, pages);
 }
+let hostMap: (() => HTMLElement | null) | null = null;
+/** A host build's own Map page while it has one to show (the Phaser build's Wilderness run); the original sets none. */
+export function setHostMap(f: (() => HTMLElement | null) | null) { hostMap = f; }
 const pageKit = (): MenuPageKit => ({ rerender: render, setTab, batch: () => pointBatch, pointBatchPicker, itemIcon, itemName, modLines, rarityStyle, lockButton });
 /** Old page names still open the right sub-tab. */
 const ALIASES: Record<string, string> = { journal: 'quests' };
@@ -250,7 +253,7 @@ function render() {
     case 'progression': bodyEl.appendChild(progressionTab()); break;
     case 'skills': bodyEl.appendChild(skillsTab()); break;
     case 'echoes': bodyEl.appendChild(echoesTab()); break;
-    case 'map': bodyEl.appendChild(mapTab()); break;
+    case 'map': bodyEl.appendChild(hostMap?.() ?? mapTab()); break;
     case 'chapters': bodyEl.appendChild(chaptersTab(closeMenu)); break;
     case 'valor': bodyEl.appendChild(valorTab(render)); break;
     case 'quests': bodyEl.appendChild(journalTab('quests')); break;

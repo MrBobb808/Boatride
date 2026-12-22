@@ -625,6 +625,10 @@ export class Pickup extends Entity {
 /** The Wilderness's Strands (Phaser build), by colour. */
 const STRAND_COLORS: Record<string, string> = { zeal: '#ff7a4a', wisdom: '#7ab8ff', endurance: '#b8e07a' };
 
+/** A host's own art for a drop (the Phaser build's Wilderness: its Strands and Patterns); it returns whether it drew it.
+ * None unless a host sets it. */
+export const dropArt: { draw: ((ctx: Ctx, loot: Loot, x: number, y: number) => boolean) | null } = { draw: null };
+
 export class Drop extends Entity {
   loot: Loot;
   t = 0;
@@ -670,6 +674,7 @@ export class Drop extends Entity {
     ctx.globalCompositeOperation = 'lighter';
     glow(ctx, this.x, y, this.loot.item ? 12 : 7, this.color, 0.8);
     ctx.globalCompositeOperation = 'source-over';
+    if (dropArt.draw?.(ctx, this.loot, this.x, y)) return;
     if (this.loot.silver) {
       ellipse(ctx, this.x, y, 2.2, 2.2 * Math.abs(Math.cos(this.t * 6)) + 0.4, 0, '#e8e2d0');
     } else if (this.loot.manna) {

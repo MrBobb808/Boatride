@@ -4,6 +4,8 @@
 import Phaser from 'phaser';
 import { fx, PK } from '../../../remnant/src/render/fx';
 import { wornLegends } from '../../../remnant/src/game/legendary';
+import { wildPower } from './wilderness/run';
+import type { PhaserSave } from './save';
 import type { PlayableHero } from './style';
 import type { FoeLike, WorldApi } from './types';
 
@@ -19,6 +21,8 @@ interface Fire { t: number; x: number; y: number; tick: number; r: number; mult:
 interface Bolt { on: boolean; x: number; y: number; vx: number; vy: number; t: number; target: FoeLike | null; hops: number; mult: number; css: string; img: Phaser.GameObjects.Image; glow: Phaser.GameObjects.Image; hit: Set<FoeLike> }
 
 const hex = (c: string) => parseInt(c.slice(1, 7), 16);
+/** The powers of the gear a hero wears, into `out`: Uri's and Barak's is their own kits' (game/heroKit.ts). */
+export const gearLegends = (s: PhaserSave, h: PlayableHero, out: Set<string>) => wornLegends(s, h, out, h === 'uri' || h === 'barak' ? s.kits?.[h]?.equipment ?? {} : undefined);
 /** How far Barak's field of static reaches from where he landed. */
 const FIELD_R = 64;
 
@@ -65,13 +69,14 @@ export class Legends {
     this.refresh();
   }
 
-  /** The powers worn now (after gear changes, a switch, a pickup): the gear of the hero in play, Uri's and Barak's
-   * their own kits' (game/heroKit.ts). */
+  /** The powers worn now (after gear changes, a switch, a pickup): the gear of the hero in play, and the one a
+   * Wilderness run lends (game/wilderness/powers.ts). */
   refresh() {
     const p = this.hero(), s = this.w.save;
     if (!p || !s) return;
-    const h = p.hero;
-    wornLegends(s, h, this.on, h === 'uri' || h === 'barak' ? s.kits?.[h]?.equipment ?? {} : undefined);
+    gearLegends(s, p.hero, this.on);
+    const lent = wildPower(p.hero, this.on);
+    if (lent) this.on.add(lent);
   }
   has(id: string) { return this.on.has(id); }
   private count(id: string) { this.tally[id] = (this.tally[id] ?? 0) + 1; }

@@ -12,6 +12,7 @@
 import { G } from './ctx';
 import { Entity } from './entity';
 import { Enemy } from './enemies';
+import { markFoe, rollMark, marksHost } from './affixes';
 import { TILE, type EnemyKind } from './tiles';
 import { xpToNext, trialXpUnit, ECHO_SPECIES, ITEMS, RARITY_NAMES, type ItemInst } from './data';
 import { claimTrialMilestone, claimContractReward, derive, grantWaveLoot } from './state';
@@ -55,6 +56,10 @@ export const EXTREME = {
   incoming: 1.35,
   /** Share of ordinary foes that come as Elites (from round 3). */
   elite: 0.2,
+  /** From this round its Elites carry Marks (game/affixes.ts), no more than `marked` standing at once; a host turns
+   * them on (`marksHost`). */
+  marks: 6,
+  marked: 2,
   /** More of them per round, more at once, arriving faster. */
   count: 1.5,
   crowd: 4,
@@ -604,6 +609,7 @@ export class Rounds {
     } else if (elite) {
       e.purifiable = false;
       e.name = `Elite ${e.name}`;
+      if (marksHost.extreme && n >= EXTREME.marks && this.foes.filter((f) => f.mark && !f.dying).length < EXTREME.marked) markFoe(e, rollMark(Math.random, k));
     }
     this.foes.push(e);
     fx.column(e.x, e.y, 20, 120, elite ? '#ff3b3b' : this.pack ? '#ff6a5a' : '#ffe6a8', elite ? 0.9 : 0.6);

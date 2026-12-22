@@ -579,11 +579,12 @@ try {
       const h = window.__remnant.horde, D = window.__ev, out = {};
       let e = D.begin('shrine', 1, 0.3); h.auto = true; D.step(30, () => e.live); out.held = [e.state, +e.t.toFixed(1)];
       e = D.begin('shrine', 1, 0.3); h.auto = true; let near = 1e9; D.step(20, () => { h.hp = h.maxHp * 0.3; near = Math.min(near, Math.hypot(h.hero.x - e.x, h.hero.y - e.y)); return e.live; }); out.hurt = [e.state, e.fill, near > 60];
-      // It guards a caravan through and opens the chest it leaves, gems lying all about.
+      // It guards a caravan through and opens the chest it leaves, gems lying all about, before the monarch comes
+      // (usually within a second; a crowd in the way has kept it up to eight).
       out.chests = [0, 0];
       for (const turn of [0.1, 0.35, 0.6, 0.85]) {
-        e = D.begin('caravan', 1, turn); h.maxHp = h.hp = 400; h.auto = true; const n = h.eventEmbers; let after = 0;
-        D.step(45, () => { h.hp = Math.max(h.hp, h.maxHp * 0.75); if (e.won.caravan && ++after > 480) return false; return h.eventEmbers === n; });
+        e = D.begin('caravan', 1, turn); h.maxHp = h.hp = 400; h.auto = true; const n = h.eventEmbers;
+        D.step(90, () => { h.hp = Math.max(h.hp, h.maxHp * 0.75); return h.eventEmbers === n && !h.boss; });
         out.chests[0] += e.won.caravan; if (h.eventEmbers > n) out.chests[1]++;
       }
       h.maxHp = h.hp = 1e9;

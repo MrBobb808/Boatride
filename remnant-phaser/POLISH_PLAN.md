@@ -1235,8 +1235,8 @@ abilities, Echoes, gear, Psalms and every mode stay; the overhaul changes how th
   then drains over 3 s. Hazards and blocked blows leave no band.
 - Verified by `scripts/swift.mjs`; `scripts/ch1-pilot.mjs` keeps proving the gates.
 
-**Phase 2, the Wilderness (a run mode) · BUILT** (`game/wilderness/gen.ts`, `run.ts`; the Legendary draft, the
-run's gear and the timed side door wait for phase 5). A home card and Chapters entry. A run is a chain of rooms built at its start
+**Phase 2, the Wilderness (a run mode) · BUILT** (`game/wilderness/gen.ts`, `run.ts`; its Legendary draft
+and timed side door came with phase 5). A home card and Chapters entry. A run is a chain of rooms built at its start
 from hand-made chunks (`game/wilderness/`: chunk templates stitched into a room grid, foes rolled by depth and
 biome), dressed with the chapters' own art (Ashen Village, Shinar, the Valley, Dura, Babylon, the Fallen Crowns, the
 coast). Three biomes of three or four rooms each, a rest between them, and a chapter boss at the end (the Rush's
@@ -1257,7 +1257,7 @@ touches the story (no story flags, no quests, no visited rooms on the map).
 yet in the run's pool. A Pattern is learned at a rest for manna and stays learned for every later run
 (`PhaserSave.wild`, optional). Permanent steps bought the same way: a second Balm vial for runs, a Strand to start
 with, a reroll at the rests.
-- As built (`game/wilderness/patterns.ts`): the Wilderness has no elites, so a land's last fight leaves the scroll
+- As built (`game/wilderness/patterns.ts`): elites are only in some rooms of a run, so a land's guardian leaves the scroll
   and the gate's fall teaches one at once. Sixteen Patterns: the eleven Psalms the wells do not offer at first and
   five gifts, one chosen at a run's start (Water from the Rock, 15% health a room; Quails at Even, a manna more a foe;
   the Serpent of Brass, the first fall turned back; the Rod That Budded, Strands a third cheaper; the Pillar of a Cloud,
@@ -1298,9 +1298,62 @@ the next and pays a cape. A seeded daily run with its own board (`game/board.ts`
   end card lists the grades. A best grade per boss in Valor waits (it needs its own page in Valor).
 - Verified by `scripts/style-pays.mjs`.
 
-**Phase 5, depth.** More chunks per biome, branching exits (two doors to two different biomes), secret walls, the
-genre's timed and cursed chests, and art made for the run (the rest's keeper, the wells, Strand and Pattern icons):
-see `art/REQUESTS.md` when they are asked for.
+**Phase 5, forks and guardians · BUILT** (roadmap Big swing A, second step; `gen.ts`, `run.ts`, `guardian.ts`,
+`props.ts`, `card.ts`). Still thirteen rooms walked, but each land is now a fight, a room chosen, a guardian and a well.
+- *The fork.* A land's first fight ends at two doors, one on the ground and one on a shelf two plain jumps up, each with
+  a sign and, near by, a line on what is behind it. A fork never offers one kind twice and each kind is left out of one
+  fork of the three, so every run offers two of each; the high door leads into another land of the same tier. There is no
+  way back. The first fork ever quotes Jeremiah 6:16 (KJV).
+- *Elite Den:* fewer foes, led by an elite (two in the third land; never purified, each with a Mark),
+  and a chest: a Strand, manna and silver. *Cursed Altar:* a short fight, then a bargain that may be left alone: the Rod
+  of Anger (blows +25%), Heaven as Iron (health +25%) or Broken Cisterns (no Balm at the wells) to the run's end, for
+  double manna (three times with a second; two at most). *Passage:* no foes; pits, stones, planks, climbs and vents of
+  fire, manna on the way, graded by its time (A within 1.75 of a plain run's).
+- *The guardian:* one huge foe of the land with a boss's bar, a slower, heavier rhythm, its own attack (a tremor, fire, a
+  leap or its brood) and a second wind at half health. Whoever stays up on a ledge it leaps at there, and for 3.5 s
+  after it has knelt only a parry breaks its stance, so shots from a safe place do not decide the fight. It bars the way out until it falls, and leaves the land's Pattern.
+- *Fair:* rooms, offers, curses and manna all come from the seed and the doors taken.
+- Verified by `scripts/wilderness-roads.mjs`: four heroes walk to both doors and across the Passages by one plain jump.
+
+**Phase 5, Marks · BUILT** (roadmap Big swing A, first step; the shared `game/affixes.ts`). Four visible traits on
+elites, each asking for a different answer: Warded (shots and casts from more than 72 px are turned aside; close in),
+Stone-skinned (a quick blow does a quarter until a heavy one, or a chain's last, cracks it for 5 s), Kindled (each swing
+leaves a line of fire that smoulders 0.6 s and burns 1.5 s; jump it or roll through) and Rallying (foes near it a quarter
+faster; its fall unsteadies them). Every hero has an answer to each. A pip of its own shape over the foe, one line the
+first time each is met. Only on elites that leave no Echo and carry no story name. In Extreme Survival from round 6 (two
+standing at most), in the Refiner's Fire as Elites Marked (heat 1), and by `?debug`. Verified by `scripts/marks.mjs`. In the
+Wilderness every Den's elites carry one, and from the second land an elite in about half the fights (`rollEliteMarks`).
+
+**Phase 5, depth · BUILT** (`gen.ts`, `run.ts`, `powers.ts`).
+- *More ground.* Four pieces for every land: a broken causeway, a well-shaft with a ledge in it, a sunken way under a roof
+  of stone, and a mound. One for each tier alone, in all its fights: a roofless house, standing stones, a gallery on two
+  floors with a foe up on it. No room repeats the order of the one before it. `scripts/wilderness-ground.mjs` searches
+  every room of 300 runs by the hero's own walk and plain jump: every exit reached, no fall a trap, nothing in stone.
+- *Cracked walls.* About one fight room in four has a mound with a crack in its face; any hero's blow breaks it, and
+  behind it lies manna, a vial for the run or a Strand. The crack is the only sign.
+- *The side door.* At the first or the second well, a chamber whose gate shuts 3:30 or 7:00 into the run ("and the door
+  was shut", Matthew 25:10, KJV), the time on its sign, in the first toast and on the run card. The clock leaves out
+  cards, the pause menu and the time a run waits in the save. Its chest pays a Strand, manna and silver.
+- *The accursed chest* (Joshua 7:13, KJV). At the start of the second or third land's fight: a legendary piece of gear,
+  and until eight foes have fallen (counted on the screen) each foe's blow takes 35% of a whole health more, never the
+  last of a full one.
+- *A lent Legendary Power.* The second well offers three that act for the hero in play; the one taken lasts the run, is on
+  no gear and in no Codex, stays with whoever can wield it and gives the others one of their own in its place.
+- All of it is the seed's, and a run taken up again is never paid twice. Verified by `scripts/wilderness-depth.mjs`.
+
+**Phase 5, the run's own look · BUILT** (`art.ts`, `props.ts`, `icons.ts`; all of it painted in code).
+- *The wells.* A roofed well with its bucket, and its keeper: an old water-carrier, a jar on his shoulder, who holds out
+  a dipper and turns to whoever comes.
+- *The doors.* Each kind has its own arch in the land's stone: horns and eyes in the dark for a Den; chains, candles and
+  iron thorns for an Altar; a road and sky seen through a half-fallen arch for a Passage. A sign hangs over each.
+- *The altar and the chests.* A horned table in chains under a jagged flame, split and cold once its bargain is made; the
+  Den's chest with a horned clasp; the accursed chest in chains and thorns under a skull.
+- *The door that shuts.* Four lamps in its lintel go out one by one with its time, its hourglass runs down and the light
+  on its floor draws in.
+- *Icons.* Zeal a flame, Wisdom a lamp, Endurance a shield, each on a cord of its colour; each gift its own thing; a
+  Pattern on a scroll. The same on the ground and on every card.
+- *A guardian's size.* A heavy shadow under it, and dust from each of its steps.
+- Verified by `scripts/wilderness-look.mjs`, and looked at in seven lands and under the colour vision filters.
 
 **Saves:** every new field is optional (`PhaserSave.wild`); a run in progress is kept (`PhaserSave.wild.run`: its seed,
 room, manna, Strands, Psalms, gift and heat) so a closed app resumes it from the Wilderness card, at the door of that

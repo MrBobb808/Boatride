@@ -61,6 +61,10 @@ backup.mjs
 day.mjs
 horde-board.mjs
 wilderness.mjs
+wilderness-roads.mjs
+wilderness-ground.mjs
+wilderness-depth.mjs
+wilderness-look.mjs
 style-pays.mjs
 fire.mjs
 watch-tower.mjs
@@ -83,3 +87,4 @@ lens-fx.mjs
 color-vision.mjs
 swift.mjs
 crowds.mjs
+marks.mjs

@@ -36,7 +36,7 @@ import { rollGear, reachedChapter, trialChapter, gearPower, gearRarityCap, type 
 import { PERKS } from '../../../remnant/src/game/perks';
 import { rollPerk, perkCount, recountPerks } from '../game/gearPerks';
 import { barakStrike } from '../game/barak';
-import type { Loot } from '../../../remnant/src/game/tiles';
+import type { Loot, EnemyKind } from '../../../remnant/src/game/tiles';
 import { haptic } from '../../../remnant/src/core/haptics';
 import { LEGENDS, LEGEND_CHANCE, legendary, setLegendWearer } from '../../../remnant/src/game/legendary';
 import { catchUpXp } from '../../../remnant/src/game/curve';
@@ -84,16 +84,19 @@ import { GuideTrail } from '../game/guideTrail';
 import { Legends } from '../game/legends';
 import { Awakening } from '../game/awakening';
 import { setMightLevel, setFire } from '../../../remnant/src/game/might';
+import { MARKS, marksFor, rollMark, markFoe, markElite, markRoom, marksHost, fireLines, STONE, WARD_GAP, LINE, type MarkId } from '../../../remnant/src/game/affixes';
 import { foeTokens, clearTokens } from '../../../remnant/src/game/foeTokens';
 import { FIRES, FINAL_BOSS, TIER_NAME, firesOn, setFires, heatOf, fireMult, tierOf, sealOf, refine, type FireId } from '../game/fire';
 import { pushLayer, popLayer } from '../../../remnant/src/ui/dom';
 import { planRun } from '../game/wilderness/gen';
 import * as wildPatterns from '../game/wilderness/patterns';
-import { isWild, startWilds, leftWilds, enteredWild, wildFoeDied, collectWild, wildDeath, wildBossDown, withStrands, wildState, wildRevive, wildsCard, stashWild, forgetWild, resumeWilds, abandonWilds } from '../game/wilderness/run';
+import { isWild, startWilds, leftWilds, enteredWild, wildFoeDied, wildSpoils, collectWild, wildDeath, wildBossDown, withStrands, wildState, wildRevive, wildsCard, stashWild, forgetWild, resumeWilds, abandonWilds, wildTick, wildGuide, wildBlow, wildStrike, wildWallFell } from '../game/wilderness/run';
+import { runPage } from '../game/wilderness/card';
+import { setHostMap } from '../../../remnant/src/ui/menus';
 import { chapterReplay } from '../../../remnant/src/ui/chapters';
 import { travelToChapter, trainingOpen, startTraining, startExtreme, startBossRush, rushOpen } from '../../../remnant/src/game/chapters';
 import type { HomeMode } from '../game/home';
-import { guidePoint } from '../../../remnant/src/game/guide';
+import { guidePoint, setHostGuide } from '../../../remnant/src/game/guide';
 import { showHint } from '../game/guideHint';
 import { offlineReady, updatePending, checkForUpdates } from '../game/update';
 import { placeLamps, strikeLamps } from '../../../remnant/src/game/lamps';
@@ -225,6 +228,8 @@ export class World extends Phaser.Scene implements WorldApi {
     addHordeMode(() => this.save, () => this.enterHorde());
     addWatchMode(() => this.save, () => { this.persist(); this.scene.stop('hud'); void startScene(this, 'watch', { from: 'world' }); });
     if (late.length) this.time.delayedCall(2500, () => this.toast(`${late.length === 1 ? 'A Psalm' : `${late.length} Psalms`} from bosses you have beaten · Menu → Psalms`));
+    // In the Wilderness the guide leads through its rooms, and the Map page shows the run's road.
+    setHostGuide(wildGuide); setHostMap(runPage);
     this.controls = new Controls(this);
     this.controls.bot = this.auto;
     // The follow below (0.14, 0.12) blends the same at 60 and 120 Hz, and a shake rolls and settles instead of
@@ -234,6 +239,8 @@ export class World extends Phaser.Scene implements WorldApi {
     this.classic = new ClassicLayer(this);
     // Attack tokens (the shared game/foeTokens.ts): none while a boss, native or classic, is fought.
     foeTokens.exempt = () => !!(this.boss?.fighting || (this.cboss && this.cboss.state !== 'dormant') || this.classic.bossActive);
+    // Extreme Survival marks its elites here (the original edition leaves them plain).
+    marksHost.extreme = true;
     this.waymarks = new Waymarks(this);
     this.art = new RoomArt(this);
     this.visuals = new Visuals(this);
@@ -315,7 +322,9 @@ export class World extends Phaser.Scene implements WorldApi {
         archer: { archerStats, archerDrop, archerGainXp, learnArcher, allocateArcher, trank, newArcher, keepReason },
         psalms: { grantForBoss, syncPsalms, wears, ...psalmApi },
         normalsFrom, phys, foeTokens, waymarkData: { WAYMARKS, addWaymarks }, secrets: SECRETS,
-        wilds: { start: (seed?: number, o?: { heat?: number; daily?: boolean }) => startWilds(this, seed, o), card: () => wildsCard(this), state: wildState, resume: () => resumeWilds(this), abandon: () => abandonWilds(this), saved: () => this.save.wild?.run ?? null, plan: planRun, patterns: wildPatterns },
+        // Marks (the shared game/affixes.ts): marks.spawn('warded', 'soldier') sets a marked elite before the hero.
+        marks: { MARKS, marksFor, rollMark, markFoe, markElite, markRoom, fireLines, STONE, WARD_GAP, LINE, spawn: (id?: MarkId, kind: EnemyKind = 'soldier', x = this.player.x + this.player.face * 110, y = this.player.feet) => { const e = this.classic.spawnEnemy(kind, x, y); markElite(e, id ?? rollMark(Math.random, kind)); return e; } },
+        wilds: { start: (seed?: number, o?: { heat?: number; daily?: boolean }) => startWilds(this, seed, o), card: () => wildsCard(this), state: wildState, guide: wildGuide, resume: () => resumeWilds(this), abandon: () => abandonWilds(this), saved: () => this.save.wild?.run ?? null, plan: planRun, patterns: wildPatterns },
         gear: { ITEMS, rollGear, gearPower, gearRarityCap, reachedChapter, trialChapter, rollPerk, perkCount, recountPerks, PERKS, itemMods, makeItem, barakStrike, storeChapter, priceScale, storeOffers },
       };
     }
@@ -448,6 +457,8 @@ export class World extends Phaser.Scene implements WorldApi {
     // Arcade's tile collider only while the physics core has not loaded (game/phys.ts steps the bodies otherwise).
     if (!phys.stepping) this.colliders.push(this.physics.add.collider(this.player.rect, this.layer, undefined, (_o, t) => this.passable(t as Phaser.Tilemaps.Tile, this.player.dropT > 0), this));
     for (const e of r.ents) this.spawnEnt(e);
+    // The Fire's Elites Marked: a few of the room's own foes, made elite and given a Mark.
+    if (burning && firesOn(this.save).includes('marked')) markRoom(this.classic.ents, Math.random);
     barProps(this, (o) => this.roomObjs.push(o), (i) => this.interactables.push(i), (label) => { this.interactables = this.interactables.filter((i) => i.label !== label); });
     keepsakeProps(this, (o) => this.roomObjs.push(o), (i) => this.interactables.push(i));
     if (this.classic.storyEnabled && id === 'covenant_chamber' && !this.save.flags.relic_taken) this.classic.addRelic();
@@ -529,6 +540,11 @@ export class World extends Phaser.Scene implements WorldApi {
     fluid.setVisible(false);
     this.roomObjs.push(this.layer, fluid);
   }
+
+  /** For what a mode sets in a room (game/wilderness/props.ts): gone with the room. */
+  keep(o: Phaser.GameObjects.GameObject) { this.roomObjs.push(o); }
+  addInteract(i: Interactable) { this.interactables.push(i); }
+  dropInteract(label: string) { this.interactables = this.interactables.filter((i) => i.label !== label); }
 
   private spawnEnt(e: EntDef) {
     if ('cond' in e && !this.flag(e.cond)) return;
@@ -736,6 +752,7 @@ export class World extends Phaser.Scene implements WorldApi {
     if (this.auto.on && !this.autoAllowed) { this.auto.toggle(); this.toast('AUTO off'); }
     if (this.auto.on && !G.inCutscene) this.auto.think(dt, this.player, this.save, this.foes());
     this.player.update(dt);
+    wildTick(this, rawDt);
     this.waymarks.update(dt);
     this.legends.update(dt);
     this.awakening.update(rawDt);
@@ -1052,7 +1069,16 @@ export class World extends Phaser.Scene implements WorldApi {
     for (const f of this.foeList) if ((f as Shade).shade && f.alive) lighting.add(f.x, f.box.centerY, 80, '#a47cff', 0.8, 0.45);
     for (const f of this.flashes) if (f.t > 0) { f.t -= dt; if (f.t > 0) lighting.add(f.x, f.y, f.r, f.c, 0.95 * (f.t / f.d), 0.9); }
   }
-  strikeLamps(box: { x: number; y: number; w: number; h: number }) { strikeLamps(box); this.waymarks.strike(box); }
+  strikeLamps(box: { x: number; y: number; w: number; h: number }) { strikeLamps(box); wildStrike(this, box); this.waymarks.strike(box); }
+  /** Uri's fire on a wall: it breaks no lamps, but a cracked wall of the Wilderness falls to it as to any hero's blow. */
+  strikeWall(box: { x: number; y: number; w: number; h: number }) { wildStrike(this, box); }
+  /** A cracked wall fell (the classic layer's breakWalls). True in the Wilderness, whose rooms leave nothing in the save. */
+  wallFell() { if (!isWild(this.room.id)) return false; wildWallFell(this); return true; }
+  /** The HUD's column of health and gauges, [x, y, w, h] in screen px (for modules that must not import the Hud, or it
+   * is no longer a chunk of its own). */
+  get hudColumn(): readonly number[] { return hudBoxes.column; }
+  foeSpoils(e: Enemy) { return isWild(this.room.id) ? wildSpoils(e) : 'all' as const; }
+  foeBlow(dmg: number) { return wildBlow(dmg, this.player.hp, this.player.maxHp); }
   private wallBox = { x: 0, y: 0, w: 0, h: 0 };
   strikeWalls(x: number, y: number, r: number) { const b = this.wallBox; b.x = x - r; b.y = y - r; b.w = b.h = r * 2; this.waymarks.strike(b); }
   shockwave(x: number, y: number, r: number, d = 0.6) { this.visuals.shock(x, y, r, d); }
@@ -1583,13 +1609,13 @@ export class World extends Phaser.Scene implements WorldApi {
   partnerRevive() { return (this.partner?.revive() ?? false) || wildRevive(this); }
   turnFall() { return wildRevive(this); }
 
-  onFoeDied(xp: number, silver: number, x: number, y: number, eliteId?: string) {
+  onFoeDied(xp: number, silver: number, x: number, y: number, eliteId?: string, foe?: Enemy) {
     this.partner?.onKill();
     if (eliteId) this.objective(eliteId);
     this.save.kills++;
     this.save.silver += silver;
     this.giveXp(xp, x, y);
-    wildFoeDied(this, x, y, !!eliteId);
+    wildFoeDied(this, x, y, !!eliteId, foe);
   }
 
   giveXp(xp: number, x = this.player.x, y = this.player.y) {
