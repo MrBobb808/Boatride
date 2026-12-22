@@ -243,8 +243,9 @@ try {
     const take = async (h) => {
       await keys(page, [{ when: "a.state === 'free' && a.onGround && !(a.switchCd > 0)", press: ['KeyN'] }]);
       await until(page, (h) => window.__remnant.world.player.hero === h, h);
-      const toast = await E(page, () => window.__remnant.world.hud.toasts[0].text);
-      assert.ok(toast.length < 40, `the toast only names who came (${toast})`);
+      // Another tip may stand beside it (the Chains', a moment after a finished Chapter I is entered): his own is the one read.
+      const toast = await E(page, (h) => window.__remnant.world.hud.toasts.map((t) => t.text).filter((t) => t.toLowerCase().startsWith(h)), h);
+      assert.ok(toast.length === 1 && toast[0].length < 40, `the toast only names who came (${toast})`);
       await page.waitForSelector(`[data-k=coach_${h}]`);
     };
     const FREE = "a.state === 'free' && a.onGround";
