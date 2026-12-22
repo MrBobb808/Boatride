@@ -17,6 +17,14 @@ const errors = [];
 const E = (page, fn, arg) => page.evaluate(fn, arg);
 const until = (page, fn, arg, timeout = 20000) => page.waitForFunction(fn, arg, { timeout }).catch((e) => { throw Error(`${e.message}\n${fn}\n${errors.join('\n')}`); });
 const click = async (page, k) => { await page.click(`[data-k="${k}"]`); await page.waitForTimeout(60); };
+/** Presses a skill's node, turning to the branch it is on first. */
+const node = async (page, k) => {
+  await until(page, () => !!document.querySelector('.br'));
+  const there = () => E(page, (k) => !!document.querySelector(`[data-k="${k}"]`), k);
+  for (const b of await E(page, () => [...document.querySelectorAll('.br')].map((x) => x.dataset.k))) { if (await there()) break; await click(page, b); }
+  await click(page, k);
+};
+
 try {
   await mkdir('qa', { recursive: true });
   const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
@@ -54,7 +62,7 @@ try {
   assert.ok(await E(page, () => !Object.values(window.__remnant.world.save.equipment).includes('bk_ring')), "it never lands in Elior's slots");
   await page.screenshot({ path: 'qa/kit-barak-equipment.png' });
   await click(page, 'tab_bk_skills');
-  for (const id of ['b_spark', 'b_leap']) { await click(page, `bk_sk_${id}`); await click(page, 'bk_learn'); }
+  for (const id of ['b_spark', 'b_leap']) { await node(page, `bk_sk_${id}`); await click(page, 'bk_learn'); }
   assert.deepEqual(await E(page, () => [window.__remnant.world.save.kits.barak.skills.b_spark, window.__remnant.world.save.kits.barak.skills.b_leap]), [1, 1], 'Charged Hands and Long Leap learned');
   await page.screenshot({ path: 'qa/kit-barak-skills.png' });
   await page.keyboard.press('Escape');
@@ -81,7 +89,7 @@ try {
   await page.keyboard.press('Escape');
   // The menu keeps the kind of page last open: Barak's Skill tree opens Uri's.
   await until(page, () => document.querySelector('.tab.on')?.dataset.k === 'tab_ur_skills');
-  await click(page, 'ur_sk_u_flame'); await click(page, 'ur_learn');
+  await node(page, 'ur_sk_u_flame'); await click(page, 'ur_learn');
   assert.equal(await E(page, () => window.__remnant.world.save.kits.uri.skills.u_flame), 1, "Uri's Kindled Hand learned");
   assert.equal(await E(page, () => window.__remnant.world.save.kits.barak.skills.u_flame), undefined, "it is not Barak's");
   await page.screenshot({ path: 'qa/kit-uri-skills.png' });
@@ -104,7 +112,7 @@ try {
   await anew();
   await click(page, 'anew_barak_skills');
   assert.deepEqual(await kit(), k0, 'the first press only asks');
-  assert.match(await E(page, () => document.querySelector('[data-k="anew_barak_skills"]').textContent), /Yes, take 2 back/i);
+  assert.match(await E(page, () => document.querySelector('[data-k="anew_barak_skills"]').textContent), /Press again: take 2 back/i);
   await page.screenshot({ path: 'qa/learn-anew.png' });
   await click(page, 'anew_barak_skills');
   await click(page, 'anew_barak_stats'); await click(page, 'anew_barak_stats');
@@ -120,8 +128,7 @@ try {
   const h0 = await his();
   assert.ok(h0.abilities.includes('shield_faith') && !h0.abilities.includes('lion'), `he starts with the Shield and without the Lion (${h0.abilities})`);
   await E(page, () => { window.__remnant.world.save.equippedSkills[2] = null; window.__remnant.G.ui.openMenu('skills'); });
-  await click(page, 'skills_training');
-  for (const id of ['w_edge', 'w_relentless', 'w_lion', 'g_skin', 'g_timing', 'g_balm', 'g_shield', 'c_kin', 'c_glory', 'c_recall', 'c_banner', 'c_sync', 'c_warden']) { await click(page, `sk_${id}`); await click(page, 'learn'); }
+  for (const id of ['w_edge', 'w_relentless', 'w_lion', 'g_skin', 'g_timing', 'g_balm', 'g_shield', 'c_kin', 'c_glory', 'c_recall', 'c_banner', 'c_sync', 'c_warden']) { await node(page, `sk_${id}`); await click(page, 'learn'); }
   await click(page, 'sec_echoes');
   await click(page, 'ec_cmd');
   const h1 = await his();
@@ -135,14 +142,14 @@ try {
   assert.deepEqual(h2, { ...h0, slots: [h0.slots[0], h0.slots[1], null] }, `all of it undone, and the points back (${JSON.stringify(h2)})`);
   await leave();
   await E(page, () => window.__remnant.G.ui.openMenu('skills'));
-  for (const id of ['w_edge', 'w_relentless', 'w_lion']) { await click(page, `sk_${id}`); await click(page, 'learn'); }
+  for (const id of ['w_edge', 'w_relentless', 'w_lion']) { await node(page, `sk_${id}`); await click(page, 'learn'); }
   assert.ok((await his()).slots[2] === 'lion', 'learned again, the Lion is back in the empty slot');
   await page.keyboard.press('Escape'); await until(page, () => !document.querySelector('#ui .menu'));
 
   // ---- Tirzah's too
   const her = () => E(page, () => { const a = window.__remnant.world.save.archer; return { pts: a.skillPoints, skills: { ...a.skills } }; });
   await E(page, () => { window.__remnant.world.save.archer.skillPoints = 5; window.__remnant.G.ui.openMenu('tz_skills'); });
-  for (const id of ['t_draw', 't_keen']) { await click(page, `tz_sk_${id}`); await click(page, 'tz_learn'); }
+  for (const id of ['t_draw', 't_keen']) { await node(page, `tz_sk_${id}`); await click(page, 'tz_learn'); }
   assert.deepEqual(await her(), { pts: 3, skills: { t_draw: 1, t_keen: 1 } });
   await page.keyboard.press('Escape'); await until(page, () => !document.querySelector('#ui .menu'));
   await anew(); await click(page, 'anew_tirzah_skills'); await click(page, 'anew_tirzah_skills'); await leave();
@@ -153,11 +160,13 @@ try {
   await E(page, () => { const w = window.__remnant.world, p = w.player; p.switchCd = 0; p.state = 'free'; p.switchHero('barak'); w.save.kits.barak.skillPoints = 170; window.__remnant.G.ui.openMenu('bk_skills'); });
   await click(page, 'points_50');
   const TREE = ['b_spark', 'b_leap', 'b_keen', 'b_head', 'b_burst', 'b_fork', 'b_storm', 'b_reach', 'b_more', 'b_beast', 'b_sky', 'b_eye', 'b_vigor', 'b_hide', 'b_swift', 'b_focus', 'b_deep'];
-  for (const id of TREE) { await click(page, `bk_sk_${id}`); await click(page, 'bk_learn'); }
-  assert.ok(!(await E(page, () => !!document.querySelector('[data-k="hone_barak_edge"]'))), 'one node short, the lines are closed');
-  await click(page, 'bk_sk_b_palm'); await click(page, 'bk_learn');
+  for (const id of TREE) { await node(page, `bk_sk_${id}`); await click(page, 'bk_learn'); }
+  await click(page, 'bk_br_hone');
+  assert.ok(await E(page, () => !!document.querySelector('[data-k="hone_barak"]') && !document.querySelector('[data-k="hone_barak_edge"]')), 'one node short, the lines are closed');
+  await node(page, 'bk_sk_b_palm'); await click(page, 'bk_learn');
   const nums = () => E(page, () => { const w = window.__remnant.world, d = w.d, e = w.eliorD; return { blow: d.meleeMult, abil: d.abil, hp: d.maxHp, taken: 1 - d.dr, his: [e.meleeMult, e.abil, e.maxHp, e.dr], pts: w.save.kits.barak.skillPoints }; });
   const n0 = await nums();
+  await click(page, 'bk_br_hone');
   for (const id of ['edge', 'lamp', 'body', 'ward']) await click(page, `hone_barak_${id}`);
   const n1 = await nums();
   assert.equal(n0.pts - n1.pts, 40, 'forty points, ten a line');

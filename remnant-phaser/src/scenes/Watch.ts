@@ -3,6 +3,7 @@
 // stage, a gate's boss every tenth stage on a timer; levels open his skills, his shadows and the Shadow Mantle; the
 // Ascension trades a run for Seals. Away, the wall keeps paying (half rate, eight hours at most). Its numbers are in
 // game/watch/defs.ts, its panel in game/watch/ui.ts; its progress is the save's optional `watch`.
+import '../../../remnant/src/ui/styles.css';
 import Phaser from 'phaser';
 import { loadSave, newSave, writeSave, type PhaserSave } from '../game/save';
 import { settleDay } from '../game/day';

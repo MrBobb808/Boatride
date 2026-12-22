@@ -147,13 +147,14 @@ try {
   assert.equal(await E(page, () => window.__remnant.world.save.equipment.gauntlets !== 'new_quiver'), true, "it never lands in Elior's slots");
   await page.screenshot({ path: 'qa/tirzah-equipment.png' });
   await click(page, 'tab_tz_skills');
+  await click(page, 'tz_br_warden');
   await click(page, 'tz_sk_t_hide');
   await click(page, 'tz_learn');
   assert.equal(await E(page, () => window.__remnant.world.save.archer.skills.t_hide), 1, 'Tanned Hide learned');
   await page.screenshot({ path: 'qa/tirzah-skills.png' });
   await click(page, 'tab_tz_abilities');
   await page.screenshot({ path: 'qa/tirzah-abilities.png' });
-  const reason = await E(page, () => document.querySelectorAll('.ability-card').length);
+  const reason = await E(page, () => document.querySelectorAll('[data-k^="tz_ab_"]').length);
   assert.equal(reason, 6, 'all six of her abilities are listed');
   await page.keyboard.press('Escape');
   await until(page, () => !document.querySelector('#ui .menu'));

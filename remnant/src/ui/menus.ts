@@ -1,36 +1,34 @@
 import { reforge, reforgeCost, canReforge, lineRange, lineAt, betterChance, REFORGE_SHARD } from '../game/reforge';
 import { islandCalibrate, ISLAND_LEN } from './island';
-import eliorBoard from '../assets/elior-board.webp';
-// The pause menu (character, equipment, skills, Echoes, map, journal,
-// crafting, settings, system), plus the merchant, the forge and altar menus.
+// The pause menu's shell (six sections, the hero switcher, the tabs) and its pages, plus the merchant, the forge and
+// altar menus. The hero pages are heroPages.ts, drawn for whichever hero is chosen; the parts are kit.ts.
 
 import { checkForUpdate, applyUpdate, currentBuild, currentVersion } from '../core/update';
 import { G, flag } from '../game/ctx';
 import { h, btn, pushLayer, popLayer, clear, focusFirst } from './dom';
-import { img, iconUrl } from './icons';
+import { ic, loz, button, details, dropUndo } from './kit';
+import { int, num, count } from './fmt';
+import { ELIOR } from './eliorHero';
+import { characterPage, equipmentPage, skillsPage, abilitiesPage, movesPage, type HeroDef, type PageCtx } from './heroPages';
+import { itemIcon, itemName, rarityStyle, modLines, rankLines } from './itemView';
+import { img } from './icons';
 import { input, ACTION_LABELS, DEFAULT_KEYS, type Action } from '../core/input';
 import { settings, saveSettings, resetSettings, isTouchDevice } from '../core/settings';
 import { applyTextSize } from './textSize';
 import { applyColorVision } from './colorVision';
 import { sfx, audio } from '../audio/audio';
 import { songs } from '../audio/songs';
-import { music } from '../audio/music';
 import {
-  ITEMS, SLOTS, ARCHER_SLOTS, SLOT_NAMES, STAT_KEYS, STAT_INFO, MOD_LABEL, RARITY_COLORS, RARITY_NAMES, TREES, SKILLS, ABILITIES,
-  ECHO_SPECIES, ECHO_CLASS_INFO, ECHO_ROLES, SUPER_MOVES, ECHO_LEVEL_CAP, echoRole, LORE, FAMILY_NAMES, echoXpToNext, xpToNext,
-  type ItemInst, type Slot, type ModKey, type AbilityId, type EchoInst, type StatKey,
+  ITEMS, SLOTS, ARCHER_SLOTS, SLOT_NAMES, MOD_LABEL, RARITY_COLORS, RARITY_NAMES,
+  ECHO_SPECIES, ECHO_ROLES, ECHO_LEVEL_CAP, echoRole, LORE, echoXpToNext, type ItemInst, type Slot, type EchoInst,
 } from '../game/data';
 import {
-  derive, getItem, itemMods, upgradeCost, MAX_PLUS, hasMaterials, payMaterials, makeItem, canLearn, learn, skillRank,
-  echoMaxHp, echoAtk, addMaterial, equipAbility, unlockCombatSkills, COMBAT_UNLOCKS, allocateStat, learnRanks, isWorn, leadEcho, echoBond,
+  derive, getItem, itemMods, upgradeCost, MAX_PLUS, hasMaterials, payMaterials, makeItem, skillRank, echoMaxHp, echoAtk, addMaterial, isWorn, leadEcho, echoBond,
 } from '../game/state';
 import { QUESTS } from '../game/story';
 import { ROOMS, chapterOf } from '../game/rooms';
-import { CH2_ROOM_IDS } from '../game/rooms2';
 import { guidePoint } from '../game/guide';
-import { FINISHERS } from '../game/finishers';
 import { ECHO_COMBOS } from '../game/echoCombos';
-import { MANTLE_LV, mantlePerks } from '../game/mantle';
 import { nextChapter, travelToChapter, trainingOpen, startTraining } from '../game/chapters';
 import { altarName, travelGroups, travelBlocked, travelTo } from '../game/travel';
 import { restStock, restRecipes } from '../game/settlement';
@@ -42,11 +40,8 @@ import { ELIXIRS, elixirOn, elixirLeft, type ElixirId } from '../game/elixirs';
 import { chaptersTab, gameModes } from './chapters';
 import { progressionTab } from './progression';
 import { valorTab } from './valor';
-import { titleOf } from '../game/valor';
-import { GEAR_SETS } from '../game/progression';
-import { LEGENDS, legendOf, imprintCost, imprintable, imprint, codexRank, teaches, RANK_MAX } from '../game/legendary';
-import { ROMAN, rankText, rankHeld, rankedName, teachLine } from '../game/legendRanks';
-import { perkOf } from '../game/perks';
+import { LEGENDS, imprintCost, imprintable, imprint, teaches } from '../game/legendary';
+import { ROMAN, rankText, rankedName, teachLine } from '../game/legendRanks';
 import { bestiaryPanes, bestiaryCount } from './bestiary';
 import { controllerBox, cancelPadCapture } from './controller';
 import { openTouchEditor } from './touchEditor';
@@ -59,102 +54,123 @@ import { TILE } from '../game/tiles';
 import { FONT_DISPLAY } from '../render/draw';
 import { returnToTitle, startNewGamePlus, loadGameSlot } from '../app';
 import { replayCoach } from './coach';
-import { installTips, hideTip, MOD_TIPS, DERIVED_TIPS, derivedRows } from './statTips';
+import { installTips, hideTip } from './statTips';
 
 let menuEl: HTMLElement | null = null;
 let tab = 'character';
 let bodyEl: HTMLElement;
 let tabsEl: HTMLElement;
-let skillsPage: 'abilities' | 'supers' | 'training' = 'abilities';
-let pointBatch = 1;
-function pointBatchPicker() {
-  return h('div', { class: 'modes', style: 'flex-wrap:wrap;margin:8px 0' },
-    h('span', { class: 'muted', style: 'align-self:center' }, 'Spend at once:'),
-    [1, 5, 10, 25, 50].map((n) => btn(String(n), () => { pointBatch = n; render(); }, 'btn small' + (pointBatch === n ? ' primary' : ''), { 'data-k': 'points_' + n, 'aria-pressed': String(pointBatch === n) })));
-}
+let whoEl: HTMLElement;
+let railEl: HTMLElement;
 
 export const isMenuOpen = () => !!menuEl || !!shopEl;
 /** The page the menu opens on (or last showed). */
 export const menuTab = () => tab;
 
-// Five sections on a rail, each with its own sub-tabs. Sub-tab ids are what
-// openMenu() takes, so callers and tests keep naming a page directly.
-const SECTIONS: { id: string; label: string; icon: string; tabs: { id: string; label: string; icon: string }[] }[] = [
-  { id: 'journey', label: 'Journey', icon: 'map', tabs: [
+// ---------------------------------------------------------------- the heroes
+
+interface Tab { id: string; label: string; icon: string }
+type HeroPage = 'character' | 'equipment' | 'skills' | 'abilities' | 'moves';
+const HERO_TABS: (Tab & { id: HeroPage })[] = [
+  { id: 'character', label: 'Character', icon: 'stats' },
+  { id: 'equipment', label: 'Equipment', icon: 'armor' },
+  { id: 'skills', label: 'Skills', icon: 'skills' },
+  { id: 'abilities', label: 'Abilities', icon: 'abilities' },
+  { id: 'moves', label: 'Moves', icon: 'moves' },
+];
+const HEROES: HeroDef[] = [ELIOR];
+/** The hero whose pages are open. */
+let who: HeroDef = ELIOR;
+/** Tabs of the host's that every hero has (the Phaser build's Psalms), before Moves. */
+const SHARED_TABS: Tab[] = [];
+/** A host build adds a hero: one Character, Equipment, Skills, Abilities and Moves page draws them all. */
+export function addHero(def: HeroDef) { if (!HEROES.some((x) => x.id === def.id)) HEROES.push(def); }
+export const heroShown = () => who;
+let inPlay: () => string = () => 'elior';
+/** Who is being played (the Phaser build's four): the menu opens on that hero. */
+export function setHeroInPlay(fn: () => string) { inPlay = fn; }
+const heroTabs = (H: HeroDef): Tab[] => { const own = HERO_TABS.map((t) => ({ ...t, id: H.pre + t.id })); return [...own.slice(0, 4), ...SHARED_TABS, own[4]]; };
+/** Which hero's page an id names, and which page it is ('ur_skills': Uri's skills). */
+function heroPage(id: string): { H: HeroDef; page: HeroPage } | null {
+  for (const H of [...HEROES].reverse()) { const p = HERO_TABS.find((t) => H.pre + t.id === id); if (p) return { H, page: p.id }; }
+  return null;
+}
+/** Something waits for a hero: a stat point, or a skill that can be learned. */
+const waits = (H: HeroDef) => H.self().statPoints >= 1 || H.nodes.some((n) => H.can(n.id));
+
+// ---------------------------------------------------------------- sections and pages
+
+// Six sections, always all in sight, each with its own tabs. Tab ids are what openMenu() takes, so callers and tests
+// keep naming a page directly. The Heroes section's tabs are the chosen hero's (heroTabs).
+interface Section { id: string; label: string; icon: string; tabs: Tab[] }
+const SECTIONS: Section[] = [
+  { id: 'journey', label: 'Journey', icon: 'journey', tabs: [
     { id: 'quests', label: 'Quests', icon: 'journal' },
     { id: 'map', label: 'Map', icon: 'map' },
     { id: 'chapters', label: 'Chapters', icon: 'chapters' },
-    { id: 'valor', label: 'Valor', icon: 'crown' },
   ] },
-  { id: 'elior', label: 'Elior', icon: 'stats', tabs: [
-    { id: 'character', label: 'Character', icon: 'stats' },
-    { id: 'equipment', label: 'Equipment', icon: 'armor' },
-    { id: 'skills', label: 'Skills', icon: 'skills' },
-    { id: 'progression', label: 'Mastery', icon: 'sword' },
-    { id: 'moves', label: 'Move list', icon: 'sword' },
-    { id: 'crafting', label: 'Crafting', icon: 'craft' },
-    { id: 'store', label: 'Store', icon: 'sigil' },
-  ] },
-  { id: 'pack', label: 'Pack', icon: 'craft', tabs: [
-    { id: 'items', label: 'Items', icon: 'flask' },
-    { id: 'gear', label: 'Gear', icon: 'armor' },
-  ] },
+  { id: 'heroes', label: 'Heroes', icon: 'heroes', tabs: [] },
   { id: 'echoes', label: 'Echoes', icon: 'echo', tabs: [
-    { id: 'echoes', label: 'Squad', icon: 'echo' },
-    { id: 'imprints', label: 'Imprints', icon: 'shard' },
+    { id: 'echoes', label: 'Squad', icon: 'squad' },
+    { id: 'imprints', label: 'Imprints', icon: 'imprints' },
+  ] },
+  { id: 'pack', label: 'Pack', icon: 'pack', tabs: [
+    { id: 'items', label: 'Items', icon: 'flask' },
+    { id: 'gear', label: 'Gear', icon: 'helm' },
+    { id: 'crafting', label: 'Crafting', icon: 'craft' },
+    { id: 'store', label: 'Store', icon: 'store' },
   ] },
   { id: 'collection', label: 'Collection', icon: 'book', tabs: [
-    { id: 'lore', label: 'Inscriptions', icon: 'book' },
-    { id: 'bestiary', label: 'Bestiary', icon: 'journal' },
+    { id: 'lore', label: 'Inscriptions', icon: 'scroll' },
+    { id: 'bestiary', label: 'Bestiary', icon: 'beast' },
+    { id: 'valor', label: 'Valor', icon: 'crown' },
+    { id: 'progression', label: 'Mastery', icon: 'greatsword' },
   ] },
   { id: 'settings', label: 'Settings', icon: 'gear', tabs: [
     { id: 'settings', label: 'Options', icon: 'gear' },
-    { id: 'system', label: 'Save & system', icon: 'save' },
+    { id: 'system', label: 'Save', icon: 'save' },
   ] },
 ];
-let TABS = SECTIONS.flatMap((sec) => sec.tabs);
+const tabsOf = (sec: Section) => (sec.id === 'heroes' ? heroTabs(who) : sec.tabs);
+const allTabs = () => SECTIONS.flatMap(tabsOf);
 
-/** What an added section's pages get: the shared helpers, and a way to redraw or change page. */
+/** What a host's own page gets: the shared helpers, and a way to redraw or change page. */
 export interface MenuPageKit {
   rerender: () => void;
   setTab: (t: string) => void;
-  batch: () => number;
-  pointBatchPicker: () => HTMLElement;
-  itemIcon: typeof itemIcon;
-  itemName: typeof itemName;
-  modLines: typeof modLines;
-  rarityStyle: typeof rarityStyle;
-  lockButton: typeof lockButton;
+  /** The hero whose pages are open. */
+  hero: HeroDef;
+  ctx: PageCtx;
 }
-type MenuSection = (typeof SECTIONS)[number];
 const EXTRA_PAGES: Record<string, (kit: MenuPageKit) => HTMLElement> = {};
-/** A host build adds a section of its own (the Phaser build's Tirzah), placed after the section named. The
- * original edition adds none. */
-export function addMenuSection(sec: MenuSection, after: string, pages: Record<string, (kit: MenuPageKit) => HTMLElement>) {
+/** A host build adds a section of its own, placed after the section named. The original edition adds none. */
+export function addMenuSection(sec: Section, after: string, pages: Record<string, (kit: MenuPageKit) => HTMLElement>) {
   if (SECTIONS.some((x) => x.id === sec.id)) return;
   const i = SECTIONS.findIndex((x) => x.id === after);
   SECTIONS.splice(i < 0 ? SECTIONS.length : i + 1, 0, sec);
-  TABS = SECTIONS.flatMap((x) => x.tabs);
   Object.assign(EXTRA_PAGES, pages);
 }
-/** A host build adds a page to one of the menu's own sections (the Phaser build's Codex, under Collection). */
-export function addMenuTab(section: string, tab: { id: string; label: string; icon: string }, page: (kit: MenuPageKit) => HTMLElement) {
-  const sec = SECTIONS.find((x) => x.id === section);
-  if (!sec || TABS.some((t) => t.id === tab.id)) return;
-  sec.tabs.push(tab);
-  TABS = SECTIONS.flatMap((x) => x.tabs);
-  EXTRA_PAGES[tab.id] = page;
+/** A host build adds a page to one of the menu's own sections (the Phaser build's Codex, under Collection); under
+ * Heroes it is one page every hero has (its Psalms). */
+export function addMenuTab(section: string, t: Tab, page: (kit: MenuPageKit) => HTMLElement) {
+  const sec = SECTIONS.find((x) => x.id === section), tabs = section === 'heroes' ? SHARED_TABS : sec?.tabs;
+  if (!tabs || allTabs().some((x) => x.id === t.id)) return;
+  tabs.push(t);
+  EXTRA_PAGES[t.id] = page;
 }
-/** A host build's panel under Elior's skill trees (the Phaser build's points past a full tree). */
-let skillPanel: ((kit: MenuPageKit) => HTMLElement) | null = null;
-export function setSkillPanel(fn: (kit: MenuPageKit) => HTMLElement) { skillPanel = fn; }
-const pageKit = (): MenuPageKit => ({ rerender: render, setTab, batch: () => pointBatch, pointBatchPicker, itemIcon, itemName, modLines, rarityStyle, lockButton });
-/** Old page names still open the right sub-tab. */
-const ALIASES: Record<string, string> = { journal: 'quests' };
-const sectionOf = (t: string) => SECTIONS.find((sec) => sec.tabs.some((x) => x.id === t)) ?? SECTIONS[0];
-let railEl: HTMLElement;
-/** The sub-tab last open in each section, so a section reopens where you left it. */
+/** Old page names still open the right page. */
+const ALIASES: Record<string, string> = { journal: 'quests', mastery: 'progression' };
+const sectionOf = (t: string) => SECTIONS.find((sec) => tabsOf(sec).some((x) => x.id === t)) ?? (heroPage(t) ? SECTIONS.find((x) => x.id === 'heroes')! : SECTIONS[0]);
+/** The tab last open in each section, so a section reopens where you left it (for Heroes, the kind of page). */
 const lastIn: Record<string, string> = {};
+/** Takes a page's name: a hero's page opens that hero. */
+function aim(t: string) {
+  tab = ALIASES[t] ?? t;
+  const h0 = heroPage(tab);
+  if (h0) who = h0.H;
+}
+/** The same page for another hero. */
+function sameFor(H: HeroDef) { const at = heroPage(tab); return at ? H.pre + at.page : SHARED_TABS.some((x) => x.id === tab) ? tab : H.pre + 'character'; }
 
 function pause(on: boolean) {
   G.paused = on;
@@ -162,6 +178,29 @@ function pause(on: boolean) {
   audio.setMuffled(on);
   if (!on) input.flush();
 }
+
+/** A full page is up (true) or gone: a host build stops drawing the world behind it. */
+let onPage: (open: boolean) => void = () => {};
+export function setPageHook(fn: (open: boolean) => void) { onPage = fn; }
+
+// ---------------------------------------------------------------- the shape of the screen
+
+/** The page's classes and what the pages need to know, from the screen's own shape and the text size. */
+function shape(): { cls: string; ctx: PageCtx } {
+  const w = innerWidth, hh = innerHeight, k = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--fs-k')) || 1;
+  const tall = hh > w || w < 600, big = !tall && ((hh < 520 && k >= 1.25) || w < 760), mini = big || (tall && hh / k < 800);
+  return { cls: (tall ? 'tall' : 'land') + (big ? ' big' : '') + (mini ? ' mini' : ''), ctx: { rerender: render, goto: setTab, mini, short: tall ? hh / k < 900 : hh / k < 430 } };
+}
+let form = shape;
+let ctx: PageCtx;
+function fit() {
+  if (!menuEl) return;
+  const s = form();
+  ctx = s.ctx;
+  menuEl.className = `menu sectioned shell ${s.cls}` + (only ? ' only' : '');
+}
+let fitT = 0;
+addEventListener('resize', () => { if (!menuEl && !shopEl) return; clearTimeout(fitT); fitT = window.setTimeout(() => { if (menuEl) { fit(); renderTabs(); } renderAny(); }, 60); });
 
 let only: string | null = null;
 
@@ -174,93 +213,144 @@ export function openMenu(t?: string, settingsOnly = false) {
   if (!only && (!G.save || G.inCutscene)) return;
   sfx('uiOpen');
   pause(true);
-  if (t) tab = ALIASES[t] ?? t;
+  if (t) aim(t);
+  else {
+    // It opens on the hero in play, on the kind of page last open.
+    const H = HEROES.find((x) => x.id === inPlay()) ?? ELIOR, was = heroPage(tab);
+    if (was) tab = H.pre + was.page;
+    who = H;
+  }
   if (only) tab = only;
   tabsEl = h('div', { class: 'tabs', role: 'tablist' });
-  railEl = h('div', { class: 'menu-rail', role: 'tablist', 'aria-label': 'Menu sections' });
-  bodyEl = h('div', { class: 'menu-body' });
-  const close = btn(only ? 'Done' : 'Resume', () => closeMenu(), 'btn small menu-close', { 'data-k': 'menu_resume' });
-  menuEl = h('div', { class: 'menu sectioned' + (only ? ' only' : '') }, railEl, h('div', { class: 'menu-main' }, h('div', { class: 'menu-top' }, tabsEl, close), bodyEl));
+  whoEl = h('div', { class: 'who', role: 'group', 'aria-label': 'Heroes' });
+  railEl = h('nav', { class: 'menu-rail', 'aria-label': 'Menu sections' });
+  bodyEl = h('main', { class: 'menu-body' });
+  const close = btn([ic('play'), h('span', null, only ? 'Done' : 'Resume')], () => closeMenu(), 'btn menu-close', { 'data-k': 'menu_resume', 'aria-label': only ? 'Done' : 'Resume' });
+  menuEl = h('div', null, railEl, h('header', { class: 'menu-top' }, whoEl, close, tabsEl), bodyEl);
+  fit();
   document.getElementById('ui')!.appendChild(menuEl);
   installTips(menuEl);
   renderTabs();
   render();
+  onPage(true);
   pushLayer({
     el: menuEl,
     onBack: () => closeMenu(),
     onAction: (a) => {
-      if ((a === 'tabL' || a === 'tabR') && only) return true;
+      if (a === 'menu') { closeMenu(); return true; }
+      if (only) return a === 'tabL' || a === 'tabR' || a === 'heroL' || a === 'heroR';
+      if ((document.activeElement as HTMLElement | null)?.classList.contains('key')) return false;
       if (a === 'tabL' || a === 'tabR') {
-        if (document.activeElement && (document.activeElement as HTMLElement).classList.contains('key')) return false;
-        const i = TABS.findIndex((x) => x.id === tab);
-        setTab(TABS[(i + (a === 'tabR' ? 1 : TABS.length - 1)) % TABS.length].id);
+        const all = allTabs(), i = all.findIndex((x) => x.id === tab);
+        setTab(all[(i + (a === 'tabR' ? 1 : all.length - 1)) % all.length].id);
         return true;
       }
-      if (a === 'menu') { closeMenu(); return true; }
+      if ((a === 'heroL' || a === 'heroR') && sectionOf(tab).id === 'heroes' && HEROES.length > 1) {
+        const i = HEROES.indexOf(who);
+        pickHero(HEROES[(i + (a === 'heroR' ? 1 : HEROES.length - 1)) % HEROES.length]);
+        return true;
+      }
       if (a === 'map') { setTab('map'); return true; }
       return false;
     },
   });
+  // The first time after the pages moved, one quiet line for those who knew where they were.
+  if (!only && G.save && !flag('menu_moved')) {
+    G.save.flags.menu_moved = true;
+    if (G.save.playtime > 900) say('Store and Crafting are in Pack now, Mastery and Valor in Collection.');
+  }
+}
+
+function say(text: string) {
+  const line = h('div', { class: 'undo', role: 'status', style: 'padding:12px 16px' }, text);
+  menuEl?.appendChild(line);
+  setTimeout(() => line.remove(), 6000);
 }
 
 export function closeMenu() {
   if (!menuEl) return;
   cancelPadCapture();
-  popLayer(menuEl);
+  dropUndo();
+  const el = menuEl;
+  popLayer(el);
   hideTip();
   menuEl = null;
   pause(false);
   if (G.save) G.world.player.styleKey = '';
   only = null;
+  onPage(!!shopEl);
+  // The page fades over the world, which has a frame to come back under it.
+  el.replaceChildren(); el.className = 'menu-fade';
+  document.getElementById('ui')!.appendChild(el);
+  setTimeout(() => el.remove(), 140);
   sfx('uiBack');
 }
 
+/** Where each page was scrolled to; no page takes another's place. */
+const scrolled = new Map<string, number>();
+const scroller = () => bodyEl.querySelector<HTMLElement>('[data-scroll], .scroll');
+const placeOf = () => tab + ':' + (scroller()?.dataset.scroll ?? '');
+
 function setTab(t: string) {
   cancelPadCapture();
-  tab = ALIASES[t] ?? t;
+  dropUndo();
+  aim(t);
   sfx('ui');
   renderTabs();
   render();
+  // Whatever was pressed keeps the focus; if it is gone, the open tab takes it.
+  if (input.lastDevice !== 'touch' && menuEl && !menuEl.contains(document.activeElement)) (menuEl.querySelector<HTMLElement>('.tab.on'))?.focus({ preventScroll: true });
 }
+function pickHero(H: HeroDef) { if (H !== who) { const t = sameFor(H); who = H; setTab(t); } }
 
 function renderTabs() {
-  clear(tabsEl);
-  clear(railEl);
-  const cur = sectionOf(tab);
+  // A redraw keeps the focus where a controller left it.
+  const held = (document.activeElement as HTMLElement | null)?.dataset?.k;
+  const cur = sectionOf(tab), many = HEROES.length > 1;
+  clear(tabsEl); clear(railEl); clear(whoEl);
   if (!only) for (const sec of SECTIONS) {
-    const on = sec === cur;
-    railEl.appendChild(h('button', { class: 'sec' + (on ? ' on' : ''), 'data-nav': '', role: 'tab', 'aria-selected': String(on), 'data-k': 'sec_' + sec.id,
-      onclick: () => { if (!on) setTab(sec.tabs.some((x) => x.id === lastIn[sec.id]) ? lastIn[sec.id] : sec.tabs[0].id); } },
-      h('img', { src: iconUrl(sec.icon, on ? '#f6dea0' : '#9b92a6'), alt: '' }), h('span', null, sec.label)));
+    const on = sec === cur, heroes = sec.id === 'heroes', n = sec.id === 'pack' ? G.save.inventory.filter((it) => it.isNew).length : sec.id === 'echoes' ? pendingImprints() : 0;
+    railEl.appendChild(h('button', { type: 'button', class: 'sec' + (on ? ' on' : ''), 'data-nav': '', 'aria-current': on ? 'page' : undefined, 'data-k': heroes && !many ? 'sec_elior' : 'sec_' + sec.id,
+      onclick: () => { if (!on) setTab(heroes ? who.pre + (lastIn.heroes ?? 'character') : tabsOf(sec).some((x) => x.id === lastIn[sec.id]) ? lastIn[sec.id] : tabsOf(sec)[0].id); } },
+      ic(sec.icon), h('span', null, heroes && !many ? 'Elior' : sec.label), n ? h('b', { class: 'mark' }, n > 99 ? '99+' : String(n)) : heroes && !on && HEROES.some(waits) ? [loz('pt'), h('span', { class: 'sr' }, ', points wait')] : null));
   }
-  lastIn[cur.id] = tab;
-  for (const t of cur.tabs) {
-    if (only && t.id !== only) continue;
-    const b = h('button', { class: 'tab' + (t.id === tab ? ' on' : ''), 'data-nav': '', role: 'tab', 'aria-selected': String(t.id === tab), 'data-k': 'tab_' + t.id, onclick: () => setTab(t.id) }, h('img', { src: iconUrl(t.icon, t.id === tab ? '#f6dea0' : '#9b92a6'), alt: '' }), t.label);
-    tabsEl.appendChild(b);
+  lastIn[cur.id] = cur.id === 'heroes' ? heroPage(tab)?.page ?? 'character' : tab;
+  const heroes = cur.id === 'heroes' && many && !only;
+  whoEl.style.display = heroes ? '' : 'none';
+  if (heroes) {
+    const face = (H: HeroDef, on: boolean, go: () => void, k: string) => h('button', { type: 'button', class: 'face' + (on ? ' on' : ''), 'data-nav': '', 'data-k': k, 'aria-pressed': String(on), onclick: go },
+      H.face?.() ?? ic('heroes'), h('span', null, H.name), H !== who && waits(H) ? [loz('pt'), h('span', { class: 'sr' }, ', points wait')] : null);
+    if (menuEl!.classList.contains('big')) whoEl.appendChild(face(who, true, chooseHero, 'hero_pick'));
+    else for (const H of HEROES) whoEl.appendChild(face(H, H === who, () => pickHero(H), 'sec_' + H.id));
   }
-  // Too many tabs for the width: inactive ones shrink to icons; keep the open one in view.
-  tabsEl.classList.remove('compact');
-  if (tabsEl.scrollWidth > tabsEl.clientWidth + 1) tabsEl.classList.add('compact');
-  const on = tabsEl.querySelector('.tab.on');
-  if (on) {
-    const a = tabsEl.getBoundingClientRect(), r = on.getBoundingClientRect();
-    if (r.left < a.left || r.right > a.right) tabsEl.scrollLeft += r.left - a.left - (a.width - r.width) / 2;
+  for (const x of whoEl.parentElement!.querySelectorAll('.secn')) x.remove();
+  if (!heroes) whoEl.after(h('h1', { class: 'secn' }, only ? 'Settings' : cur.id === 'heroes' ? 'Elior' : cur.label));
+  if (!only) for (const t of tabsOf(cur)) {
+    const on = t.id === tab;
+    tabsEl.appendChild(h('button', { type: 'button', class: 'tab' + (on ? ' on' : ''), 'data-nav': '', role: 'tab', 'aria-selected': String(on), 'data-k': 'tab_' + t.id, onclick: () => setTab(t.id) }, ic(t.icon), h('span', null, t.label)));
   }
+  if (held && input.lastDevice !== 'touch') menuEl?.querySelector<HTMLElement>(`:is(.menu-top, .menu-rail) [data-k="${held}"]`)?.focus({ preventScroll: true });
+}
+
+/** On a short screen with large text one face stands for four: it opens the choice. */
+function chooseHero() {
+  const close = details('Whose pages?', [h('div', { class: 'choice' }, HEROES.map((H) => button([H.face?.() ?? ic('heroes'), H.name, waits(H) ? loz() : null], () => { close(); pickHero(H); }, { k: 'sec_' + H.id, auto: H === who })))], 'hero_choice');
 }
 
 function render() {
-  if (!bodyEl) return;
-  const keepScroll = (bodyEl.querySelector('.scroll') as HTMLElement | null)?.scrollTop ?? 0;
-  const focusId = (document.activeElement as HTMLElement | null)?.dataset?.k;
+  if (!bodyEl || !menuEl) return;
+  const was = scroller();
+  if (was && bodyEl.dataset.at) scrolled.set(bodyEl.dataset.at, was.scrollTop);
+  const same = bodyEl.dataset.tab === tab, focusId = same ? (document.activeElement as HTMLElement | null)?.dataset?.k : undefined, held = bodyEl.contains(document.activeElement);
   clear(bodyEl);
+  bodyEl.classList.toggle('still', same);
+  bodyEl.dataset.tab = tab;
   hideTip();
   if (G.save) G.d = derive(G.save);
-  switch (tab) {
-    case 'character': bodyEl.appendChild(characterTab()); break;
-    case 'equipment': bodyEl.appendChild(equipmentTab()); break;
+  const at = heroPage(tab);
+  if (at) bodyEl.appendChild(heroBody(at.page));
+  else switch (tab) {
     case 'progression': bodyEl.appendChild(progressionTab()); break;
-    case 'skills': bodyEl.appendChild(skillsTab()); break;
     case 'echoes': bodyEl.appendChild(echoesTab()); break;
     case 'map': bodyEl.appendChild(mapTab()); break;
     case 'chapters': bodyEl.appendChild(chaptersTab(closeMenu)); break;
@@ -268,7 +358,6 @@ function render() {
     case 'quests': bodyEl.appendChild(journalTab('quests')); break;
     case 'lore': bodyEl.appendChild(journalTab('lore')); break;
     case 'bestiary': bodyEl.appendChild(journalTab('beasts')); break;
-    case 'moves': bodyEl.appendChild(h('div', { class: 'col scroll', style: 'flex:1' }, techniques())); break;
     case 'imprints': bodyEl.appendChild(h('div', { class: 'col scroll', style: 'flex:1' }, echoImprintPanel())); break;
     case 'crafting': bodyEl.appendChild(craftingTab()); break;
     case 'store': bodyEl.appendChild(storeTab()); break;
@@ -276,325 +365,19 @@ function render() {
     case 'gear': bodyEl.appendChild(gearTab()); break;
     case 'settings': bodyEl.appendChild(settingsTab()); break;
     case 'system': bodyEl.appendChild(systemTab()); break;
-    default: if (EXTRA_PAGES[tab]) bodyEl.appendChild(EXTRA_PAGES[tab](pageKit()));
+    default: if (EXTRA_PAGES[tab]) bodyEl.appendChild(EXTRA_PAGES[tab]({ rerender: render, setTab, hero: who, ctx }));
   }
-  const sc = bodyEl.querySelector('.scroll') as HTMLElement | null;
-  if (sc) sc.scrollTop = keepScroll;
-  if (focusId && input.lastDevice !== 'touch') (bodyEl.querySelector(`[data-k="${focusId}"]`) as HTMLElement | null)?.focus({ preventScroll: true });
+  const key = placeOf(), sc = scroller();
+  bodyEl.dataset.at = key;
+  if (sc) sc.scrollTop = scrolled.get(key) ?? 0;
+  if (input.lastDevice === 'touch') return;
+  // A controller keeps its place; where the control it was on is gone, it goes to the page's main one.
+  const back = focusId ? menuEl.querySelector<HTMLElement>(`[data-k="${focusId}"]`) : null;
+  if (back && !(back as HTMLButtonElement).disabled) back.focus({ preventScroll: true });
+  else if (held) (bodyEl.querySelector<HTMLElement>('[data-autofocus]:not([disabled])') ?? bodyEl.querySelector<HTMLElement>('[data-nav]:not([disabled])'))?.focus({ preventScroll: true });
 }
-
-// ---------------------------------------------------------------- character
-
-function characterTab() {
-  const s = G.save;
-  const d = G.d;
-  const amount = Math.min(pointBatch, s.statPoints);
-  const preview = (k: StatKey, by = amount) => {
-    if (!by) return '';
-    const next = derive({ ...s, stats: { ...s.stats, [k]: s.stats[k] + by } });
-    const pair = (label: string, a: number, b: number, unit = '') => `${label} ${a.toFixed(1)}${unit} → ${b.toFixed(1)}${unit}`;
-    return k === 'vit' ? pair('HP', d.maxHp, next.maxHp) : k === 'str' ? pair('Attack', d.atk, next.atk) :
-      k === 'agi' ? pair('Attack speed', d.aspd, next.aspd, '×') + ' · ' + pair('Crit', d.crit * 100, next.crit * 100, '%') :
-      k === 'end' ? pair('HP', d.maxHp, next.maxHp) + ' · ' + pair('Reduction', d.dr * 100, next.dr * 100, '%') :
-      k === 'res' ? pair('Echo damage', d.echoDmg, next.echoDmg, '×') + ' · ' + pair('Super charge', d.rallyMult, next.rallyMult, '×') :
-      pair('Ability power', d.abil, next.abil, '×') + ' · ' + pair('Energy', d.maxCe, next.maxCe);
-  };
-  const rows = STAT_KEYS.map((k) => h('div', { class: 'stat-row' },
-    h('div', { 'data-tip': `${STAT_INFO[k].desc} Next ${amount || 1} point${(amount || 1) > 1 ? 's' : ''}: ${preview(k, amount || 1)}.`, 'data-k': 'tip_' + k }, h('div', { class: 'nm' }, STAT_INFO[k].name), h('div', { class: 'ds' }, STAT_INFO[k].desc), amount ? h('div', { class: 'ds up', 'data-k': 'preview_' + k }, preview(k)) : null),
-    h('div', { class: 'val' }, String(d.stats[k]), d.stats[k] !== s.stats[k] ? h('span', { class: 'up', style: 'font-size:0.7em;margin-left:4px' }, `(${s.stats[k]}+${d.stats[k] - s.stats[k]})`) : null),
-    btn('+' + (amount || 1), () => { spendStat(k); }, 'btn plus', { disabled: s.statPoints <= 0, 'data-k': 'st_' + k, 'aria-label': 'Raise ' + STAT_INFO[k].name + ' by ' + amount, 'data-tip': `${STAT_INFO[k].name}: ${preview(k, amount || 1)}.` }),
-  ));
-  rows.push(h('div', { class: 'stat-row' }, h('div', null, h('div', { class: 'nm' }, 'Covenant Energy'), h('div', { class: 'ds' }, flag('relic_taken') ? 'Fuels abilities. Grows with Wisdom.' : 'Dormant. Something in the temple may wake it.')), h('div', { class: 'val' }, flag('relic_taken') ? String(d.maxCe) : '—'), h('span')));
-  rows.push(h('div', { class: 'stat-row' }, h('div', null, h('div', { class: 'nm' }, 'Summon Capacity'), h('div', { class: 'ds' }, 'Echoes that can fight beside you at once. Grows with the story and the Commander tree.')), h('div', { class: 'val' }, String(d.echoSlots)), h('span')));
-  const pct = (v: number) => (v * 100).toFixed(1) + '%';
-  const derived = h('div', { class: 'kv' },
-    'Health', `${Math.ceil(s.hp)} / ${d.maxHp}`,
-    'Health regeneration', `${(d.hpRegen * 100).toFixed(1)}% / sec · after 4s unharmed`,
-    'Attack power', d.atk.toFixed(1),
-    'Damage reduction', pct(d.dr),
-    'Critical chance', pct(d.crit),
-    'Critical damage', '×' + d.critDmg.toFixed(2),
-    'Attack speed', '×' + d.aspd.toFixed(2),
-    'Move speed', '×' + d.speed.toFixed(2),
-    'Ability power', '×' + d.abil.toFixed(2),
-    'Skill recharge', '×' + d.skillRecharge.toFixed(2),
-    'Melee skill bonus', '×' + d.meleeMult.toFixed(2),
-    'Parry window', (d.parryWin * 1000).toFixed(0) + ' ms',
-    'Super charge rate', '×' + d.rallyMult.toFixed(2),
-    'Echo damage', '×' + d.echoDmg.toFixed(2),
-    'Echo health', '×' + d.echoHp.toFixed(2),
-    'Weapon', FAMILY_NAMES[d.family],
-  );
-  for (const [i, el] of Array.from(derived.childNodes).entries()) {
-    const label = (el as Text).textContent ?? '';
-    const sp = h('span', i % 2 === 0 && DERIVED_TIPS[label] ? { 'data-tip': DERIVED_TIPS[label], 'data-k': 'dtip_' + i, class: 'tipped' } : null, label);
-    derived.replaceChild(sp, el);
-    void i;
-  }
-  return h('div', { class: 'col scroll', style: 'flex:1' },
-    h('div', { style: 'display:flex;gap:12px;flex-wrap:wrap' },
-      h('div', { class: 'box', style: 'flex:1.3;min-width:280px' },
-        h('h3', null, `Elior — Level ${s.level}`, titleOf(s) ? h('span', { class: 'worn-title', 'data-k': 'worn_title' }, titleOf(s)) : null),
-        btn('Character board', () => openCharacterBoard(), 'btn small', { 'data-k': 'elior_board' }),
-        h('div', { class: 'muted', style: 'font-size:0.9em;margin-bottom:6px' }, `Experience ${Math.floor(s.xp)} / ${xpToNext(s.level)} · Points to spend: `, h('b', { style: 'color:var(--gold-hi)' }, String(s.statPoints))),
-        h('div', { class: 'bar', style: 'margin-bottom:8px' }, h('i', { style: `width:${(s.xp / xpToNext(s.level)) * 100}%` })),
-        h('p', { class: 'muted', style: 'font-size:0.85em' }, 'Controlled power growth: levels add health and equipment attack, with smaller attack gains after level 100. Offensive attributes soften above 60; every point still helps. Ability and Echo bonuses add together. Life steal restores at most 4% maximum health per second.'),
-        pointBatchPicker(), rows,
-      ),
-      h('div', { class: 'col', style: 'flex:1;min-width:220px' },
-        h('div', { class: 'box' }, h('h3', null, 'Derived'), derived),
-        h('div', { class: 'box' }, h('h3', null, 'Progress'), h('div', { class: 'kv' },
-          h('span', null, 'Silver'), h('span', null, String(s.silver)),
-          h('span', null, 'Balm charges'), h('span', null, `${s.balm} / ${s.balmMax}`),
-          h('span', null, 'Echoes purified'), h('span', null, String(s.echoes.length)),
-          h('span', null, 'Inscriptions'), h('span', null, String(s.lore.length)),
-          h('span', null, 'Time played'), h('span', null, formatTime(s.playtime)),
-          h('span', null, 'Cycle'), h('span', null, s.ng ? `New Game+${s.ng > 1 ? ' ' + s.ng : ''}` : 'First journey'),
-        )),
-      ),
-    ),
-  );
-}
-
-function openCharacterBoard() {
-  const card = h('div', { class: 'panel scroll', style: 'width:min(1100px,96vw);max-height:92dvh;padding:12px' },
-    h('div', { class: 'row', style: 'justify-content:space-between;align-items:center;margin-bottom:10px' },
-      h('h3', null, 'Elior · Character board'),
-      btn('Close', () => popLayer(layer), 'btn small', { 'data-autofocus': '', 'data-k': 'board_close' }),
-    ),
-    h('img', { src: eliorBoard, alt: 'Elior, a Black swordsman with white hair and beard, navy and gold armor, chain attacks, and his Shadow Mantle transformation.', style: 'display:block;width:100%;height:auto;border-radius:4px' }),
-  );
-  const layer = h('div', { class: 'layer dim' }, card);
-  document.getElementById('ui')!.appendChild(layer);
-  pushLayer({ el: layer, onBack: () => popLayer(layer) });
-}
-
-function spendStat(k: StatKey) {
-  const s = G.save;
-  const before = G.d.maxHp;
-  if (!allocateStat(s, k, pointBatch)) return;
-  G.d = derive(s);
-  s.hp = Math.min(G.d.maxHp, s.hp + Math.max(0, G.d.maxHp - before));
-  for (const echo of G.world.echoes) echo.refreshStats();
-  G.world.autosave(true);
-  sfx('uiConfirm');
-  render();
-}
-
-// ---------------------------------------------------------------- equipment
-
-let eqSlot: Slot = 'weapon';
-let eqSel: string | null = null;
-
-function rarityStyle(r: number) {
-  return `color:${RARITY_COLORS[r]}`;
-}
-
-function itemName(it: ItemInst) {
-  return ITEMS[it.id].name + (it.lootPower ? ` · Power ${it.lootPower}` : '') + (it.trialTier ? ` · Ascension ${it.trialTier}` : '') + (it.plus ? ` +${it.plus}` : '') + (it.legend && LEGENDS[it.legend] ? ` ✦ ${rankedName(G.save, it.legend)}` : '') + (perkOf(it) ? ` ◆ ${perkOf(it)!.name}` : '');
-}
-
-/** A piece's Legendary Power, as the item cards show it: its rank in the Codex and what that adds, then what breaking
- * this piece down would do. */
-export function legendLine(it: ItemInst) {
-  const l = legendOf(it), s = G.save;
-  if (!l || !it.legend) return null;
-  const r = codexRank(s, it.legend), held = rankHeld(it.legend, r);
-  return h('p', { class: 'legend-line', style: `color:${l.color}`, 'data-k': 'legend_line' }, h('b', null, `✦ ${l.name}${r ? ` · Rank ${ROMAN[r]}` : ''}: `), l.desc, held ? ` ${held}` : null,
-    h('span', { class: 'muted', style: 'display:block;font-size:0.9em;margin-top:2px', 'data-k': 'legend_next' }, teachLine(s, it)));
-}
-/** A power's rank, what it adds, and what the next one gives: the Codex page and Dov's Imprint tab. */
-export function rankLines(id: string) {
-  const r = codexRank(G.save, id), held = rankHeld(id, r);
-  return h('div', { 'data-k': 'rank_' + id, 'data-rank': String(r) },
-    h('div', { class: 'eyebrow' }, r ? `Rank ${ROMAN[r]} of III` : 'Not yet learned'),
-    held ? h('p', { class: 'up', style: 'margin:2px 0' }, held) : null,
-    h('p', { class: 'muted', style: 'margin:2px 0;font-size:0.9em' }, !r ? 'Break down a piece that carries it to learn it.' : r < RANK_MAX ? `Rank ${ROMAN[r + 1]}, from another piece broken down: ${rankText(id, r + 1)}` : 'Its deepest rank.'));
-}
-/** A piece's hero line (game/perks.ts), as the item cards show it. */
-export function perkLine(it: ItemInst) {
-  const p = perkOf(it);
-  return p ? h('p', { class: 'perk-line', style: `color:${p.color}`, 'data-k': 'perk_line' }, h('b', null, `◆ ${p.name}: `), p.desc) : null;
-}
-
-function modLines(m: Partial<Record<ModKey, number>>, cmp?: Partial<Record<ModKey, number>>) {
-  const keys = new Set<ModKey>([...Object.keys(m), ...(cmp ? Object.keys(cmp) : [])] as ModKey[]);
-  const out: HTMLElement[] = [];
-  for (const k of keys) {
-    const v = m[k] ?? 0;
-    if (!v && !cmp) continue;
-    const c = cmp ? (cmp[k] ?? 0) : null;
-    const diff = c !== null ? v - c : 0;
-    out.push(h('div', { 'data-tip': MOD_TIPS[k], 'data-k': 'mtip_' + k, class: 'tipped' }, v ? MOD_LABEL[k](Math.round(v * 10) / 10) : h('span', { class: 'muted' }, MOD_LABEL[k](0).replace('+0', '—')),
-      cmp && Math.abs(diff) > 0.05 ? h('span', { class: diff > 0 ? 'up' : 'down', style: 'margin-left:8px;font-size:0.85em' }, (diff > 0 ? '▲ ' : '▼ ') + Math.abs(Math.round(diff * 10) / 10)) : null));
-  }
-  return out;
-}
-
-function itemIcon(it: ItemInst | { id: string; rarity: number }) {
-  return img(ITEMS[it.id].icon, RARITY_COLORS[it.rarity]);
-}
-
-function equipmentTab() {
-  const s = G.save;
-  const slotChips = h('div', { class: 'slots' }, SLOTS.map((sl) => {
-    const it = getItem(s, s.equipment[sl]);
-    return h('button', { class: 'slot' + (sl === eqSlot ? ' sel' : ''), 'data-nav': '', 'data-k': 'slot_' + sl, onclick: () => { eqSlot = sl; eqSel = it?.uid ?? null; render(); } },
-      it ? itemIcon(it) : img(sl === 'weapon' ? 'sword' : sl === 'helm' ? 'helm' : sl === 'armor' ? 'armor' : sl === 'gauntlets' ? 'gauntlet' : sl === 'boots' ? 'boot' : sl === 'relic' ? 'lamp' : 'ring', '#4a4458'),
-      SLOT_NAMES[sl]);
-  }));
-  const items = s.inventory.filter((it) => ITEMS[it.id].slot === eqSlot);
-  const equippedUid = s.equipment[eqSlot];
-  if (!eqSel || !items.some((i) => i.uid === eqSel)) eqSel = equippedUid ?? items[0]?.uid ?? null;
-  const list = h('div', { class: 'list' }, items.length ? items.map((it) => h('button', {
-    class: 'row-item' + (it.uid === eqSel ? ' sel' : '') + (it.isNew ? ' new' : ''), 'data-nav': '', 'data-k': 'it_' + it.uid,
-    onclick: () => { eqSel = it.uid; it.isNew = false; render(); },
-  }, itemIcon(it), h('div', null, h('div', { class: 'nm', style: rarityStyle(it.rarity) }, itemName(it)), h('div', { class: 'sub' }, RARITY_NAMES[it.rarity] + ' ' + SLOT_NAMES[eqSlot])), it.uid === equippedUid ? h('span', { class: 'tag' }, 'EQUIPPED') : h('span'))) : h('div', { class: 'muted', style: 'padding:8px' }, 'Nothing for this slot yet. Chests, foes and Ilan\'s stall may have something.'));
-  const sel = items.find((i) => i.uid === eqSel);
-  let detail: HTMLElement;
-  if (sel) {
-    const base = ITEMS[sel.id];
-    const eq = getItem(s, equippedUid);
-    const isEq = sel.uid === equippedUid;
-    const mods = itemMods(sel);
-    detail = h('div', { class: 'box' },
-      h('div', { style: 'display:flex;gap:10px;align-items:center' }, itemIcon(sel), h('div', null, h('div', { class: 'title-text', style: rarityStyle(sel.rarity) + ';font-size:1.05em' }, itemName(sel)), h('div', { class: 'eyebrow' }, `${RARITY_NAMES[sel.rarity]} · ${SLOT_NAMES[eqSlot]}${base.family ? ' · ' + FAMILY_NAMES[base.family] : ''}`))),
-      h('hr', { class: 'rule' }),
-      h('div', null, modLines(mods, !isEq && eq ? itemMods(eq) : undefined)),
-      isEq ? null : ifEquipped(sel.uid),
-      legendLine(sel),
-      perkLine(sel),
-      h('p', { class: 'muted', style: 'margin:8px 0 0' }, base.desc),
-      base.set ? h('div', { class: 'set-detail' },
-        h('b', { style: `color:${GEAR_SETS[base.set].color}` }, `${GEAR_SETS[base.set].name} · ${G.d.sets[base.set]}/3 equipped`),
-        h('p', { class: G.d.sets[base.set] >= 2 ? 'up' : 'muted' }, `2 pieces: ${GEAR_SETS[base.set].two}`),
-        h('p', { class: G.d.sets[base.set] >= 3 ? 'up' : 'muted' }, `3 pieces: ${GEAR_SETS[base.set].three}`),
-      ) : null,
-      sel.trialWave ? h('p', { class: 'muted' }, `Earned at Trial wave ${sel.trialWave}${sel.trialTier ? ` · +${Math.min(100, sel.trialTier) * 15}% base gear power` : ''}.`) : null,
-      sel.lootWave ? h('p', { class: 'up' }, `Wave ${sel.lootWave} reward · Power ${sel.lootPower}. Greater Power increases this item's stats. Equip it to gain the bonus.`) : null,
-      base.lore ? h('p', { style: 'font-style:italic;margin:6px 0 0;font-size:0.92em' }, base.lore) : null,
-      !isEq && eq ? h('div', { class: 'muted', style: 'font-size:0.82em;margin-top:6px' }, `Compared with ${itemName(eq)} (equipped).`) : null,
-      h('div', { style: 'display:flex;gap:8px;margin-top:10px;flex-wrap:wrap' },
-        isEq
-          ? btn('Unequip', () => { if (eqSlot !== 'weapon') { delete s.equipment[eqSlot]; refreshEquip(); } }, 'btn', { disabled: eqSlot === 'weapon', 'data-k': 'unequip' })
-          : btn('Equip', () => { s.equipment[eqSlot] = sel.uid; sfx('uiConfirm'); refreshEquip(); }, 'btn primary', { 'data-k': 'equip' }),
-        base.unique ? null : lockButton(sel),
-      ),
-    );
-  } else detail = h('div', { class: 'box muted' }, 'Select an item.');
-  const mats = Object.entries(s.materials).filter(([, n]) => n > 0);
-  return h('div', { style: 'display:flex;gap:12px;flex:1;min-height:0;width:100%' },
-    h('div', { class: 'col', style: 'flex:1.1;min-height:0' }, slotChips, h('div', { class: 'scroll', style: 'flex:1' }, list)),
-    h('div', { class: 'col scroll', style: 'flex:1;min-height:0' }, btn('Weapon mastery & armor sets', () => setTab('progression'), 'btn small', { 'data-k': 'view_progression' }), detail,
-      h('div', { class: 'box' }, h('h3', null, 'Materials & relics'),
-        h('div', { class: 'mats' }, mats.length ? mats.map(([k, n]) => h('span', null, h('b', null, `${n}× `), ITEMS[k].name)) : h('span', null, 'None yet.')),
-        s.keyItems.length ? h('div', { class: 'mats', style: 'margin-top:6px' }, s.keyItems.map((k) => h('span', { style: 'color:var(--gold-hi)' }, ITEMS[k]?.name ?? k))) : null,
-      ),
-    ),
-  );
-}
-
-/** Current vs new: what equipping this item changes on the character sheet. */
-function ifEquipped(uid: string) {
-  const s = G.save, now = derivedRows(G.d), next = derivedRows(derive({ ...s, equipment: { ...s.equipment, [eqSlot]: uid } }));
-  const rows = now.flatMap(([label, a, f], i) => {
-    const b = next[i][1];
-    if (Math.abs(b - a) < Math.max(1e-6, Math.abs(a) * 0.0005)) return [];
-    return [h('span', { 'data-tip': DERIVED_TIPS[label] ?? '', class: 'tipped' }, label), h('span', { class: b > a ? 'up' : 'down' }, `${f(a)} → ${f(b)}`)];
-  });
-  return h('div', { class: 'if-equipped', 'data-k': 'if_equipped' }, h('div', { class: 'eyebrow' }, 'If equipped'),
-    rows.length ? h('div', { class: 'kv' }, rows) : h('div', { class: 'muted' }, 'No change to your numbers.'),
-    h('small', { class: 'muted' }, 'Hold or hover any line for what it does.'));
-}
-
-function refreshEquip() {
-  G.d = derive(G.save);
-  G.save.hp = Math.min(G.save.hp, G.d.maxHp);
-  G.world.player.styleKey = '';
-  G.world.player.refreshLook();
-  for (const e of G.world.echoes) e.refreshStats();
-  render();
-}
-
-// ---------------------------------------------------------------- skills
-
-let skSel: string = SKILLS[0].id;
-let loadoutSlot = 0;
-
-function skillsTab() {
-  const s = G.save;
-  unlockCombatSkills(s);
-  const node = SKILLS.find((n) => n.id === skSel)!;
-  const trees = h('div', { class: 'trees' }, TREES.map((t) => {
-    const grid = h('div', { class: 'tree-grid' });
-    for (let row = 0; row < 4; row++) for (let col = 0; col < 3; col++) {
-      const n = SKILLS.find((x) => x.tree === t.id && x.row === row && x.col === col);
-      if (!n) { grid.appendChild(h('div')); continue; }
-      const rk = skillRank(s, n.id);
-      const cls = 'node' + (rk > 0 ? ' learned' : canLearn(s, n.id) ? ' avail' : '') + (n.id === skSel ? ' sel' : '');
-      grid.appendChild(h('button', { class: cls, 'data-nav': '', 'data-k': 'sk_' + n.id, 'aria-label': n.name, onclick: () => { skSel = n.id; render(); } },
-        h('span', null, img(n.grants ? ABILITIES[n.grants].icon : t.id === 'warrior' ? 'sword' : t.id === 'guardian' ? 'shield' : t.id === 'commander' ? 'echo' : 'lamp', t.color)),
-        n.ranks > 1 ? h('span', { class: 'rk' }, `${rk}/${n.ranks}`) : null));
-    }
-    return h('div', { class: 'tree' }, h('h3', { style: `color:${t.color}` }, t.name), h('p', null, t.blurb), grid);
-  }));
-  const rk = skillRank(s, node.id);
-  const ranksToLearn = Math.max(0, Math.min(pointBatch, node.ranks - rk, Math.floor(s.skillPoints / node.cost)));
-  const reqText = node.req.length ? 'Requires ' + node.req.map((r) => SKILLS.find((x) => x.id === r)!.name).join(node.row === 3 ? ' and ' : ' or ') : 'No prerequisite';
-  const detail = h('div', { class: 'box' },
-    h('div', { class: 'title-text' }, node.name), h('div', { class: 'eyebrow' }, `${TREES.find((t) => t.id === node.tree)!.name} · Rank ${rk}/${node.ranks} · Cost ${node.cost}`),
-    h('p', { style: 'margin:6px 0' }, node.desc),
-    node.grants ? h('p', { style: 'font-style:italic;font-size:0.9em;margin:4px 0' }, ABILITIES[node.grants].verse) : null,
-    h('div', { class: 'muted', style: 'font-size:0.85em' }, reqText),
-    pointBatchPicker(),
-    h('div', { style: 'margin-top:8px' }, btn(rk >= node.ranks ? 'Mastered' : ranksToLearn > 1 ? `Learn ${ranksToLearn} ranks · ${ranksToLearn * node.cost} points` : 'Learn', () => {
-      if (learnRanks(s, node.id, pointBatch)) {
-        sfx('levelup', { vol: 0.5 });
-        G.d = derive(s);
-        G.world.player.styleKey = '';
-        for (const echo of G.world.echoes) echo.refreshStats();
-        G.world.autosave(true);
-        render();
-      }
-    }, 'btn primary', { disabled: !canLearn(s, node.id), 'data-k': 'learn' })),
-  );
-  const nav = h('div', { class: 'modes', style: 'flex-wrap:wrap' },
-    (['abilities', 'supers', 'training'] as const).map((v) => btn(v === 'abilities' ? 'Equip abilities' : v === 'supers' ? 'Super moves' : 'Passive skills', () => { skillsPage = v; render(); }, 'btn small' + (skillsPage === v ? ' primary' : ''), { 'data-k': 'skills_' + v, 'aria-pressed': String(skillsPage === v) })));
-  const loadout = h('div', { class: 'slots ability-slots' }, [0, 1, 2].map((i) => {
-    const id = s.equippedSkills[i];
-    return btn([id ? img(ABILITIES[id].icon, '#f6dea0') : img('shard', '#6e6385'), h('span', null, `Slot ${i + 1}`, h('small', null, id ? ABILITIES[id].name : 'Empty'))], () => { loadoutSlot = i; render(); }, 'slot' + (i === loadoutSlot ? ' sel' : ''), { 'data-k': 'ls_' + i, 'aria-label': `Select ability slot ${i + 1}`, 'aria-pressed': String(i === loadoutSlot) });
-  }));
-  const catalog = h('div', { class: 'ability-catalog' }, Object.values(ABILITIES).map((def) => {
-    const owned = s.abilities.includes(def.id), where = s.equippedSkills.indexOf(def.id);
-    const node = SKILLS.find((n) => n.grants === def.id), level = COMBAT_UNLOCKS[def.id];
-    const lock = level ? `Relic required · Level ${level}` : node ? `Learn ${node.name} in Passive skills` : 'Unlocked during the temple story';
-    return h('div', { class: 'ability-card' + (where >= 0 ? ' equipped' : '') },
-      h('div', { class: 'row', style: 'align-items:center;gap:10px' }, img(def.icon, owned ? '#f6dea0' : '#746684'), h('div', null, h('h3', null, def.name), h('div', { class: 'eyebrow' }, `${def.cost} Energy · ${def.cd}s cooldown`))),
-      h('p', null, def.desc),
-      !owned ? h('div', { class: 'muted', style: 'font-size:0.85em;margin-bottom:8px' }, lock) : null,
-      btn(!owned ? 'Locked' : where === loadoutSlot ? `Equipped · Slot ${where + 1}` : `Equip in Slot ${loadoutSlot + 1}`, () => {
-        if (equipAbility(s, def.id, loadoutSlot)) { sfx('uiConfirm'); G.world.autosave(true); render(); }
-      }, 'btn small' + (where === loadoutSlot ? ' primary' : ''), { disabled: !owned, 'data-k': 'ab_' + def.id }),
-      where >= 0 && where !== loadoutSlot ? h('span', { class: 'tag', style: 'margin-left:8px' }, `SLOT ${where + 1}`) : null);
-  }));
-  const regenRank = skillRank(s, 'g_regen');
-  const regeneration = h('div', { class: 'box' }, h('h3', null, `Health regeneration · ${regenRank}/10`),
-    h('p', { class: 'muted' }, 'Recover 0.75% maximum health per second per rank after 4 seconds without taking damage. Mending Light and Covenant Renewal add healing during combat.'),
-    btn(regenRank === 10 ? 'Regeneration mastered' : 'Train Regeneration · 1 point', () => {
-      if (learn(s, 'g_regen')) { G.d = derive(s); G.world.autosave(true); sfx('levelup', { vol: 0.5 }); render(); }
-    }, 'btn small', { disabled: !canLearn(s, 'g_regen'), 'data-k': 'learn_regen' }));
-  const supers = h('div', { class: 'ability-catalog' }, Object.entries(SUPER_MOVES).map(([id, def]) => h('div', { class: 'ability-card' + ((s.equippedSuper ?? 'rally') === id ? ' equipped' : '') },
-    h('div', { class: 'row', style: 'align-items:center;gap:10px' }, img(def.icon, def.color), h('h3', null, def.name)),
-    h('p', null, def.desc),
-    btn((s.equippedSuper ?? 'rally') === id ? 'Equipped super' : 'Equip super', () => {
-      s.equippedSuper = id as keyof typeof SUPER_MOVES; G.world.autosave(true); sfx('uiConfirm'); render();
-    }, 'btn small', { disabled: !s.flags.relic_taken, 'data-k': 'super_' + id, 'aria-pressed': String((s.equippedSuper ?? 'rally') === id) }))));
-  return h('div', { class: 'col scroll', style: 'flex:1' }, nav,
-    skillsPage === 'abilities' ? h('div', { class: 'col' },
-      h('div', { class: 'box' }, h('h3', null, 'Ability loadout'), h('p', { class: 'muted' }, 'Select a slot, then equip a skill from the catalog. Each ability can occupy one slot.'), loadout,
-        btn('Clear selected slot', () => { equipAbility(s, null, loadoutSlot); G.world.autosave(true); render(); }, 'btn small', { 'data-k': 'ability_clear', style: 'margin-top:8px' })), catalog, regeneration) :
-    skillsPage === 'supers' ? h('div', { class: 'col' }, h('div', { class: 'box' }, h('h3', null, 'Choose your super move'), h('p', { class: 'muted' }, 'All four options use the same full Super gauge, charged through battle. The Shadow Mantle remains your separate transformation.'), !s.flags.relic_taken ? h('p', { class: 'muted' }, 'Recover the relic in the temple to unlock supers.') : null), supers) :
-    h('div', { class: 'col' }, h('div', { class: 'eyebrow' }, `${s.skillPoints} skill points available`), regeneration, detail, skillPanel?.(pageKit()) ?? null, trees));
+function heroBody(page: HeroPage) {
+  return page === 'character' ? characterPage(who, ctx) : page === 'equipment' ? equipmentPage(who, ctx) : page === 'skills' ? skillsPage(who, ctx) : page === 'abilities' ? abilitiesPage(who, ctx) : movesPage(who);
 }
 
 // ---------------------------------------------------------------- the pack
@@ -662,51 +445,6 @@ function gearTab() {
     rows.length ? h('div', { class: 'list' }, rows) : h('div', { class: 'box muted' }, 'No gear for this hero yet.'));
 }
 
-/** Move list: every combo route, with inputs shown for the device in use. */
-type Technique = [name: string, controls: string, says: string, known: boolean];
-let hostTechniques: () => Technique[] = () => [];
-/** A host build's own techniques, after the shared ones (the Phaser build's chains, hook and Item Crash). */
-export function addTechniques(rows: () => Technique[]) { hostTechniques = rows; }
-
-function techniques() {
-  const s = G.save;
-  const touch = input.lastDevice === 'touch';
-  const K = (a: Action) => (touch ? ({ attack: 'Attack', heavy: 'hold Attack', dodge: 'Dodge', parry: 'Parry', up: 'stick up', down: 'stick down', jump: 'Jump' } as Record<string, string>)[a] ?? a : input.label(a));
-  const phantom = !!flag('phantom');
-  const rows: Technique[] = [
-    ['Combo', `${K('attack')} ×3`, 'Strike, strike, finisher.', true],
-    ['Seventy Times Seven', `${K('attack')}, ${K('attack')}, pause, ${K('attack')}`, 'A storm of thrusts that ends in a driving lunge.', true],
-    ['Storm of Edges', touch ? 'hold Attack on the third strike' : `${K('heavy')} during the third strike`, 'Whirl with the blade out, dragging foes into the cut.', true],
-    ['Phantom Step', `land a hit, then ${K('dodge')}`, 'Blink behind your foe and strike. Tap again to blink around every enemy nearby. 5 energy each.', phantom],
-    ['Judgment Cross', `after 3 Phantom Steps, ${K('attack')}`, 'A crossing cut that breaks guards and launches. 10 energy.', phantom],
-    ['Rising Comet', `${K('dodge')} ${K('attack')} (dash strike), then ${K('attack')}`, 'Carry your foe skyward with you.', true],
-    ['Launcher', `${K('up')} + ${K('attack')}`, 'Lift a foe; jump to follow it up.', true],
-    ['Air Dash', `${K('dodge')} in the air`, 'A dash through the air; it also keeps an air combo going.', true],
-    ['Air Combo', `${K('attack')} ×3 in the air`, 'Keeps you and your foe aloft.', true],
-    ["Heaven's Rend", `after an air combo, ${touch ? 'Attack again' : K('heavy')}`, 'Drill down through everything beneath you.', true],
-    ['Plunge', `${K('down')} + ${K('attack')} in the air`, 'Crash down with a shockwave.', true],
-    ['Charged Strike', `hold ${touch ? 'Attack' : K('heavy')}`, 'Three charge levels; the last breaks guards.', true],
-    ['Parry & Counter', `${K('parry')} as a blow lands, then ${K('attack')}`, 'Turn their strength against them.', true],
-    ['Execution', `${K('attack')} a staggered foe`, 'Plays a finisher, picked at random from those you have learned.', true],
-    ['Sub-weapon', touch ? 'the Sub button' : `${K('sub')}, or ${K('up')} + ${K('heavy')}`, 'Throw the sub-weapon you carry. Costs hearts; lamps drop more.', !!s.sub],
-    ['Chain Reach', 'heavy strikes and combo finishers', 'A linked chain extends selected attacks by 30 units. The blade retracts after the strike.', true],
-    ['Mantle Pursuit', 'Attack while transformed', 'Blink into melee range of a visible foe ahead. Dodge can blink before your first hit, with no energy cost.', s.level >= MANTLE_LV],
-    ['Throw + Blink', touch ? 'the Throw button while transformed' : `${K('sub')} while transformed`, 'Throw your weapon; a confirmed hit teleports you to the foe and starts the next combo strike. No hearts. 2.4 second cooldown. A miss returns the weapon.', s.level >= MANTLE_LV],
-    ['Shadow Mantle', `${touch ? 'the Mantle button' : K('transform')} with a full gauge${s.level >= MANTLE_LV ? '' : ` · level ${MANTLE_LV}`}`,
-      `Transform: a black cloak edged in blue-violet light and trailing shadow. ${mantlePerks(Math.max(MANTLE_LV, s.level))}. Fill the gauge by fighting.`, s.level >= MANTLE_LV],
-    ...hostTechniques(),
-    ...FINISHERS.map((f): Technique => [
-      `Finisher: ${f.name}`, f.level > 1 ? `level ${f.level}${f.id === 'element' ? ', elemental weapon' : ''}` : 'from the start', f.desc, s.level >= f.level,
-    ]),
-  ];
-  return h('div', { class: 'box' },
-    h('h3', null, `Techniques · best combo ${s.bestCombo ?? 0} hits`),
-    h('div', { class: 'list' }, rows.map(([name, inputs, desc, ok]) => h('div', { class: 'row-item', style: 'grid-template-columns:1fr' + (ok ? '' : ';opacity:0.45') },
-      h('div', null, h('div', { class: 'nm' }, name + (ok ? '' : ' (not yet learned)')), h('div', { class: 'sub' }, `${inputs} · ${desc}`)),
-    ))),
-  );
-}
-
 // ---------------------------------------------------------------- echoes
 
 let ecSel: string | null = null;
@@ -754,8 +492,8 @@ function echoesTab() {
         h('div', { class: 'muted', style: 'font-size:0.85em;margin:4px 0' }, `Original form: ${sp.stages[0].name}`),
         h('div', { class: 'kv', style: 'margin-top:4px' },
           h('span', null, 'Level'), h('span', null, `${sel.level} / ${ECHO_LEVEL_CAP}`),
-          h('span', null, 'Health'), h('span', null, `${Math.ceil(sel.hp > 0 ? Math.min(sel.hp, maxHp) : 0)} / ${maxHp}`),
-          h('span', null, 'Attack'), h('span', null, echoAtk(s, sel, d).toFixed(1)),
+          h('span', null, 'Health'), h('span', null, `${int(sel.hp > 0 ? Math.min(sel.hp, maxHp) : 0)} of ${int(maxHp)}`),
+          h('span', null, 'Attack'), h('span', null, num(echoAtk(s, sel, d))),
           h('span', { 'data-tip': 'One Echo called alone fights with the whole bond: +80% attack and +50% health. As one of two, half of that.', class: 'tipped' }, 'Bond'), h('span', { 'data-k': 'ec_bond' }, echoBond(s) ? `+${Math.round(echoBond(s) * 80)}% attack · +${Math.round(echoBond(s) * 50)}% health` : 'None (call fewer for more)'),
         ),
         h('div', { class: 'bar', style: 'margin-top:6px' }, h('i', { style: `width:${sel.level >= ECHO_LEVEL_CAP ? 100 : (sel.xp / echoXpToNext(sel.level)) * 100}%` })),
@@ -811,7 +549,7 @@ function echoesTab() {
           btn('Use', () => { if (f) { s.active = f.uids.filter((u) => s.echoes.some((e) => e.uid === u)).slice(0, d.echoSlots); syncArmy(); } }, 'btn small', { disabled: !f, 'data-k': 'fu_' + i }),
         ));
     }));
-  return h('div', { style: 'display:flex;gap:12px;flex:1;min-height:0;width:100%' },
+  return h('div', { class: 'duo', 'data-scroll': '', style: 'display:flex;gap:12px;flex:1;min-height:0;width:100%' },
     h('div', { class: 'col scroll', style: 'flex:0.9;min-height:0' },
       pendingImprints() ? btn(`Imprints ready to absorb · ${pendingImprints()}`, () => setTab('imprints'), 'btn small primary', { 'data-k': 'view_imprints' }) : null,
       h('div', { class: 'box' }, h('h3', null, `Your Remnant · ${s.active.length}/${d.echoSlots} active`), roster),
@@ -1045,7 +783,7 @@ function costView(cost: Record<string, number>) {
   const s = G.save;
   return h('div', { class: 'mats' }, Object.entries(cost).map(([k, v]) => {
     const have = k === 'silver' ? s.silver : s.materials[k] ?? 0;
-    return h('span', { class: have >= v ? '' : 'down' }, h('b', null, `${v}`), ` ${k === 'silver' ? 'silver' : ITEMS[k].name} (${have})`);
+    return h('span', { class: have >= v ? '' : 'down' }, h('b', null, `${v}`), ` ${k === 'silver' ? 'silver' : ITEMS[k].name} (${int(have)})`);
   }));
 }
 
@@ -1099,7 +837,7 @@ function settingsTab() {
         renderAny();
         input.captureNextKey((code) => {
           if (code !== 'Escape') {
-            for (const other of Object.keys(st.keys) as Action[]) if (other !== a && !['confirm', 'back', 'tabL', 'tabR'].includes(other)) st.keys[other] = st.keys[other].filter((c) => c !== code);
+            for (const other of Object.keys(st.keys) as Action[]) if (other !== a && !['confirm', 'back', 'tabL', 'tabR', 'heroL', 'heroR'].includes(other)) st.keys[other] = st.keys[other].filter((c) => c !== code);
             st.keys[a] = [code, ...st.keys[a].filter((c) => c !== code)].slice(0, 2);
             saveSettings();
           }
@@ -1207,8 +945,10 @@ function settingsTab() {
 function editControls() {
   const m = menuEl;
   if (m) m.style.visibility = 'hidden';
+  onPage(false);
   openTouchEditor(() => {
     if (m) m.style.visibility = '';
+    onPage(true);
     renderAny();
   });
 }
@@ -1282,9 +1022,11 @@ export function openShop(kind: 'merchant' | 'smith') {
   pause(true);
   sfx('uiOpen');
   shopBody = h('div', { class: 'menu-body' });
-  shopEl = h('div', { class: 'menu' });
+  shopEl = h('div', { class: 'menu stall' });
   document.getElementById('ui')!.appendChild(shopEl);
+  installTips(shopEl);
   renderShop();
+  onPage(true);
   pushLayer({ el: shopEl, onBack: closeShop, onAction: (a) => {
     if (a === 'tabL' || a === 'tabR') {
       const tabs = shopTabs().map(([id]) => id);
@@ -1301,6 +1043,8 @@ function closeShop() {
   if (!shopEl) return;
   popLayer(shopEl);
   shopEl = null;
+  hideTip();
+  onPage(!!menuEl);
   pause(false);
   G.world.player.styleKey = '';
   G.d = derive(G.save);
@@ -1317,10 +1061,10 @@ function renderShop() {
   const focusId = (document.activeElement as HTMLElement | null)?.dataset?.k;
   clear(shopEl);
   const top = h('div', { class: 'menu-top' },
-    h('div', { class: 'tabs' }, h('div', { class: 'tab on', style: 'cursor:default' }, shopKind === 'merchant' ? 'Ilan\'s stall' : 'Dov\'s forge'),
-      shopTabs().map(([id, l]) => h('button', { class: 'tab' + (shopTab === id ? ' on' : ''), 'data-nav': '', 'data-k': 'shop_' + id, onclick: () => { shopTab = id; confirmKey = null; renderShop(); } }, l))),
+    h('div', { class: 'stall-name' }, shopKind === 'merchant' ? 'Ilan\'s stall' : 'Dov\'s forge'),
+    h('div', { class: 'tabs' }, shopTabs().map(([id, l]) => h('button', { type: 'button', class: 'tab' + (shopTab === id ? ' on' : ''), 'data-nav': '', 'data-k': 'shop_' + id, onclick: () => { shopTab = id; confirmKey = null; renderShop(); } }, l))),
     purse(),
-    btn('Leave', closeShop, 'btn small'),
+    btn('Leave', closeShop, 'btn', { 'data-k': 'shop_leave' }),
   );
   shopBody = h('div', { class: 'menu-body' });
   shopEl.append(top, shopBody);
@@ -1363,7 +1107,7 @@ let confirmKey: string | null = null;
 /** Silver and Relic Shards, beside the tabs. */
 function purse() {
   const shards = G.save.materials[SHARD] ?? 0;
-  return h('span', { class: 'silver', 'data-k': 'purse' }, `${G.save.silver} silver` + (shards ? ` · ${shards} relic ${shards === 1 ? 'shard' : 'shards'}` : ''));
+  return h('span', { class: 'silver', 'data-k': 'purse' }, `${int(G.save.silver)} silver` + (shards ? `, ${count(shards, 'relic shard')}` : ''));
 }
 
 function matsView(m: Record<string, number>) {
@@ -1572,9 +1316,7 @@ export function openAltar(id: string) {
     focusFirst(card);
   };
   const hostPage = () => [
-    h('div', { class: 'eyebrow' }, altarName(id)),
-    h('h2', { class: 'title-text' }, altarPage!.label),
-    btn([h('b', null, 'Back'), h('span', null, altarName(id))], () => show(null), 'btn opt', { 'data-autofocus': '', 'data-k': 'altar_back', style: 'margin-top:10px' }),
+    h('div', { class: 'hd', 'data-k': 'anew_page', style: 'display:flex;justify-content:space-between;align-items:center;gap:12px' }, h('h2', { class: 'title-text' }, altarPage!.label), button('Back', () => show(null), { k: 'altar_back', auto: true })),
     ...altarPage!.page(() => {
       const top = card.scrollTop, k = (document.activeElement as HTMLElement | null)?.dataset?.k;
       show('host');
@@ -1636,3 +1378,5 @@ export function openAltar(id: string) {
 }
 
 export { loadSlot, SLOT_COUNT, DEFAULT_KEYS };
+export { legendLine, perkLine, rankLines } from './itemView';
+export { addTechniques } from './eliorHero';

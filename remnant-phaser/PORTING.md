@@ -241,7 +241,7 @@ Tirzah levels, spends points and wears gear of her own (`src/game/archer.ts`, sa
 | Huntress | Keen Dagger (dagger and bash +10% a rank), Fleet-Footed (speed), Dawn Wings (+1.5 s a rank), Shadowstep (a shot just after a dodge crits), Dawn Jab (×1.4, fells below 55%), Night Huntress (Wings crit +15%, a jab kill returns 15% of the gauge) |
 | Warden | Vigor (health), Tanned Hide (damage taken), Swift Recall (+60%, mends 1% an arrow), Quiet Focus (ability power and energy), Deep Quiver (abilities recharge 15% faster), Elemental Fletching (+25%), Covenant Archer (abilities cost 25% less, their arrows +30%) |
 
-- **The pause menu** gains a Tirzah section (Character, Equipment, Skill tree, Abilities), added through the shared menu's `addMenuSection` hook (`src/game/tirzahMenu.ts`); the original edition adds none.
+- **The pause menu** shows her pages (Character, Equipment, Skills, Abilities, Moves) under Heroes, beside the other three (see "The menus").
 
 Verified by `scripts/tirzah-progression.mjs`.
 
@@ -389,7 +389,7 @@ Whatever Ilan's store sells to be used later now waits in the pack (`SaveData.pa
 
 - **Pack → Items** drinks, uses, reads or opens them. A tome can be read by any of the four heroes, for that hero's own points (`readers`; Uri and Barak join through `readerHooks`). Materials and keepsakes are listed below.
 - **Pack → Gear** lists every piece for Elior or Tirzah, with Equip; it opens on the hero in play.
-- **Opening the menu while Tirzah fights** turns Elior's Character, Equipment and Skills into hers (`Hud.togglePause`, `menuTab`).
+- **Opening the menu** shows the hero in play, on the kind of page last open (`setHeroInPlay`, `openMenu()` with no page named).
 - **The Balm cap** counts vials waiting in the pack, and so does the next vial's price.
 
 Verified by `scripts/economy.mjs` and `scripts/tirzah-progression.mjs`.
@@ -434,7 +434,7 @@ Verified by `scripts/sound-pass.mjs`, which records every effect asked of the en
 
 The store is the original's own shop, rebuilt in shared code (`remnant/src/game/economy.ts`, `game/elixirs.ts` and the shop screens in `ui/menus.ts`), so both editions have it.
 
-- **Where:** Ilan's stall, plus a Store tab under Elior in the pause menu. The tab works anywhere except mid-fight, during a boss, a cutscene or the Trial.
+- **Where:** Ilan's stall, plus the pause menu's Pack → Store. The tab works anywhere except mid-fight, during a boss, a cutscene or the Trial.
 - **What's for sale:** the stock turns over at local midnight.
   - Three featured curios, bought with silver plus Relic Shards and scaled to the chapter.
   - Supplies and Balm vials (up to six).
@@ -564,8 +564,8 @@ Measured by `scripts/first-session.mjs`, reading the talk at 200 words a minute:
   Without a Heavy button on the screen none asks for Heavy. Leaving the hero before trying anything keeps it for next time.
 - **Moves pages** (`src/game/movesMenu.ts`) for Tirzah, Uri and Barak, made from rows kept beside each kit's own moves
   (`BOW_MOVES`, `URI_MOVES`, `BARAK_MOVES`; the shape and the names of controls in `moveInfo.ts`) and their ability
-  catalogs. They show the key, pad button or touch button in use, moved bindings included. Elior's Move list is the
-  shared page with this build's own rows (`addTechniques`).
+  catalogs. They show the key, pad button or touch button in use, moved bindings included. All four are drawn by the
+  shared `movesPage`; Elior's rows are in `ui/eliorHero.ts` with this build's own added (`addTechniques`).
 - **First cards** (`src/game/firstCards.ts`): three for the Horde and three for the Watch (what you do, what grows, what
   ends it), put away by a tap, a key or a pad button, before the first foe.
 - What has been seen is `SaveData.coached`; `settleLessons` in `save.ts` marks what an older journey has already played,
@@ -897,9 +897,8 @@ last. In the Beast a Strike with nothing at hand goes as the Lightning Step to t
 
 `game/heroKit.ts` (`PhaserSave.kits`, settled by `settleKits`): each keeps a level (begun at the journey's, ×3 XP while
 behind Elior's), stat and skill points, an 18-node tree in three branches (`KIT_TREES`, `KIT_NODES`) and gear of his
-own; `kitStats` derives his numbers from them over Elior's covenant ones. `heroKitMenu.ts` adds an Uri and a Barak
-section (Character, Equipment, Skill tree; keys `ur_*` and `bk_*`), and `Hud.togglePause` opens the hero in play's
-page of the same kind. A piece worn by one hero is never worn by another (`wornHooks` in the shared `state.ts`, so the
+own; `kitStats` derives his numbers from them over Elior's covenant ones. Their menu pages (keys `ur_*` and `bk_*`) are the
+shared hero pages over `heroMenus.ts`. A piece worn by one hero is never worn by another (`wornHooks` in the shared `state.ts`, so the
 store and salvage keep it). Their nodes reach their kits: `krank` in `uriKit.ts` (Heat, Combust, the Great Fireball,
 the Comet Fan, the Supernova, Fusion length and cost) and in `barak.ts`/`player.ts` (leaps, Thunderhead, burst reach,
 fork strength, Storm Chain, teleport reach, the sky's bolt, palms, the Beast's length, the Descent). `formLevel` lets
@@ -960,3 +959,32 @@ after `screenFx.ts`'s grade, vignette and bloom, as one pass:
 It is never on at the lowest tier or on a software renderer. Reduce flashes softens the punch and stills the
 heartbeat. Verified by `scripts/lens-fx.mjs`.
 
+## The menus
+
+The pause menu is the shared `remnant/src/ui/menus.ts` in both editions: a rail (a bar when upright) of six sections,
+Journey, Heroes, Echoes, Pack, Collection and Settings, each with its tabs, one Resume, one scrolling area a page.
+
+- **Heroes** has one set of pages for all four: `ui/heroPages.ts` draws Character, Equipment, Skills, Abilities and
+  Moves from a `HeroDef` (his numbers, gear, tree, abilities, what a press does). Elior's is `ui/eliorHero.ts`;
+  `src/game/heroMenus.ts` adds Tirzah, Uri and Barak (`addHero`), the four faces cut from their own sheets
+  (`heroFace.ts`) and the lines past the tree. Psalms is a page every hero has (`addMenuTab('heroes', …)`). The original
+  edition has Elior only, so it shows no faces and its section is named after him.
+- **Page ids** are what `openMenu` takes and never change meaning: `equipment`, `tz_equipment`, `ur_skills`, `psalms`,
+  `progression` (Collection, Mastery) and the rest; `skills` is the tree, `abilities` the buttons and the super.
+- **Parts:** `ui/kit.ts` with `kit.css` (icons, rows, the amount strip, the compare table, `details`, `twice`,
+  `offerUndo`), `ui/fmt.ts` for every number, `ui/iconPaths.ts` for every icon (SVG in pages, canvas in the HUD).
+  Colours, type and sizes are the tokens in `ui/tokens.css`, the only styles the first screen loads.
+- **Shape:** `shape()` in menus.ts sets `land` or `tall`, `big` (one column: large text on a short screen, or a narrow
+  one) and `mini` (the dock is one line). Pages ask `PageCtx` for the last two and never measure the window.
+- **Strength of a piece:** the list sorts by what the hero would gain (`might` in `ui/statTips.ts`: blows and abilities
+  against what he can take, caps counted), not by the item's own Power, which says nothing of its base, plus or
+  Ascension. Equip best takes the first of them that no one wears, and offers Undo.
+- **Behind a full page** neither the World nor the Hud is drawn (`setPageHook`), so the phone rests while you read.
+- **Controller:** L1/R1 (Q/E) walk the tabs and go on into the next section, L2/R2 (Z/X) change the hero; focus stays on
+  the control that was pressed, or goes to the page's `data-autofocus`; each page keeps its own scroll.
+- **The rooms' index:** the home screen asks `src/game/roomFacts.ts` (a stand-in for the shared `game/roomFacts.ts`) for
+  a room's name and chapter; `roomIndex.ts` behind it is made by `node scripts/room-index.mjs --write` after a room is
+  added, renamed or patched. The rooms and their patches (`roomPatches.ts`) load with the World.
+
+Verified by `scripts/menu-fit.mjs` (every page at four screens and two text sizes), `menu-pad.mjs`, `hero-gear.mjs`,
+`fmt.test.mjs`, `room-index.mjs` and `text-size.mjs`.

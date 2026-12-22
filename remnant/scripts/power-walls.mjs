@@ -44,12 +44,11 @@ try {
     a.G.ui.openMenu('character');
   });
   await page.locator('[data-k=points_25]').click();
-  assert.match(await page.locator('[data-k=preview_str]').innerText(), /Attack .*→/);
+  assert.match(await page.locator('[data-k=preview_str]').innerText(), /^\+[\d,]+ attack power$/);
   await page.locator('[data-k=st_str]').click();
   assert.deepEqual(await page.evaluate(() => [window.__remnant.G.save.stats.str, window.__remnant.G.save.statPoints]), [30, 422]);
   await page.screenshot({ path: 'qa/power-character-desktop.png' });
   await page.evaluate(() => window.__remnant.G.ui.openMenu('skills'));
-  await page.locator('[data-k=skills_training]').click();
   await page.locator('[data-k=sk_w_edge]').click();
   await page.locator('[data-k=learn]').click();
   assert.equal(await page.evaluate(() => window.__remnant.G.save.skills.w_edge), 25);

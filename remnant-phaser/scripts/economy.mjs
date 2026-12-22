@@ -50,6 +50,7 @@ try {
   // ---- the pause menu's Store
   await page.keyboard.press('Escape');
   await until(page, () => !!document.querySelector('#ui .menu'));
+  await click(page, 'sec_pack');
   await click(page, 'tab_store');
   const featured = await E(page, () => [...document.querySelectorAll('[data-offer^="feat_"]')].map((r) => ({ k: r.dataset.offer, name: r.querySelector('.nm').textContent, price: r.querySelector('.price').textContent })));
   assert.equal(featured.length, 3, 'three featured curios today');
@@ -134,7 +135,7 @@ try {
   assert.equal(await E(page, () => window.__remnant.world.save.balmMax), 4, 'a fourth Balm charge');
   assert.deepEqual(await E(page, () => window.__remnant.world.save.pack), {}, 'the pack is empty again');
   await page.screenshot({ path: 'qa/pack-items.png' });
-  await click(page, 'sec_elior');
+  await click(page, 'sec_pack');
   await click(page, 'tab_store');
   // ---- a cape: bought, worn, and baked into Elior's sheet
   await click(page, 'kind_cape');
@@ -170,6 +171,7 @@ try {
   await E(page, () => Object.assign(window.__remnant.world.save.materials, { covenant_fragment: 1, veil_shard: 1 }));
   await page.keyboard.press('Escape');
   await until(page, () => !!document.querySelector('#ui .menu'));
+  await click(page, 'sec_pack');
   await click(page, 'tab_crafting');
   await click(page, 'cr_brew_focus');
   await click(page, 'sec_pack');
@@ -190,7 +192,7 @@ try {
   await E(page, () => { const w = window.__remnant.world, f = w.classic.ents.find((e) => e.isFoe && !e.dying); f.aggro = true; f.x = w.player.x + 60; f.think = function () { this.body.vx = 0; }; });
   await page.keyboard.press('Escape');
   await until(page, () => !!document.querySelector('#ui .menu'));
-  await click(page, 'sec_elior');
+  await click(page, 'sec_pack');
   await click(page, 'tab_store');
   assert.ok(await E(page, () => document.querySelector('.menu-body').textContent.includes('Not while foes are on you.')) && !(await has(page, 'buy_feat_0')), 'the store closes mid-fight');
   console.log('Blocked: the pause-menu store waits until the fight is over');

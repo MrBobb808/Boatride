@@ -5,10 +5,9 @@
 import { CHAPTERS, RUSH_MIN, type ChapterDef } from '../../../remnant/src/game/chapters';
 import { rushRoster } from '../../../remnant/src/game/rushKeys';
 import { dailyFor, rankedUsed } from '../../../remnant/src/game/daily';
-import { chapterOf } from '../../../remnant/src/game/rooms';
 import { G } from '../classic/shim/ctx';
 import { pushLayer, popLayer } from '../../../remnant/src/ui/dom';
-import { ROOMS } from '../shared';
+import { chapterOf, roomName } from './roomFacts';
 import type { PhaserSave } from './save';
 import { shouldRemind, noteReminded } from './backup';
 import { restoreButton } from './backupUi';
@@ -228,7 +227,7 @@ export class Home {
       top.append(el('div', 'hm-kicker', save.room === 'trial_arena' ? 'In the Trial of the Remnant' : ch ? `Chapter ${ch.roman} · ${ch.title}` : 'Your journey'), el('div', 'hm-pct', `${pct}%`));
       const meta = el('div', 'hm-meta');
       meta.append(el('span', '', `Level ${save.level}`), el('span', '', `${save.silver ?? 0} silver`), el('span', '', `${done} of ${CHAPTERS.length} chapters complete`));
-      box.append(top, el('div', 'hm-where', ROOMS[save.room]?.name ?? 'The Sanctuary'), meta);
+      box.append(top, el('div', 'hm-where', roomName(save.room) ?? 'The Sanctuary'), meta);
       const prog = el('div', 'hm-prog'), bar = el('b'); bar.style.width = `${pct}%`; prog.appendChild(bar);
       box.appendChild(prog);
       button('Continue', 'title_first', 'primary', () => this.h.play());
@@ -246,7 +245,7 @@ export class Home {
     if (this.h.live.length) {
       const more = el('div', 'hm-more'); more.style.marginTop = '10px';
       this.h.live.forEach(({ slot, save: live }, i) => {
-        const b = el('button', 'hm-btn', `Bring live slot ${slot + 1} · level ${live.level} · ${ROOMS[live.room]?.name ?? live.room}`) as HTMLButtonElement;
+        const b = el('button', 'hm-btn', `Bring live slot ${slot + 1} · level ${live.level} · ${roomName(live.room) ?? live.room}`) as HTMLButtonElement;
         b.dataset.k = `title_live_${i}`;
         b.addEventListener('click', () => { if (!this.h.bringLive(slot)) { b.textContent = 'Tap again: replaces this build\'s journey'; b.classList.add('warn'); } });
         more.appendChild(b);
@@ -262,7 +261,7 @@ export class Home {
     const say = (msg: string) => { note.textContent = msg; };
     note.dataset.k = 'title_backup_note';
     if (this.h.save && shouldRemind(this.h.save.playtime ?? 0)) {
-      say('It has been a while since this journey was backed up. Menu → System → Save & system → Back up my journey.');
+      say('It has been a while since this journey was backed up. Back it up from the menu, under Settings, Save.');
       noteReminded();
     }
     row.append(restoreButton('hm-link', say), note);

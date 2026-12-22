@@ -215,7 +215,7 @@ try {
   {
     const page = await boot(await browser.newContext(PHONE));
     await page.evaluate(() => window.__remnant.G.ui.openMenu('character'));
-    const sections = { journey: ['quests', 'map', 'chapters', 'valor'], elior: ['character', 'equipment', 'skills', 'progression', 'moves', 'crafting', 'store'], pack: ['items', 'gear'], echoes: ['echoes', 'imprints'], collection: ['lore', 'bestiary'], settings: ['settings', 'system'] };
+    const sections = { journey: ['quests', 'map', 'chapters'], elior: ['character', 'equipment', 'skills', 'abilities', 'moves'], echoes: ['echoes', 'imprints'], pack: ['items', 'gear', 'crafting', 'store'], collection: ['lore', 'bestiary', 'valor', 'progression'], settings: ['settings', 'system'] };
     assert.equal(await page.locator('.menu-rail .sec').count(), 6);
     for (const [sec, tabs] of Object.entries(sections)) {
       await page.locator(`[data-k=sec_${sec}]`).tap();
@@ -231,7 +231,7 @@ try {
       }
     }
     // A section remembers its sub-tab; old page names still work.
-    await page.locator('[data-k=sec_elior]').tap();
+    await page.locator('[data-k=sec_pack]').tap();
     assert.equal(await page.locator('[data-k=tab_store]').getAttribute('aria-selected'), 'true');
     await page.evaluate(() => window.__remnant.G.ui.openMenu('journal'));
     assert.equal(await page.locator('[data-k=tab_quests]').getAttribute('aria-selected'), 'true');
@@ -239,24 +239,26 @@ try {
     await page.evaluate(() => window.__remnant.G.ui.openMenu('character'));
     await page.screenshot({ path: 'qa/menu-sections-phone.png' });
     await page.evaluate(() => window.__remnant.G.ui.openMenu('moves'));
-    assert.match(await page.locator('.menu-body').innerText(), /techniques/i);
+    assert.match(await page.locator('.menu-body').innerText(), /Seventy Times Seven[\s\S]*In the air/);
     console.log('Six sections with sub-tabs at 956×440, large targets, remembered sub-tabs and old page names');
 
     // ---------------------------------------------------------------- stat tips: hover, tap, long-press, current vs new
     await page.evaluate(() => { const a = window.__remnant; a.give('twentyfirst_day'); a.G.ui.openMenu('equipment'); });
     await page.locator('[data-k=slot_weapon]').tap();
     await page.locator('[data-k^=it_]').last().tap();
-    assert.match(await page.locator('[data-k=if_equipped]').innerText(), /Attack power[\s\S]*→/);
+    assert.match(await page.locator('[data-k=if_equipped]').innerText(), /now[\s\S]*then[\s\S]*Attack power/);
+    await page.locator('[data-k=gear_details]').tap();
     await page.locator('[data-k=mtip_atk]').first().tap();
     assert.match(await page.locator('[data-k=stat_tip]').innerText(), /Base power of every weapon strike/);
     await page.screenshot({ path: 'qa/stat-tip-equipment-phone.png' });
+    await page.locator('[data-k=gear_card_close]').tap();
     await page.evaluate(() => { const { G } = window.__remnant; G.save.statPoints = 3; G.ui.openMenu('character'); });
-    await page.locator('[data-k=dtip_4]').tap();
+    await page.locator('[data-k=dtip_attack_power]').tap();
     assert.match(await page.locator('[data-k=stat_tip]').innerText(), /Base power of each weapon strike/);
     // A long-press on a stat explains it (current → next) without spending the point.
-    const plus = await page.locator('[data-k=tip_str]').boundingBox();
-    await page.touchscreen.tap(plus.x + 8, plus.y + 8);
-    assert.match(await page.locator('[data-k=stat_tip]').innerText(), /Attack .*→/);
+    await page.locator('[data-k=stat_str]').tap();
+    assert.match(await page.locator('.char .note').innerText(), /^Strength\. Each point adds 5% damage/);
+    assert.match(await page.locator('[data-k=preview_str]').innerText(), /^\+[\d,.]+ attack power$/);
     const sp = page.locator('[data-k=st_str]'), r = await sp.boundingBox();
     await page.evaluate(({ x, y }) => {
       const el = document.elementFromPoint(x, y), o = { bubbles: true, pointerType: 'touch', clientX: x, clientY: y, isPrimary: true, pointerId: 9 };

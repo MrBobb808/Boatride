@@ -2,7 +2,9 @@ import { loadFallenArt, fallenArtReady } from './render/fallenArt';
 // Boot: fonts, renderer, input, audio unlock, UI, then a fixed-step loop
 // (120 Hz logic so ProMotion displays get perfectly smooth motion).
 
+import './ui/tokens.css';
 import './ui/styles.css';
+import './ui/kit.css';
 import { loadFonts } from './fonts';
 import { Renderer, Camera } from './render/renderer';
 import { input } from './core/input';

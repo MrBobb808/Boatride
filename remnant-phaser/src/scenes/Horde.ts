@@ -2,6 +2,7 @@
 // hero's weapons strike on their own while the player moves, dashes, calls a skill, transforms and switches heroes.
 // Each level-up offers one of three upgrades; each stage ends with a monarch; each stage after is harder. What a
 // run earns (silver, XP, the monarchs' gear) goes back to the journey's save.
+import '../../../remnant/src/ui/styles.css';
 import Phaser from 'phaser';
 import { loadSave, newSave, writeSave, gainXp, stats, type PhaserSave } from '../game/save';
 import { settleDay } from '../game/day';

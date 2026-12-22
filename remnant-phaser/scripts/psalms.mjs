@@ -105,7 +105,8 @@ try {
   const late = await E(page, () => { const s = window.__remnant.world.save; return { owned: [...s.psalms.owned].sort(), pages: s.keyItems.filter((k) => k.startsWith('psalter_')) }; });
   assert.deepEqual(late, { owned: ['open_gate', 'wind'], pages: ['psalter_4'] }, 'Psalms and a Page for bosses beaten before Psalms');
   await E(page, () => window.__remnant.game.scene.getScene('hud').togglePause());
-  await page.click('[data-k="sec_psalms"]').catch(() => {});
+  await page.click('[data-k="tab_psalms"]');
+  await page.click('[data-k="psalm_open_gate"]');
   await until(page, () => !!document.querySelector('[data-k="ps_open_gate"]'));
   await page.click('[data-k="ps_open_gate"]');
   await until(page, () => window.__remnant.world.save.psalms.worn.includes('open_gate'));

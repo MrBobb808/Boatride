@@ -3,45 +3,34 @@ import { ITEMS, FAMILY_NAMES, SLOT_NAMES, type Slot } from '../game/data';
 import { CONTRACT_IDS, CONTRACTS, GEAR_SETS, WEAPON_FAMILIES, MASTERY_PERKS, MASTERY_XP, masteryRank, masteryXp, contractPrize, contractTier, contractWins } from '../game/progression';
 import { startTraining, trainingOpen, trainingStarts } from '../game/chapters';
 import { h, btn } from './dom';
+import { int } from './fmt';
+import { ic, loz, cells } from './kit';
 
+/** Collection, Mastery: what each weapon family has learned, and the armor sets. Weapon practice stays with the hero. */
 export function progressionTab() {
   const s = G.save, d = G.d;
-  return h('div', { class: 'col scroll progression', style: 'flex:1' },
-    h('div', { class: 'box' },
-      h('div', { class: 'eyebrow' }, 'Power that stays with you'),
-      h('h3', null, 'Weapon mastery'),
-      h('p', { class: 'muted' }, 'Land weapon hits to master each family. Finishers grant double practice; each foe grants up to 8 points. Progress stays when you change weapons, leave a run, fall, or begin New Game+. Each rank adds 3% weapon damage while that family is equipped.'),
-      h('div', { class: 'progression-grid' }, WEAPON_FAMILIES.map(family => {
-        const rank = masteryRank(s, family), xp = masteryXp(s, family);
-        const next = MASTERY_XP[Math.min(10, rank + 1)], floor = MASTERY_XP[rank];
-        return h('div', { class: 'progression-card', 'data-mastery': family },
-          h('div', { class: 'eyebrow' }, d.family === family ? 'Equipped family' : 'Try a different weapon'),
-          h('h4', null, FAMILY_NAMES[family]),
-          h('b', null, `Rank ${rank}/10 · +${rank * 3}% weapon damage`),
-          h('progress', { max: String(Math.max(1, next - floor)), value: String(rank === 10 ? 1 : xp - floor), 'aria-label': `${FAMILY_NAMES[family]} mastery`, 'data-xp': String(xp) }),
-          h('small', { class: 'muted' }, rank === 10 ? 'Mastered' : `${xp - floor}/${next - floor} practice to rank ${rank + 1}`),
-          MASTERY_PERKS[family].map(perk => h('p', { class: rank >= perk.rank ? 'up' : 'muted' }, `${rank >= perk.rank ? '✓' : '◇'} Rank ${perk.rank}: ${perk.text}`)),
-        );
-      })),
-    ),
-    h('div', { class: 'box' }, h('h3', null, 'Armor set collection'),
-      h('p', { class: 'muted' }, 'Complete five-wave contracts in Settings → Game modes or Chapters. The first three victories in each contract guarantee all three pieces. Equip two pieces for a bonus, or all three for a signature power. Inventory ownership alone does not activate a set.'),
-      h('div', { class: 'progression-grid' }, CONTRACT_IDS.map(id => {
-        const set = GEAR_SETS[id], count = d.sets[id];
-        return h('div', { class: 'progression-card', 'data-set': id },
-          h('div', { class: 'eyebrow', style: `color:${set.color}` }, `${count}/3 equipped · ${set.pieces.filter(piece => s.inventory.some(it => it.id === piece)).length}/3 collected`),
-          h('h4', null, set.name),
-          set.pieces.map(piece => {
-            const item = s.inventory.find(it => it.id === piece), base = ITEMS[piece];
-            return h('div', { class: 'sub' }, `${item ? '✓' : '◇'} ${base.name}${item?.plus ? ` +${item.plus}` : ''} · ${SLOT_NAMES[base.slot as Slot]}`);
-          }),
-          h('p', { class: count >= 2 ? 'up' : 'muted' }, `2 pieces: ${set.two}`),
-          h('p', { class: count >= 3 ? 'up' : 'muted' }, `3 pieces: ${set.three}`),
-          h('small', { class: 'muted' }, `Earned in ${CONTRACTS[id].name}. Repeats improve each piece up to +10 without creating duplicates.`),
-        );
-      })),
-    ),
-  );
+  const has = (on: boolean, text: string) => h('p', { class: on ? 'has' : '' }, on ? ic('check') : loz('open'), h('span', null, text));
+  return h('div', { class: 'pg read scroll progression', 'data-scroll': '' },
+    h('h2', null, 'Weapon mastery'),
+    h('p', { class: 'note', style: 'padding-top:8px' }, 'Weapon hits teach a family, finishers twice over. Each rank adds 3% weapon damage while you carry it, and it is never lost.'),
+    h('div', { class: 'cols' }, WEAPON_FAMILIES.map((family) => {
+      const rank = masteryRank(s, family), xp = masteryXp(s, family), next = MASTERY_XP[Math.min(10, rank + 1)], floor = MASTERY_XP[rank];
+      return h('div', { class: 'ms', 'data-mastery': family, 'data-xp': String(xp) },
+        h('div', { class: 'ln' }, h('span', { class: 'nm' }, FAMILY_NAMES[family]), h('b', null, `Rank ${rank} of 10`)),
+        cells(10, rank),
+        h('div', { class: 'ln' }, h('span', null, d.family === family ? 'In hand' : 'Not in hand'), h('span', null, rank === 10 ? 'Mastered' : `${int(xp - floor)} of ${int(next - floor)} to rank ${rank + 1}`), h('b', null, `+${rank * 3}%`)),
+        MASTERY_PERKS[family].map((perk) => has(rank >= perk.rank, `Rank ${perk.rank}: ${perk.text}`)));
+    })),
+    h('h2', null, 'Armor sets'),
+    h('p', { class: 'note', style: 'padding-top:8px' }, 'Five-wave contracts, under Chapters, give all three pieces of a set in three wins; later wins improve them, up to +10. Only worn pieces count.'),
+    h('div', { class: 'cols' }, CONTRACT_IDS.map((id) => {
+      const set = GEAR_SETS[id], worn = d.sets[id];
+      return h('div', { class: 'ms', 'data-set': id },
+        h('div', { class: 'ln' }, h('span', { class: 'nm' }, set.name), h('b', null, `${worn} of 3 worn`)),
+        set.pieces.map((piece) => { const item = s.inventory.find((it) => it.id === piece), base = ITEMS[piece]; return has(!!item, `${base.name}${item?.plus ? ` +${item.plus}` : ''}, ${SLOT_NAMES[base.slot as Slot].toLowerCase()}`); }),
+        h('p', { class: worn >= 2 ? 'has gain' : '' }, h('span', null, `Two worn: ${set.two}`)), h('p', { class: worn >= 3 ? 'has gain' : '' }, h('span', null, `All three: ${set.three}`)),
+        h('p', null, `From ${CONTRACTS[id].name}.`));
+    })));
 }
 
 export function contractBoard(close: () => void) {

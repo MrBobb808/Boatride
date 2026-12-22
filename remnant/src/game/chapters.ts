@@ -1,4 +1,3 @@
-import { FALLEN_CHAPTERS } from './fallenChapters';
 import { chapterCurve } from './curve';
 // The chapters, for chapter select, and the training grounds (the Trial of
 // the Remnant entered from the menu). Travelling to a chapter you have
@@ -6,7 +5,7 @@ import { chapterCurve } from './curve';
 // begun starts with its opening.
 
 import { G, flag } from './ctx';
-import { ROOMS } from './rooms';
+import { FALLEN_HEADS, hasAltar } from './roomFacts';
 import { bestRounds } from './board';
 import { ECHO_SPECIES } from './data';
 import { isContract, type ContractId } from './progression';
@@ -56,7 +55,7 @@ export const CHAPTERS: ChapterDef[] = [
     blurb: 'By the great river an old man fasts for an answer that is held back. Above Shushan, fallen princes rule the air.',
     reached: () => flag('ch6_intro'), done: () => flag('ch6_done'),
   },
-  ...FALLEN_CHAPTERS.map(c => ({n:c.n,roman:c.roman,title:c.title,hub:c.hub,level:chapterCurve(c.n).level,blurb:c.intro[1],reached:()=>flag(`ch${c.n}_intro`),done:()=>flag(`ch${c.n}_done`)})),
+  ...FALLEN_HEADS.map((c): ChapterDef => ({ ...c, level: chapterCurve(c.n).level, reached: () => flag(`ch${c.n}_intro`), done: () => flag(`ch${c.n}_done`) })),
   {
     n: 14, roman: 'XIV', title: 'The Day of Gog', hub: 'gog_hub', level: chapterCurve(14).level,
     blurb: 'The Remnant dwells safely in villages without walls. Out of the north comes Gog with a host like a cloud, and after him, a river.',
@@ -76,7 +75,7 @@ export function travelToChapter(c: ChapterDef) {
   if (!chapterOpen(c)) return;
   const s = G.save;
   if (c.reached()) {
-    const altar = ROOMS[c.hub]?.spawns.altar ? 'altar' : 'start';
+    const altar = hasAltar(c.hub) ? 'altar' : 'start';
     s.altar = { room: c.hub, spawn: altar };
     G.world.transition(c.hub, altar);
   } else {

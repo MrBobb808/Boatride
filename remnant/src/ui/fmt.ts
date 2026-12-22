@@ -1,0 +1,32 @@
+// How the game writes a number, everywhere: whole numbers with separators, a percent with one decimal at most, a
+// multiplier with two, and never a raw float, NaN or minus nothing. "Now" and "then" always use the same form.
+const ok = (v: number) => (Number.isFinite(v) ? v : 0);
+/** 1,004,899 */
+export const int = (v: number) => (Math.round(ok(v)) || 0).toLocaleString('en-US');
+const UNITS: [number, string][] = [[1e3, 'K'], [1e6, 'M'], [1e9, 'B'], [1e12, 'T'], [1e15, 'Q']];
+/** Whole up to ten million (a hundred thousand where it must be `tight`), then three figures: 12.3M, 1.31B. */
+export function num(v: number, tight = false) {
+  v = ok(v);
+  const a = Math.abs(v);
+  if (Math.round(a) < (tight ? 1e5 : 1e7)) return int(v);
+  let i = UNITS.length - 1;
+  while (i > 0 && a < UNITS[i][0]) i--;
+  let n = a / UNITS[i][0];
+  // 999.96 of one unit is 1.00 of the next.
+  if (n >= 999.5 && i < UNITS.length - 1) { i++; n = 1; }
+  return (v < 0 ? '-' : '') + (n >= 1000 ? int(n) : n.toFixed(n < 10 ? 2 : n < 100 ? 1 : 0)) + UNITS[i][1];
+}
+const trim = (v: number, d: number) => { const t = Math.abs(v).toFixed(d).replace(/\.0+$/, ''); return (v < 0 && Number(t) ? '-' : '') + (Math.abs(v) >= 1000 ? int(Math.abs(v)) : t); };
+/** A fraction as a percent: 0.125 is 12.5%, 0.9 is 90%. */
+export const pct = (v: number) => trim(ok(v) * 100, 1) + '%';
+/** ×3.56 */
+export const mult = (v: number) => '×' + (Math.abs(ok(v)) >= 1000 ? num(v) : ok(v).toFixed(2));
+/** Seconds: whole, one decimal under three. */
+export const secs = (v: number) => (Math.abs(ok(v)) < 3 ? trim(ok(v), 1) : int(v)) + ' s';
+export const ms = (v: number) => int(v) + ' ms';
+/** One decimal at most: 12.5, 3. */
+export const dec = (v: number) => trim(ok(v), 1);
+/** "1 point", "23 points" */
+export const count = (n: number, one: string, many = one + 's') => `${int(n)} ${Math.round(n) === 1 ? one : many}`;
+/** How long: 7 h 15 min, or 12 min. */
+export function span(s: number) { const m = Math.floor(Math.max(0, ok(s)) / 60), hr = Math.floor(m / 60); return hr ? `${int(hr)} h ${m % 60} min` : `${m} min`; }

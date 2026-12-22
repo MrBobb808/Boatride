@@ -3,7 +3,7 @@
 // spacing 2) so scaling the camera never shows seams between tiles.
 
 import Phaser from 'phaser';
-import { T, type Biome } from '../shared';
+import { T, type Biome } from '../../../remnant/src/game/tiles';
 
 export const TS = 16;
 /** Tile indices in a generated tileset. The "top" variants are used where open air is above. */

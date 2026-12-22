@@ -5,6 +5,8 @@
 
 import type { ModKey } from '../game/data';
 import type { Derived } from '../game/state';
+import { num, pct, mult, ms } from './fmt';
+import type { Change } from './kit';
 
 export const MOD_TIPS: Record<ModKey, string> = {
   hp: 'Added straight to maximum health.',
@@ -53,18 +55,40 @@ export const DERIVED_TIPS: Record<string, string> = {
   'Super charge rate': 'How fast battle fills your super gauge.',
   'Echo damage': 'Multiplier on every Echo\'s blows.',
   'Echo health': 'Multiplier on every Echo\'s health.',
+  'Covenant Energy': 'What abilities are paid with. Grows with Wisdom.',
+  'Energy regeneration': 'How fast Covenant Energy returns.',
+  'Poise': 'How much you can be struck before you stagger.',
+  'Life steal': 'The part of your weapon\'s damage that heals you (at most 4% of maximum health a second).',
   'Weapon': 'Your weapon family decides your combos and mastery perks.',
 };
 
-/** Derived numbers worth comparing when gear changes: [label, value, format]. */
-export function derivedRows(d: Derived): [string, number, (v: number) => string][] {
-  const pct = (v: number) => (v * 100).toFixed(1) + '%', x = (v: number) => '×' + v.toFixed(2), n = (v: number) => v.toFixed(0);
+/** One figure of a character sheet: its name, its value, how it is written, and where it stops growing. */
+export type Figure = [label: string, value: number, show: (v: number) => string, cap?: number];
+/** Every figure a hero's sheet has, in reading order. */
+export function derivedRows(d: Derived): Figure[] {
   return [
-    ['Health', d.maxHp, n], ['Attack power', d.atk, (v) => v.toFixed(1)], ['Damage reduction', d.dr, pct],
-    ['Critical chance', d.crit, pct], ['Critical damage', d.critDmg, x], ['Attack speed', d.aspd, x],
-    ['Move speed', d.speed, x], ['Ability power', d.abil, x], ['Parry window', d.parryWin * 1000, (v) => v.toFixed(0) + ' ms'],
-    ['Echo damage', d.echoDmg, x], ['Echo health', d.echoHp, x], ['Covenant Energy', d.maxCe, n],
+    ['Attack power', d.atk, num], ['Health', d.maxHp, num], ['Damage reduction', d.dr, pct, 0.9],
+    ['Critical chance', d.crit, pct, 0.75], ['Critical damage', d.critDmg, mult], ['Attack speed', d.aspd, mult, 3],
+    ['Move speed', d.speed, mult], ['Ability power', d.abil, mult], ['Echo damage', d.echoDmg, mult], ['Echo health', d.echoHp, mult],
+    ['Covenant Energy', d.maxCe, num], ['Energy regeneration', d.ceRegen, mult], ['Skill recharge', d.skillRecharge, mult], ['Melee skill bonus', d.meleeMult, mult], ['Super charge rate', d.rallyMult, mult],
+    ['Health regeneration', d.hpRegen, (v) => pct(v) + ' a second'], ['Parry window', d.parryWin * 1000, ms, 600], ['Poise', d.poise, num], ['Life steal', d.lifesteal, pct],
   ];
+}
+export const atCap = (f: Figure) => f[3] !== undefined && f[1] >= f[3] - 1e-6;
+
+/** What changes between two sheets, in the words of the compare table. */
+export function changes(now: Derived, then: Derived): Change[] {
+  const b = derivedRows(then);
+  return derivedRows(now).flatMap(([label, a, show], i) => {
+    const v = b[i][1], was = show(a), is = show(v);
+    return was === is ? [] : [{ label, now: was, then: is, better: v > a, size: Math.abs(Math.log(Math.max(1e-6, v) / Math.max(1e-6, a))) }];
+  });
+}
+/** How strong a sheet is, as one number to set two pieces of gear side by side: its blows and abilities against what it
+ * can take, with a little for the Echoes. Caps count, so what is past one adds nothing. */
+export function might(d: Derived) {
+  const blows = d.atk * d.aspd * (1 + d.crit * (d.critDmg - 1)) * d.meleeMult, stand = d.maxHp / (1 - d.dr);
+  return Math.exp(0.42 * Math.log(blows) + 0.13 * Math.log(d.abil) + 0.38 * Math.log(stand) + 0.07 * Math.log(d.echoDmg));
 }
 
 let bubble: HTMLElement | null = null;

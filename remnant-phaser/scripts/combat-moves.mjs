@@ -219,9 +219,10 @@ try {
 
   // The menu swaps an occupied skill, clears a slot, and persists both.
   await p.click('[data-k="sec_elior"]');
-  await p.click('[data-k="tab_skills"]');
+  await p.click('[data-k="tab_abilities"]');
   await p.click('[data-k="ls_1"]');
   await p.click('[data-k="ab_pillar_fire"]');
+  await p.click('[data-k="ability_put"]');
   assert.deepEqual(await E(p, () => window.__remnant.world.save.equippedSkills), ['trumpet', 'pillar_fire', 'shield_faith']);
   await p.click('[data-k="ls_2"]');
   await p.click('[data-k="ability_clear"]');

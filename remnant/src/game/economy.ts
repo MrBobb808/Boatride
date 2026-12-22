@@ -339,7 +339,7 @@ export function storeOffers(s: SaveData, extra: { id: string; price: number; mat
   // Capes: worn from Journey → Valor.
   for (const id of ['saffron', 'indigo', 'cedar', 'pearl', 'ash']) {
     const owned = s.store?.capes?.includes(id);
-    out.push({ key: 'cape_' + id, kind: 'cape', name: CAPES[id].name, why: 'A cape colour for Elior. Wear it from Journey → Valor.', icon: 'armor', color: CAPES[id].c, rarity: 2,
+    out.push({ key: 'cape_' + id, kind: 'cape', name: CAPES[id].name, why: 'A cape colour for Elior. Wear it from Collection, Valor.', icon: 'armor', color: CAPES[id].c, rarity: 2,
       silver: discount(600), closed: owned ? 'Yours.' : undefined,
       give: (sv) => {
         (today(sv).capes ??= []).push(id);

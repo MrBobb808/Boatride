@@ -473,14 +473,16 @@ try {
     // (A press in the same instant as the menu opens is the press that opened it, and is dropped.)
     await new Promise((r) => setTimeout(r, 250));
     document.querySelector('[data-k="slot_helm"]').click();
+    document.querySelector('[data-k="gear_details"]').click();
     const card = document.querySelector('[data-k="legend_line"]').textContent;
+    document.querySelector('[data-k="gear_card_close"]').click();
     G.ui.openMenu('codex');
     const count = document.querySelector('[data-k="codex_count"]').textContent, jericho = document.querySelector('[data-k="rank_jericho"]').textContent, gideon = document.querySelector('[data-k="rank_gideon"]').textContent;
     await new Promise((r) => setTimeout(r, 200));
     return { card, count, jericho, gideon };
   });
   await page.screenshot({ path: 'qa/legend-codex.png' });
-  assert.match(said.card, /Rank III/); assert.match(said.card, /leap no further it bursts/);
+  assert.match(said.card, /rank III/); assert.match(said.card, /leap no further it bursts/);
   assert.match(said.count, /2 of 17 learned · 1 at rank III/);
   assert.match(said.jericho, /Rank I of III.*Rank II.*\+15% damage/); assert.match(said.gideon, /Not yet learned/);
   await page.keyboard.press('Escape');

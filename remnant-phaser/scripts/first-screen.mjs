@@ -1,21 +1,26 @@
 // The first screen's script stays small (NEXT_PLAN A3): the home screen loads Phaser, Boot and Title; the journey,
-// the Horde and the Watch come in their own chunks. Run after `npm run build`.
+// the Horde and the Watch come in their own chunks, and the menus' styles with them. Run after `npm run build`.
 // `node scripts/first-screen.mjs --measure` also times the home screen on a throttled 4G profile (not run in CI).
 import { readFile, readdir, stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
-// Phaser alone is about 1.37 MB minified; the game's own share of the first chunk is held under about 1 MB.
-const BUDGET = 2_450_000;
+// Phaser alone is about 1.37 MB minified; the game's own share is held to what it measured when the rooms and the menus'
+// styles left the first screen (22 December 2026), and 10 KB: a new thing there pays for itself.
+const BUDGET = 2_295_000;
 const dist = resolve('dist');
 const html = await readFile(resolve(dist, 'index.html'), 'utf8');
 const scripts = [...html.matchAll(/<(?:script[^>]*src|link[^>]*rel="modulepreload"[^>]*href)="([^"]+\.js)"/g)].map((m) => m[1].replace(/^.*?assets\//, 'assets/'));
-let bytes = 0;
+const styles = [...html.matchAll(/<link[^>]*rel="stylesheet"[^>]*href="([^"]+\.css)"/g)].map((m) => m[1].replace(/^.*?assets\//, 'assets/'));
+let bytes = 0, css = 0;
 for (const s of new Set(scripts)) bytes += (await stat(resolve(dist, s))).size;
+for (const s of new Set(styles)) css += (await stat(resolve(dist, s))).size;
+bytes += css;
 const lazy = (await readdir(resolve(dist, 'assets'))).filter((f) => /^(World|Horde|Watch|Hud)-.*\.js$/.test(f));
 const fail = (m) => { console.error('FAIL', m); process.exit(1); };
-console.log(`first screen script: ${(bytes / 1e6).toFixed(2)} MB in ${new Set(scripts).size} file(s); lazy scene chunks: ${lazy.length}`);
+console.log(`first screen: ${(bytes / 1e6).toFixed(3)} MB in ${new Set(scripts).size} script(s) and ${(css / 1e3).toFixed(1)} KB of styles; lazy scene chunks: ${lazy.length}`);
 if (!scripts.length) fail('no entry script found in index.html');
-if (bytes > BUDGET) fail(`the first screen's script is ${bytes} bytes, over the ${BUDGET} budget: load the new code on demand (src/game/scenes.ts)`);
+if (!styles.length) fail('no entry stylesheet found in index.html');
+if (bytes > BUDGET) fail(`the first screen is ${bytes} bytes, over the ${BUDGET} budget: load the new code on demand (src/game/scenes.ts)`);
 if (lazy.length < 4) fail(`World, Hud, Horde and Watch must each be their own chunk, found ${lazy.join(', ') || 'none'}`);
 
 if (process.argv.includes('--measure')) {

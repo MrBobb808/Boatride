@@ -5,7 +5,6 @@
 // left half, attack / jump / dodge on the right, and a context button to talk,
 // rest or open. Everything stays inside the iPhone's safe areas.
 
-import { KIT_PAGES } from '../game/heroKitMenu';
 import Phaser from 'phaser';
 import { STYLE_NAMES, STYLE_HELP, RANKS, type PlayableHero } from '../game/style';
 import { buttonFace } from '../game/moveInfo';
@@ -19,7 +18,7 @@ import { dpr } from '../game/screen';
 import { measureSafe, safe } from '../game/safe';
 import type { Action } from '../game/controls';
 import type { World } from './World';
-import { openMenu, closeMenu, isMenuOpen, menuTab } from '../../../remnant/src/ui/menus';
+import { openMenu, closeMenu, isMenuOpen, setPageHook } from '../../../remnant/src/ui/menus';
 import { settings, onSettingsChange } from '../classic/shim/settings';
 import { controlSpot, addHostControl } from '../../../remnant/src/ui/touch';
 import { hasChains } from '../game/chains';
@@ -52,15 +51,8 @@ const box = (b: number[], x: number, y: number, w: number, h: number) => { b[0] 
 interface Btn { a: Action; x: number; y: number; r: number; label: string; i: Phaser.GameObjects.Image; g: Phaser.GameObjects.Arc; t: Phaser.GameObjects.Text; down: boolean; live: boolean; fade: number; behind: boolean }
 
 const pre1 = (s: { summonPreset?: string }) => (s.summonPreset ?? 'all') === 'one';
-/** Each hero's own character, equipment and skill pages (Elior's are the original's), and back to Elior's. */
 /** What Heavy is for each hero: the great swing, the full draw, the flame, the leaping bolt. */
 const HEAVY_ICON: Record<PlayableHero, string> = { elior: 'greatsword', tirzah: 'bow', uri: 'pillar', barak: 'arc' };
-const HERO_PAGES: Record<string, Record<string, string>> = {
-  tirzah: { character: 'tz_character', equipment: 'tz_equipment', skills: 'tz_skills', moves: 'tz_moves' },
-  uri: KIT_PAGES.uri, barak: KIT_PAGES.barak,
-};
-const ELIOR_PAGE: Record<string, string> = Object.fromEntries(Object.values(HERO_PAGES).flatMap((m) => Object.entries(m).map(([a, b]) => [b, a])));
-
 export class Hud extends Phaser.Scene {
   get paused() { return isMenuOpen(); }
   private k = 1;
@@ -138,6 +130,10 @@ export class Hud extends Phaser.Scene {
 
   create() {
     this.world.controls.flush();
+    // A full page (the pause menu, a stall) covers everything, so neither scene is drawn behind it. The Hud is made
+    // again when the phone is turned, so it takes the hook up as things stand.
+    const shown = (page: boolean) => { for (const sc of [this.world, this]) sc.scene.setVisible(!page); };
+    setPageHook(shown); shown(isMenuOpen());
     // Phaser reuses this scene after Continue and rotation, but destroys its objects.
     this.skillTexts = []; this.skillIcons = []; this.toasts = []; this.bannerBox = this.guideText = this.guideChip = this.guideArrow = this.threatG = this.wheelBox = undefined; this.pipCount = 0;
     this.wheelItems = []; this.wheelOpen = false; this.wheelSel = this.wheelNavT = 0;
@@ -595,10 +591,8 @@ export class Hud extends Phaser.Scene {
     const w = this.world;
     if (this.paused) { closeMenu(); return; }
     w.persist();
-    // The hero's own pages: while Tirzah, Uri or Barak fights, Elior's character, equipment and skills open as theirs,
-    // and back.
-    const t = menuTab(), own = HERO_PAGES[w.player.hero], mine = own ? own[ELIOR_PAGE[t] ?? t] ?? ELIOR_PAGE[t] ?? t : ELIOR_PAGE[t];
-    openMenu(mine);
+    // It opens on the hero in play, on the kind of page last open.
+    openMenu();
   }
 
   // ---------------------------------------------------------------- touch
@@ -729,7 +723,7 @@ export class Hud extends Phaser.Scene {
 
         {label:"Tirzah's abilities…",page:true,run:()=>this.openWheel('archer')},
         {label:`Arrows: ${(s.arrowType??'standard')[0].toUpperCase()+(s.arrowType??'standard').slice(1)}`,run:()=>{w.player.bow.cycleArrows();w.persist();}},
-        {label:'Moves…',run:()=>openMenu(HERO_PAGES[w.player.hero]?.moves??'moves')},
+        {label:'Moves…',run:()=>openMenu(({elior:'',tirzah:'tz_',uri:'ur_',barak:'bk_'})[w.player.hero]+'moves')},
         {label:'Close',run:()=>{}},
       ];
     } else if (page === 'archer') {

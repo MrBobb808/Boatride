@@ -53,7 +53,7 @@ export function registerPsalms() {
   ready = true;
   for (let n = 1; n <= PAGES; n++) {
     const id = `psalter_${n}`;
-    ITEMS[id] = { id, name: 'Psalter Page', slot: 'key', rarity: 4, icon: 'book', value: 0, desc: `A leaf of an old psalter. Each opens room for one Psalm more, up to ${MAX_SLOTS} (Menu → Psalms).` } as (typeof ITEMS)[string];
+    ITEMS[id] = { id, name: 'Psalter Page', slot: 'key', rarity: 4, icon: 'book', value: 0, desc: `A leaf of an old psalter. Each opens room for one Psalm more, up to ${MAX_SLOTS} (on the Psalms page).` } as (typeof ITEMS)[string];
   }
   for (const r of Object.values(ROOMS)) for (const e of r.ents) if (e.t === 'chest' && PAGE_CHESTS[e.id] && !e.loot.some((l) => l.item === PAGE_CHESTS[e.id])) e.loot.push({ item: PAGE_CHESTS[e.id] });
 }

@@ -254,7 +254,7 @@ Never ship files from `art/incoming/` directly.
   - Elixirs are timed buffs on the playtime clock (`game/elixirs.ts`, `SaveData.elixir`, folded in by `derive`).
   - Elixirs, Balm vials, tomes and the Sealed Satchel go into the pack when bought or brewed (`SaveData.pack`, `PACK`, `stow` and `usePack` in `game/economy.ts`). They are used from the pause menu's Pack → Items; a tome can be read by any of the four heroes for that hero's own points (`readers`, `readerHooks` in `state.ts`). Pack → Gear lists each hero's gear with Equip, opening on the hero in play.
   - The curios add four mods: `barter`, `salvage`, `mantleGain` and `parryHeal`.
-  - The screens are in `ui/menus.ts`: Ilan's stall, Dov's Dismantle tab, and the pause menu's Elior → Store, which is closed during fights.
+  - The screens are in `ui/menus.ts`: Ilan's stall, Dov's Dismantle tab, and the pause menu's Pack → Store, which is closed during fights.
   - Capes show on Elior in the Phaser build: `fighterRig.ts` dyes the cape when it bakes the sprite sheet.
   - Tirzah's gear (bows, quivers, daggers, hoods, garbs, amulets, charms) lives in the same `ITEMS` table with her own `ArcherSlot`s; Elior's `SLOTS` never take it. Her level, points, tree and gear are the optional `SaveData.archer`, used only by the Phaser build (`remnant-phaser/src/game/archer.ts`); `isWorn` covers both heroes.
   - Dov's Reforge tab (`game/reforge.ts`): re-rolls one rolled line of a piece within its own range for silver and Relic Shards, shows where the line sits and the chance of a better roll, and never makes a line worse. Verified by `remnant-phaser/scripts/reforge.mjs`.
@@ -287,7 +287,7 @@ Never ship files from `art/incoming/` directly.
 - **Trials of Valor and the daily challenge:** `game/valor.ts` holds the
   trophies (a boss trophy and a flawless title/cape per boss) and
   `game/daily.ts` one seeded ten-wave Trial run per day with its own board.
-  Valor is in the pause menu's Journey section; the daily challenge is on
+  Valor is in the pause menu's Collection section; the daily challenge is on
   the Chapters page (`ui/daily.ts`).
 - **Smoothness:** `game/roomPrep.ts` bakes the rooms behind the doors in idle
   time so doors are instant; `core/frameBudget.ts` steps quality down only on
@@ -313,10 +313,13 @@ Never ship files from `art/incoming/` directly.
   updates leave alone. Settings → Audio → Soundtrack (Songs / Score only) and
   Sung songs. Verified by `scripts/soundtrack.mjs` and
   `scripts/soundtrack.test.mjs`.
-- **Menus and first-time flow:** the pause menu has six sections with
-  sub-tabs (`ui/menus.ts`, `SECTIONS`; old page names still open). A host
-  build can add its own through `addMenuSection` (the Phaser build adds
-  Tirzah's, and opens it while she fights).
+- **Menus and first-time flow:** the pause menu (`ui/menus.ts`) has six sections with tabs: Journey, Heroes, Echoes,
+  Pack, Collection, Settings. Heroes has one set of pages for every hero (`ui/heroPages.ts`, drawn from a `HeroDef`:
+  Elior's is `ui/eliorHero.ts`; the Phaser build adds the other three with `addHero` in
+  `remnant-phaser/src/game/heroMenus.ts`), with a hero switcher when there is more than one. Page ids (`equipment`,
+  `tz_equipment`, `psalms`, `progression`) are what `openMenu` takes. Build pages from `ui/kit.ts` and `kit.css`, write
+  every number with `ui/fmt.ts`, draw icons from `ui/iconPaths.ts`, and take colours and sizes from `ui/tokens.css`. See
+  PORTING.md, "The menus". Verified by `remnant-phaser/scripts/menu-fit.mjs`, `menu-pad.mjs` and `hero-gear.mjs`.
   Menus are layers (`pushLayer`, `ui/dom.ts`) that a controller or the keys work: a
   focused control, the d-pad, ✕/○; a layer may name its own controls (`nav`). The
   Phaser build's home screen and Watch are layers too, and Settings → Text size
@@ -419,7 +422,9 @@ Never ship files from `art/incoming/` directly.
   and the Watch are their own chunks, loaded by `src/game/scenes.ts` (`startScene`, never `scene.start` for those) and
   warmed while the home screen idles so they are cached offline. Phaser (4.3) is compiled from its own source without World3D or Matter (`leanPhaser` in `vite.config.ts`, POLISH_PLAN §21): import it only as `import Phaser from 'phaser'`, and use no 3D or Matter. Keep the first screen's imports light: a helper the
   home screen needs goes in a small module (`ui/textSize.ts`, `game/rushKeys.ts`, `game/bossFrames.ts`), not in
-  menus or boss code. `scripts/first-screen.mjs` fails past 2.45 MB (Phaser alone is 1.37 MB).
+  menus or boss code, and what it asks of the rooms goes through `game/roomFacts.ts` (`node scripts/room-index.mjs --write`
+  after a room is added or renamed). Only `ui/tokens.css` is loaded there; the menus' styles come with the journey.
+  `scripts/first-screen.mjs` fails past 2.295 MB, styles counted (Phaser alone is 1.37 MB).
 - **Colour vision:** Settings → Accessibility → Colour vision (`settings.colorVision`: Off, Protanopia, Deuteranopia,
   Tritanopia) corrects the colours each kind of colour blindness confuses, one 3×3 matrix (`ui/colorVision.ts`). The
   Phaser build makes it the last camera filter of every running scene (`remnant-phaser/src/game/colorVision.ts`) and an
@@ -447,7 +452,7 @@ Never ship files from `art/incoming/` directly.
   shades stack) and rises at the last altar rested at in that chapter
   (`PhaserSave.restAt`).
 - **Chapter I pilot (Phaser build):** `remnant-phaser/src/game/pilot.ts` patches
-  the shared Chapter I rooms at startup (Phaser only): the crypt–cistern loop
+  the shared Chapter I rooms as the World loads (Phaser only): the crypt–cistern loop
   behind a bar, and ledges for the Eagle Plume and the air dash. `?fixedstep`
   makes headless tests measure jumps at 60 fps.
 - **Waymarks (Phaser build):** traversal objects that answer a hero's own movement. They are rows of data
@@ -460,7 +465,7 @@ Never ship files from `art/incoming/` directly.
   record, and sets `wm_<id>`; what it `hides` stays stone in the picture, on the map and to the lamps till then.
   Chests marked `secret` wear their own look (`src/classic/secretChest.ts`). See PORTING.md. Verified by
   `scripts/waymarks.mjs`.
-- **Hidden rooms (Phaser build):** `remnant-phaser/src/game/secrets.ts` (`SECRETS`, `patchSecrets` at startup): nine
+- **Hidden rooms (Phaser build):** `remnant-phaser/src/game/secrets.ts` (`SECRETS`; the rooms are cut by `secretRooms.ts` as the World loads): nine
   small rooms `hid_*`, three each in Chapters II, X and XIV, each past a mouth cut in a shared room behind one waymark
   (a ring, a vent, a cracked wall) with a second way in for any hero (the Eagle Plume and an air dash; for the Kiln and
   the Ember Hollow a well-timed air dash alone; the Trumpet) and out of a plain jump's reach. They hold four legendary caches, four keepsakes (the keeping
@@ -535,13 +540,13 @@ Never ship files from `art/incoming/` directly.
   `remnant-phaser/scripts/barak.mjs` and `scripts/horde.mjs`.
 - **Uri's and Barak's kits (Phaser build):** `remnant-phaser/src/game/heroKit.ts` (`PhaserSave.kits`, `settleKits`):
   each keeps his own level (begun at the journey's; ×3 XP while behind Elior), stat and skill points, an 18-node tree in
-  three branches and gear of his own, with Character, Equipment, Skill tree and Moves sections in the pause menu
-  (`heroKitMenu.ts`; keys `ur_*`, `bk_*`; the menu opens on the hero in play's page). A piece worn by one hero is never
+  three branches and gear of his own, on the shared hero pages of the pause menu (`heroMenus.ts`; keys `ur_*`, `bk_*`; the
+  menu opens on the hero in play). A piece worn by one hero is never
   worn by another (`wornHooks` in the shared `state.ts`). Their nodes reach their moves (`krank` in `uriKit.ts`,
   `barak.ts`, `player.ts`); `formLevel` opens their forms at the journey's level or their own. The Horde uses the same
   kits. Verified by `remnant-phaser/scripts/hero-kits.mjs`.
 - **Learn anew and past the tree (Phaser build):** `remnant-phaser/src/game/respec.ts` (rules), `respecMenu.ts` (the
-  altar's page, `setAltarPage`; the panel under every skill tree, `setSkillPanel` for Elior's). Any altar gives any
+  altar's page, `setAltarPage`); the lines past the tree are the last branch on the Skills page (`HeroDef.hone`). Any altar gives any
   hero's skill points or stat points back for nothing, on a second press; Elior's reset also takes what the tree gave
   (its abilities and their slots, Steadfast's Balm charge, the Second Banner's place, the Commander): a node that gives
   something new outside `skills` must be undone in `resetSkills`. Once a hero's tree is full (230 points for Elior, 122

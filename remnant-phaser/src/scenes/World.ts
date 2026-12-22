@@ -2,6 +2,9 @@
 // entities), runs Elior and the foes, and moves between rooms through their
 // doorways. The camera shows 300 world pixels of height, as the original does.
 
+import '../../../remnant/src/ui/styles.css';
+import '../../../remnant/src/ui/kit.css';
+import '../game/roomPatches'; // first: it changes the shared rooms before anything here reads them
 import { phys } from '../game/phys';
 import { AutoPilot } from '../game/autoBattle';
 import Phaser from 'phaser';
@@ -70,10 +73,9 @@ import type { Player as OriginalPlayer } from '../../../remnant/src/game/player'
 import { syncArcher, ARCHER, ARCHER_IDS, type SkillId } from '../game/abilities';
 import { archerStats, archerLevel, heroLevel, heroLevelOf, archerGainXp, archerDrop, learnArcher, allocateArcher, trank, newArcher, ARCHER_KEEPSAKES } from '../game/archer';
 import { kitOf, kitStats, kitGainXp, KIT_NAME, KIT_COLOR } from '../game/heroKit';
-import { addTirzahMenu, useAbilityTextures } from '../game/tirzahMenu';
+import { addHeroMenus } from '../game/heroMenus';
 import { addCodexMenu } from '../game/codexMenu';
 import { addRespec } from '../game/respecMenu';
-import { addKitMenus } from '../game/heroKitMenu';
 import { Partner } from '../game/partner';
 import { lighting } from '../classic/shim/lighting';
 import { normalsFrom } from '../game/normalMaps';
@@ -107,7 +109,7 @@ import { lateArt, finishLateArt } from '../game/lateArt';
 import { SkipScene } from '../game/skipScene';
 import { installColdOpen, tickColdOpen, coldOpenOn } from '../game/coldOpen';
 import { heroLessons } from '../game/lessons';
-import { addEliorMoves, movesPage } from '../game/movesMenu';
+import { addEliorMoves } from '../game/movesMenu';
 
 const VIEW_H = 300;
 
@@ -230,7 +232,7 @@ export class World extends Phaser.Scene implements WorldApi {
     // Bosses beaten before Psalms existed leave theirs now.
     const late = syncPsalms(this.save);
     this.refreshStats();
-    addTirzahMenu(this, movesPage); addKitMenus(this, movesPage); useAbilityTextures(this.textures); addPsalmsMenu(this); addCodexMenu(); addRespec(this); addEliorMoves(this);
+    addHeroMenus(this); addPsalmsMenu(this); addCodexMenu(); addRespec(this); addEliorMoves(this);
     addHordeMode(() => this.save, () => this.enterHorde());
     addWatchMode(() => this.save, () => { this.persist(); this.scene.stop('hud'); void startScene(this, 'watch', { from: 'world' }); });
     if (late.length) this.time.delayedCall(2500, () => this.toast(`${late.length === 1 ? 'A Psalm' : `${late.length} Psalms`} from bosses you have beaten · Menu → Psalms`));
@@ -329,7 +331,7 @@ export class World extends Phaser.Scene implements WorldApi {
         psalms: { grantForBoss, syncPsalms, wears, ...psalmApi },
         normalsFrom, phys, foeTokens, waymarkData: { WAYMARKS, addWaymarks }, secrets: SECRETS,
         wilds: { start: (seed?: number, o?: { heat?: number; daily?: boolean }) => startWilds(this, seed, o), card: () => wildsCard(this), state: wildState, resume: () => resumeWilds(this), abandon: () => abandonWilds(this), saved: () => this.save.wild?.run ?? null, plan: planRun, patterns: wildPatterns },
-        gear: { ITEMS, rollGear, gearPower, gearRarityCap, reachedChapter, trialChapter, rollPerk, perkCount, recountPerks, PERKS, itemMods, makeItem, barakStrike, storeChapter, priceScale, storeOffers },
+        kitOf, gear: { ITEMS, rollGear, gearPower, gearRarityCap, reachedChapter, trialChapter, rollPerk, perkCount, recountPerks, PERKS, itemMods, makeItem, barakStrike, storeChapter, priceScale, storeOffers },
       };
     }
   }
@@ -716,8 +718,8 @@ export class World extends Phaser.Scene implements WorldApi {
     this.skip.update(rawDt);
     const dt = rawDt * this.classic.simulationScale;
     this.physics.world.timeScale = 1 / this.classic.simulationScale;
-    this.parallax();
-    this.art.render();
+    // Behind a full page nothing is drawn (the Hud hides both scenes); the page still needs its keys, below.
+    if (this.scene.isVisible()) { this.parallax(); this.art.render(); }
     // Hit-stop freezes the moment; input waits (latched) so a press made in it still lands after.
     if (this.hitstopT > 0) {
       this.hitstopT -= rawDt;
@@ -1620,7 +1622,7 @@ export class World extends Phaser.Scene implements WorldApi {
     const kh = this.player.hero;
     if (kh === 'uri' || kh === 'barak') {
       const ups = kitGainXp(s, kh, xp);
-      if (ups) { const k = kitOf(s, kh); this.refreshStats(); this.player.hp = s.hp = Math.min(this.d.maxHp, s.hp); this.toast(`${KIT_NAME[kh]} reached level ${k.level} · his points wait in Menu → ${KIT_NAME[kh]}`); islandNotify(`${KIT_NAME[kh].toUpperCase()} ${k.level}`, KIT_COLOR[kh], 'stats', 2.8); }
+      if (ups) { const k = kitOf(s, kh); this.refreshStats(); this.player.hp = s.hp = Math.min(this.d.maxHp, s.hp); this.toast(`${KIT_NAME[kh]} reached level ${k.level} · his points wait in the menu`); islandNotify(`${KIT_NAME[kh].toUpperCase()} ${k.level}`, KIT_COLOR[kh], 'stats', 2.8); }
     }
     const hisXp = Math.round(xp * catchUp(s.level) * (her ? 0.5 : 1)), herXp = Math.round(xp * catchUp(archerLevel(s)) * (her ? 1 : 0.5));
     this.archerXp(herXp);
