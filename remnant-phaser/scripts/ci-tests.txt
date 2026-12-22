@@ -5,6 +5,7 @@ journey.mjs
 story-flow.mjs
 modes-water.mjs
 phone-progress.mjs
+first-session.mjs
 pacing.mjs
 action-kit.mjs
 animation-motion.mjs

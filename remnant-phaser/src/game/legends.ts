@@ -8,6 +8,8 @@ import { wornLegends, codexRank } from '../../../remnant/src/game/legendary';
 import { rankMult, KINDLED_COOL } from '../../../remnant/src/game/legendRanks';
 import type { PlayableHero } from './style';
 import type { FoeLike, WorldApi } from './types';
+import type { Entity } from '../../../remnant/src/game/entity';
+import { ROAD_CHILL } from './reactions';
 import { isSolid, TILE, type T } from '../shared';
 
 /** What the powers need from the hero. Uri's and Barak's own powers (Coals, Kindled Heart, the Returning Bolt, the
@@ -218,11 +220,12 @@ export class Legends {
 
   /** A foe fell to the hero or a power: Brimstone. The burst comes a beat later (so a chain cascades, and no blast
    * runs inside another's loop over the foes). */
-  kill(f: FoeLike) {
+  kill(f: FoeLike) { this.fell(f.x, f.box.centerY); }
+  fell(x: number, y: number) {
     if (!this.has('brimstone') || this.brimBudget <= 0) return;
     this.brimBudget--;
     this.count('brimstone');
-    this.queue('brim', f.x, f.box.centerY, 0.06, 1);
+    this.queue('brim', x, y, 0.06, 1);
   }
   private brim(x: number, y: number) {
     fx.ring(x, y, 6, 70, '#ff6a3a', 0.4, 4);
@@ -394,12 +397,13 @@ export class Legends {
   }
 
   /** The Chariot's road at rank III: a foe on it moves and strikes slowly until a moment after it is off (the frost's
-   * own slowing, worn as fire). */
+   * own slowing, worn as fire: it does not Shatter, reactions.ts). */
   private bind(p: Fire) {
     for (const f of this.w.foes()) {
-      const e = (f as { e?: { chill: number; burn: number } }).e, b = f.box;
+      const e = (f as { e?: Entity }).e, b = f.box;
       if (!e || !f.alive || b.right < p.x - p.r || b.left > p.x + p.r || Math.abs(b.bottom - p.y) > 28) continue;
-      e.chill = Math.max(e.chill, 1); e.burn = Math.max(e.burn, 1);
+      if (e.chill < ROAD_CHILL) { e.chill = ROAD_CHILL; this.w.reactions?.roadSlow(e); }
+      e.burn = Math.max(e.burn, 1);
     }
   }
 

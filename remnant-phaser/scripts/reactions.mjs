@@ -192,6 +192,32 @@ try {
   assert.ok(steam.chains.wetNow && steam.chains.went === 1 && !steam.chains.wet, `Elior's chains do it too (${JSON.stringify(steam.chains)})`);
   console.log('Steam: Uri\'s fireball and Elior\'s chains on a Wet foe; 40 poise and a reel; dry, and not wetted again for a while');
 
+  // ---------------------------------------------------------------- beside the Legendary Powers (game/legends.ts)
+  const powers = await E(() => {
+    const w = window.__remnant.world, s = w.save, r = {};
+    const wear = (id, rank) => { s.inventory = s.inventory.filter((i) => i.uid !== 'rx_helm'); s.inventory.push({ uid: 'rx_helm', id: 'iron_cap', rarity: 4, plus: 0, affixes: [], legend: id }); s.equipment.helm = 'rx_helm'; s.codex = [id]; s.codexRank = rank > 1 ? { [id]: rank } : {}; w.refreshStats(); w.legends.refresh(); };
+    // The Chariot at rank III: he rolls past a foe and the road slows it; a heavy blow while it is slow is only a blow.
+    const cross = (soak) => { window.stage([345]); if (soak) { window.flask(); window.step(150); window.settle(); } window.tap('dodge'); window.step(40, () => window.foes[0].chill > 0); };
+    const blow = () => { const f = window.foes[0], n = window.tally().shatter; window.settle(); window.tap('heavy', 4); let at = 0; window.step(60, () => { if (f.taken.some((h) => h.kind === 'melee')) return true; at = f.chill; return false; }); window.free(); return { slow: at, went: window.tally().shatter - n }; };
+    window.be('elior'); window.wield('militia_sword'); wear('chariot', 3);
+    cross(false); r.road = blow();
+    // Nor does the wet hold it: only frost lasts twice as long on a Wet foe.
+    cross(true); window.step(20); r.wetRoad = { wet: window.isWet(window.foes[0]), chill: window.foes[0].chill };
+    // True frost on a foe the road has slowed Shatters as ever.
+    cross(false); window.wield('frostwake_spear'); window.settle(); window.tap('attack'); window.free(); r.frost = blow();
+    // Brimstone: a foe the burst fells, that the blow itself never reached, burns too.
+    wear('brimstone', 1); window.stage([332, 398]); const [f, near] = window.foes; window.tap('attack'); window.free(); window.settle();
+    near.hp = 1; const n = w.legends.tally.brimstone ?? 0; window.heavy(); window.step(20);
+    r.brim = { blows: near.taken.map((h) => h.kind), fell: near.dying || near.remove, went: (w.legends.tally.brimstone ?? 0) - n, first: f.dying };
+    delete s.equipment.helm; window.wield('militia_sword'); w.legends.refresh();
+    return r;
+  });
+  assert.ok(powers.road.slow > 0 && powers.road.went === 0, `a foe slowed by the Chariot's fire has no ice to Shatter (${JSON.stringify(powers)})`);
+  assert.ok(powers.wetRoad.wet && powers.wetRoad.chill > 0 && powers.wetRoad.chill <= 1, `nor does the wet hold that slowness (${JSON.stringify(powers.wetRoad)})`);
+  assert.ok(powers.frost.went === 1, `frost laid over it Shatters (${JSON.stringify(powers.frost)})`);
+  assert.ok(powers.brim.fell && !powers.brim.first && powers.brim.blows.join() === 'ability' && powers.brim.went === 1, `a foe felled by the burst sets off Brimstone (${JSON.stringify(powers.brim)})`);
+  console.log("Powers: the Chariot's road slows without ice to Shatter or wet to hold it; a foe the burst fells feeds Brimstone");
+
   // ---------------------------------------------------------------- a boss gives only poise
   const boss = await E(() => {
     const w = window.__remnant.world, r = {};

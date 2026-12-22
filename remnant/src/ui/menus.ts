@@ -663,12 +663,17 @@ function gearTab() {
 }
 
 /** Move list: every combo route, with inputs shown for the device in use. */
+type Technique = [name: string, controls: string, says: string, known: boolean];
+let hostTechniques: () => Technique[] = () => [];
+/** A host build's own techniques, after the shared ones (the Phaser build's chains, hook and Item Crash). */
+export function addTechniques(rows: () => Technique[]) { hostTechniques = rows; }
+
 function techniques() {
   const s = G.save;
   const touch = input.lastDevice === 'touch';
   const K = (a: Action) => (touch ? ({ attack: 'Attack', heavy: 'hold Attack', dodge: 'Dodge', parry: 'Parry', up: 'stick up', down: 'stick down', jump: 'Jump' } as Record<string, string>)[a] ?? a : input.label(a));
   const phantom = !!flag('phantom');
-  const rows: [string, string, string, boolean][] = [
+  const rows: Technique[] = [
     ['Combo', `${K('attack')} ×3`, 'Strike, strike, finisher.', true],
     ['Seventy Times Seven', `${K('attack')}, ${K('attack')}, pause, ${K('attack')}`, 'A storm of thrusts that ends in a driving lunge.', true],
     ['Storm of Edges', touch ? 'hold Attack on the third strike' : `${K('heavy')} during the third strike`, 'Whirl with the blade out, dragging foes into the cut.', true],
@@ -689,13 +694,14 @@ function techniques() {
     ['Throw + Blink', touch ? 'the Throw button while transformed' : `${K('sub')} while transformed`, 'Throw your weapon; a confirmed hit teleports you to the foe and starts the next combo strike. No hearts. 2.4 second cooldown. A miss returns the weapon.', s.level >= MANTLE_LV],
     ['Shadow Mantle', `${touch ? 'the Mantle button' : K('transform')} with a full gauge${s.level >= MANTLE_LV ? '' : ` · level ${MANTLE_LV}`}`,
       `Transform: a black cloak edged in blue-violet light and trailing shadow. ${mantlePerks(Math.max(MANTLE_LV, s.level))}. Fill the gauge by fighting.`, s.level >= MANTLE_LV],
-    ...FINISHERS.map((f): [string, string, string, boolean] => [
+    ...hostTechniques(),
+    ...FINISHERS.map((f): Technique => [
       `Finisher: ${f.name}`, f.level > 1 ? `level ${f.level}${f.id === 'element' ? ', elemental weapon' : ''}` : 'from the start', f.desc, s.level >= f.level,
     ]),
   ];
   return h('div', { class: 'box' },
     h('h3', null, `Techniques · best combo ${s.bestCombo ?? 0} hits`),
-    h('div', { class: 'list' }, rows.map(([name, inputs, desc, ok]) => h('div', { class: 'row-item', style: ok ? '' : 'opacity:0.45' },
+    h('div', { class: 'list' }, rows.map(([name, inputs, desc, ok]) => h('div', { class: 'row-item', style: 'grid-template-columns:1fr' + (ok ? '' : ';opacity:0.45') },
       h('div', null, h('div', { class: 'nm' }, name + (ok ? '' : ' (not yet learned)')), h('div', { class: 'sub' }, `${inputs} · ${desc}`)),
     ))),
   );
@@ -1168,6 +1174,7 @@ function settingsTab() {
       row('Left-handed layout', 'Moves the buttons to the left and the stick to the right.', toggle(st.leftHanded, (v) => (st.leftHanded = v), 'lh')),
       row('Button labels', 'Show the name under each touch button.', toggle(st.buttonLabels, (v) => (st.buttonLabels = v), 'bl')),
       row('Smart buttons', 'Buttons appear only when they apply: parry and skills in a fight, Balm when you are hurt, the Mantle and Super when ready. Off: every button always shows.', toggle(st.smartButtons !== false, (v) => (st.smartButtons = v), 'smart_btns')),
+      currentBuild().startsWith('phaser-') ? row('Heavy button', 'A button of its own for the heavy blow, beside Parry, shown in fights. Elior and Tirzah also have theirs by holding Strike; Uri and Barak only have it here. Move it under Customize controls.', toggle(st.heavyButton === true, (v) => (st.heavyButton = v), 'heavy_btn')) : null,
       row('Dynamic Island indicator', 'On iPhones with a Dynamic Island, a living status ring around it: low health, boss life, Rally and news. On the iPhone 18 Pro\'s smaller island, your Echoes and the Shadow Mantle bud off it too.', toggle(st.island, (v) => (st.island = v), 'di')),
       row('Island size', 'Which iPhone the ring should hug. Auto suits the iPhone 18 Pro and Pro Max; choose 14–17 Pro for the older, longer island.', seg(st.islandSize ?? 'auto', [['auto', 'Auto'], ['compact', '18 Pro'], ['classic', '14–17 Pro'], ['custom', 'Measured']], (v) => { st.islandSize = v; islandCalibrate(); }, 'dis')),
       row('Island length', 'Turn the phone sideways and slide until the bright outline just hugs the island. Sets the size to Measured.', slider(st.islandLen ?? ISLAND_LEN.compact, 70, 140, 1, (v) => { st.islandLen = v; st.islandSize = 'custom'; islandCalibrate(); }, 'dil')),

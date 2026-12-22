@@ -12,6 +12,24 @@ const ART: Record<string, PixelArt> = {
     '.....bwwb.......','....bwwb........','...bwwwbbbbb....','..bwwwwwwwb.....',
     '..bbbbwwwb......','.....bwwb.......','....bwwb........','...bwwb.........',
     '...bwb..........','..bwb...........','.bb.............','................'] },
+  // Uri's Strike: a fireball in flight, its tail behind it.
+  attack_uri: { pal: { a: '#ff5a2a', b: '#ffb347', w: '#fff6dc' }, rows: [
+    '................',
+    '.........oooo...',
+    '.......ooaaaao..',
+    '......oaabbbao..',
+    '.oo..oabbwwbbao.',
+    'oaao.oabwwwwbao.',
+    '.oaaoabbwwwwbao.',
+    '..oaaabbwwwbbao.',
+    '.ooabbbbbwbbao..',
+    'oaaaabbbbbbaao..',
+    '.oooaaabbbaao...',
+    '....oooaaaoo....',
+    '..oo..oooo......',
+    '.oaao...........',
+    '..oo............',
+    '................'] },
   // Elior's Strike: a sword cutting down, its trail below the blade.
   attack_elior: { pal: { a: '#ffd27a', b: '#fff6dc', c: '#8a5a2a', w: '#fff1c4' }, rows: [
     '............obo.',

@@ -1,0 +1,79 @@
+// The first time the Horde or the Watch opens: three cards (what you do, what grows, what ends it), one after another,
+// each put away by a tap, a key or a pad button. The mode holds still behind them and starts when the last is gone, so
+// they are never over a fight. Once each for a journey (`SaveData.coached`; Settings → Replay tutorials brings them
+// back); with Coaching tips off, never. Scripted ?debug runs see none unless they ask with &coach, as with every tip.
+import { h, pushLayer, popLayer } from '../../../remnant/src/ui/dom';
+import { input } from '../../../remnant/src/core/input';
+import { sfx } from '../classic/shim/audio';
+import { settings } from '../classic/shim/settings';
+import type { PhaserSave } from './save';
+
+export type CardMode = 'horde' | 'watch';
+/** The cards' own pictures, drawn here so the Horde need not load the journey's icons. */
+const ICON = {
+  step: 'M10 5h8v16l12 4v6H8V21z',
+  shard: 'M20 4l8 13-8 19-8-19z',
+  crown: 'M6 30V13l8 7 6-12 6 12 8-7v17z',
+  blade: 'M31 4l5 5-17 17-5-5zM11 20l9 9-3 3-3-3-6 6-4-4 6-6-3-3z',
+  climb: 'M5 24h7v11H5zM16 16h7v19h-7zM27 6h7v29h-7z',
+  lamp: 'M20 4c5 6 5 9 0 13-5-4-5-7 0-13zM10 21h20l-4 14H14z',
+} as const;
+interface Card { icon: keyof typeof ICON; head: string; title: string; text: () => string }
+const touch = () => input.lastDevice === 'touch';
+const CARDS: Record<CardMode, { name: string; cards: Card[] }> = {
+  horde: { name: 'The Horde', cards: [
+    { icon: 'step', head: 'What you do', title: 'Keep moving', text: () => `Your weapons strike by themselves. You steer ${touch() ? 'with your left thumb' : 'with the arrows or the stick'}, and dash (${touch() ? 'DASH' : input.label('dodge')}) out of a closing ring.` },
+    { icon: 'shard', head: 'What grows', title: 'Gather what falls', text: () => 'Every foe leaves a shard of light. Enough of them is a level, and each level is a choice of three: a weapon, a gift, or a stronger one.' },
+    { icon: 'crown', head: 'What ends it', title: 'Until you fall', text: () => 'A monarch closes each stage, and the next is harder. The run ends when your health does. The silver, experience and gear you found go home with you.' },
+  ] },
+  watch: { name: 'The Watch', cards: [
+    { icon: 'blade', head: 'What you do', title: 'He fights, you build', text: () => `Elior holds the wall by himself, even while the game is closed. ${touch() ? 'Tap the wall' : 'Click the wall'} for an extra blow.` },
+    { icon: 'climb', head: 'What grows', title: 'Coins into strength', text: () => 'Foes drop coins. Spend them in Upgrades, under the wall, as often as you can: each step makes the next foes fall sooner.' },
+    { icon: 'lamp', head: 'What ends it', title: 'Nothing does', text: () => 'Every tenth stage a boss holds the gate against a clock. If he is too slow he steps back, grows, and tries again. You cannot lose what you have won.' },
+  ] },
+};
+
+const debug = typeof location === 'undefined' ? null : new URLSearchParams(location.search);
+export const cardsDue = (s: PhaserSave, mode: CardMode) => settings.coach !== false && !s.coached?.[mode] && (!debug?.has('debug') || debug.has('coach'));
+
+/** Show the three cards, then `done`. Returns a way to take them down unfinished (the scene is closing). */
+export function firstCards(s: PhaserSave, mode: CardMode, done: () => void) {
+  const { name, cards } = CARDS[mode];
+  (s.coached ??= {})[mode] = 1;
+  let i = 0, last = performance.now();
+  // Straight from the home screen nothing has been pressed in play yet: a phone's words are touch words.
+  if (input.lastDevice === 'keyboard' && matchMedia('(pointer: coarse)').matches) input.setDevice('touch');
+  const icon = h('div', { 'aria-hidden': 'true', style: 'height:48px', html: '<svg width="48" height="48" viewBox="0 0 40 40"><path fill="#f6dea0"/></svg>' }), head = h('div', { class: 'eyebrow' }), title = h('h2', { class: 'title-text', style: 'margin:4px 0 6px;font-size:calc(22px*var(--fs-k,1))' });
+  const text = h('p', { style: 'margin:0 0 12px;font-size:calc(17px*var(--fs-k,1));line-height:1.35' }), dots = h('div', { style: 'letter-spacing:0.3em;color:var(--gold)' });
+  const go = h('span', { class: 'muted', style: 'font-size:calc(14px*var(--fs-k,1))' });
+  const card = h('div', { class: 'panel scroll', style: 'max-width:min(420px,calc(100vw - 32px));max-height:calc(100% - 24px);box-sizing:border-box;padding:18px 20px;text-align:center', role: 'dialog', 'aria-modal': 'true', 'aria-label': `${name}: how it goes` },
+    h('div', { class: 'eyebrow', style: 'margin-bottom:8px' }, name), icon, head, title, text, h('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px' }, dots, go));
+  const layer = h('div', { class: 'layer dim', 'data-k': `first_${mode}`, style: 'position:fixed;inset:0;z-index:70;pointer-events:auto' }, card);
+  const draw = () => {
+    const c = cards[i];
+    icon.querySelector('path')!.setAttribute('d', ICON[c.icon]); head.textContent = c.head; title.textContent = c.title; text.textContent = c.text();
+    dots.textContent = cards.map((_c, n) => (n <= i ? '◆' : '◇')).join(''); dots.setAttribute('aria-label', `Card ${i + 1} of ${cards.length}`);
+    go.textContent = `${touch() ? 'Tap' : 'Press any button'}${i < cards.length - 1 ? ' for the next' : ' to begin'}`;
+    card.dataset.card = String(i); card.scrollTop = 0;
+  };
+  const key = (e: KeyboardEvent) => { if (!e.repeat) next(); };
+  const close = () => { window.removeEventListener('keydown', key); popLayer(layer); };
+  const next = () => {
+    // One press is one card, though it may name several actions (Space is Jump and Confirm) or come by both ways below.
+    const now = performance.now();
+    if (now - last < 180) return;
+    last = now;
+    sfx('ui');
+    if (++i < cards.length) { draw(); return; }
+    close(); input.flush(); done();
+  };
+  layer.addEventListener('pointerdown', (e) => e.stopPropagation());
+  layer.addEventListener('pointerup', (e) => { e.preventDefault(); e.stopPropagation(); next(); });
+  document.body.appendChild(layer);
+  draw();
+  // Every button that means something, on keys or pad, puts a card away and reaches nothing behind it (a held one only
+  // once); a key that means nothing to the game does too.
+  pushLayer({ el: layer, onAction: (a) => { if (input.held(a) < 0.3) next(); return true; } });
+  window.addEventListener('keydown', key);
+  return close;
+}

@@ -46,13 +46,15 @@ export const REACTIONS: Record<ReactionId, Row> = {
 };
 /** How long a foe stays Wet, how long after Steam it cannot be wetted, and frost's hold on a Wet foe (×2 a frost blow's 2.2 s). */
 export const WET_T = 6, DRY_T = 5, WET_CHILL = 4.4;
+/** The slowness the Chariot's road gives (s); a frost blow's is always more. */
+export const ROAD_CHILL = 1;
 /** The most of a boss's poise one reaction may take. */
 export const BOSS_POISE = 0.05;
 
 /** What a blow was, when the hero's kit knows better than its weapon. `breaks`: heavy enough to Shatter (default: heavy). */
 export interface BlowNote { breaks?: boolean; el?: Element | null }
 
-interface State { wet: number; dry: number; held: boolean; at: Record<ReactionId, number> }
+interface State { wet: number; dry: number; held: boolean; /** Its slowness is fire's, not frost's (the Chariot's road at rank III). */ road: boolean; at: Record<ReactionId, number> }
 interface Label { icon: Phaser.GameObjects.Image; text: Phaser.GameObjects.Text; id: ReactionId; t: number; x: number; y: number; w: number }
 const SAY_T = 0.95;
 /** Settings → Text size, for words drawn in the world. */
@@ -84,7 +86,7 @@ export class Reactions {
 
   private state(e: Entity) {
     let s = this.states.get(e);
-    if (!s) this.states.set(e, (s = { wet: 0, dry: 0, held: false, at: { wet: -99, shatter: -99, steam: -99, shock: -99 } }));
+    if (!s) this.states.set(e, (s = { wet: 0, dry: 0, held: false, road: false, at: { wet: -99, shatter: -99, steam: -99, shock: -99 } }));
     return s;
   }
   isWet(e: Entity | undefined) { return !!e && this.on && (this.states.get(e)?.wet ?? 0) > this.t; }
@@ -108,7 +110,7 @@ export class Reactions {
   /** A hero's blow has landed, its weapon's element not yet laid on. Returns what went off, if anything did. */
   land(f: FoeLike, e: Entity, breaks: boolean, el: Element | null): ReactionId | null {
     if (!this.on || (f as { shade?: unknown }).shade) return null;
-    if (breaks && e.chill > 0 && this.ready('shatter', e)) { this.shatter(e); return 'shatter'; }
+    if (breaks && this.frosted(e) && this.ready('shatter', e)) { this.shatter(e); return 'shatter'; }
     if (e.dying || !this.isWet(e)) return null;
     if (el === 'fire' && this.ready('steam', e)) { this.steam(e); return 'steam'; }
     if (el === 'storm' && this.ready('shock', e)) { this.shock(e); return 'shock'; }
@@ -119,11 +121,16 @@ export class Reactions {
     if (went === 'shatter') e.chill = 0;
     this.freeze(e);
   }
+  /** The Chariot's road slows with the frost's own `chill` (legends.ts), and it is fire: nothing there to Shatter, and no
+   * frost for the wet to hold. The mark goes when the slowness does, or when true frost bites deeper than the road's second. */
+  roadSlow(e: Entity) { this.state(e).road = true; }
+  private frosted(e: Entity) { return e.chill > 0 && !(this.states.get(e)?.road && e.chill <= ROAD_CHILL); }
   private freeze(e: Entity) {
     const s = this.states.get(e);
     if (!s) return;
+    if (e.chill <= 0 || e.chill > ROAD_CHILL) s.road = false;
     if (e.chill <= 0) s.held = false;
-    else if (!s.held && !e.isBoss && this.isWet(e)) { s.held = true; e.chill = Math.max(e.chill, WET_CHILL); }
+    else if (!s.held && !s.road && !e.isBoss && this.isWet(e)) { s.held = true; e.chill = Math.max(e.chill, WET_CHILL); }
   }
 
   /** Is it due on this foe? Asking spends it. */
@@ -155,6 +162,8 @@ export class Reactions {
       n++;
       fx.streak(x, y, o.cx, o.cy, '#bdeeff', 0.2, 2);
       this.hurt(o, power * row.nearDmg, 0, p);
+      // The foe that was struck is the blow's own to count; one the burst felled is this one's (Brimstone).
+      if (o.dying || o.hp <= 0) this.w.legends?.fell(o.cx, o.cy);
     }
   }
   private hurt(e: Entity, dmg: number, poise: number, p: Player) {

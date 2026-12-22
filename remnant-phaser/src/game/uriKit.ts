@@ -24,6 +24,7 @@
 //   Hold Jump while falling: the Updraft, a jet of fire under his feet that slows the fall and burns what is below.
 // His numbers are his own (game/horde/uri.ts: his level, measured against Elior's), in Elior's gear.
 import { krank } from './heroKit';
+import type { MoveInfo } from './moveInfo';
 import { wears } from './psalms';
 import { psalmEdge, psalmLanded } from './psalmBlows';
 import Phaser from 'phaser';
@@ -33,7 +34,7 @@ import type { Player } from './player';
 import { actionAtlas, actionFrame, ACTION_CELL, ACTION_FOOT } from './actionArt';
 import { URI_SKILLS, URI_SKILL_IDS, uriSkillOpen, type UriSkillId } from './abilities';
 import { shadowGate } from '../../../remnant/src/game/finishers';
-import { G } from '../../../remnant/src/game/ctx';
+import { G } from '../classic/shim/ctx';
 import { perkCount } from './gearPerks';
 import { VENT_LIFT } from './waymarkData';
 
@@ -64,6 +65,21 @@ const CAST = {
   comet: { clip: 'b3', t: 0.3, at: 0.35 },
 } as const;
 type Cast = keyof typeof CAST;
+/** How each cast is made and what it does (the Moves page; moveInfo.ts). His abilities say it themselves. */
+export const URI_MOVES: Record<Exclude<Cast, 'skill'>, MoveInfo> = {
+  ball: { name: 'Fireball', how: '{attack}', says: 'Flies at the nearest foe, in any direction.' },
+  bolt: { name: 'Searing Bolt', how: '{attack} {attack} {attack}', says: 'The third of a quick chain passes through the whole line. Blazing, every second cast is one.' },
+  palm: { name: 'Open Hand', how: '{attack} beside a foe', says: 'A burst of flame that throws it back.' },
+  ground: { name: 'Burning Ground', how: '{up} + {attack}', says: 'The ground under the nearest foe takes fire.' },
+  meteor: { name: 'Meteor', how: '{down} + {attack} in the air', says: 'He drops wrapped in flame and bursts where he lands.' },
+  dash: { name: 'Flame Dash', how: '{dodge}', says: 'Through foes, scorching them, and a trail of fire behind him.' },
+  comet: { name: 'Comet Fan', how: '{dodge}, then {attack}', says: 'Three fireballs at once, in the dash or just after it.' },
+  wave: { name: 'Flame Wave', how: '{heavy}', says: 'A wave of fire that passes through every foe in its path.' },
+  charge: { name: 'Gathering Fire', how: 'hold {heavy}', says: 'An orb grows in his hands for as long as he holds it.' },
+  great: { name: 'Great Fireball', how: 'hold {heavy}, then let go', says: 'The orb flies slowly and explodes where it lands: the longer held, the greater.' },
+  nova: { name: 'Supernova', how: '{heavy} when Blazing', says: 'Spends all his Heat in a ring of fire around him.' },
+  geyser: { name: 'Geyser', how: '{down} + {heavy}', says: 'The shaman (called with {echo}) bursts fire up under the three nearest foes.' },
+};
 /** How far past a foe's edge the open hand reaches; how far his fire looks for a mark. */
 const REACH = 30, SIGHT = 340;
 export const GEYSER_CD = 9, DASH_CD = 0.5, DASH_V = 560;

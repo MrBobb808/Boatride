@@ -252,7 +252,8 @@ try {
         if (textSize !== 'normal' && key !== 'storm_prince') continue;
         const line = await E(([def, textSize]) => {
           const { world: w, settings } = window.__remnant, h = w.hud;
-          settings.textSize = textSize;
+          // With the optional Heavy button up, the fullest the thumbs' corner gets.
+          settings.textSize = textSize; settings.heavyButton = true;
           window.seed(12); window.fight(def.room);
           window.run(3000, window.PLAYS[def.habit], () => window.answers().length > 0);
           const b = w.cboss;
@@ -267,10 +268,10 @@ try {
           const buttons = h.btns.filter((n) => n.g.visible), under = buttons.filter((n) => !apart(n.x - n.r, n.y - n.r, n.x + n.r, n.y + n.r)).length;
           // The tips over the canvas go by the page's own clock, which stands still in here: every one of this fight still shows.
           const z = w.scale.width / innerWidth, tips = [...document.querySelectorAll('.toast')].map((n) => n.getBoundingClientRect()), crossed = tips.filter((n) => !apart(n.left * z, n.top * z, n.right * z, n.bottom * z)).length;
-          return { buttons: buttons.length, under, tips: tips.length, crossed, clear: [a, d].every((o) => apart(o[0], o[1], o[0] + o[2], o[1] + o[3])), text: h.captionText.text, shown: h.captionText.alpha, x: q.x, y: q.y, r: q.right, b: q.bottom, W: w.scale.width, H: w.scale.height };
+          return { heavy: buttons.some((n) => n.a === 'heavy'), buttons: buttons.length, under, tips: tips.length, crossed, clear: [a, d].every((o) => apart(o[0], o[1], o[0] + o[2], o[1] + o[3])), text: h.captionText.text, shown: h.captionText.alpha, x: q.x, y: q.y, r: q.right, b: q.bottom, W: w.scale.width, H: w.scale.height };
         }, [def, textSize]);
         await page.screenshot({ path: `qa/counsel-${key}-${name}.png` });
-        assert.ok(line.shown > 0 && line.buttons > 4 && !line.under && !line.crossed && line.clear && line.x >= 0 && line.r <= line.W && line.y >= 0 && line.b <= line.H, `${key} ${name}: his line stands whole on the screen, clear of the buttons, the tips and the bars (${JSON.stringify(line)})`);
+        assert.ok(line.shown > 0 && line.heavy && line.buttons > 4 && !line.under && !line.crossed && line.clear && line.x >= 0 && line.r <= line.W && line.y >= 0 && line.b <= line.H, `${key} ${name}: his line stands whole on the screen, clear of the buttons, the tips and the bars (${JSON.stringify(line)})`);
       }
       await ctx.close();
     }

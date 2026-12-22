@@ -11,6 +11,7 @@ import { sfx, audio } from '../audio/audio';
 import { music } from '../audio/music';
 import { songs } from '../audio/songs';
 import { NPC_DEFS } from '../game/props';
+import { sceneSkip } from '../game/sceneSkip';
 import { drawPortrait, hasPortrait, moodOf, type Mood } from '../render/portraits';
 import { LORE, ITEMS, RARITY_COLORS, RARITY_NAMES, ECHO_SPECIES, type ItemInst, type EchoOrder } from '../game/data';
 import { ORDER_MARK } from '../game/echoes';
@@ -100,10 +101,13 @@ const hooks: UIHooks = {
   },
 
   dialogue(lines: DialogueLine[]) {
+    // A scene being skipped passes over its talk, to the next line that asks something.
+    const from = sceneSkip.on ? lines.findIndex((l) => l.choices) : 0;
+    if (from < 0) return Promise.resolve(0);
     return new Promise<number>((resolve) => {
       blocking++;
       songs.duck(true);
-      let i = 0;
+      let i = from;
       let choice = 0;
       const canvas = h('canvas', { width: '152', height: '152' });
       const who = h('div', { class: 'who' });
@@ -173,9 +177,12 @@ const hooks: UIHooks = {
         }
         if (lines[i].choices && !fromChoice) return;
         i++;
+        while (sceneSkip.on && i < lines.length && !lines[i].choices) i++;
         if (i >= lines.length) {
           closed = true;
           off();
+          if (typing) clearInterval(typing);
+          if (sceneSkip.talk === skip) sceneSkip.talk = null;
           cancelAnimationFrame(raf);
           popLayer(layer);
           blocking--;
@@ -185,6 +192,11 @@ const hooks: UIHooks = {
         }
         show();
       };
+      const skip = () => {
+        if (typing) finishTyping();
+        advance();
+      };
+      sceneSkip.talk = skip;
       // A tap anywhere advances, not only on the box: the layer covers the screen anyway.
       const { off, go } = waitAdvance(layer, () => {
         if (lines[i]?.choices && !typing) return;
