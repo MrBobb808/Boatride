@@ -202,7 +202,8 @@ try {
         if (scene.at) w.player.placeAt(scene.at[0], scene.at[1], 1);
         window.ran = { done: false, asked: 0, lines: 0, begun: performance.now() };
         const send = (code, down) => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, bubbles: true }));
-        const n0 = w.skip.skipped; let f = 0, down = false, line = '';
+        const n0 = w.skip.skipped; let f = 0, down = false, line = '', pressed = 0;
+        // A press the loaded runner lost is pressed again, as a reader would whose line still stands two seconds on.
         const tick = () => {
           f++;
           const box = document.querySelector('.dialogue'), choices = box ? [...box.querySelectorAll('.choices button')] : [], lore = document.querySelector('.lore-card button');
@@ -211,7 +212,7 @@ try {
           // Held: one press, from the scene's first moments until it skips.
           if (skip) { if (!down && f > 3 && w.skip.skipped === n0) { send('Space', true); down = true; } else if (down && w.skip.skipped > n0) { send('Space', false); down = false; window.ran.from = f; } return; }
           if (lore) lore.click();
-          else if (box && box.querySelector('.next').style.display !== 'none') { const t = box.querySelector('.text').textContent; if (t !== line) { line = t; window.ran.lines++; setTimeout(() => { send('Enter', true); send('Enter', false); }, 170); } }
+          else if (box && box.querySelector('.next').style.display !== 'none') { const t = box.querySelector('.text').textContent, news = t !== line; if (news) window.ran.lines++; if (news || f - pressed > 120) { line = t; pressed = f; setTimeout(() => { send('Enter', true); send('Enter', false); }, 170); } }
         };
         w.events.on('postupdate', tick);
       }, { blank, scene, skip });

@@ -133,7 +133,7 @@ function addKitMenu(host: Host, hero: KitHero, moves: typeof movesPage) {
       h('div', { style: 'margin-top:8px' }, btn(rk >= n.ranks ? 'Mastered' : can > 1 ? `Learn ${can} ranks · ${can * n.cost} points` : 'Learn', () => {
         if (learnKit(s, hero, n.id, kit.batch())) { sfx('levelup', { vol: 0.5 }); changed(kit); }
       }, 'btn primary', { disabled: !canLearnKit(s, hero, n.id), 'data-k': `${P}_learn` })));
-    return h('div', { class: 'col scroll', style: 'flex:1' }, h('div', { class: 'eyebrow', 'data-k': `${P}_skill_points` }, `${k.skillPoints} skill points for ${name}`), detail, honePanel(kit, hero), trees);
+    return h('div', { class: 'col scroll', style: 'flex:1' }, h('div', { class: 'eyebrow', 'data-k': `${P}_skill_points` }, `${num(k.skillPoints)} skill points for ${name}`), detail, honePanel(kit, hero), trees);
   }
 
   const pages = KIT_PAGES[hero];

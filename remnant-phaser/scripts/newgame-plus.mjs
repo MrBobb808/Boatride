@@ -180,6 +180,9 @@ try {
   await same('in the new cycle');
   const start = await E(page, () => { const w = window.__remnant.world, p = w.player; return { hp: p.hp / p.maxHp, d: w.d.maxHp, partner: !!w.partner.unit, echoes: w.classic.echoes.length, orc: p.flame.out, dov: window.__remnant.psalms.wears(w.save, 'swarm') }; });
   assert.deepEqual([start.hp, start.partner, start.echoes, start.orc, start.dov], [1, false, 0, false, true], `he begins whole and alone, his Psalms on him (${JSON.stringify(start)})`);
+  // A hidden room found again pays its silver as any chest; the keepsake it kept is his already, and is not told as new.
+  const mould = await E(page, () => { const w = window.__remnant.world, said = [], banner = w.banner; w.banner = (...a) => said.push(a.join(' · ')); w.secretOpened('hid_names_cache', w.player.x, w.player.feet); w.banner = banner; return { said, n: w.save.keyItems.filter((k) => k === 'keep_mould').length, found: w.save.secretsFound }; });
+  assert.deepEqual(mould, { said: ['A HIDDEN ROOM · Hidden room 1 of 3 in this chapter · What it kept is yours already'], n: 1, found: ['hid_names'] }, 'a keepsake is kept once');
   await E(page, () => window.__remnant.world.persist());
   await page.goto(base + '?debug&nostory&autostart'); await world(page);
   await same('after a reload');

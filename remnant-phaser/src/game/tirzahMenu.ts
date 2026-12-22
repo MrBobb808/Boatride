@@ -123,7 +123,7 @@ export function addTirzahMenu(host: Host, moves: typeof movesPage) {
       h('div', { style: 'margin-top:8px' }, btn(rk >= n.ranks ? 'Mastered' : can > 1 ? `Learn ${can} ranks · ${can * n.cost} points` : 'Learn', () => {
         if (learnArcher(s, n.id, kit.batch())) { sfx('levelup', { vol: 0.5 }); changed(kit); }
       }, 'btn primary', { disabled: !canLearnArcher(s, n.id), 'data-k': 'tz_learn' })));
-    return h('div', { class: 'col scroll', style: 'flex:1' }, h('div', { class: 'eyebrow', 'data-k': 'tz_skill_points' }, `${a.skillPoints} skill points for Tirzah`), detail, honePanel(kit, 'tirzah'), trees);
+    return h('div', { class: 'col scroll', style: 'flex:1' }, h('div', { class: 'eyebrow', 'data-k': 'tz_skill_points' }, `${num(a.skillPoints)} skill points for Tirzah`), detail, honePanel(kit, 'tirzah'), trees);
   }
 
   function abilities(kit: MenuPageKit) {

@@ -289,18 +289,19 @@ try {
     const w = window.__remnant.world, W = window.__remnant.wilds, r = {}, rnd = Math.random;
     window.be('elior'); window.wield('militia_sword'); w.loadRoom('sanctuary', 'start'); W.start(3); window.step(60); w.goTo(W.state().ids[2], 'left'); window.step(60);
     const g = w.classic.ents.find((e) => e.isFoe && e.kind && !e.remove); r.stop = W.state().stop; r.boss = !!g.isBoss;
-    g.think = () => {}; g.hp = g.maxHp = 1e7; w.player.untouchable = 1e9; Math.random = () => 0.5;
+    g.think = () => {}; g.hp = g.maxHp = 1e7; w.player.untouchable = 1e9;
     // One blow of lightning, fire and frost each, with the reactions on and off.
     const strike = (id, on) => {
       const f = w.foes().find((v) => v.e === g); w.reactions.on = true; g.chill = 0; w.reactions.states.delete(g); if (id !== 'shatter') w.reactions.soak(g); else g.chill = 5;
       w.reactions.on = on; g.poise = g.maxPoise; g.hurtT = 0.2; const hp = g.hp, n = window.tally()[id];
-      f.hit(100, 1, 0.5, false, { poise: 5, cracks: id === 'shatter' }); w.heroHit(f, 100, false, false, true, { breaks: id === 'shatter', el: { shock: 'storm', steam: 'fire' }[id] ?? null });
+      // (The same die for both, and only here: the engine names its textures by dice.)
+      Math.random = () => 0.5; f.hit(100, 1, 0.5, false, { poise: 5, cracks: id === 'shatter' }); w.heroHit(f, 100, false, false, true, { breaks: id === 'shatter', el: { shock: 'storm', steam: 'fire' }[id] ?? null }); Math.random = rnd;
       return { hp: hp - g.hp, poise: g.maxPoise - g.poise, went: window.tally()[id] - n, hold: g.hurtT, staggered: g.staggered };
     };
     for (const id of ['shatter', 'steam', 'shock']) r[id] = [strike(id, true), strike(id, false)];
     // Never its last: the reaction leaves it a point to stand on. And frost holds it no longer for the wet.
     w.reactions.on = true; window.step(60 * 13); w.reactions.states.delete(g); w.reactions.soak(g); g.poise = 6; w.foes().find((v) => v.e === g).hit(100, 1, 0.5, false, { poise: 5 }); w.heroHit(w.foes().find((v) => v.e === g), 100, false, false, true, { el: 'fire' }); r.last = [g.poise, g.staggered];
-    g.chill = 2.2; w.reactions.settle(g, null); r.chill = g.chill; r.max = g.maxPoise; Math.random = rnd;
+    g.chill = 2.2; w.reactions.settle(g, null); r.chill = g.chill; r.max = g.maxPoise;
     w.goTo('sanctuary', 'start'); window.step(60);
     return r;
   });

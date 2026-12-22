@@ -597,7 +597,7 @@ function skillsTab() {
       h('div', { class: 'box' }, h('h3', null, 'Ability loadout'), h('p', { class: 'muted' }, 'Select a slot, then equip a skill from the catalog. Each ability can occupy one slot.'), loadout,
         btn('Clear selected slot', () => { equipAbility(s, null, loadoutSlot); G.world.autosave(true); render(); }, 'btn small', { 'data-k': 'ability_clear', style: 'margin-top:8px' })), catalog, regeneration) :
     skillsPage === 'supers' ? h('div', { class: 'col' }, h('div', { class: 'box' }, h('h3', null, 'Choose your super move'), h('p', { class: 'muted' }, 'All four options use the same full Super gauge, charged through battle. The Shadow Mantle remains your separate transformation.'), !s.flags.relic_taken ? h('p', { class: 'muted' }, 'Recover the relic in the temple to unlock supers.') : null), supers) :
-    h('div', { class: 'col' }, h('div', { class: 'eyebrow' }, `${s.skillPoints} skill points available`), regeneration, detail, skillPanel?.(pageKit()) ?? null, trees));
+    h('div', { class: 'col' }, h('div', { class: 'eyebrow' }, `${num(s.skillPoints)} skill points available`), regeneration, detail, skillPanel?.(pageKit()) ?? null, trees));
 }
 
 // ---------------------------------------------------------------- the pack
@@ -1597,7 +1597,7 @@ export function openAltar(id: string) {
       h('div', { class: 'opts' },
         btn([h('b', null, 'Continue')], () => done(), 'btn opt', { 'data-autofocus': '', 'data-k': 'altar_continue' }),
         count ? btn([h('b', null, 'Travel'), h('span', null, blocked ?? `${count} kindled ${count === 1 ? 'altar' : 'altars'} to walk out at`)], () => show('travel'), 'btn opt', { disabled: !!blocked, 'data-k': 'altar_travel' }) : null,
-        s.statPoints || s.skillPoints ? btn([h('b', null, 'Spend points'), h('span', null, `${s.statPoints} stat · ${s.skillPoints} skill`)], () => { done(); openMenu(s.statPoints ? 'character' : 'skills'); }, 'btn opt') : null,
+        s.statPoints || s.skillPoints ? btn([h('b', null, 'Spend points'), h('span', null, `${num(s.statPoints)} stat · ${num(s.skillPoints)} skill`)], () => { done(); openMenu(s.statPoints ? 'character' : 'skills'); }, 'btn opt') : null,
         altarPage ? btn([h('b', null, altarPage.label), h('span', null, altarPage.sub())], () => show('host'), 'btn opt', { 'data-k': 'altar_' + altarPage.id }) : null,
         ...(() => {
           // The next chapter, once the one before it is finished.
