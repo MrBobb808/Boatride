@@ -428,6 +428,9 @@ Never ship files from `art/incoming/` directly.
   profiles the busiest scenes headless, and Settings → Show frame rate (`src/game/perfMeter.ts`) reads the frame and
   the script's share of it on the iPhone itself (headless Chromium's GPU is software, so only the device can say
   what its GPU costs).
+- **One bad frame (Phaser build):** `remnant-phaser/src/game/frameGuard.ts` catches an error thrown in a scene's step or
+  in the frame, reports it once as an uncaught one and lets the next frame come: Phaser asks for the next frame only
+  after this one returns, so one error used to freeze the game for good. Verified by `scripts/frame-guard.mjs`.
 - **First screen (Phaser build):** `main.ts` registers only Boot and Title; the journey (World with its Hud), the Horde
   and the Watch are their own chunks, loaded by `src/game/scenes.ts` (`startScene`, never `scene.start` for those) and
   warmed while the home screen idles so they are cached offline. Phaser (4.3) is compiled from its own source without World3D or Matter (`leanPhaser` in `vite.config.ts`, POLISH_PLAN §21): import it only as `import Phaser from 'phaser'`, and use no 3D or Matter. Keep the first screen's imports light: a helper the

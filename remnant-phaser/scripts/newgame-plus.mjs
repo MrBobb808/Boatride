@@ -232,6 +232,8 @@ try {
     await until(p, () => { const w = window.__remnant.world; return w.room.id === 'village_square' && !w.transitioning && !window.__remnant.G.inCutscene; }, null, 60000);
     void E(p, () => { void window.__remnant.G.ui.openAltar('sanctuary'); });
     await p.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => /Begin New Game\+/.test(b.textContent)));
+    // A scripted press within 150 ms of a card's opening is dropped, as a pad's would be (ui/dom.ts ghostClick).
+    await p.waitForTimeout(500);
     await E(p, () => [...document.querySelectorAll('button')].find((b) => /Begin New Game\+/.test(b.textContent)).click());
     await until(p, () => { const w = window.__remnant.world; return w.save.ng === 4 && w.room.id === 'sanctuary' && !w.transitioning; }, null, 60000);
     // The opening talk, read to its end; what else came up on the way is written down.

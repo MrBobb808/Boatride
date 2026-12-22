@@ -1,0 +1,42 @@
+// One bad frame never freezes the game (src/game/frameGuard.ts). Phaser asks for the next frame only once this one has
+// come back, so a single error in a scene's update used to stop the loop for good. An error thrown once, one thrown on
+// every frame and one from outside the scenes: the frames go on, the picture is still drawn, the hero still walks when
+// it is over, and the error is still reported as an uncaught one, once each. Run after `npm run build`.
+import { chromium } from '@playwright/test';
+import assert from 'node:assert/strict';
+import { serve } from './serve.mjs';
+
+const { base, close } = await serve();
+const browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}) });
+const errors = [];
+try {
+  const page = await browser.newPage({ viewport: { width: 956, height: 440 } });
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(base + '?debug&nostory&autostart&fresh');
+  await page.waitForFunction(() => window.__remnant?.world?.player?.onGround, null, { timeout: 60000 });
+  /** Throws `kind`, then counts the frames begun and drawn over the next 20 the browser gives. */
+  const after = (kind) => page.evaluate(async (kind) => {
+    const { game, world: w, guard } = window.__remnant, was = guard.caught;
+    let begun = 0, drawn = 0; const pre = () => begun++, post = () => drawn++;
+    game.events.on('prestep', pre); game.events.on('postrender', post);
+    const boom = () => { throw new Error('frame-guard ' + kind); };
+    if (kind === 'once') w.events.once('update', boom);
+    else if (kind === 'always') w.events.on('preupdate', boom);
+    else game.events.once('poststep', boom);
+    for (let i = 0; i < 20; i++) await new Promise((r) => requestAnimationFrame(r));
+    w.events.off('preupdate', boom); game.events.off('prestep', pre); game.events.off('postrender', post);
+    return { begun, drawn, caught: guard.caught - was };
+  }, kind);
+  const once = await after('once'), always = await after('always'), outside = await after('outside');
+  const said = JSON.stringify({ once, always, outside, errors });
+  assert.ok(once.begun >= 15 && once.drawn >= 15 && once.caught === 1, `an error in one frame costs that frame alone (${said})`);
+  assert.ok(always.begun >= 15 && always.drawn >= 15 && always.caught >= 15, `a scene that fails on every frame stops neither the loop nor the drawing (${said})`);
+  assert.ok(outside.begun >= 15 && outside.drawn >= 14 && outside.caught === 1, `nor does one from outside the scenes (${said})`);
+  await page.waitForTimeout(100);
+  assert.deepEqual(errors, ['frame-guard once', 'frame-guard always', 'frame-guard outside'], 'each is still reported, once');
+  // And the game plays on.
+  const x0 = await page.evaluate(() => { const w = window.__remnant.world; w.controls.setTouchAxis(1, 0); return w.player.x; });
+  await page.waitForFunction((x) => window.__remnant.world.player.x > x + 40, x0, { timeout: 30000 });
+  console.log(`Frames: an error once cost 1 of ${once.begun}; one on every frame left ${always.drawn} of ${always.begun} drawn; each reported once; the hero walks on`);
+  console.log('phaser frame guard: all checks passed');
+} finally { await browser.close(); close(); }
