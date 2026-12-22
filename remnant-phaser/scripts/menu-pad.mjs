@@ -31,6 +31,8 @@ try {
   await press('Escape');
   await until(() => !!document.querySelector('#ui .menu'));
   await until(() => document.activeElement?.dataset?.k === 'st_str');
+  // (A press in the same instant as the menu opens is the press that opened it, and is dropped.)
+  await page.waitForTimeout(250);
   const p0 = await E(() => window.__remnant.world.save.statPoints);
   await press('Enter');
   assert.deepEqual([await E(() => window.__remnant.world.save.statPoints), await focus()], [p0 - 1, 'st_str'], 'a point spent, and the focus stays on its button');
@@ -88,7 +90,7 @@ try {
   await go('ArrowRight', 'tab_quests', 2);
   await press('ArrowDown'); assert.match(await focus(), /^q_/, 'under the tabs is the first quest');
   await press('ArrowDown', 'Enter');
-  assert.equal(await E(() => document.querySelector('.kr.on').dataset.k), await focus(), 'a quest is chosen where the focus is');
+  assert.match(await focus(), /^q_/); assert.equal(await E(() => document.querySelector('.kr.on').dataset.k), await focus(), 'a quest is chosen where the focus is');
   await openPage('chapters');
   await E(() => document.querySelector('[data-k=ch_2]').focus());
   await press('Enter', 'ArrowRight');

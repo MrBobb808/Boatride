@@ -132,10 +132,22 @@ function beside(r: DOMRect, els: HTMLElement[], dir: Dir) {
     if (ahead + off * 2.2 < ss) { ss = ahead + off * 2.2; second = e; }
     const gap = way > 0 ? b0 - a1 : a0 - b1, aside = Math.max(0, d0 - c1, c0 - d1);
     if (gap < -4 && aside > 0) continue;
-    const score = Math.max(0, gap) + aside * 2.2 + off * 0.15 + ahead * 0.02;
+    const score = Math.max(0, gap) + (aside > 0 ? 24 : 0) + aside * 2.2 + off * 0.15 + ahead * 0.02;
     if (score < bs) { bs = score; best = e; }
   }
   return best ?? second;
+}
+
+/** On a page of a list and its dock (page.ts): right of a row is what can be done with it, however far down that stands,
+ * and left of that the row again; a button level with the control on that side still comes first. */
+function acrossDock(cur: HTMLElement, els: HTMLElement[], dir: Dir) {
+  if (dir !== 'left' && dir !== 'right') return null;
+  const rows = cur.closest('.rows'), dock = cur.closest('.dock'), home = dir === 'right' ? rows : dock, r = cur.getBoundingClientRect();
+  if (!home || !cur.closest('.pg')) return null;
+  const there = home.parentElement!.closest('.pg')!.querySelector<HTMLElement>(dir === 'right' ? '.dock' : '.rows');
+  if (!there || els.some((e) => { if (e === cur || !home.contains(e)) return false; const q = e.getBoundingClientRect(); return q.top < r.bottom - 4 && r.top < q.bottom - 4 && (dir === 'right' ? q.left >= r.right - 4 : q.right <= r.left + 4); })) return null;
+  const to = els.filter((e) => there.contains(e));
+  return to.find((e) => (dir === 'right' ? e.hasAttribute('data-autofocus') : e.classList.contains('on'))) ?? to[0] ?? null;
 }
 
 function move(dir: Dir) {
@@ -148,7 +160,7 @@ function move(dir: Dir) {
     els[0].focus();
     return;
   }
-  const best = beside(cur.getBoundingClientRect(), els.filter((e) => e !== cur), dir);
+  const best = acrossDock(cur, els, dir) ?? beside(cur.getBoundingClientRect(), els.filter((e) => e !== cur), dir);
   if (best) {
     best.focus();
     best.scrollIntoView({ block: 'nearest', inline: 'nearest' });

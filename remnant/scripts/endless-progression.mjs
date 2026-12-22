@@ -139,7 +139,9 @@ try {
   assert.equal(await page.locator('.trial-rewards [data-wave]').count(), 10);
   await page.screenshot({ path: 'qa/trial-progression-desktop.png' });
   await page.keyboard.press('Escape');
-  console.log('Trophy weapons increase actual equipped damage; armor increases health; all ten milestones render in the Trial's details');
+  await page.waitForFunction(() => !document.querySelector('.kcard'));
+  await page.keyboard.press('Escape');
+  console.log('Trophy weapons increase actual equipped damage; armor increases health; all ten milestones render in its details');
 
   const xp = await page.evaluate(() => {
     const a = window.__remnant, { G } = a, W = G.world;

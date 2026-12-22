@@ -27,7 +27,7 @@ export interface Mode {
   /** The gold button; `go` runs once the menu is closed (or, with `stay`, over it). */
   start: { text(): string; k: string; go(c: PageCtx): void; stay?: boolean; off?(): string | null };
   /** The other ways in: practice, other rounds, the board. */
-  also?(c: PageCtx): { text: string; k: string; go(): void; off?: string | null }[];
+  also?(c: PageCtx): { text: string; k: string; go(): void; off?: string | null; /** It starts a run: the menu closes first. */ leave?: boolean }[];
 }
 const OWN: Mode[] = [];
 /** A host build adds a way to play (the Phaser build's Watch, Horde and Wilderness), above the arena's. */
@@ -70,7 +70,7 @@ const ARENA: Mode[] = [
       h('p', { class: 'dim', 'data-k': 'daily_status', 'data-daily': d.key }, dailyRewardClaimed(d.key) ? "Today's reward claimed. A new trial comes at midnight." : `First full clear today: ${dailyRewardText}.`)]; },
     rules: () => [h('h3', null, 'The score'), p('A hundred for each wave held, up to twice that for a fast full clear. Practise as often as you like. The journey stays as it is.')],
     start: { text: () => 'Ranked attempt', k: 'daily_ranked', go: () => startDaily(true), off: () => busy() ?? (rankedUsed(dailyFor().key) ? 'Used today' : rounds().active && rounds().daily ? 'Under way' : null) },
-    also: () => [{ text: 'Practise', k: 'daily_practice', go: () => startDaily(false), off: busy() ?? (rounds().active && rounds().daily ? 'Under way' : null) }, { text: 'Board', k: 'daily_board', go: () => openDailyBoard() }] },
+    also: () => [{ text: 'Practise', k: 'daily_practice', leave: true, go: () => startDaily(false), off: busy() ?? (rounds().active && rounds().daily ? 'Under way' : null) }, { text: 'Board', k: 'daily_board', go: () => openDailyBoard() }] },
   { id: 'contracts', name: 'Five-wave contracts', icon: 'scroll', shut: shutTrial, best: () => { const n = CONTRACT_IDS.reduce((a, id) => a + contractWins(G.save, id), 0); return n ? `${int(n)} kept` : 'None yet'; },
     says: () => { const R = rounds(); return R.active && R.contract ? `${CONTRACTS[R.contract as ContractId].name}: ${R.contractCleared} of 5 cleared${R.contractComplete ? ', the reward is yours' : ''}.` : 'Hold five waves under a rule for a piece of an armor set, silver and fragments.'; },
     start: { text: () => 'Choose a contract', k: 'contracts_open', stay: true, go: contracts, off: () => busy() ?? (rounds().active ? 'After this run' : null) } },
@@ -106,7 +106,7 @@ export function modesPage(c: PageCtx) {
     dock: dock(c, {
       title: sel.name, sub: shut ? 'Not yet open' : sel.best(), moreK: 'mode_more',
       text: () => [h('p', null, sel.says()), ...(shut ? [] : sel.lines?.() ?? []), shut ? h('p', { class: 'dim', 'data-k': sel.id + '_locked' }, `${shut}.`) : null],
-      more: sel.rules ? () => [h('p', null, sel.says()), ...(sel.lines?.() ?? []), ...sel.rules!()] : undefined, also: also.length ? () => also.map((a) => button(a.text, a.go, { k: a.k, off: a.off })) : undefined,
+      more: sel.rules ? () => [h('p', null, sel.says()), ...(sel.lines?.() ?? []), ...sel.rules!()] : undefined, also: also.length ? () => also.map((a) => button(a.text, () => { if (a.leave) c.close(); a.go(); }, { k: a.k, off: a.off })) : undefined,
       act: [primary(start.text(), () => { if (!start.stay) c.close(); start.go(c); }, { k: start.k, auto: true, off: shut ? 'Locked' : off })],
     }),
   });

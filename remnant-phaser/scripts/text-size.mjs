@@ -1,5 +1,5 @@
 // Settings → Text size → Largest (×1.5; POLISH_PLAN §19 phase 8): on the smallest phone the game supports, an iPhone SE
-// in landscape, every page of the pause menu (the original's and this build's Tirzah and Psalms pages) shows its text
+// in landscape, every page of the pause menu and of the two stalls shows its text
 // larger than at Extra large, with nothing running off the screen and no text cut off (pages scroll down instead).
 // The home screen, the Watch (upright) and the Horde's level-up cards do the same, and the Horde's cards show the
 // gold focus ring. Run after `npm run build`.
@@ -11,8 +11,9 @@ const { base, close } = await serve();
 const browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}) });
 const errors = [];
 const E = (page, fn, arg) => page.evaluate(fn, arg);
-const PAGES = ['quests', 'map', 'chapters', 'valor', 'character', 'equipment', 'skills', 'abilities', 'progression', 'moves', 'crafting', 'store',
-  'tz_character', 'tz_equipment', 'tz_skills', 'tz_abilities', 'tz_moves', 'ur_character', 'ur_equipment', 'ur_skills', 'ur_abilities', 'ur_moves', 'bk_character', 'bk_equipment', 'bk_skills', 'bk_moves', 'psalms', 'items', 'gear', 'echoes', 'imprints', 'lore', 'bestiary', 'codex', 'settings', 'system'];
+const PAGES = ['quests', 'map', 'chapters', 'modes', 'valor', 'character', 'equipment', 'skills', 'abilities', 'progression', 'moves', 'crafting', 'store',
+  'tz_character', 'tz_equipment', 'tz_skills', 'tz_abilities', 'tz_moves', 'ur_character', 'ur_equipment', 'ur_skills', 'ur_abilities', 'ur_moves', 'bk_character', 'bk_equipment', 'bk_skills', 'bk_moves', 'psalms', 'items', 'gear', 'echoes', 'imprints', 'lore', 'bestiary', 'codex', 'bk_abilities', 'set_sound', 'set_display', 'set_controls', 'set_access', 'set_game', 'system'];
+const STALLS = { merchant: ['store', 'sell'], smith: ['temper', 'dismantle', 'imprint', 'reforge', 'forge'] };
 
 /** Anything under `sel` that runs past the screen's sides (outside a strip that scrolls sideways), or text cut off. */
 const OVERFLOW = (sel) => {
@@ -62,7 +63,22 @@ try {
       }
       body[ts] = r.fs;
     }
-    if (ts === 'xxl') await page.screenshot({ path: 'qa/text-largest-menu.png' });
+    if (ts === 'xxl') {
+      await page.screenshot({ path: 'qa/text-largest-menu.png' });
+      await E(page, () => window.__remnant.G.ui.openMenu('map')); await page.waitForTimeout(150);
+      const map = await E(page, () => document.querySelector('.map-wrap').getBoundingClientRect().height);
+      assert.ok(map >= 200, `the map keeps its page at Largest (${map} px high)`);
+      await E(page, () => document.querySelector('[data-k=menu_resume]').click()); await page.waitForTimeout(250);
+      for (const [kind, tabs] of Object.entries(STALLS)) {
+        await E(page, (k) => window.__remnant.G.ui.openShop(k), kind);
+        for (const t of tabs) {
+          await E(page, (t) => document.querySelector(`[data-k=shop_${t}]`).click(), t); await page.waitForTimeout(150);
+          const r = await E(page, (o) => new Function(`return (${o})`)()('.stall'), OVERFLOW.toString());
+          assert.deepEqual([r.off, r.clip], [[], []], `${kind}'s ${t} at Largest: nothing off the screen or cut`);
+        }
+        await E(page, () => document.querySelector('[data-k=shop_leave]').click()); await page.waitForTimeout(100);
+      }
+    }
     await page.context().close();
   }
   assert.ok(body.xxl > body.xl * 1.1, `the menus' text is larger at Largest (${body.xl} → ${body.xxl} px)`);

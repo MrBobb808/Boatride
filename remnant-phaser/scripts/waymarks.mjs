@@ -428,7 +428,7 @@ try {
     assert.deepEqual([paid.now[0] - inside.was[0], paid.now[1] - inside.was[1], paid.slots - inside.slots0], [s.gift === 'legend' ? 1 : 0, s.gift === 'legend' ? 0 : 1, s.gift === 'page' ? 1 : 0], `${s.id}: its ${s.gift} is in the pack (${JSON.stringify(paid)})`);
     assert.match(paid.note, new RegExp(`^${seen[s.ch]} of 3$`), `the Chapters page counts it (${paid.note})`);
     assert.equal(inside.mapped.n, before.map.n + 1, `${s.id}: on the map once entered, and not before (${JSON.stringify([before.map, inside.mapped])})`);
-    assert.equal(inside.mapped.text.match(/Explored: (\d+)%/)[1] * 1 >= before.map.text.match(/Explored: (\d+)%/)[1] * 1, true, 'and never counted against the chapter\'s rooms');
+    assert.equal(inside.mapped.text.match(/(\d+)% explored/)[1] * 1 >= before.map.text.match(/(\d+)% explored/)[1] * 1, true, 'and never counted against the chapter\'s rooms');
     // Out by the door he came in by, onto the parent's floor, and not straight back in.
     const out = await H((s) => { const w = T.w, r = window.__remnant.rooms[s.id], e = r.exits[0]; const p = w.player; T.put(r.spawns.start.x, r.spawns.start.y, -s.m.dir); w.controls.setTouchAxis(-s.m.dir, 0); T.until(() => w.transitioning, 200); w.controls.setTouchAxis(0, 0); const ok = T.arrive(s.parent); T.step(60); return { ok, ...T.at(), room: w.room.id, stuck: T.stuck }; }, s);
     assert.ok(out.ok && out.room === s.parent && out.ground && out.stuck === 0, `${s.id}: and out again (${JSON.stringify(out)})`);

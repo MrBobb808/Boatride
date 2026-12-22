@@ -130,7 +130,7 @@ try {
   await E(page, () => { window.__remnant.world.save.equippedSkills[2] = null; window.__remnant.G.ui.openMenu('skills'); });
   for (const id of ['w_edge', 'w_relentless', 'w_lion', 'g_skin', 'g_timing', 'g_balm', 'g_shield', 'c_kin', 'c_glory', 'c_recall', 'c_banner', 'c_sync', 'c_warden']) { await node(page, `sk_${id}`); await click(page, 'learn'); }
   await click(page, 'sec_echoes');
-  await click(page, 'ec_cmd');
+  await click(page, 'ec_more'); await click(page, 'ec_cmd'); await click(page, 'ec_more_card_close');
   const h1 = await his();
   assert.ok(h1.skills === 13 && h1.pts === 30 - 18 && h1.abilities.includes('lion') && h1.slots[2] === 'lion' && h1.balm === h0.balm + 1 && h1.echoSlots === h0.echoSlots + 1 && h1.commander && h1.mult > h0.mult, `thirteen nodes, their abilities, charge, place and Commander (${JSON.stringify(h1)})`);
   await page.keyboard.press('Escape'); await until(page, () => !document.querySelector('#ui .menu'));

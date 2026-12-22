@@ -84,7 +84,7 @@ try {
     });
     await page.waitForFunction(() => window.__audio.contexts[0].state === 'running');
     assert.deepEqual(await page.evaluate(() => window.__audio.trace.slice(0, 2)), ['ambient', 'resume:ambient']);
-    await on.scrollIntoViewIfNeeded(); await page.screenshot({ path: `qa/background-audio-${mobile ? 'phone' : 'desktop'}.png` });
+    await mix.scrollIntoViewIfNeeded(); await page.screenshot({ path: `qa/background-audio-${mobile ? 'phone' : 'desktop'}.png` });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
     assert.deepEqual(errors, []);
     console.log(`${mobile ? 'Phone layout' : 'Desktop'}: legacy migration, first-gesture mixing, saved toggle, silent-switch policy, independent volumes and foreground resume passed`);

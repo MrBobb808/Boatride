@@ -54,7 +54,8 @@ export async function checkForUpdates(save: () => void): Promise<string> {
     const latest = await res.json() as { build?: string };
     if (!latest.build) throw Error('Missing build');
     const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration(new URL('./', document.baseURI)) : undefined;
-    await reg?.update();
+    // Asked, not waited on for ever: the browser may never answer, and the new page fetches its own files anyway.
+    if (reg) await Promise.race([reg.update(), new Promise((r) => setTimeout(r, 4000))]);
     void refreshOfflineState();
     if (latest.build === installedBuild()) return 'You have the latest Phaser build.';
     reg?.waiting?.postMessage({ type: 'SKIP_WAITING' });

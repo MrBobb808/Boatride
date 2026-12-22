@@ -18,7 +18,7 @@ import { group, type PageCtx } from './page';
 const INK = { ground: '#100F16', room: '#2A2735', wall: '#3B374A', edge: '#7A7389', here: '#4A3D1E', hereWall: '#665528', bone: '#F2ECDF', gold: '#E8BF66', dim: '#9F98AC' };
 const COUNTED = (id: string) => id !== 'trial_arena' && !ROOMS[id].secret && !id.startsWith('wild_');
 /** Where the map stands: a chapter, how near, and what is in its middle (in the map's own squares). */
-let ch = 0, zoom = 1, mid: { x: number; y: number } | null = null, said: string | null = null;
+let ch = 0, was = 0, zoom = 1, mid: { x: number; y: number } | null = null, said: string | null = null;
 
 /** The chapter the hero is in (from the arena, the one he will go back to). */
 const chapterHere = () => { const at = G.world.room.id; return chapterOf(at === 'trial_arena' ? String(G.save.flags.trial_return ?? 'valley_camp').split('|')[0] : at); };
@@ -43,7 +43,8 @@ function wallsOf(rm: RoomDef, here: boolean) {
 export function mapPage(c: PageCtx) {
   const s = G.save, here = chapterHere(), goal = guidePoint(), goalCh = goal ? chapterOf(goal.target.room) : 0;
   const seen = new Set(s.visited), chapters = [...new Set([here, ...s.visited.filter((id) => ROOMS[id] && id !== 'trial_arena' && !id.startsWith('wild_')).map((id) => chapterOf(id))])].sort((a, b) => a - b);
-  if (!chapters.includes(ch)) { ch = here; zoom = 1; mid = null; }
+  // It opens where he is, and stays on another chapter only until he goes to one.
+  if (!chapters.includes(ch) || was !== here) { ch = was = here; zoom = 1; mid = null; said = null; }
   // A hidden room (a host build's) is on the map only once entered.
   const rooms = Object.values(ROOMS).filter((rm) => chapterOf(rm.id) === ch && !rm.id.startsWith('wild_') && rm.id !== 'trial_arena' && (!rm.secret || seen.has(rm.id)));
   const all = Object.keys(ROOMS).filter(COUNTED), pc = share(all.filter((id) => chapterOf(id) === ch));
@@ -52,6 +53,7 @@ export function mapPage(c: PageCtx) {
   const word = h('p', { class: 'map-word', role: 'status' });
   const you = ROOMS[G.world.room.id], me = you && rooms.includes(you) ? { x: you.map.x + G.world.player.x / TILE / 16, y: you.map.y + G.world.player.y / TILE / 16 } : null;
   let W = 1, H = 1, K = 1, asked = 0;
+  const em = Math.round(12 * (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--fs-n')) || 1));
   const fit = () => Math.min((W - 24) / (B.x1 - B.x0), (H - 24) / (B.y1 - B.y0));
   const X = (v: number) => W / 2 + (v - mid!.x) * K, Y = (v: number) => H / 2 + (v - mid!.y) * K;
   const measure = () => {
@@ -92,7 +94,7 @@ export function mapPage(c: PageCtx) {
     for (const rm of rooms) {
       if (!seen.has(rm.id)) continue;
       const rw = (rm.w / 16) * K, rh = (rm.h / 16) * K;
-      { x.font = `400 12px ${FONT_READ}`; x.textAlign = 'left'; const w = x.measureText(rm.name).width; if (w < rw - 14 && rh > 34) { x.fillStyle = INK.ground; x.globalAlpha = 0.8; x.fillRect(X(rm.map.x) + 3, Y(rm.map.y) + 3, w + 8, 17); x.globalAlpha = 1; x.fillStyle = rm === you ? INK.gold : INK.bone; x.fillText(rm.name, X(rm.map.x) + 7, Y(rm.map.y) + 16); } }
+      { x.font = `400 ${em}px ${FONT_READ}`; x.textAlign = 'left'; const w = x.measureText(rm.name).width; if (w < rw - 14 && rh > em + 22) { x.fillStyle = INK.ground; x.globalAlpha = 0.8; x.fillRect(X(rm.map.x) + 3, Y(rm.map.y) + 3, w + 8, em + 5); x.globalAlpha = 1; x.fillStyle = rm === you ? INK.gold : INK.bone; x.fillText(rm.name, X(rm.map.x) + 7, Y(rm.map.y) + em + 4); } }
       for (const e of rm.ents) if (e.t === 'altar') { const lit = s.altarsLit.includes(e.id); lozenge(x, X(rm.map.x) + (e.x / rm.w) * rw, Y(rm.map.y) + (e.y / rm.h) * rh - 4, 5, lit); }
     }
     const g = goal && ROOMS[goal.target.room];
@@ -129,16 +131,16 @@ export function mapPage(c: PageCtx) {
   wrap.addEventListener('blur', () => { if (held) hold(false); });
 
   const go = (n: number) => { ch = n; zoom = 1; mid = null; said = null; c.rerender(); }, i = chapters.indexOf(ch);
-  const step = (by: number, icon: string, k: string, label: string) => button('', () => go(chapters[(i + by + chapters.length) % chapters.length]), { icon, cls: 'sq', k, label });
+  const tight = c.mini && !c.tall, step = (by: number, icon: string, k: string, label: string) => button('', () => go(chapters[(i + by + chapters.length) % chapters.length]), { icon, cls: 'sq', k, label });
   const el = h('div', { class: 'pg mapp' },
     h('div', { class: 'map-head' }, chapters.length > 1 ? step(-1, 'prev', 'map_prev', 'The chapter before') : null,
       h('div', null, h('h2', null, ch ? `Chapter ${roman(ch)}` : title(0)), h('p', { class: 'sub', 'data-k': 'explored', 'data-all': String(share(all)) }, `${ch ? title(ch) + ', ' : ''}${pc}% explored`)),
       chapters.length > 1 ? step(1, 'next', 'map_next', 'The next chapter') : null,
-      goalCh !== ch && goal && chapters.includes(goalCh) ? button([loz(), goalCh ? `To Chapter ${roman(goalCh)}` : 'To the Rest'], () => go(goalCh), { k: 'map_goal', label: 'Where the story leads' }) : null),
+      goalCh !== ch && goal && chapters.includes(goalCh) ? button(tight ? '' : [loz(), `To Chapter ${roman(goalCh)}`], () => go(goalCh), { k: 'map_goal', icon: tight ? 'star' : undefined, cls: tight ? 'sq' : '', label: `Where the story leads, Chapter ${roman(goalCh)}` }) : null),
     wrap,
     h('div', { class: 'map-foot' }, h('div', { class: 'map-key' }, word, h('p', { class: 'marks', 'aria-hidden': 'true' }, h('span', null, h('i', { class: 'you' }), 'You'), h('span', null, loz('lit'), 'Altar'), h('span', null, ic('star', 'in'), 'Objective'))),
       button('+', () => near(1.6), { cls: 'sq', k: 'map_in', label: 'Nearer' }), button('−', () => near(1 / 1.6), { cls: 'sq', k: 'map_out', label: 'Farther' }),
-      button(`Altars, ${s.altarsLit.length}`, () => altars(go), { k: 'map_altars', off: s.altarsLit.length ? null : 'No altars yet' })));
+      tight ? button('', () => altars(go), { k: 'map_altars', icon: 'lamp', cls: 'sq', label: `Altars, ${s.altarsLit.length}` }) : button(`Altars, ${s.altarsLit.length}`, () => altars(go), { k: 'map_altars', off: s.altarsLit.length ? null : 'No altars yet' })));
   if (said && rooms.some((r) => r.id === said)) word.textContent = ROOMS[said].name;
   const watch = new ResizeObserver(() => { if (wrap.isConnected) measure(); else watch.disconnect(); });
   watch.observe(wrap);

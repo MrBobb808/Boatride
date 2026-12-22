@@ -21,7 +21,7 @@ export const pageShown = (show = !!document.querySelector('#ui > .menu')) => onP
  * or sideways (`land`), large text on a short screen (`big`: one column), and a dock of a single line (`mini`). */
 export function shape(): { cls: string; ctx: { mini: boolean; short: boolean; tall: boolean } } {
   const w = innerWidth, hh = innerHeight, k = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--fs-k')) || 1;
-  const tall = hh > w || w < 600, big = !tall && ((hh < 520 && k >= 1.25) || w < 760), mini = big || (tall && hh / k < 800);
+  const tall = hh > w || (w < 600 && hh >= 420), big = !tall && ((hh < 520 && k >= 1.25) || w < 760), mini = big || (tall && hh / k < 800);
   return { cls: (tall ? 'tall' : 'land') + (big ? ' big' : '') + (mini ? ' mini' : ''), ctx: { tall, mini, short: tall ? hh / k < 900 : hh / k < 430 } };
 }
 

@@ -345,7 +345,11 @@ a.btn { text-decoration: none; } .pg.set > .fold:first-child > summary { margin-
 .pg.words { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); } .verse.big { font-size: var(--f17) !important; line-height: 1.5 !important; color: var(--bone); margin: 0; }
 .pg.gears .hdr .kseg { flex: 1; max-width: 260px; } .mini .pg.gears .hdr .kseg { max-width: none; }
 .tall .pg.words { grid-template-columns: minmax(0, 1fr); }
-.tall .slots { overflow-x: auto; scrollbar-width: none; } .tall .slot { flex: 1 0 44px; }
+.tall.mini .slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); height: auto; } .tall.mini .slot { height: 48px; }
+.tall .sec { font-size: min(var(--f12), 3.4vw); } .tall.mini .face { width: 50px; } .tall.mini .chead { flex-wrap: wrap; gap: 6px 10px; } .tall.mini .chead .kseg { flex: 1 0 100%; }
+.tall.mini .lst > .hdr { flex-wrap: wrap; } .tall.mini .hdr .tools { flex: 1 1 auto; } .tall.mini .hdr .tools .btn { flex: 1 1 auto; padding: 4px 6px; }
+.tall.mini .sr:has(> .btn:not(.key)) { grid-template-columns: minmax(0, 1fr); } .tall.mini .sr > .btn:not(.key) { justify-self: start; margin: 0 10px 8px; } .tall.mini .sr:has(> .btn:not(.key)) .why { grid-column: 1; }
+.tall.mini .dock { flex-direction: column; align-items: stretch; gap: 8px; } .tall.mini .dock .act .btn.go, .tall.mini .dock .act .btn.wide { flex: 1; } .mini .dock .act .btn { flex: none; }
 .slot .mark { right: 4px; top: 1px; }
 .rn { width: 34px; flex: none; font: 400 var(--f17) var(--title); color: var(--dim); } .kr.on .rn { color: var(--bone); }
 .tile.echo { overflow: hidden; } .tile.echo canvas { width: 38px; height: 38px; }
@@ -359,7 +363,8 @@ a.btn { text-decoration: none; } .pg.set > .fold:first-child > summary { margin-
 .map-foot { gap: 8px; padding-bottom: 2px; } .map-key { flex: 1; min-width: 0; position: relative; font-size: var(--f14); } .map-key p { margin: 0; } .map-word { color: var(--bone); } .map-word:not(:empty) + .marks { display: none; }
 .marks { display: flex; flex-wrap: wrap; gap: 2px 14px; color: var(--soft); } .marks span { display: inline-flex; align-items: center; gap: 6px; } .marks .you { width: 9px; height: 9px; border-radius: 50%; background: var(--gold); } .marks .loz { color: var(--bone); } .marks .ic { width: 14px; height: 14px; color: var(--gold); margin: 0; }
 .tall .pg.mapp { align-content: stretch; padding-bottom: 10px; } .big .map-head p { display: none; } .big .map-key .marks { display: none; } .big .map-head .btn:last-child:not(.sq) { flex: none; }
-.big .pg.mapp { gap: 4px; }
+.big .pg.mapp { gap: 4px; position: relative; } .big .map-foot { position: absolute; top: 0; right: 0; } .big .map-key { position: absolute; right: 0; top: 48px; pointer-events: none; }
+.big .map-word:not(:empty) { background: var(--ground); padding: 2px 6px; white-space: nowrap; }
 
 /* ---- settings: a line each */
 .pg.set { padding-bottom: 28px; } .pg.set > h2, .pg.set > div > h2 { font: 400 var(--f20)/1.15 var(--title); color: var(--bone); margin: 22px 0 0; padding-bottom: 6px; border-bottom: 1px solid var(--edge); } .pg.set > :first-child { margin-top: 0; }
@@ -401,7 +406,7 @@ textarea.code:focus-visible { outline: 2px solid var(--bone); outline-offset: 2p
 
 /* ---- cards: the altar, the notice board, a leaderboard */
 .kcard .also, .kcard .choice { margin-top: 10px; } .kcard p { max-width: 60em; } .kcard .in p { margin: 8px 0 0; } .kcard .in p + :is(div, table) { margin-top: 10px; } .kcard h2.grp { font: 400 var(--f14)/1.2 var(--read); color: var(--dim); padding-left: 2px; }
-.kcard.altar .in .kr { padding-left: 2px; } .kcard .foot { padding: 10px 16px 12px 24px; border-top: 1px solid var(--rule); }
+.kcard.altar .in .kr { padding-left: 2px; } .kcard.altar .in p { margin-bottom: 8px; } .kcard .foot { padding: 10px 16px 12px 24px; border-top: 1px solid var(--rule); }
 .kcard .fold > summary small { font: 400 var(--f14) var(--read); color: var(--dim); } .kcard .fold > summary { font-size: var(--f17); margin-top: 0; } .kcard .fold .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 0 20px; }
 table.board { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: var(--f14); text-align: right; } .board th { font-weight: 400; color: var(--dim); padding: 0 0 6px 10px; } .board td { border-top: 1px solid var(--rule); padding: 7px 0 7px 10px; color: var(--soft); white-space: nowrap; } .board b { color: var(--bone); font-weight: 600; }
 .board :is(th, td):first-child { text-align: left; padding-left: 6px; width: 3em; } .board :is(th, td):nth-child(2) { text-align: left; } .board .b-name { color: var(--bone); white-space: normal; overflow-wrap: anywhere; } .board .mine td { background: var(--raise); } .board .mine .b-name { color: var(--gold); font-weight: 600; }
