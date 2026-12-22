@@ -148,6 +148,8 @@ function move(dir: 'left' | 'right' | 'up' | 'down') {
     const score = main + cross * 2.2;
     if (score < bs) { bs = score; best = e; }
   }
+  // Nor does it leave the page while a heading or a last line, which takes no focus, is still out of view.
+  if (best && view && !page!.contains(best) && turn()) return;
   if (best) {
     best.focus();
     best.scrollIntoView({ block: 'nearest', inline: 'nearest' });
