@@ -12,7 +12,10 @@ import type { Derived } from '../../../../remnant/src/game/state';
 import type { Loot } from '../../../../remnant/src/game/tiles';
 import { ROOMS } from '../../shared';
 import { G } from '../../classic/shim/ctx';
-import { pushLayer, popLayer } from '../../../../remnant/src/ui/dom';
+import { h } from '../../../../remnant/src/ui/dom';
+import { sheet, offer, head, resultPage, type Sheet } from '../../../../remnant/src/ui/runPage';
+import { ic, button, primary, verse } from '../../../../remnant/src/ui/kit';
+import { int, count } from '../../../../remnant/src/ui/fmt';
 import { rushBoss } from '../../../../remnant/src/game/gauntlet';
 import { rushRoster, rushName } from '../../../../remnant/src/game/rushKeys';
 import { bossScale } from '../../../../remnant/src/game/difficulty';
@@ -33,6 +36,7 @@ export const STRANDS: Record<StrandKind, { name: string; color: string; line: st
   wisdom: { name: 'Wisdom', color: '#7ab8ff', line: 'Abilities strike 25% harder and Covenant Energy returns faster.' },
   endurance: { name: 'Endurance', color: '#b8e07a', line: '12% more health.' },
 };
+const STRAND_ICON: Record<StrandKind, string> = { zeal: 'pillar', wisdom: 'abilities', endurance: 'heart' };
 /** Every Strand adds this much health, whatever its colour. */
 const STRAND_HP = 0.04;
 
@@ -348,32 +352,24 @@ export function strandOffer(seed: number, i: number): StrandKind[] {
 
 /** A room cleared at grade A or better: the hero chooses one Strand of three (two at SSS). Leaving the card without
  * choosing still gives the room's own, so the grade never costs a Strand. */
-function gradeCard(w: World, id: string, grade: number, offer: StrandKind[]) {
+function gradeCard(w: World, id: string, grade: number, offered: StrandKind[]) {
   if (!run || run.over || w.room.id !== id || document.querySelector('[data-k=wild_grade]')) {
     // The run moved on before the card could open: the room's own Strand, at once.
-    if (run && !run.over) { addStrand(w, offer[0]); w.persist(); }
+    if (run && !run.over) { addStrand(w, offered[0]); w.persist(); }
     return;
   }
   const want = grade >= GRADE_TWO ? 2 : 1, chosen: StrandKind[] = [];
-  const o = overlay('wild_grade');
   // Each Strand chosen is kept at once, as a pickup is (a closed app takes the run up again with it).
-  const done = () => { if (!chosen.length) { addStrand(w, offer[0]); w.persist(); } o.close(); };
-  o.say(`Room cleared · grade ${RANKS[grade]}`, 'font-family:Cinzel,Georgia,serif;color:#f6dea0;font-size:calc(20px*var(--fs-k,1))');
-  o.say(want === 2 ? 'Fought with the highest style: keep two Strands of the three.' : 'Fought with style: choose one Strand of the three.');
-  for (const k of offer) {
-    const b = o.button(`wild_grade_${k}`, `${STRANDS[k].name} · ${STRANDS[k].line}`, () => {
+  const done = () => { if (!chosen.length) { addStrand(w, offered[0]); w.persist(); } shut(card); };
+  const parts = () => ({ k: 'wild_grade', title: 'Room cleared', sub: `Grade ${RANKS[grade]}`, purse: h('b', null, RANKS[grade]),
+    body: [h('p', null, want === 2 ? 'Fought with the highest style: keep two Strands of the three.' : 'Fought with style: choose one Strand of the three.'), h('div', { style: 'margin-top:8px' }, offered.map((k, i) => offer({ k: `wild_grade_${k}`, name: STRANDS[k].name, says: STRANDS[k].line, icon: STRAND_ICON[k], shut: chosen.includes(k), auto: i === 0, go: () => {
       if (!run || chosen.includes(k)) return;
       chosen.push(k);
       addStrand(w, k);
       w.persist();
-      b.disabled = true;
-      if (chosen.length >= want) o.close();
-      else (o.root.querySelector('button:not(:disabled)') as HTMLElement | null)?.focus();
-    });
-  }
-  document.body.appendChild(o.root);
-  pushLayer({ el: o.root, onBack: done });
-  (o.root.querySelector('button') as HTMLElement | null)?.focus();
+      if (chosen.length >= want) shut(card); else card.draw(parts());
+    } })))], foot: [] });
+  const card = show(parts(), done, false, 'small');
 }
 
 /** A pickup of the run reached the hero (World.collect). Returns whether it was one. */
@@ -383,7 +379,7 @@ export function collectWild(w: World, l: Loot) {
     if (!run.carried.includes(l.pattern)) run.carried.push(l.pattern);
     if (run.owed?.pattern === l.pattern) run.owed.pattern = null;
     w.persist();
-    w.toast(`A Pattern: ${patternName(l.pattern)} · learn it at the next well, or it is lost with the run`);
+    w.toast(`${patternName(l.pattern)} · a Pattern: learn it at the next well, or it is lost with the run`);
     return true;
   }
   if (l.manna) {
@@ -405,7 +401,7 @@ function addStrand(w: World, k: StrandKind) {
   w.refreshStats();
   // The health a Strand adds comes filled.
   w.player.hp = Math.min(w.player.maxHp, w.player.hp + Math.max(0, w.player.maxHp - before));
-  w.toast(`A Strand of ${STRANDS[k].name} (${run.strands[k]}) · ${STRANDS[k].line} "A threefold cord is not quickly broken" (Ecclesiastes 4:12, KJV).`);
+  w.toast(`A Strand of ${STRANDS[k].name}, ${count(run.strands[k], 'in hand', 'in hand')} · ${STRANDS[k].line}`);
 }
 
 /** The price of the next Strand at a well, in manna. */
@@ -415,136 +411,88 @@ export const strandPrice = () => (run ? Math.round((6 + 4 * (run.strands.zeal + 
 const open = new Set<() => void>();
 const closeCards = () => { for (const c of [...open]) c(); };
 
-function overlay(key: string) {
-  const root = document.createElement('div');
-  root.dataset.k = key;
-  // Centred with auto margins, not flex centring, so a card taller than a sideways phone scrolls from its top.
-  root.style.cssText = 'position:fixed;inset:0;z-index:40;background:rgba(6,5,10,.88);display:flex;font-family:Georgia,serif;color:#ddd4c6;padding:max(12px,env(safe-area-inset-top)) 16px 12px;overflow:auto';
-  const box = document.createElement('div');
-  box.style.cssText = 'max-width:560px;width:100%;margin:auto;display:flex;flex-direction:column;gap:7px';
-  root.appendChild(box);
-  const say = (t: string, css = 'font-size:calc(14px*var(--fs-k,1));line-height:1.45;color:#b9afc4') => { const e = document.createElement('div'); e.textContent = t; e.style.cssText = css; box.appendChild(e); return e; };
-  const button = (k: string, label: string, fn: () => void, disabled = false) => {
-    const b = document.createElement('button'); b.className = 'btn'; b.dataset.k = k; b.setAttribute('data-nav', ''); b.textContent = label;
-    b.style.cssText = 'min-height:44px;padding:6px 12px;text-transform:none;letter-spacing:.02em;font-size:calc(13px*var(--fs-k,1));line-height:1.3'; b.disabled = disabled; b.addEventListener('click', fn); box.appendChild(b); return b;
-  };
-  const close = () => { open.delete(close); popLayer(root); root.remove(); };
-  open.add(close);
-  return { root, box, say, button, close };
-}
+type Parts = Parameters<typeof sheet>[1];
+/** A page or card of the run, closed with it. */
+function show(parts: Parts, back: () => void, full = false, cls = '') { const s = sheet(full, parts, back, cls); open.add(s.close); return s; }
+function shut(s: Sheet) { open.delete(s.close); s.close(); }
+const mannaPrice = (n: number) => h('span', { class: 'price' }, ic('manna'), int(n));
+/** "needs 3", or nothing when there is enough. */
+const short = (have: number, price: number) => (have < price ? `needs ${int(price - have)}` : null);
+const strandsLine = (st: Record<StrandKind, number>) => (Object.keys(STRANDS) as StrandKind[]).map((k) => `${STRANDS[k].name} ${st[k]}`).join(', ');
 
-/** The well's card: one Psalm of three for the run, Strands for manna, the Patterns carried to learn, the lasting
- * steps, and the way on. It is drawn again after each choice, so every price and count stays true. */
+/** The well: one Psalm of three for the run, Strands for manna, the lasting steps and the Patterns carried to learn, and
+ * the way on. It is drawn again after each choice, so every price and count stays true. */
 function wellCard(w: World, id: string) {
   if (!run || document.querySelector('[data-k=wild_well]')) return;
   run.drawn.add(id);
-  const o = overlay('wild_well');
-  const head = 'font-size:calc(14px*var(--fs-k,1));color:#f6dea0';
-  const draw = (focus?: string) => {
-    const r = run;
-    if (!r) return;
-    o.box.replaceChildren();
-    o.say('A Well in the Wilderness', 'font-family:Cinzel,Georgia,serif;color:#f6dea0;font-size:calc(20px*var(--fs-k,1))');
-    o.say(`Manna carried: ${r.manna}. Strands: ${(Object.keys(STRANDS) as StrandKind[]).map((k) => `${STRANDS[k].name} ${r.strands[k]}`).join(', ')}.`);
+  const parts = (): Parts => {
+    const r = run!, hero = w.save.playableHero ?? 'elior', took = r.took.has(id), price = strandPrice();
     // The Psalm: three from the pool the Patterns have opened, none that would do nothing for the hero in play.
-    const hero = w.save.playableHero ?? 'elior';
-    const choices = psalmPool(w.save).filter((p) => !wears(w.save, p.id) && !psalmIdle(hero, p.id));
-    const picks: PsalmId[] = [];
-    const off = r.redrawn.has(id) ? 5 : 0;
-    for (let n = 0; n < 3 && choices.length; n++) picks.push(choices.splice((r.seed + r.i * 7 + n * 13 + off) % choices.length, 1)[0].id);
-    const took = r.took.has(id);
-    o.say(took ? 'The Psalm for this run is taken.' : 'Take one Psalm for this run:', head);
-    if (!took) {
-      for (const pid of picks) {
-        const p = PSALMS.find((x) => x.id === pid)!;
-        o.button(`wild_psalm_${pid}`, `${p.name}: ${p.desc}`, () => {
-          runWorn.add(pid);
-          r.took.add(id);
-          w.refreshStats();
-          w.persist();
-          w.toast(`${p.name}, for this run`);
-          draw('wild_go_on');
-        });
-      }
-      if (stepRank(w.save, 'reroll') > 0 && !r.redrawn.has(id)) o.button('wild_redraw', 'Another Lot: draw the Psalms again', () => { r.redrawn.add(id); w.persist(); draw(); });
-    }
-    o.say('Weave a Strand with manna (manna kept past the well is lost):', head);
-    for (const k of Object.keys(STRANDS) as StrandKind[]) {
-      o.button(`wild_strand_${k}`, `${STRANDS[k].name} · ${strandPrice()} manna · ${STRANDS[k].line}`, () => {
-        if (r.manna < strandPrice()) return;
-        r.manna -= strandPrice();
-        addStrand(w, k);
-        w.persist();
-        draw(`wild_strand_${k}`);
-      }, r.manna < strandPrice());
-    }
-    if (r.carried.length) {
-      o.say(`Learn a Pattern you carry (${LEARN_PRICE} manna): it stays learned for every run after this one.`, head);
-      for (const pid of r.carried) {
-        o.button(`wild_learn_${pid.replace(':', '_')}`, `${patternName(pid)} · ${LEARN_PRICE} manna · ${patternLine(pid)}`, () => {
-          if (r.manna < LEARN_PRICE) return;
-          r.manna -= LEARN_PRICE;
-          learn(w, pid);
-          draw();
-        }, r.manna < LEARN_PRICE);
-      }
-    }
-    o.say('Lasting steps, kept for every run:', head);
-    for (const k of STEP_IDS) {
-      const price = stepPrice(w.save, k), rank = stepRank(w.save, k);
-      const label = `${STEPS[k].name}${STEPS[k].prices.length > 1 ? ` ${rank}/${STEPS[k].prices.length}` : ''} · ${price === null ? 'learned' : `${price} manna`} · ${STEPS[k].line}`;
-      o.button(`wild_step_${k}`, label, () => {
-        if (price === null || r.manna < price) return;
-        r.manna -= price;
+    const choices = psalmPool(w.save).filter((p) => !wears(w.save, p.id) && !psalmIdle(hero, p.id)), picks: PsalmId[] = [], off = r.redrawn.has(id) ? 5 : 0;
+    if (!took) for (let n = 0; n < 3 && choices.length; n++) picks.push(choices.splice((r.seed + r.i * 7 + n * 13 + off) % choices.length, 1)[0].id);
+    const worn = took ? PSALMS.filter((p) => runWorn.has(p.id)) : [];
+    const psalms = [head('Take one Psalm', took ? 'taken' : 'this run, free'),
+      ...(took ? worn.map((p) => h('div', { class: 'kr offer on' }, h('span', { class: 'pick' }, ic('check')), h('span', { class: 'tx' }, h('span', { class: 'nm' }, p.name), h('span', { class: 'sub' }, p.desc))))
+        : picks.map((pid, i) => { const p = PSALMS.find((x) => x.id === pid)!; return offer({ k: `wild_psalm_${pid}`, name: p.name, says: p.desc, auto: i === 0, go: () => { runWorn.add(pid); r.took.add(id); w.refreshStats(); w.persist(); w.toast(`${p.name} · for this run`); draw('wild_go_on'); } }); }))];
+    const strands = [head('Weave a Strand', 'this run'), ...(Object.keys(STRANDS) as StrandKind[]).map((k) => offer({ k: `wild_strand_${k}`, name: STRANDS[k].name, says: STRANDS[k].line, icon: STRAND_ICON[k], price: mannaPrice(price), off: short(r.manna, price), go: () => {
+      if (r.manna < strandPrice()) return;
+      r.manna -= strandPrice();
+      addStrand(w, k);
+      w.persist();
+      draw(`wild_strand_${k}`);
+    } }))];
+    const steps = [head('Lasting steps', 'every run'), ...r.carried.map((pid) => offer({ k: `wild_learn_${pid.replace(':', '_')}`, name: patternName(pid), says: `A Pattern you carry. ${patternLine(pid)}`, icon: 'scroll', price: mannaPrice(LEARN_PRICE), off: short(r.manna, LEARN_PRICE), go: () => {
+      if (r.manna < LEARN_PRICE) return;
+      r.manna -= LEARN_PRICE;
+      learn(w, pid);
+      draw();
+    } })), ...STEP_IDS.map((k) => {
+      const cost = stepPrice(w.save, k), rank = stepRank(w.save, k), of = STEPS[k].prices.length;
+      return offer({ k: `wild_step_${k}`, name: STEPS[k].name, says: `${STEPS[k].line}${of > 1 ? ` ${rank} of ${of}.` : ''}`, icon: ({ vial: 'jar', strand: 'cord', reroll: 'lot' } as Record<string, string>)[k] ?? 'jar', price: cost === null ? 'learned' : mannaPrice(cost), shut: cost === null, off: cost === null ? null : short(r.manna, cost), go: () => {
+        if (cost === null || r.manna < cost) return;
+        r.manna -= cost;
         wildSave(w.save)[k] = rank + 1;
         // A Second Jar serves the run it is bought in, too.
         if (k === 'vial') r.vials++;
         w.persist();
         w.toast(`${STEPS[k].name}: ${STEPS[k].line}`);
         draw(`wild_step_${k}`);
-      }, price === null || r.manna < price);
-    }
-    o.button('wild_go_on', 'Go on', o.close);
-    const f = (focus && o.root.querySelector(`[data-k=${focus}]:not(:disabled)`)) || o.root.querySelector('button:not(:disabled)');
-    (f as HTMLElement | null)?.focus();
+      } });
+    })];
+    const redraw = !took && stepRank(w.save, 'reroll') > 0 && !r.redrawn.has(id);
+    return { k: 'wild_well', title: 'A Well in the Wilderness', sub: `Health restored. Strands: ${strandsLine(r.strands)}`, purse: [ic('manna'), h('b', { 'data-k': 'wild_manna' }, int(r.manna)), 'manna'],
+      body: [h('div', { class: 'cols3' }, h('section', null, psalms), h('section', null, strands), h('section', null, steps))], note: r.manna ? 'Manna kept past the well is lost.' : '',
+      foot: [redraw ? button('Draw again', () => { r.redrawn.add(id); w.persist(); draw(); }, { k: 'wild_redraw' }) : null, primary('Go on', () => shut(page), { k: 'wild_go_on' })] };
   };
-  document.body.appendChild(o.root);
-  pushLayer({ el: o.root, onBack: o.close });
-  draw();
+  const draw = (focus?: string) => { if (run) page.draw(parts(), focus); };
+  const page = show(parts(), () => shut(page), true, 'well');
 }
 
-/** The home card's way in: a run under any heat open, or Today's Wilderness. */
+/** Which run the start's card stands on, kept while the app is open: a heat, or today's. */
+let picked: number | 'daily' = 0;
+/** The way in: a run under any heat open, or Today's Wilderness. */
 export function wildsCard(w: World) {
   if (run && !run.over) return;
   if (document.querySelector('[data-k=wild_start]')) return;
-  const o = overlay('wild_start');
-  o.say('The Wilderness', 'font-family:Cinzel,Georgia,serif;color:#f6dea0;font-size:calc(20px*var(--fs-k,1))');
   // A run the app was closed on comes first: take it up, or leave it as a fall would.
   const kept = suspendedWild(w.save);
   if (kept) {
     const ranked = kept.ranked && kept.day === dayKey();
-    o.say(`A run waits: ${where(kept)}. Manna ${kept.manna}, Strands ${kept.strands.zeal + kept.strands.wisdom + kept.strands.endurance}${kept.gift && kept.gift in GIFTS ? `, ${GIFTS[kept.gift as GiftId].name}` : ''}.${kept.daily ? (ranked ? ' Still ranked today.' : ' Begun on another day: it goes on unranked.') : ''}`);
-    o.button('wild_resume', `Resume run: ${where(kept)}`, () => { o.close(); resumeWilds(w); });
-    o.button('wild_abandon', 'Abandon it: the run ends as a fall would', () => { o.close(); abandonWilds(w); wildsCard(w); });
-    o.button('wild_not_now', 'Not now', o.close);
-    document.body.appendChild(o.root);
-    pushLayer({ el: o.root, onBack: o.close });
-    (o.root.querySelector('button') as HTMLElement | null)?.focus();
+    const page: Sheet = show({ k: 'wild_start', title: 'A run waits', sub: where(kept), body: [h('p', null, `Manna ${kept.manna}. Strands: ${strandsLine(kept.strands)}.${kept.gift && kept.gift in GIFTS ? ` ${GIFTS[kept.gift as GiftId].name}.` : ''}`), kept.daily ? h('p', { class: 'dim' }, ranked ? 'Still ranked today.' : 'Begun on another day: it goes on unranked.') : null, h('p', { class: 'dim' }, 'Abandoned, it ends as a fall would.')],
+      foot: [button('Not now', () => shut(page), { k: 'wild_not_now' }), button('Abandon', () => { shut(page); abandonWilds(w); wildsCard(w); }, { k: 'wild_abandon' }), primary('Resume run', () => { shut(page); resumeWilds(w); }, { k: 'wild_resume', auto: true })] }, () => shut(page), false, 'small');
     return;
   }
-  o.say('Rooms made new each run: manna, Strands, wells, a boss at the Morning Gate.');
-  const top = openHeat(w.save), best = sealedHeat(w.save);
-  o.button('wild_run_0', 'A run', () => { o.close(); startWilds(w); });
-  for (let h = 1; h <= top; h++) {
-    o.button(`wild_run_${h}`, `Heat ${h}: ${HEATS[h - 1].name} · ${HEATS[h - 1].line}${h > 1 ? ' With every heat below it.' : ''}${h <= best ? ' (passed)' : ''}`, () => { o.close(); startWilds(w, undefined, { heat: h }); });
-  }
-  if (top < HEATS.length) o.say(`Pass the Morning Gate at heat ${top} to open heat ${top + 1}.`);
-  const ranked = dayRanked(w);
-  o.button('wild_daily', `Today's Wilderness: the same rooms for everyone today${ranked ? ' · your first run today is ranked' : ' · already run today (not ranked)'}`, () => { o.close(); startWilds(w, undefined, { daily: true }); });
-  o.button('wild_not_now', 'Not now', o.close);
-  document.body.appendChild(o.root);
-  pushLayer({ el: o.root, onBack: o.close });
-  (o.root.querySelector('button') as HTMLElement | null)?.focus();
+  const top = openHeat(w.save), best = sealedHeat(w.save), ranked = dayRanked(w);
+  if (picked !== 'daily') picked = Math.min(picked, top);
+  const parts = (): Parts => ({ k: 'wild_start', title: 'The Wilderness', sub: 'Rooms made new each run: manna, Strands, wells, a boss at the Morning Gate',
+    body: [h('div', { class: 'cols2 even' }, h('section', null, head('This run'),
+      offer({ k: 'wild_run_0', name: 'An open run', says: 'No heat. A run as it is.', on: picked === 0, go: () => { picked = 0; page.draw(parts()); } }),
+      offer({ k: 'wild_daily', name: 'Today\'s Wilderness', says: ranked ? 'The same rooms for everyone. Your first run today is ranked.' : 'The same rooms for everyone. Already run today: not ranked.', on: picked === 'daily', go: () => { picked = 'daily'; page.draw(parts()); } })),
+    h('section', null, head('The Refiner\'s Fire', best ? `heat ${best} passed` : 'each on top of those above it'), HEATS.slice(0, top).map((x, i) => offer({ k: `wild_run_${i + 1}`, name: `Heat ${i + 1}, ${x.name}`, says: x.line, on: picked !== 'daily' && picked > i, price: i < best ? 'passed' : undefined, go: () => { picked = i + 1; page.draw(parts()); } })),
+      top < HEATS.length ? h('p', { class: 'dim' }, `Pass the Morning Gate at heat ${top} to open heat ${top + 1}.`) : null))],
+    note: picked === 'daily' ? `Today's Wilderness${ranked ? ', ranked' : ''}` : picked ? `Heat ${picked}` : 'An open run',
+    foot: [button('Not now', () => shut(page), { k: 'wild_not_now' }), primary('Begin', () => { shut(page); if (picked === 'daily') startWilds(w, undefined, { daily: true }); else if (picked) startWilds(w, undefined, { heat: picked }); else startWilds(w); }, { k: 'wild_begin', auto: true })] });
+  const page: Sheet = show(parts(), () => shut(page), true, 'wstart');
 }
 
 /** A Pattern is learned: kept in the save, out of the run's hands. */
@@ -560,48 +508,31 @@ function learn(w: World, pid: string) {
 function giftCard(w: World) {
   if (!run || document.querySelector('[data-k=wild_gift]')) return;
   const known = giftsKnown(w.save);
-  const o = overlay('wild_gift');
-  o.say('A gift for the way', 'font-family:Cinzel,Georgia,serif;color:#f6dea0;font-size:calc(20px*var(--fs-k,1))');
-  o.say('Choose one to carry through this run.');
   const picks = known.length <= 3 ? known : [0, 1, 2].map((n) => known[(run!.seed + n * 2) % known.length]).filter((g, i, a) => a.indexOf(g) === i);
-  for (const g of picks) {
-    o.button(`wild_gift_${g}`, `${GIFTS[g].name}: ${GIFTS[g].line} ${GIFTS[g].verse}`, () => {
-      if (run) run.gift = g;
-      w.persist();
-      o.close();
-      w.toast(`${GIFTS[g].name}, for this run`);
-    });
-  }
-  o.button('wild_gift_none', 'Go without a gift', o.close);
-  document.body.appendChild(o.root);
-  pushLayer({ el: o.root, onBack: o.close });
-  (o.root.querySelector('button') as HTMLElement | null)?.focus();
+  const page: Sheet = show({ k: 'wild_gift', title: 'A gift for the way', sub: 'Choose one to carry through this run', body: [h('div', { class: 'three' }, picks.map((g, i) => h('button', { type: 'button', class: 'way', 'data-nav': '', 'data-k': `wild_gift_${g}`, 'data-autofocus': i === 0 ? '' : undefined, onclick: () => {
+    if (run) run.gift = g;
+    w.persist();
+    shut(page);
+    w.toast(`${GIFTS[g].name} · for this run`);
+  } }, h('span', { class: 'hd' }, h('b', null, GIFTS[g].name)), h('span', { class: 'does' }, GIFTS[g].line), h('span', { class: 'last' }, verse(GIFTS[g].verse)))))],
+    foot: [button('Go without a gift', () => shut(page), { k: 'wild_gift_none' })] }, () => shut(page));
 }
 
 /** The run is over: by a fall, or at the Morning Gate. */
-function endCard(w: World, won: boolean, extra: string) {
+function endCard(w: World, won: boolean, extra: [string, string][]) {
   if (!run) return;
   run.over = true;
   dropSaved(w.save);
   closeCards();
-  const o = overlay('wild_end');
-  const cleared = run.found.size;
-  const minutes = Math.max(1, Math.round(((w.save.playtime ?? 0) - run.t0) / 60));
-  o.say(won ? 'The Morning Gate is passed' : 'The run ends', 'font-family:Cinzel,Georgia,serif;color:#f6dea0;font-size:calc(22px*var(--fs-k,1))');
-  o.say(`${cleared} of 9 rooms cleared · ${run.kills} foes · about ${minutes} min${run.heat ? ` · heat ${run.heat}` : ''}${extra ? ` · ${extra}` : ''}`);
-  if (run.grades.length) o.say(`Grades: ${run.grades.map((g) => RANKS[g]).join(' ')}`, 'font-size:calc(14px*var(--fs-k,1));color:#f6dea0;letter-spacing:.08em');
-  if (run.ranked) {
-    const place = rank(w, { found: cleared, kills: run.kills, t0: run.t0, ranked: true }, won);
-    o.say(place ? `Today's Wilderness, ranked: place ${place} on this device's board.` : 'Today\'s Wilderness, ranked: not on the board this time.', 'font-size:calc(14px*var(--fs-k,1));color:#f6dea0');
-  } else if (run.daily) o.say('Today\'s Wilderness again: only the day\'s first run is ranked.');
-  o.say(won ? 'What the run earned is yours: the silver, the experience and the gear.' : 'The manna and the Strands are lost; the silver and experience earned stay.');
-  if (run.carried.length) o.say(`Lost unlearned: ${run.carried.map(patternName).join(', ')}. A Pattern is kept only once it is learned at a well.`);
-  const heat = run.heat;
-  o.button('wild_again', heat ? `Again: a new run at heat ${heat}` : 'Again: a new run', () => { o.close(); startWilds(w, undefined, { heat }); });
-  o.button('wild_leave', 'Leave the Wilderness', () => { o.close(); leave(w); });
-  document.body.appendChild(o.root);
-  pushLayer({ el: o.root, onBack: () => { o.close(); leave(w); } });
-  (o.root.querySelector('[data-k=wild_again]') as HTMLElement | null)?.focus();
+  const r = run, cleared = r.found.size, heat = r.heat;
+  const minutes = Math.max(1, Math.round(((w.save.playtime ?? 0) - r.t0) / 60)), place = r.ranked ? rank(w, { found: cleared, kills: r.kills, t0: r.t0, ranked: true }, won) : 0;
+  const hero = w.save.playableHero ?? 'elior';
+  const page: Sheet = resultPage({ k: 'wild_end', over: `The Wilderness${r.daily ? ' of today' : heat ? `, heat ${heat}` : ''}, as ${hero[0].toUpperCase() + hero.slice(1)}`, title: won ? 'The Morning Gate is passed' : 'The run ends',
+    figure: int(cleared), unit: 'of 9 rooms cleared', best: r.ranked ? h('span', { class: place ? 'new-best' : '' }, place ? `Ranked: place ${place} on this device's board` : 'Ranked: not on the board this time') : r.daily ? 'Only the day\'s first run is ranked.' : null,
+    takings: [['Foes felled', int(r.kills)], ['Time', `about ${minutes} min`], r.grades.length ? ['Grades', r.grades.map((g) => RANKS[g]).join(' ')] : null, ...extra],
+    more: [h('p', { class: 'dim' }, won ? 'What the run earned is yours: the silver, the experience and the gear.' : 'The manna and the Strands are lost; the silver and experience earned stay.'), r.carried.length ? h('p', { class: 'dim' }, `Lost unlearned: ${r.carried.map(patternName).join(', ')}. A Pattern is kept only once it is learned at a well.`) : null],
+    main: { text: 'Again', k: 'wild_again', go: () => { shut(page); startWilds(w, undefined, { heat }); } }, others: [button('Leave', () => { shut(page); leave(w); }, { k: 'wild_leave' })], back: () => { shut(page); leave(w); } });
+  open.add(page.close);
 }
 
 /** Back to where the run began, whole. */
@@ -620,7 +551,7 @@ export function wildDeath(w: World) {
   run.over = true;
   dropSaved(w.save);
   w.persist();
-  w.time.delayedCall(1600, () => endCard(w, false, ''));
+  w.time.delayedCall(1600, () => endCard(w, false, []));
 }
 
 /** The Morning Gate's boss fell (ClassicLayer.onBossDefeated): free the room and pay. */
@@ -645,5 +576,5 @@ export function wildBossDown(w: World) {
   const gate = left.length ? left[run.seed % left.length] : null;
   if (gate) learn(w, gate);
   w.persist();
-  w.time.delayedCall(1400, () => endCard(w, true, `${silver} silver${gate ? ` · learned ${patternName(gate)}` : ''}${sealed.length ? ` · heat ${run!.heat} passed for the first time: ${sealed.join(', ')}` : ''}`));
+  w.time.delayedCall(1400, () => endCard(w, true, [['Silver', int(silver)], ...(gate ? [['Learned', patternName(gate)] as [string, string]] : []), ...(sealed.length ? [[`Heat ${run!.heat}, first pass`, sealed.join(', ')] as [string, string]] : [])]));
 }

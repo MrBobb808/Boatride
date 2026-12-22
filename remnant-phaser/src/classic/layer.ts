@@ -519,7 +519,7 @@ export class ClassicLayer {
       // A scene being skipped (game/skipScene.ts) shows no scripture card (its words are in the Inscriptions) and fades at once.
       lore: (id: string) => (sceneSkip.on ? Promise.resolve() : hooks.lore(id)),
       fade: (to: number, dur: number) => hooks.fade(to, sceneSkip.on ? 0.04 : dur),
-      cinematicBars: (on: boolean) => { hooks.cinematicBars(on); h.hud.cinematicBars(on); },
+      cinematicBars: (on: boolean) => h.hud.cinematicBars(on),
       refreshHud: () => h.refreshStats(),
       echoWheel: (on: boolean) => { if (on) (h.hud as any).openWheel(); else (h.hud as any).closeWheel(); },
     };

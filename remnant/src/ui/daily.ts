@@ -1,6 +1,6 @@
 // The daily challenge's board and its result card (its line in Journey, Modes is modes.ts).
 
-import { h, btn, pushLayer, popLayer } from './dom';
+import { h, btn } from './dom';
 import { holdUI } from './ui';
 import { input } from '../core/input';
 import { sfx } from '../audio/audio';
@@ -12,8 +12,8 @@ import { dailyFor, loadDaily, renameDaily, DAILY_MODS, DAILY_WAVES, DAILY_REWARD
 import { shareButton } from './share';
 import { details } from './kit';
 import { int } from './fmt';
+import { resultPage } from './runPage';
 
-const root = () => document.getElementById('ui')!;
 export const dailyRewardText = `${DAILY_REWARD.silver} silver, ${DAILY_REWARD.covenant_fragment} ${ITEMS.covenant_fragment.name}s and a ${ITEMS.radiant_core.name}`;
 
 function rows(list: (DailyEntry & { mine?: boolean })[], empty: string) {
@@ -35,48 +35,30 @@ export function dailyOver(st: DailyStats, entry: DailyEntry | null, place: numbe
   return new Promise((resolve) => {
     holdUI(1);
     music.stop(1.2);
-    root().querySelectorAll('.banner').forEach((b) => b.remove());
+    document.querySelectorAll('#ui .banner').forEach((b) => b.remove());
     sfx(st.done ? 'lootRare' : 'death', st.done ? { vol: 0.6 } : { vol: 0.5, pitch: 0.7 });
-    const stat = (label: string, v: string) => h('div', { class: 'go-stat' }, h('b', null, v), h('span', null, label));
     const nameBox = entry ? h('input', { type: 'text', maxlength: '16', value: entry.name, 'data-nav': '', 'data-k': 'go_name', 'aria-label': 'Name on the board' }) as HTMLInputElement : null;
-    const card = h('div', { class: 'chapter panel scroll gameover daily-over' },
-      h('div', { class: 'go-cols' },
-        h('div', { class: 'go-left' },
-          h('div', { class: 'eyebrow' }, `Daily challenge · ${st.def.key}${st.ranked ? '' : ' · practice'}`),
-          h('h2', null, st.done ? 'TRIAL WON' : 'THE TRIAL ENDS'),
-          h('div', { class: 'go-round' }, `${st.score}`),
-          h('div', { class: 'go-sub' }, 'SCORE'),
-          best ? h('div', { class: 'go-best' }, 'BEST TODAY') : null,
-          h('div', { class: 'go-stats' }, stat('Waves', `${st.waves}/${DAILY_WAVES}`), stat('Time', formatTime(st.time)), stat('Kills', `${st.kills}`)),
-          st.reward ? h('p', { class: 'up', 'data-k': 'daily_reward' }, `Today's reward: ${dailyRewardText}.`) : null,
-        ),
-        h('div', { class: 'go-right' },
-          entry
-            ? h('div', { class: 'go-name' }, h('span', null, `Place ${place} today as`), nameBox)
-            : h('p', { class: 'muted', 'data-k': 'daily_unranked' }, st.ranked ? 'Clear at least one wave to get on today\'s board.' : 'Practice runs are unranked.'),
-          rows(loadDaily(st.def.key).slice(0, 5).map((e) => ({ ...e, mine: e.id === entry?.id })), 'No ranked runs today yet.'),
-        ),
-      ),
-      h('p', { class: 'muted go-verse' }, '“This is the day which the LORD hath made; we will rejoice and be glad in it.” Psalm 118:24 (KJV)'),
-      h('div', { class: 'row', style: 'justify-content:center;gap:10px;margin-top:8px' },
-        btn('Practise again', () => done('again'), 'btn primary', { 'data-autofocus': '', 'data-k': 'go_again' }),
-        st.ranked ? shareButton({ mode: `The Daily Challenge · ${st.def.key}`, big: `${st.score}`, unit: 'SCORE', lines: [['Waves', `${st.waves}/${DAILY_WAVES}`], ['Time', formatTime(st.time)], ['Kills', `${st.kills}`]], rules: st.def.mods.map((m) => DAILY_MODS[m].name).join(' · ') }) : null,
-        btn('Leave the arena', () => done('leave'), 'btn', { 'data-k': 'go_leave' })),
-    );
-    const layer = h('div', { class: 'layer death' }, card);
-    root().appendChild(layer);
-    setTimeout(() => { card.scrollTop = 0; }, 60);
+    const page = resultPage({ k: 'gameover', over: `The Daily Challenge, ${st.def.key}${st.ranked ? '' : ', practice'}`, title: st.done ? 'The trial is won' : 'The trial ends',
+      figure: int(st.score), unit: 'score', best: best ? h('span', { class: 'new-best' }, 'Best today') : null,
+      takings: [['Waves', `${st.waves} of ${DAILY_WAVES}`], ['Time', formatTime(st.time)], ['Kills', int(st.kills)]],
+      more: [st.reward ? h('p', { class: 'bone', 'data-k': 'daily_reward' }, `Today's reward: ${dailyRewardText}.`) : null,
+        entry ? h('label', { class: 'go-name' }, h('span', null, `Place ${place} today, as`), nameBox) : h('p', { class: 'dim', 'data-k': 'daily_unranked' }, st.ranked ? 'Clear at least one wave to get on today\'s board.' : 'Practice runs are unranked.'),
+        rows(loadDaily(st.def.key).slice(0, 3).map((e) => ({ ...e, mine: e.id === entry?.id })), 'No ranked runs today yet.')],
+      verse: '“This is the day which the LORD hath made; we will rejoice and be glad in it.” — Psalm 118:24 (KJV)',
+      main: { text: 'Practise again', k: 'go_again', go: () => done('again') },
+      others: [st.ranked ? shareButton({ mode: `The Daily Challenge · ${st.def.key}`, big: `${st.score}`, unit: 'SCORE', lines: [['Waves', `${st.waves}/${DAILY_WAVES}`], ['Time', formatTime(st.time)], ['Kills', `${st.kills}`]], rules: st.def.mods.map((m) => DAILY_MODS[m].name).join(' · ') }) : null,
+        btn('Leave', () => done('leave'), 'btn', { 'data-k': 'go_leave' })], back: () => done('leave') });
+    page.el.classList.add('gameover', 'daily-over');
     const done = (c: 'again' | 'leave') => {
       if (entry && nameBox) {
         const name = nameBox.value.trim().slice(0, 16) || 'Elior';
         if (name !== entry.name) renameDaily(entry.date, entry.id, name);
         if (name !== settings.name) { settings.name = name; saveSettings(); }
       }
-      popLayer(layer);
+      page.close();
       holdUI(-1);
       input.flush();
       resolve(c);
     };
-    pushLayer({ el: layer, onBack: () => done('leave') });
   });
 }

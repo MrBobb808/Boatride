@@ -1,0 +1,108 @@
+/* What stands outside the pause menu: the lanes for news over the game, dialogue, the pages and cards over a run, how a
+   run went, lessons, titles. The page's shell and its parts are kit.css, the colours and faces tokens.css. A host build
+   that draws its own HUD says where its lanes are (`.laned`, --lane-*; the Phaser build's scenes/Hud.ts). */
+
+/* ---- news: toasts, hints, banners, what is said */
+.toasts { position: absolute; z-index: 5; left: var(--lane-l, max(14px, var(--sal))); top: var(--lane-t, calc(118px + var(--sat))); display: flex; flex-direction: column; gap: 6px; align-items: flex-start; pointer-events: none; width: 300px; max-width: calc(100vw - 32px); }
+.lh .toasts { left: auto; right: calc(var(--sar) + 14px); top: calc(var(--sat) + 86px); align-items: flex-end; }
+.toast { max-width: 100%; padding: 7px 12px; background: rgba(16,15,22,0.9); color: var(--soft); font: 400 var(--f14)/1.3 var(--read); overflow-wrap: break-word; border-radius: 4px; animation: laneIn .16s ease-out; transition: opacity .3s; }
+.toast b { font-weight: 600; color: var(--bone); }
+.toast.warn b { color: var(--down); }
+.toast.out { opacity: 0; }
+.in-scene .toast { visibility: hidden; }
+@keyframes laneIn { from { opacity: 0; transform: translateY(4px); } }
+/* The world's own hint: the top of the screen sideways, over the toasts upright. */
+.hint { padding: 8px 14px; background: rgba(16,15,22,0.9); border-radius: 4px; color: var(--bone); font: 400 var(--f16)/1.35 var(--read); pointer-events: none; text-align: center; text-wrap: balance; animation: laneIn .16s ease-out; }
+#ui:not(.up) .hint { position: fixed; left: 50%; top: var(--hint-t, calc(64px + var(--sat))); transform: translateX(-50%); width: max-content; max-width: min(400px, calc(100vw - 2 * (var(--sal) + 330px)), 60vw); min-width: min(220px, 60vw); animation: none; }
+.up .hint { order: -1; width: 100%; font-size: var(--f14); }
+.banner { position: absolute; z-index: 6; left: 50%; top: 30%; transform: translateX(-50%); width: max-content; max-width: min(560px, calc(100vw - 32px)); text-align: center; pointer-events: none; animation: bannerIn .3s ease-out; transition: opacity .6s; text-shadow: 0 0 2px #07060a, 0 1px 3px #07060a; }
+.laned:not(.up) .toasts { width: 256px; } .laned:not(.up) .banner { max-width: min(560px, calc(100vw - 2 * (var(--lane-l, 14px) + 264px))); }
+.up .banner { top: calc((100% - var(--deck, 0px)) * .44); }
+.banner .b-title { font: 400 calc(28px * var(--fs-k))/1.1 var(--title); color: var(--bone); text-wrap: balance; overflow-wrap: break-word; }
+.banner .b-sub { margin-top: 4px; font: 400 var(--f16)/1.35 var(--read); color: var(--soft); text-wrap: balance; }
+.banner.out { opacity: 0; }
+@keyframes bannerIn { from { opacity: 0; } }
+.prompt { position: absolute; left: 50%; bottom: calc(26% + var(--sab)); transform: translateX(-50%); padding: 7px 14px; background: rgba(16,15,22,0.9); border-radius: 4px; font: 600 var(--f14)/1.3 var(--read); color: var(--bone); pointer-events: none; width: max-content; max-width: min(70vw, calc(100% - 32px - var(--sal) - var(--sar))); text-align: center; }
+/* A boss's words, or a verse in the middle of a scene: on a plate over the floor, clear of the buttons. */
+.caption { position: absolute; left: calc((var(--sal) + var(--say-r, 100vw)) / 2); bottom: calc(max(13%, var(--deck, 0px) + 14px)); transform: translateX(-50%); width: max-content; max-width: min(620px, calc(var(--say-r, 100vw) - var(--sal) - 28px)); padding: 8px 16px; background: rgba(16,15,22,0.86); border-radius: 4px; text-align: center; font: 400 var(--f16)/1.4 var(--word); color: var(--bone); pointer-events: none; animation: bannerIn .3s; text-wrap: balance; }
+.in-scene .caption { left: 50%; max-width: min(720px, calc(100vw - 32px)); }
+.caption .ref { display: block; margin-top: 2px; color: var(--soft); font-size: var(--f14); }
+/* What arrives while a page or a card is open waits under it. */
+#ui:has(> .menu, > .layer.dim, > .layer.full) > :is(.prompt, .banner, .caption), #ui:has(> .menu, > .layer.dim, > .layer.full) .hint, #ui:has(> .layer.full) > .toasts { visibility: hidden; }
+.bars::before, .bars::after { content: ""; position: absolute; left: 0; right: 0; height: 0; background: #000; transition: height 0.5s ease; z-index: 1; pointer-events: none; }
+.bars::before { top: 0; } .bars::after { bottom: 0; }
+.bars.on::before, .bars.on::after { height: 9vh; }
+.title-card { position: absolute; z-index: 6; left: max(16px, var(--sal)); right: max(16px, var(--sar)); top: 34%; text-align: center; pointer-events: none; animation: bannerIn .8s ease-out; transition: opacity .6s; text-shadow: 0 0 2px #07060a, 0 1px 4px #07060a; }
+.title-card .t-title { font: 400 calc(36px * min(var(--fs-k), 1.2))/1.1 var(--title); color: var(--bone); text-wrap: balance; } .title-card .t-sub { margin-top: 6px; font: 400 var(--f17)/1.35 var(--word); color: var(--soft); text-wrap: balance; }
+  .title-card.out { opacity: 0; }
+
+/* ---- dialogue */
+.dialogue { position: absolute; left: 50%; bottom: max(12px, var(--sab)); transform: translateX(-50%); width: min(780px, calc(100% - 2 * max(12px, var(--sal), var(--sar)))); max-height: calc(100% - max(12px, var(--sab)) - max(12px, var(--sat)));
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; padding: 14px 18px; cursor: pointer; }
+/* Long lines with many choices scroll inside the box instead of leaving the screen. */
+.dialogue .dl-body { min-height: 0; overflow-y: auto; }
+.dialogue canvas { width: 72px; height: 72px; background: var(--raise); border-radius: 4px; }
+.dialogue .who { font: 400 var(--f17)/1.2 var(--title); color: var(--bone); } .dialogue .who small { color: var(--dim); font: 400 var(--f14) var(--read); margin-left: 10px; }
+.dialogue .text { margin-top: 4px; font: 400 var(--f17)/1.4 var(--word); color: var(--bone); min-height: 2.8em; }
+.dialogue .next { position: absolute; right: 12px; bottom: 10px; width: 9px; height: 9px; background: var(--gold); transform: rotate(45deg); font-size: 0; }
+.choices { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; } .choices .btn { justify-content: flex-start; text-align: left; font-weight: 400; }
+
+/* ---- a page over a run, a card over the scene */
+.layer.full { padding: 0; background: var(--ground); z-index: 6; animation: bannerIn .12s ease-out; }
+.fpage { width: 100%; height: 100%; display: flex; flex-direction: column; color: var(--soft); font: 400 var(--f16)/1.35 var(--read); --gut: max(20px, calc((100vw - 1080px) / 2)); padding: max(12px, var(--sat), calc((100vh - 760px) / 2)) max(var(--gut), var(--sar)) max(12px, var(--sab), calc((100vh - 760px) / 2)) max(var(--gut), var(--sal)); }
+.fpage > header, .fpage > footer { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.fpage h2 { margin: 0; font: 400 var(--f24)/1.1 var(--title); color: var(--bone); } .fpage header p, .fpage .note, .kcard header p, .kcard .note { margin: 2px 0 0; font-size: var(--f14); line-height: 1.3; }
+.fpage > .in { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; margin-top: 6px; padding: 2px 4px 8px; margin-left: -4px; margin-right: -4px; }
+.fpage > footer { padding-top: 10px; } .fpage > footer .btn { min-width: 84px; } .fpage > footer .go { min-width: 168px; } :is(.fpage, .kcard) > footer .note { flex: 1; min-width: 0; margin: 0; }
+.kcard > footer { display: flex; align-items: center; gap: 12px; padding: 10px 16px 12px 24px; border-top: 1px solid var(--rule); } .kcard > footer .note:empty { display: none; } .kcard > footer .act { flex: 1; } .kcard > footer .act .btn { flex: 1; }
+.kcard.small { width: min(520px, 100%); } .kcard .ti { min-width: 0; }
+.have { display: flex; align-items: center; gap: 8px; white-space: nowrap; } .have b { font: 600 var(--f24)/1 var(--read); color: var(--gold); } .have .ic { color: var(--gold); }
+.gh { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 10px 0 0; padding-bottom: 5px; border-bottom: 1px solid var(--edge); font: 400 var(--f20)/1.15 var(--title); color: var(--bone); } .gh small { font: 400 var(--f14)/1.2 var(--read); color: var(--dim); }
+.cols3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 22px; } .cols2 { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 0 28px; }
+.offer .sub { color: var(--soft); } .offer { padding: 7px 8px; } .offer[disabled] { cursor: default; } .offer .r small.loss { color: var(--down); }
+.pick { width: 22px; display: grid; place-items: center; flex: none; } .pick .loz { width: 14px; height: 14px; color: var(--edge); } .pick .loz.got { color: var(--gold); outline: 1.5px solid var(--gold); outline-offset: 2px; width: 9px; height: 9px; }
+.price { display: inline-flex; align-items: center; justify-content: flex-end; gap: 5px; } .price .ic { width: 16px; height: 16px; color: var(--gold); } .offer.off .price { color: var(--dim); }
+/* Three ways to choose from, as cards. */
+.three { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px; }
+.way { appearance: none; display: flex; flex-direction: column; gap: 10px; text-align: left; background: var(--ground); border: 1px solid var(--edge); border-radius: 4px; padding: 14px 16px; color: var(--soft); font: 400 var(--f14)/1.35 var(--read); cursor: pointer; min-width: 0; }
+.way:active { background: var(--press); } .way .hd { display: flex; gap: 12px; align-items: center; } .way .hd b { display: block; font: 400 var(--f20)/1.1 var(--title); color: var(--bone); } .way .does { font: 600 var(--f16)/1.3 var(--read); color: var(--bone); } .way .last { margin-top: auto; color: var(--dim); }
+.way .tile { width: 48px; height: 48px; } .way .tile img, .way .tile canvas { width: 34px; height: 34px; image-rendering: pixelated; } .way.risk { border-color: var(--down); } .way.risk .does { color: var(--down); }
+@media (hover: hover) { .way:hover { background: var(--raise); } }
+
+/* ---- how it went */
+.fpage.res > .in { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 400px); gap: 12px 48px; align-content: safe center; align-items: center; }
+.res h2 { font-size: calc(30px * var(--fs-k)); margin-top: 4px; } .res .over { margin: 0; }
+.res .big { display: flex; align-items: center; gap: 16px; margin: 16px 0; } .res .big > b { font: 600 72px/.9 var(--read); letter-spacing: -.02em; color: var(--bone); } .res .big.long > b { font-size: 48px; } .res .big span { font-size: var(--f20); color: var(--bone); } .res .big p { margin: 2px 0 0; font-size: var(--f14); }
+.res .kv2 { min-height: 36px; font-size: var(--f16); } .res .kv2 small { font-size: var(--f14); } .res .kv2 b { white-space: normal; text-align: right; }
+.res-act { margin-top: 14px; } .res-act > .go { width: 100%; min-height: 48px; } .res-act .act { margin-top: 10px; flex-wrap: wrap; } .res-act .act .btn { flex: 1; padding: 4px 10px; }
+.res .verse { max-width: 30em; } .res p.dim, .res .lose { font-size: var(--f14); color: var(--dim); margin: 8px 0 0; } .res table.board { margin-top: 8px; }
+.go-name { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: var(--f14); } .go-name input { flex: 1; min-width: 0; font: 600 16px var(--read); color: var(--bone); background: var(--raise); border: 1px solid var(--edge); border-radius: 4px; padding: 4px 12px; min-height: 44px; }
+.new-best { color: var(--gold); font-weight: 600; }
+.told { max-width: 34em; }
+
+/* ---- a verse found, a choice made, the end of a chapter */
+.lore-card .verse { font-size: var(--f20); line-height: 1.5; color: var(--bone); margin: 4px 0 10px; } .lore-card .verse cite { font-size: var(--f14); margin-top: 4px; }
+.fall { flex-direction: column; } .fall .fpage { justify-content: center; }
+.fall h2 { font-size: calc(34px * min(var(--fs-k), 1.3)); } .fall .in { flex: 0 1 auto; max-width: 620px; } .fall .verse { font-size: var(--f20); color: var(--bone); } .fall footer { justify-content: flex-start; } .fall footer .note { display: none; }
+
+/* ---- a lesson: the top of the screen, never over the status; the button it teaches has its own ring */
+.coach { position: absolute; left: 50%; top: max(12px, calc(var(--sat) + 8px)); transform: translateX(-50%); width: min(430px, calc(100vw - 32px)); display: flex; align-items: center; gap: 14px; padding: 10px 14px; pointer-events: auto; z-index: 6; background: var(--ground); border: 1px solid var(--edge); color: var(--soft); font: 400 var(--f14)/1.35 var(--read); animation: bannerIn .2s ease-out; }
+.laned:not(.up) .coach { left: calc(var(--sal) + 330px); right: calc(var(--sar) + 62px); transform: none; width: auto; max-width: 520px; }
+.up .coach { top: var(--lane-t, calc(var(--sat) + 120px)); }
+.coach.hush { visibility: hidden; } .coach .eyebrow { font: 400 var(--f17)/1.2 var(--title); color: var(--bone); }
+.coach-body { flex: 1; min-width: 0; } .coach-body p { margin: 2px 0 4px; } .coach-steps { list-style: none; margin: 0; padding: 0; color: var(--dim); } .coach-steps .ok { color: var(--up); } .coach-steps.row { display: flex; flex-wrap: wrap; gap: 0 12px; } .coach-steps .on { color: var(--bone); font-weight: 600; }
+.coach-key { flex: none; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; border: 3px solid var(--gold); color: var(--bone); font: 600 var(--f12)/1 var(--read); text-align: center; } .coach-key span { max-width: 44px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .coach-key img { width: 26px; height: 26px; }
+.coach.done, .coach.done .coach-key { border-color: var(--up); } .btn.coach-skip { flex: none; align-self: center; min-width: 52px; max-width: 8.5em; font-size: var(--f14); padding: 4px 10px; }
+#touch .tc.coach-hl { outline: 3px solid var(--gold); outline-offset: 2px; opacity: 1; }
+.valor-toast { position: absolute; z-index: 7; top: calc(12px + var(--sat)); left: 50%; transform: translateX(-50%); display: flex; gap: 12px; align-items: center; max-width: min(46vw, 340px); padding: 8px 16px 8px 12px; background: var(--ground); border: 1px solid var(--gold); border-radius: 4px; color: var(--soft); pointer-events: none; font: 400 var(--f14)/1.3 var(--read); animation: bannerIn .2s ease-out; transition: opacity .45s; }
+.up .valor-toast { max-width: calc(100vw - 150px); } .valor-toast img { width: 28px; height: 28px; flex: none; } .valor-toast b { display: block; font: 400 var(--f17)/1.2 var(--title); color: var(--bone); } .valor-toast small { display: block; font-size: var(--f14); } .valor-toast.out { opacity: 0; }
+
+@media (max-width: 599px), (orientation: portrait) {
+  .fpage { --gut: 16px; } .cols3, .cols2 { grid-template-columns: minmax(0, 1fr); } .fpage > footer { flex-wrap: wrap; gap: 8px; } .fpage > footer .note { flex: 1 1 100%; } .fpage > footer .act { flex: 1; } .fpage > footer .btn { min-width: 0; } .fpage > footer .go { flex: 1; min-width: 0; }
+  .fpage.res > .in { grid-template-columns: minmax(0, 1fr); align-content: safe center; } .dialogue { grid-template-columns: minmax(0, 1fr); } .dialogue canvas { display: none; }
+}
+@media (max-height: 400px) and (orientation: landscape) { .fpage { --gut: 12px; } .fpage > .in { margin-top: 2px; } .res .big { margin: 8px 0; } .res .big > b { font-size: 48px; } .fpage.res > .in { gap: 8px 20px; } html:is(.text-xl, .text-xxl) :is(.cols3, .cols2) { grid-template-columns: minmax(0, 1fr); } .dialogue canvas { width: 56px; height: 56px; } }
+@media (prefers-reduced-motion: reduce) { .banner, .toast, .hint, .caption, .layer.full, .coach, .title-card, .valor-toast { animation: none; } }
+.cols2.even { grid-template-columns: 1fr 1fr; } .ahead { margin: 4px 0 0; padding-left: 20px; } .ahead li { margin: 4px 0; } .kcard.guide > footer .btn { padding: 4px 8px; font-size: var(--f14); } .kcard.guide > footer .act { flex-wrap: wrap; }
+.way .verse { margin: 0; } .res .kv2 { gap: 16px; }
+@media (max-width: 599px), (orientation: portrait) { .cols2.even { grid-template-columns: minmax(0, 1fr); } }

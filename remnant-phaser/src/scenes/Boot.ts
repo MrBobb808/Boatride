@@ -3,7 +3,7 @@ import { actionAtlas } from '../game/actionArt';
 import { selectSlot } from '../game/save';
 import { startScene } from '../game/scenes';
 import eliorUrl from '../../../remnant/src/assets/elior-v3.png';
-import { glowTexture } from '../game/tileset';
+import { glowTexture } from '../game/glow';
 import { loadCreatureSprites } from '../../../remnant/src/render/creatureSprites';
 import fighterPartsUrl from '../assets/fighter-parts-v1.png';
 

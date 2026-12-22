@@ -24,6 +24,7 @@ import { applyColorVision } from '../../remnant/src/ui/colorVision';
 import { installColorVision, colorVisionState } from './game/colorVision';
 import * as backup from './game/backup';
 import * as day from './game/day';
+import { installStill } from './game/still';
 import { installShare } from './game/shareCard';
 // Ask the browser to keep this site's storage, so space running short does not clear a journey (NEXT_PLAN.md A1).
 backup.keepStorage();
@@ -86,6 +87,7 @@ const fit = () => {
   game.scale.resize(n.w, n.h);
   game.scale.setZoom(1 / dpr());
 };
+installStill(game);
 addEventListener('resize', fit);
 addEventListener('orientationchange', () => setTimeout(fit, 250));
 

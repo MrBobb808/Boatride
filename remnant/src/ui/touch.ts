@@ -101,6 +101,10 @@ export function touchUnit(H: number, scale = settings.touchScale) {
 
 /** Scratch result of controlSpot (no allocation per layout). */
 export const spot = { cx: 0, cy: 0, r: 0 };
+/** A host build's own default places (the Phaser build's hud/touchPlan.ts): fills `out` for a control and says so, or
+ * leaves it to the places here. What the player has moved always comes first. */
+let plan: ((id: string, W: number, H: number, scale: number, out: { cx: number; cy: number; r: number }) => boolean) | null = null;
+export function setTouchPlan(fn: typeof plan) { plan = fn; }
 
 /**
  * Where a control sits on screen and how big it is: its default place (or the
@@ -109,7 +113,14 @@ export const spot = { cx: 0, cy: 0, r: 0 };
  */
 export function controlSpot(id: string, W: number, H: number, scale: number, lay: Record<string, TouchSpot>, lh: boolean) {
   const u = touchUnit(H, scale);
-  const own = lay[id];
+  const own = lay[id], at = own || !plan?.(id, W, H, scale, planned) ? null : planned;
+  if (own && plan?.(id, W, H, scale, planned)) {
+    // Moved by the player: his place, at the size the plan draws it.
+    const x = id === 'stick' ? Math.min(own.x * W, W * 0.5) : own.x * W;
+    return clampSpot(lh ? W - x : x, own.y * H, planned.r * (own.s ?? 1), W, H);
+  }
+  // The plan sets the row of Echoes for either hand itself.
+  if (at) return clampSpot(lh && id !== 'echo' ? W - at.cx : at.cx, at.cy, at.r, W, H);
   if (id === 'stick') {
     const r = STICK_R * u * (own?.s ?? 1);
     let x = own ? own.x * W : STICK_DEF_X * u + safe.left;
@@ -138,6 +149,7 @@ export function controlSpot(id: string, W: number, H: number, scale: number, lay
   return spot;
 }
 const STICK_DEF_X = 110;
+const planned = { cx: 0, cy: 0, r: 0 };
 
 /** Keep a circle of radius r inside the safe screen and out of the island; writes spot. */
 export function clampSpot(cx: number, cy: number, r: number, W: number, H: number, sideways = false) {

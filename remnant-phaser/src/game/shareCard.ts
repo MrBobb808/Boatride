@@ -4,7 +4,7 @@
 // three pieces the build turns on. No server, no account.
 import { ITEMS, RARITY_COLORS } from '../../../remnant/src/game/data';
 import { LEGENDS } from '../../../remnant/src/game/legendary';
-import { shareHook, type ShareResult } from '../../../remnant/src/ui/share';
+import { shareHook, type ShareResult } from '../../../remnant/src/ui/shareHook';
 import { loadSave, type PhaserSave } from './save';
 import { installedVersion } from './update';
 

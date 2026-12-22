@@ -30,3 +30,16 @@ export const dec = (v: number) => trim(ok(v), 1);
 export const count = (n: number, one: string, many = one + 's') => `${int(n)} ${Math.round(n) === 1 ? one : many}`;
 /** How long: 7 h 15 min, or 12 min. */
 export function span(s: number) { const m = Math.floor(Math.max(0, ok(s)) / 60), hr = Math.floor(m / 60); return hr ? `${int(hr)} h ${m % 60} min` : `${m} min`; }
+
+const SMALL = new Set(['a', 'an', 'and', 'at', 'by', 'for', 'from', 'in', 'into', 'is', 'not', 'of', 'on', 'or', 'over', 'the', 'to', 'under', 'with']);
+/** A name written all in capitals, set as a name: "THE VALLEY OF BONES" is The Valley of Bones. Numerals, NEW GAME+ and
+ * the LORD's name keep theirs; anything with a small letter in it is left as it was written. */
+export function calm(t: string) {
+  if (/[a-z]/.test(t) || !/[A-Z]{2}/.test(t)) return t;
+  return t.replace(/[A-Z][A-Z'’]*/g, (w, i: number) => /^(LORD|KJV|[IVX]{2,})$/.test(w) || w === 'I' ? w : i > 0 && SMALL.has(w.toLowerCase()) && !/[.:!?] *$/.test(t.slice(0, i)) ? w.toLowerCase() : w[0] + w.slice(1).toLowerCase());
+}
+/** A line of news as its few bold words and the rest: "Balm: 5 left" is Balm, then 5 left. */
+export function headline(t: string): [string, string] {
+  const m = /^(.{2,46}?)(?: — | · |: |[.!] (?=["“A-Z0-9]))([^]+)$/.exec(t);
+  return m ? [m[1], m[2].replace(/ · /g, ', ')] : [t, ''];
+}

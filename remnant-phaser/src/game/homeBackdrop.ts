@@ -40,7 +40,7 @@ export class HomeBackdrop {
   /** `ground`: the screen y (canvas px) of the near ridge's crest, where Elior stands. */
   constructor(private sc: Phaser.Scene, private W: number, private H: number, ground: number) {
     const rnd = seeded(7);
-    ground = Phaser.Math.Clamp(ground, H * 0.28, H * 0.92);
+    ground = Phaser.Math.Clamp(ground, H * 0.1, H * 0.92);
     // The sky: indigo above the ridge going down to near black; a warm breath at the horizon.
     sc.add.image(0, 0, paint(sc, 'hb-sky', W, H, (c) => {
       const g = c.createLinearGradient(0, 0, 0, H);

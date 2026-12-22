@@ -79,8 +79,19 @@ function ghostClick(e: MouseEvent, born: number) {
   return performance.now() - lastLayerAt < 150;
 }
 
+/** What the open layers do to the scene: a page covers all of it, a card stands over it dimmed, or neither. */
+let onCover: ((c: 'page' | 'card' | null) => void) | null = null;
+export function setCoverHook(fn: typeof onCover) { onCover = fn; }
+function tellCover() {
+  if (!onCover) return;
+  const top = stack[stack.length - 1]?.el;
+  // The touch layout's editor shows the scene again.
+  onCover(!top || top.matches('.tc-editor') ? null : stack.some((l) => l.el.matches('.menu, .full, .hm-page')) ? 'page' : stack.some((l) => l.el.matches('.dim')) ? 'card' : null);
+}
+
 export function pushLayer(l: Layer) {
   stack.push(l);
+  tellCover();
   lastLayerAt = performance.now();
   setTimeout(() => focusFirst(l.el, l.nav), 30);
 }
@@ -88,6 +99,7 @@ export function popLayer(el: HTMLElement) {
   const i = stack.findIndex((l) => l.el === el);
   if (i >= 0) stack.splice(i, 1);
   el.remove();
+  tellCover();
   const top = stack[stack.length - 1];
   if (top && !top.el.contains(document.activeElement)) focusFirst(top.el, top.nav);
 }
@@ -95,6 +107,7 @@ export function popLayer(el: HTMLElement) {
 export function popAbove(el: HTMLElement) {
   const i = stack.findIndex((l) => l.el === el);
   if (i >= 0) for (const l of stack.splice(i + 1)) l.el.remove();
+  tellCover();
 }
 export function topLayer() {
   return stack[stack.length - 1] ?? null;

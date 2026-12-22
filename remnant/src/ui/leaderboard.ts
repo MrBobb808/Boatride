@@ -1,7 +1,7 @@
 // The Trial's Game Over card and its leaderboards: this device's board, and
 // in the claude.ai preview a shared one for everyone who plays there.
 
-import { h, btn, pushLayer, popLayer } from './dom';
+import { h, btn } from './dom';
 import { holdUI } from './ui';
 import { input } from '../core/input';
 import { sfx } from '../audio/audio';
@@ -12,13 +12,12 @@ import { loadBoard, renameRun, rushClock, type RunEntry, type BoardId } from '..
 import { pullBoard, cloudActive } from '../game/cloud';
 import { shareButton } from './share';
 import { details, strip } from './kit';
-import { int } from './fmt';
+import { int, count } from './fmt';
+import { resultPage } from './runPage';
 
 export interface RunStats { rounds: number; kills: number; time: number; level: number; levels: number; from: number; bossOnly?: boolean; extreme?: boolean; rematch?: boolean; contract?: string;
   /** Boss Rush: bosses in the run, whether all fell, and the best run before this one. */
   rush?: { total: number; done: boolean; best: RunEntry | null } }
-
-const root = () => document.getElementById('ui')!;
 
 function rows(list: { name: string; rounds: number; kills: number; time: number; level: number; total?: number; done?: boolean; mine?: boolean }[], empty: string, rush = false) {
   if (!list.length) return h('p', { class: 'dim' }, empty);
@@ -64,67 +63,24 @@ export function gameOver(st: RunStats, entry: RunEntry | null, place: number, be
   return new Promise((resolve) => {
     holdUI(1);
     music.stop(1.2);
-    root().querySelectorAll('.banner').forEach((b) => b.remove());
+    document.querySelectorAll('#ui .banner').forEach((b) => b.remove());
     if (st.rush?.done) sfx('lootRare', { vol: 0.6 });
     else sfx('death', { vol: 0.5, pitch: 0.7 });
-    const stat = (label: string, v: string) => h('div', { class: 'go-stat' }, h('b', null, v), h('span', null, label));
-    let nameBox: HTMLInputElement | null = null;
-    if (entry) {
-      nameBox = h('input', { type: 'text', maxlength: '16', value: entry.name, 'data-nav': '', 'data-k': 'go_name', 'aria-label': 'Name on the board' }) as HTMLInputElement;
-    }
-    const rush = st.rush;
-    const board: BoardId = rush ? 'rush' : st.extreme ? 'extreme' : !!st.bossOnly;
-    const pb = rush?.best ? (rush.best.done ? rushClock(rush.best.time) : `${rush.best.rounds}/${rush.best.total ?? rush.best.rounds}`) : '—';
-    // Landscape phones get two columns: the result on the left, the board on the right.
-    const card = rush ? h('div', { class: 'chapter panel scroll gameover' },
-      h('div', { class: 'go-cols' },
-        h('div', { class: 'go-left' },
-          h('div', { class: 'eyebrow' }, 'The Boss Rush'),
-          h('h2', null, rush.done ? 'RUSH COMPLETE' : 'THE RUSH ENDS'),
-          h('div', { class: 'go-round' }, `${st.rounds}/${rush.total}`),
-          h('div', { class: 'go-sub' }, 'BOSSES BEATEN'),
-          best ? h('div', { class: 'go-best' }, 'NEW BEST') : null,
-          h('div', { class: 'go-stats' }, stat('Time', rushClock(st.time)), stat('Personal best', pb), stat('Level', `${st.level}`)),
-        ),
-        h('div', { class: 'go-right' },
-          entry
-            ? h('div', { class: 'go-name' }, h('span', null, place > 0 ? `Place ${place} on this device as` : 'Ranked as'), nameBox)
-            : h('p', { class: 'muted' }, 'Beat at least one boss to get on the Boss Rush board.'),
-          boardBox(entry?.id ?? null, 5, 'rush'),
-        ),
-      ),
-      h('p', { class: 'muted go-verse' }, '“I have fought a good fight, I have finished my course, I have kept the faith.” 2 Timothy 4:7 (KJV)'),
-      h('div', { class: 'row', style: 'justify-content:center;gap:10px;margin-top:8px' },
-        btn('Run it again', () => done('again'), 'btn primary', { 'data-autofocus': '', 'data-k': 'go_again' }),
-        shareButton({ mode: 'The Boss Rush', big: `${st.rounds}/${rush.total}`, unit: 'BOSSES BEATEN', lines: [['Time', rushClock(st.time)], ['Level', `${st.level}`]] }),
-        btn('Leave the Rush', () => done('leave'), 'btn', { 'data-k': 'go_leave' })),
-    ) : h('div', { class: 'chapter panel scroll gameover' },
-      h('div', { class: 'go-cols' },
-        h('div', { class: 'go-left' },
-          h('div', { class: 'eyebrow' }, st.rematch ? 'Original-form rematch' : st.bossOnly ? 'The Boss Gauntlet' : st.extreme ? 'Extreme Survival' : 'The Trial of the Remnant'),
-          h('h2', null, st.rematch ? 'FORMS DEFEATED' : st.bossOnly ? 'BOSSES DEFEATED' : 'YOU SURVIVED'),
-          h('div', { class: 'go-round' }, `${st.rounds}`),
-          h('div', { class: 'go-sub' }, st.bossOnly ? `REACHED ROUND ${st.rounds + 1}` : st.rounds === 1 ? 'ROUND' : 'ROUNDS'),
-          best ? h('div', { class: 'go-best' }, 'NEW BEST') : null,
-          h('div', { class: 'go-stats' }, stat('Kills', `${st.kills}`), stat('Time', formatTime(st.time)), stat('Level', `${st.level}${st.levels > 0 ? ` (+${st.levels})` : ''}`)),
-        ),
-        h('div', { class: 'go-right' },
-          entry
-            ? h('div', { class: 'go-name' }, h('span', null, place > 0 ? `Place ${place} on this device as` : 'Ranked as'), nameBox)
-            : h('p', { class: 'muted' }, st.contract ? `${st.contract}. Contracts are unranked. Mastery and earned gear stay with you.` : st.rematch ? 'Original-form rematches are unranked. Your earned imprints are saved; absorb them in Echoes.' : `This run began at round ${st.from}, so it is not ranked. Start from round 1 to get on the board.`),
-          st.rematch ? null : boardBox(entry?.id ?? null, 5, board),
-        ),
-      ),
-      h('p', { class: 'muted go-verse' }, '“Be thou faithful unto death, and I will give thee a crown of life.” Revelation 2:10 (KJV)'),
-      h('div', { class: 'row', style: 'justify-content:center;gap:10px;margin-top:8px' },
-        btn('Again from round 1', () => done('again'), 'btn primary', { 'data-autofocus': '', 'data-k': 'go_again' }),
-        st.rematch || st.contract ? null : shareButton({ mode: st.bossOnly ? 'The Boss Gauntlet' : st.extreme ? 'Extreme Survival' : 'The Trial of the Remnant', big: `${st.rounds}`, unit: st.bossOnly ? 'BOSSES DEFEATED' : st.rounds === 1 ? 'ROUND' : 'ROUNDS', lines: [['Kills', `${st.kills}`], ['Time', formatTime(st.time)], ['Level', `${st.level}`]] }),
-        btn(st.rematch ? 'Leave rematch' : st.bossOnly ? 'Leave the Gauntlet' : st.extreme ? 'Leave Extreme' : 'Leave the Trial', () => done('leave'), 'btn', { 'data-k': 'go_leave' })),
-    );
-    const layer = h('div', { class: 'layer death' }, card);
-    root().appendChild(layer);
-    // Focusing the button below must not leave the card scrolled past its top.
-    setTimeout(() => { card.scrollTop = 0; }, 60);
+    const nameBox = entry ? h('input', { type: 'text', maxlength: '16', value: entry.name, 'data-nav': '', 'data-k': 'go_name', 'aria-label': 'Name on the board' }) as HTMLInputElement : null;
+    const rush = st.rush, board: BoardId = rush ? 'rush' : st.extreme ? 'extreme' : !!st.bossOnly;
+    const mode = rush ? 'The Boss Rush' : st.rematch ? 'Original-form rematch' : st.bossOnly ? 'The Boss Gauntlet' : st.extreme ? 'Extreme Survival' : 'The Trial of the Remnant';
+    const unit = rush ? `of ${rush.total} bosses beaten` : st.rematch ? 'forms defeated' : st.bossOnly ? count(st.rounds, 'boss defeated', 'bosses defeated').replace(/^\S+ /, '') : count(st.rounds, 'round survived', 'rounds survived').replace(/^\S+ /, '');
+    const pb = rush?.best ? (rush.best.done ? rushClock(rush.best.time) : `${rush.best.rounds} of ${rush.best.total ?? rush.best.rounds}`) : null;
+    const why = rush ? 'Beat at least one boss to get on the Boss Rush board.' : st.contract ? `${st.contract}. Contracts are unranked. Mastery and earned gear stay with you.` : st.rematch ? 'Original-form rematches are unranked. Your earned imprints are saved; absorb them in Echoes.' : `This run began at round ${st.from}, so it is not ranked. Start from round 1 to get on the board.`;
+    const page = resultPage({ k: 'gameover', over: mode, title: rush ? (rush.done ? 'The rush is run' : 'The rush ends') : st.bossOnly || st.rematch ? 'The bouts end' : 'You held as long as you could',
+      figure: int(st.rounds), unit, best: best ? h('span', { class: 'new-best' }, 'New best') : pb ? `Your best is ${pb}.` : null,
+      takings: [...(rush ? [] : [['Kills', int(st.kills)] as [string, string]]), ['Time', rush ? rushClock(st.time) : formatTime(st.time)], ['Level', int(st.level), st.levels > 0 ? `+${st.levels}` : '']],
+      more: [entry ? h('label', { class: 'go-name' }, h('span', null, place > 0 ? `Place ${place} on this device, as` : 'Ranked, as'), nameBox) : h('p', { class: 'dim' }, why), st.rematch ? null : boardBox(entry?.id ?? null, 3, board)],
+      verse: rush ? '“I have fought a good fight, I have finished my course, I have kept the faith.” — 2 Timothy 4:7 (KJV)' : '“Be thou faithful unto death, and I will give thee a crown of life.” — Revelation 2:10 (KJV)',
+      main: { text: rush ? 'Run it again' : 'Again from round 1', k: 'go_again', go: () => done('again') },
+      others: [st.rematch || st.contract ? null : shareButton(rush ? { mode, big: `${st.rounds}/${rush.total}`, unit: 'BOSSES BEATEN', lines: [['Time', rushClock(st.time)], ['Level', int(st.level)]] } : { mode, big: int(st.rounds), unit: st.bossOnly ? 'BOSSES DEFEATED' : st.rounds === 1 ? 'ROUND' : 'ROUNDS', lines: [['Kills', int(st.kills)], ['Time', formatTime(st.time)], ['Level', int(st.level)]] }),
+        btn('Leave', () => done('leave'), 'btn', { 'data-k': 'go_leave' })], back: () => done('leave') });
+    page.el.classList.add('gameover');
     const done = (c: 'again' | 'leave') => {
       if (entry && nameBox) {
         const name = nameBox.value.trim().slice(0, 16) || 'Elior';
@@ -134,11 +90,10 @@ export function gameOver(st: RunStats, entry: RunEntry | null, place: number, be
           saveSettings();
         }
       }
-      popLayer(layer);
+      page.close();
       holdUI(-1);
       input.flush();
       resolve(c);
     };
-    pushLayer({ el: layer, onBack: () => done('leave') });
   });
 }

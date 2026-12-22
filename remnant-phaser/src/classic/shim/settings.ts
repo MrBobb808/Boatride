@@ -36,6 +36,12 @@ export interface Settings {
    * Anything absent keeps its default place.
    */
   touchLayout?: Record<string, TouchSpot>;
+  /**
+   * Which default places the touch buttons take (the Phaser build): the new ones, or the ones from before. Filled in once
+   * on load: a player who had moved any button keeps the old places for the rest, so nothing he arranged shifts. The
+   * original edition always uses its own.
+   */
+  touchPlan?: 'classic' | 'new';
   haptics: boolean;
   /** Golden objective marker and edge arrow. */
   guide: boolean;
@@ -199,6 +205,7 @@ function load(): Settings {
       /* corrupt settings — use defaults */
     }
   }
+  if (s.touchPlan !== 'classic' && s.touchPlan !== 'new') s.touchPlan = Object.keys(s.touchLayout ?? {}).length ? 'classic' : 'new';
   return s;
 }
 
@@ -236,7 +243,7 @@ export function saveSettings() {
 }
 export function resetSettings() {
   const keys = structuredClone(DEFAULT_KEYS);
-  Object.assign(settings, structuredClone(DEFAULTS), { keys });
+  Object.assign(settings, structuredClone(DEFAULTS), { keys, touchPlan: 'new' });
   input.keys = settings.keys;
   applyPad();
   saveSettings();

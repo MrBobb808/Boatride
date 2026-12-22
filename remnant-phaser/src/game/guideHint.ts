@@ -5,7 +5,9 @@ import { CHAPTERS } from '../../../remnant/src/game/chapters';
 import { ROOMS, chapterOf } from '../../../remnant/src/game/rooms';
 import { FALLEN_CHAPTERS } from '../../../remnant/src/game/fallenChapters';
 import { guidePoint, guideRoute, guideRoom } from '../../../remnant/src/game/guide';
-import { h, btn, pushLayer, popLayer } from '../../../remnant/src/ui/dom';
+import { h } from '../../../remnant/src/ui/dom';
+import { sheet } from '../../../remnant/src/ui/runPage';
+import { button, primary, fold } from '../../../remnant/src/ui/kit';
 import { holdUI } from '../../../remnant/src/ui/ui';
 import { openMenu } from '../../../remnant/src/ui/menus';
 import { input } from '../classic/shim/input';
@@ -37,7 +39,7 @@ export function brief(): Brief {
   const q = id ? QUESTS.find((x) => x.id === id) : undefined, stage = id ? s.quests[id].stage : 0;
   const g = guidePoint(), route = guideRoute().map((r) => ROOMS[r]?.name ?? r);
   return {
-    chapter: ch ? `Chapter ${ch.roman} · ${ch.title}` : 'The journey',
+    chapter: ch ? `Chapter ${ch.roman}, ${ch.title}` : 'The journey',
     quest: q?.title ?? null,
     now: q?.stages[Math.min(stage, q.stages.length - 1)] ?? (g ? 'Follow the trail of light.' : 'Nothing presses right now: explore, rest at an altar, or open Chapters to journey on.'),
     where: g ? g.target.label : null,
@@ -67,31 +69,19 @@ export function showHint() {
   open = true;
   holdUI(1);
   const b = brief();
-  const route = b.route.length > 1
-    ? h('p', { class: 'hint-route' }, b.route.map((r, i) => (i ? ` → ${r}` : `${r} (you)`)).join(''))
-    : b.where ? h('p', { class: 'hint-route' }, 'It is in this room. Follow the trail of light to it.') : null;
-  const card = h('div', { class: 'choice-card hint-card panel scroll', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'What now', 'data-k': 'guide_card' },
-    h('div', { class: 'eyebrow' }, b.chapter),
-    h('h2', { class: 'title-text' }, b.quest ?? 'What now?'),
-    h('p', { 'data-k': 'guide_now' }, b.now),
-    b.where ? h('p', null, h('b', null, 'Head for: '), b.where) : null,
-    route,
-    b.ahead.length ? h('div', { class: 'eyebrow' }, 'Still ahead') : null,
-    b.ahead.length ? h('ol', { class: 'hint-ahead' }, b.ahead.map((t) => h('li', null, t))) : null,
-    h('p', { class: 'hint-tip' }, 'The trail of light streams toward where you need to go; when the goal is off screen, the arrow at the edge points to it.'),
-    h('div', { class: 'row' },
-      btn('Journal', () => { close(); openMenu('quests'); }, 'btn small', { 'data-k': 'guide_journal' }),
-      btn('Close', () => close(), 'btn primary', { 'data-autofocus': '', 'data-k': 'guide_close' })),
-  );
-  const layer = h('div', { class: 'layer dim' }, card);
-  document.getElementById('ui')!.appendChild(layer);
+  const route = b.route.length > 1 ? b.route.map((r, i) => (i ? ` → ${r}` : `${r} (you)`)).join('') : b.where ? 'It is in this room. Follow the trail of light to it.' : null;
   let closed = false;
   const close = () => {
     if (closed) return;
     closed = true; open = false;
-    popLayer(layer); holdUI(-1); sfx('uiBack'); input.flush();
+    card.close(); holdUI(-1); sfx('uiBack'); input.flush();
   };
-  layer.addEventListener('pointerup', (e) => { if (e.target === layer) close(); });
-  pushLayer({ el: layer, onBack: close });
+  const to = (page: string) => () => { close(); openMenu(page); };
+  const card = sheet(false, { k: 'guide_card', title: b.quest ?? 'What now?', sub: b.chapter, body: [
+    h('p', { class: 'bone', 'data-k': 'guide_now' }, b.now),
+    b.where ? h('div', { class: 'kv2 long' }, h('div', { class: 'ln' }, h('span', null, 'Head for'), h('b', null, b.where)), route ? h('p', null, route) : null) : null,
+    b.ahead.length ? fold('guide_ahead', `Still ahead, ${b.ahead.length}`, false, h('ol', { class: 'ahead' }, b.ahead.map((t) => h('li', null, t)))) : null,
+  ], foot: [button('Quests', to('quests'), { k: 'guide_journal' }), button('Chapters', to('chapters'), { k: 'guide_chapters' }), button('Show on map', to('map'), { k: 'guide_map' }), primary('Close', close, { k: 'guide_close', auto: true })] }, close, 'guide');
+  card.el.addEventListener('pointerup', (e) => { if (e.target === card.el) close(); });
   sfx('uiConfirm');
 }

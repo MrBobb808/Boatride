@@ -21,7 +21,7 @@ export const pendingImprints = () => waiting().reduce((a, [, n]) => a + n, 0);
 const STAGE = ['I', 'II', 'III'], roleName = (e: EchoInst) => ECHO_ROLES[echoRole(e)].name, nameOf = (e: EchoInst) => ECHO_SPECIES[e.species].stages[e.stage].name;
 const faces = new Map<string, HTMLCanvasElement>();
 /** Its head and shoulders, painted once for each form it takes. */
-function face(species: string, stage: number, role: EchoRole) {
+export function face(species: string, stage: number, role: EchoRole) {
   const key = species + stage + role;
   let src = faces.get(key);
   if (!src) {

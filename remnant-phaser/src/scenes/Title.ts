@@ -10,7 +10,7 @@ import { lateArt } from '../game/lateArt';
 import { HomeBackdrop } from '../game/homeBackdrop';
 
 /** The home screen: the journey (continue, begin again, or bring one over from the live game) and every game mode,
- * as DOM cards (game/home.ts) over a canvas that keeps the glow, drifting embers and Elior standing at his watch. */
+ * as DOM (game/home.ts) over a canvas that keeps the night, drifting embers and Elior standing at his watch. */
 export class Title extends Phaser.Scene {
   constructor() { super('title'); }
   private home: Home | null = null;
@@ -24,10 +24,7 @@ export class Title extends Phaser.Scene {
     const { width: W, height: H } = this.scale;
     const save = loadSave(), live = liveSlots();
     this.cameras.main.setBackgroundColor('#07060a');
-    // A warm glow behind the wordmark, over the night (game/homeBackdrop.ts, made once the page is laid out).
-    const glow = this.add.image(W / 2, H * 0.16, 'glow').setTint(0xe2b85a).setAlpha(0.16).setScale(1.6, 1).setBlendMode(Phaser.BlendModes.ADD).setDepth(-20);
-    this.tweens.add({ targets: glow, alpha: 0.26, yoyo: true, repeat: -1, duration: 2400, ease: 'Sine.inOut' });
-    // Embers rising through it, pooled: a dozen glows recycled by their tweens.
+    // Embers rising through the night (game/homeBackdrop.ts, made once the page is laid out), pooled: a dozen glows recycled by their tweens.
     for (let i = 0; i < 14; i++) {
       const e = this.add.image(0, 0, 'glow').setTint(i % 3 ? 0xffa040 : 0xfff1c4).setBlendMode(Phaser.BlendModes.ADD).setDepth(-45);
       const rise = () => {
@@ -72,11 +69,11 @@ export class Title extends Phaser.Scene {
     preloadScenes(this.game);
     if (lateArt(this)) this.load.start();
     // The version, and whether it is the newest the site serves.
-    this.home.version(`Version ${installedVersion()} · checking for updates…`, true);
+    this.home.version(`Version ${installedVersion()}`, true);
     void latestRelease().then((r) => {
       if (!this.home) return;
       const fresh = !r || r.build === installedBuild();
-      this.home.version(`Version ${installedVersion()} · ${!r ? 'offline' : fresh ? 'up to date' : `version ${r.version ?? 'new'} is ready: Settings → Check for updates`}`, fresh);
+      this.home.version(!r ? `Version ${installedVersion()}, offline` : fresh ? `Version ${installedVersion()}, up to date` : `Version ${r.version ?? 'new'} is ready: Settings, Game`, fresh);
     });
     // Elior at his watch behind the wordmark, baked after the first frame so the screen shows at once.
     this.time.delayedCall(60, () => {
@@ -110,7 +107,8 @@ export class Title extends Phaser.Scene {
   private placeHero = () => {
     if (!this.hero || !this.home) return;
     const r = this.home.stage.getBoundingClientRect(), k = this.scale.width / window.innerWidth;
-    const h = Math.max(40, r.height) * k;
+    // Upright he stands larger, under the wordmark; sideways small, on his own ridge over it.
+    const h = Phaser.Math.Clamp(r.height * 0.62, 36, window.innerWidth < window.innerHeight ? 110 : 76) * k;
     this.hero.setPosition((r.left + r.width / 2) * k, r.bottom * k).setScale(h / 64).setVisible(r.bottom > 0);
     if (this.night) this.night.scroll = this.home.root.scrollTop * k;
   };

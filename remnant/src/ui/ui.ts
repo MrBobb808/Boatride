@@ -5,6 +5,9 @@ import { FALLEN_CHAPTERS } from '../game/fallenChapters';
 
 import { G, type DialogueLine, type UIHooks } from '../game/ctx';
 import { h, btn, pushLayer, popLayer, clear } from './dom';
+import { calm, headline, int, count } from './fmt';
+import { ic, verse } from './kit';
+import { sheet, resultPage } from './runPage';
 import { img } from './icons';
 import { input } from '../core/input';
 import { sfx, audio } from '../audio/audio';
@@ -78,16 +81,16 @@ function waitAdvance(el: HTMLElement, onAdvance: () => void): { off: () => void;
 const hooks: UIHooks = {
   voiceOrders: openVoiceOrders,
   toast(text, kind = 'info', color) {
-    const t = h('div', { class: 'toast ' + kind }, text);
-    if (color) t.style.borderColor = color;
+    // Two at most: a third pushes the oldest out.
+    const [head, rest] = headline(text), t = h('div', { class: 'toast ' + kind }, h('b', color ? { style: `color:${color}` } : null, head), rest ? h('span', null, ' ' + rest) : null);
     toastBox.prepend(t);
-    while (toastBox.children.length > 4) toastBox.lastChild?.remove();
+    [...toastBox.querySelectorAll('.toast')].slice(2).forEach((x) => x.remove());
     setTimeout(() => t.classList.add('out'), 3200);
     setTimeout(() => t.remove(), 3700);
   },
 
   banner(title, sub = '', kind = 'area') {
-    const b = h('div', { class: 'banner ' + kind }, h('div', { class: 'b-title' }, title), sub ? h('div', { class: 'b-sub' }, sub) : null, h('div', { class: 'b-line' }));
+    const b = h('div', { class: 'banner ' + kind }, h('div', { class: 'b-title' }, calm(title)), sub ? h('div', { class: 'b-sub' }, sub.replace(/ · /g, ', ')) : null);
     uiRoot.querySelectorAll('.banner').forEach((x) => x.remove());
     uiRoot.appendChild(b);
     if (kind === 'boss' || kind === 'echo' || kind === 'level' || kind === 'ability') haptic('heavy');
@@ -113,7 +116,7 @@ const hooks: UIHooks = {
       const who = h('div', { class: 'who' });
       const textEl = h('div', { class: 'text' });
       const choices = h('div', { class: 'choices' });
-      const next = h('div', { class: 'next' }, '▼');
+      const next = h('div', { class: 'next', 'aria-hidden': 'true' });
       const box = h('div', { class: 'dialogue panel' }, canvas, h('div', { class: 'dl-body scroll' }, who, textEl, choices), next);
       const layer = h('div', { class: 'layer', style: 'align-items:flex-end;padding:0;' }, box);
       uiRoot.appendChild(layer);
@@ -216,22 +219,23 @@ const hooks: UIHooks = {
   itemGet(it: ItemInst) {
     const base = ITEMS[it.id];
     const c = RARITY_COLORS[it.rarity];
-    hooks.toast(`${RARITY_NAMES[it.rarity]} — ${base.name}`, 'loot', c);
+    hooks.toast(`${base.name} · ${RARITY_NAMES[it.rarity]}`, 'loot', c);
     if (it.rarity >= 3) haptic('heavy');
   },
 
   levelUp(levels: number) {
     sfx('levelup');
     haptic('heavy');
-    hooks.banner(`LEVEL ${G.save.level}`, `${levels * 3} stat points and ${levels} skill point${levels > 1 ? 's' : ''} to spend — open the menu`, 'level');
+    hooks.banner(`Level ${int(G.save.level)}`, `${count(levels * 3, 'stat point')} and ${count(levels, 'skill point')} to spend`, 'level');
   },
 
   hint(text) {
     hintEl?.remove();
     hintEl = null;
     if (text) {
+      // With the toasts, so upright the two stand one under the other (sideways a hint has the top of the screen).
       hintEl = h('div', { class: 'hint' }, text);
-      uiRoot.appendChild(hintEl);
+      toastBox.prepend(hintEl);
     }
   },
 
@@ -254,23 +258,13 @@ const hooks: UIHooks = {
       const L = LORE[id];
       if (!L) return resolve();
       blocking++;
-      const card = h('div', { class: 'lore-card panel scroll' },
-        h('div', { class: 'eyebrow' }, L.title),
-        h('div', { class: 'verse-text' }, '“' + L.text + '”'),
-        h('div', { class: 'ref' }, L.ref),
-        h('hr', { class: 'rule' }),
-        h('div', { class: 'note' }, L.note),
-        h('div', { style: 'margin-top:14px' }, btn('Continue', () => close(), 'btn primary', { 'data-autofocus': '' })),
-      );
-      const layer = h('div', { class: 'layer dim' }, card);
-      uiRoot.appendChild(layer);
       const close = () => {
-        popLayer(layer);
+        page.close();
         blocking--;
         input.flush();
         resolve();
       };
-      pushLayer({ el: layer, onBack: close });
+      const page = sheet(false, { k: 'lore', title: L.title, body: [verse(`“${L.text}” — ${L.ref}`), h('p', { class: 'dim' }, L.note)], foot: [btn('Continue', close, 'btn go', { 'data-autofocus': '', 'data-k': 'lore_close' })] }, close, 'lore-card');
     });
   },
 
@@ -313,23 +307,12 @@ const hooks: UIHooks = {
   },
 
   showCredits(after) {
-    const card = h('div', { class: 'chapter panel scroll' },
-      h('div', { class: 'eyebrow' }, 'Credits'),
-      h('h2', null, 'REMNANT: ASCENSION'),
-      h('p', null, 'Chapters I–X · The Fallen Crowns.'),
-      h('p', { class: 'muted' }, 'Original story, combat, procedural art, animation, score and sound created for this project. Illustrated sprite sheets and recorded chapter songs accompany the generated art and score.'),
-      h('p', { class: 'muted' }, 'Typefaces: Cinzel and Cormorant Garamond (SIL Open Font License).'),
-      h('p', { class: 'muted' }, 'Scripture quotations are from the King James Version (public domain). The world, its kingdoms and its people are fiction; nothing here claims to retell biblical history.'),
-      h('p', { class: 'theme' }, 'True greatness is not found in the power to rule, but in the strength to remain faithful.'),
-      h('div', { class: 'row' }, btn('Close', () => close(), 'btn primary', { 'data-autofocus': '' })),
-    );
-    const layer = h('div', { class: 'layer dim' }, card);
-    uiRoot.appendChild(layer);
-    const close = () => {
-      popLayer(layer);
-      after?.();
-    };
-    pushLayer({ el: layer, onBack: close });
+    const close = () => { page.close(); after?.(); };
+    const page = sheet(false, { k: 'credits', title: 'Remnant: Ascension', body: [
+      h('p', null, 'Original story, combat, procedural art, animation, score and sound created for this project. Illustrated sprite sheets and recorded chapter songs accompany the generated art and score.'),
+      h('p', null, 'Scripture quotations are from the King James Version (public domain). The world, its kingdoms and its people are fiction; nothing here claims to retell biblical history.'),
+      h('p', { class: 'bone' }, 'True greatness is not found in the power to rule, but in the strength to remain faithful.'),
+    ], foot: [btn('Close', close, 'btn go', { 'data-autofocus': '', 'data-k': 'credits_close' })] }, close);
   },
 
   chapterEnd(chapter = 1) {
@@ -337,7 +320,6 @@ const hooks: UIHooks = {
       const s = G.save;
       blocking++;
       music.play('victory');
-      const stat = (v: string | number, l: string) => h('div', { class: 'stat' }, h('b', null, String(v)), h('span', null, l));
       const C = [
         { n: 'Chapter I', title: 'THE ASHEN VILLAGE', secrets: SECRET_IDS, sl: 'Hidden chambers', theme: 'True greatness is not found in the power to rule, but in the strength to remain faithful.', next: 'The road east leads down to the Plain of Shinar, where a red tower has risen in a single month.', go: 'Begin Chapter II', stay: 'Stay in Hearthward', music: 'sanctuary' },
         { n: 'Chapter II', title: 'THE TOWER OF SHINAR', secrets: CH2_SECRETS, sl: 'Hidden caches', theme: 'Pride builds towers to make a name. Faithfulness keeps an oath when no one is watching.', next: 'Two days east lies the Valley of Bones, where a swarm has eaten everything that grew.', go: 'Begin Chapter III', stay: 'Stay in Shinar', music: 'shinar' },
@@ -348,32 +330,20 @@ const hooks: UIHooks = {
         ...FALLEN_CHAPTERS.map(c=>({n:'Chapter '+c.roman,title:c.title.toUpperCase(),secrets:c.caches,sl:'Hidden caches',theme:c.words?c.words.theme:c.n===9?'Hands made for building need not remain bound to destruction.':c.n===7?'Strength makes the road home your responsibility.':'A thousand voices are worth hearing separately.',next:c.ending[2],go:FALLEN_CHAPTERS.find(n=>n.n===c.n+1)?'Begin Chapter '+FALLEN_CHAPTERS.find(n=>n.n===c.n+1)!.roman:c.n===13?'Begin Chapter XIV':'',stay:c.words?c.words.stay:c.n===9?'Return to Ashwatch':c.n===7?'Return to Thawgate':'Return to Quarantine',music:c.biome})),
         { n: 'Chapter XIV', title: 'THE DAY OF GOG', secrets: CH14_SECRETS, sl: 'Hidden caches', theme: 'The land without walls was never undefended. Where the river goes, everything shall live.', next: 'The Remnant is home. The road goes on from here, wherever the river runs.', go: '', stay: 'Stay by the sea', music: 'rest' },
       ][Math.min(6+FALLEN_CHAPTERS.length, Math.max(1, chapter) - 1)];
-      const card = h('div', { class: 'chapter panel scroll' },
-        h('div', { class: 'eyebrow' }, C.n),
-        h('h2', null, C.title),
-        h('div', { class: 'muted' }, 'Complete'),
-        h('div', { class: 'stats' },
-          stat(formatTime(s.playtime), 'Time'), stat(s.level, 'Level'), stat(s.echoes.length, 'Echoes purified'),
-          stat(`${C.secrets.filter((x) => s.secrets.includes(x)).length}/${C.secrets.length}`, C.sl), stat(s.kills, 'Foes overcome'), chapter > 1 ? stat(s.bestCombo ?? 0, 'Best combo') : stat(s.deaths, 'Times fallen'),
-        ),
-        h('p', { class: 'theme' }, C.theme),
-        h('p', { class: 'next' }, C.next),
-        h('div', { class: 'row' },
-          C.go ? btn(C.go, () => close('next'), 'btn primary', { 'data-autofocus': '' }) : null,
-          btn(C.stay, () => close('stay'), C.go ? 'btn' : 'btn primary', C.go ? {} : { 'data-autofocus': '' }),
-          btn('Credits', () => hooks.showCredits()),
-        ),
-      );
-      const layer = h('div', { class: 'layer dim' }, card);
-      uiRoot.appendChild(layer);
       const close = (r: 'next' | 'stay' = 'stay') => {
-        popLayer(layer);
+        page.close();
         blocking--;
         if (r === 'stay') music.play(C.music);
         input.flush();
         resolve(r);
       };
-      pushLayer({ el: layer, onBack: () => close('stay') });
+      const found = C.secrets.filter((x) => s.secrets.includes(x)).length, stay = btn(C.stay, () => close('stay'), 'btn', { 'data-k': 'ch_stay' });
+      const page = resultPage({ k: 'chapter_end', over: `${C.n} complete`, title: calm(C.title), figure: int(s.level), unit: 'level reached', best: formatTime(s.playtime),
+        takings: [['Echoes purified', int(s.echoes.length)], [C.sl, `${found} of ${C.secrets.length}`], ['Foes overcome', int(s.kills)], chapter > 1 ? ['Best combo', int(s.bestCombo ?? 0)] : ['Times fallen', int(s.deaths)]],
+        more: [h('p', { class: 'dim' }, C.next)], main: C.go ? { text: C.go, k: 'ch_next', go: () => close('next') } : { text: C.stay, k: 'ch_stay', go: () => close('stay') },
+        others: [C.go ? stay : null, btn('Credits', () => hooks.showCredits(), 'btn', { 'data-k': 'ch_credits' })], back: () => close('stay') });
+      page.el.classList.add('chapter');
+      page.el.querySelector('.lft')!.append(h('p', { class: 'told' }, C.theme));
     });
   },
 
@@ -401,28 +371,23 @@ const hooks: UIHooks = {
       if (signal?.aborted) { resolve(-1); return; }
       blocking++;
       let closed = false;
-      const card = h('div', { class: 'choice-card panel scroll' + (kind === 'blessing' ? ' blessing-choice' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
-        h('div', { class: 'eyebrow' }, kind === 'blessing' ? 'Trial blessings · choose your path' : 'A choice'),
-        h('h2', { class: 'title-text' }, title),
-        h('p', null, body),
-        h('div', { class: 'opts' }, options.map((o, i) => btn([o.icon ? img(o.icon, o.risk ? '#ffb18e' : '#f6dea0') : null, h('b', null, o.label), o.sub ? h('span', null, o.sub) : null], () => done(i), 'btn opt' + (o.risk ? ' risk' : ''), { 'data-k': 'choice_' + i, ...(i === 0 ? { 'data-autofocus': '' } : {}) }))),
-        kind === 'blessing' ? btn('Continue without a blessing', () => done(-1), 'btn small', { 'data-k': 'blessing_skip' }) : null,
-      );
-      const layer = h('div', { class: 'layer dim' + (kind === 'blessing' ? ' feature-dialog' : '') }, card);
-      uiRoot.appendChild(layer);
+      const blessing = kind === 'blessing';
       const done = (i: number) => {
         if (closed) return;
         closed = true;
         signal?.removeEventListener('abort', abort);
-        popLayer(layer);
+        page.close();
         blocking--;
         sfx('uiConfirm');
         input.flush();
         resolve(i);
       };
       const abort = () => done(-1);
+      // Each choice a card of its own, with what it asks in return in red.
+      const ways = options.map((o, i) => h('button', { type: 'button', class: 'way opt' + (o.risk ? ' risk' : ''), 'data-nav': '', 'data-k': 'choice_' + i, 'data-autofocus': i === 0 ? '' : undefined, onclick: () => done(i) },
+        h('span', { class: 'hd' }, o.icon ? h('span', { class: 'tile dark' }, ic(o.icon)) : null, h('b', null, o.label)), o.sub ? h('span', { class: 'does' }, o.sub) : null));
+      const page = sheet(false, { k: blessing ? 'blessing' : 'choice', title, body: [h('p', null, body), h('div', { class: 'three' }, ways)], foot: blessing ? [btn('Continue without a blessing', () => done(-1), 'btn', { 'data-k': 'blessing_skip' })] : [] }, blessing ? () => done(-1) : undefined, 'choice-card' + (blessing ? ' blessing-choice' : ''));
       signal?.addEventListener('abort', abort, { once: true });
-      pushLayer({ el: layer, onBack: kind === 'blessing' ? () => done(-1) : undefined });
     });
   },
 
@@ -430,23 +395,19 @@ const hooks: UIHooks = {
     return new Promise<void>((resolve) => {
       blocking++;
       music.stop(1.5);
-      const box = h('div', { class: 'layer death' },
-        h('h2', null, 'YOU HAVE FALLEN'),
-        h('p', null, '“Rejoice not against me, O mine enemy: when I fall, I shall arise; when I sit in darkness, the LORD shall be a light unto me.”'),
-        h('div', { class: 'ref' }, 'Micah 7:8 (KJV)'),
-        btn('Rise again', () => done(), 'btn primary', { 'data-autofocus': '' }),
-      );
-      uiRoot.appendChild(box);
       const done = () => {
-        popLayer(box);
+        page.close();
         blocking--;
         input.flush();
         resolve();
       };
-      pushLayer({ el: box, onBack: done });
+      const page = sheet(true, { k: 'fall', title: 'You have fallen', body: [verse('“Rejoice not against me, O mine enemy: when I fall, I shall arise; when I sit in darkness, the LORD shall be a light unto me.” — Micah 7:8 (KJV)'), deathNote.say ? h('p', { class: 'bone' }, deathNote.say()) : null], foot: [btn('Rise again', done, 'btn go', { 'data-autofocus': '', 'data-k': 'rise' })] }, done);
+      page.el.classList.add('fall');
     });
   },
 };
+/** A host build's word on a fall: what was left, and where. */
+export const deathNote: { say: (() => string | null) | null } = { say: null };
 
 export { hooks };
 

@@ -59,6 +59,12 @@ import { CLASSIC_BOSSES, isClassicBoss, type ClassicBoss, type ClassicBossKey } 
 import { G } from '../classic/shim/ctx';
 import { xpToNext, ECHO_SPECIES } from '../shared';
 import { hudBoxes, type Hud } from './Hud';
+import { still } from '../game/still';
+import { sheet, ask, tickRow } from '../../../remnant/src/ui/runPage';
+import { button, primary } from '../../../remnant/src/ui/kit';
+import { h } from '../../../remnant/src/ui/dom';
+import { int } from '../../../remnant/src/ui/fmt';
+import { deathNote } from '../../../remnant/src/ui/ui';
 import { hooks, blockingUI } from '../../../remnant/src/ui/ui';
 import { topLayer } from '../../../remnant/src/ui/dom';
 import { maybeRecap } from '../../../remnant/src/game/recap';
@@ -681,13 +687,14 @@ export class World extends Phaser.Scene implements WorldApi {
   fitCamera() {
     if (!this.room) return;
     const cam = this.cameras.main;
-    const { width: W, height: H } = this.scale;
+    // Upright, the thumbs have a deck of their own and the world is drawn above it (hud/touchPlan.ts).
+    const { width: W } = this.scale, deck = hudBoxes.deck, H = this.scale.height - deck;
     cam.setSize(W, H);
     const r = this.room;
     // 300 world px tall, but never wider than the room (small rooms fill the screen).
     // On a phone the normal distance sits a little closer: the heroes read larger on a small screen.
     const phone = this.controls?.device === 'touch';
-    const height = VIEW_H * (settings.zoom === 'close' ? 0.82 : settings.zoom === 'wide' ? 1.2 : phone ? 0.9 : 1);
+    const height = VIEW_H * (settings.zoom === 'close' ? 0.82 : settings.zoom === 'wide' ? 1.2 : phone ? 0.9 : 1) * (deck ? 0.88 : 1);
     let zoom = H / height;
     zoom = Math.max(zoom, W / (r.w * TILE), H / (r.h * TILE));
     this.baseZoom = zoom;
@@ -706,7 +713,7 @@ export class World extends Phaser.Scene implements WorldApi {
   private parallax() {
     const cam = this.cameras.main, { far, near } = this.bg;
     if (!far || !near) return;
-    const zoom = cam.zoom, vh = this.scale.height / zoom, oy = (this.scale.height - vh) / 2;
+    const zoom = cam.zoom, vh = cam.height / zoom, oy = (cam.height - vh) / 2;
     const floor = (this.room.h - 3) * TILE - cam.worldView.y;
     far.tilePositionX = cam.scrollX * 0.2;
     near.tilePositionX = cam.scrollX * 0.45;
@@ -724,8 +731,8 @@ export class World extends Phaser.Scene implements WorldApi {
     this.skip.update(rawDt);
     const dt = rawDt * this.classic.simulationScale;
     this.physics.world.timeScale = 1 / this.classic.simulationScale;
-    // Behind a full page nothing is drawn (the Hud hides both scenes); the page still needs its keys, below.
-    if (this.scene.isVisible()) { this.parallax(); this.art.render(); }
+    // Behind a page or a card nothing is drawn (game/still.ts); the page still needs its keys, below.
+    if (!still.on) { this.parallax(); this.art.render(); }
     // Hit-stop freezes the moment; input waits (latched) so a press made in it still lands after.
     if (this.hitstopT > 0) {
       this.hitstopT -= rawDt;
@@ -935,7 +942,8 @@ export class World extends Phaser.Scene implements WorldApi {
     const sh = { room: this.room.id, x: Math.round(p.x), y: Math.round(Math.min(p.feet, this.gh * TILE - 20)), silver: s.silver };
     (s.shades ??= []).push(sh);
     s.silver = 0;
-    this.hud.toast(`${sh.silver} silver lies where you fell. Strike your shade to win it back.`);
+    deathNote.say = () => { deathNote.say = null; return `${int(sh.silver)} silver lies where you fell, in ${this.room.name}. Strike your shade to win it back.`; };
+    this.hud.toast(`${int(sh.silver)} silver · it lies where you fell`);
   }
   private raiseShades(room: string) {
     const here = ((this.save as PhaserSave).shades ?? []).filter((sh) => sh.room === room);
@@ -947,7 +955,7 @@ export class World extends Phaser.Scene implements WorldApi {
     s.shades = (s.shades ?? []).filter((x) => x !== sh.save);
     s.silver += sh.save.silver;
     this.floatText(sh.save.x, sh.save.y - 50, `+${sh.save.silver}`, '#d8c8ff');
-    this.hud.toast(`${sh.save.silver} silver recovered.`);
+    this.hud.toast(`${int(sh.save.silver)} silver recovered`);
     this.persist();
   }
   /** Where a fall rises: the last altar rested at, in this chapter; otherwise this room's doorway. */
@@ -990,7 +998,7 @@ export class World extends Phaser.Scene implements WorldApi {
     this.save.flags[`altar_${id}`] = true;
     this.persist();
     this.spark(this.player.x, this.player.feet - 20, 0xffd27a, 14);
-    this.hud.toast('Rested · health and Balm restored · saved');
+    this.hud.toast('Rested · health and Balm restored, saved');
   }
 
   private dayT = 0;
@@ -1243,24 +1251,9 @@ export class World extends Phaser.Scene implements WorldApi {
   }
   private offerHeart(key: string) {
     if (this.save.flags[`heart_${key}`] !== undefined || document.querySelector('[data-k=heart]')) return;
-    const root = document.createElement('div');
-    root.dataset.k = 'heart';
-    root.style.cssText = 'position:fixed;inset:0;z-index:40;background:rgba(6,5,10,.9);display:flex;align-items:center;justify-content:center;font-family:Georgia,serif;color:#ddd4c6;padding:16px';
-    const box = document.createElement('div');
-    box.style.cssText = 'max-width:440px;display:flex;flex-direction:column;gap:10px';
-    const say = (t: string, css: string) => { const e = document.createElement('div'); e.textContent = t; e.style.cssText = css; box.appendChild(e); };
-    say('Take heart', 'font-family:Cinzel,Georgia,serif;color:#f6dea0;font-size:calc(20px*var(--fs-k,1))');
-    say(`Three falls to the same foe. If you wish, it will strike ${Math.round((1 - HEART.dmg) * 100)}% lighter and have ${Math.round((1 - HEART.hp) * 100)}% less health until it falls. Only this boss; nothing else changes, and no reward is lessened.`, 'font-size:calc(14px*var(--fs-k,1));line-height:1.45;color:#b9afc4');
-    const done = (v: 'yes' | 'no') => { this.save.flags[`heart_${key}`] = v; popLayer(root); root.remove(); this.persist(); if (v === 'yes') this.toast('Take heart: it is lighter from your next rising.'); };
-    for (const [k, label, v] of [['heart_yes', 'Take heart', 'yes'], ['heart_no', 'No: as it is', 'no']] as const) {
-      const b = document.createElement('button'); b.className = 'btn'; b.dataset.k = k; b.setAttribute('data-nav', ''); b.textContent = label; b.style.minHeight = '44px';
-      b.addEventListener('click', () => done(v));
-      box.appendChild(b);
-    }
-    root.appendChild(box);
-    document.body.appendChild(root);
-    pushLayer({ el: root, onBack: () => done('no') });
-    (root.querySelector('[data-k=heart_yes]') as HTMLElement | null)?.focus();
+    const done = (v: 'yes' | 'no') => { this.save.flags[`heart_${key}`] = v; this.persist(); if (v === 'yes') this.toast('Take heart: it is lighter from your next rising.'); };
+    ask('heart', 'Take heart', [`Three falls to the same foe. If you wish, it will strike ${Math.round((1 - HEART.dmg) * 100)}% lighter and have ${Math.round((1 - HEART.hp) * 100)}% less health until it falls.`, h('p', { class: 'dim' }, 'Only this boss. Nothing else changes, and no reward is lessened.')],
+      [{ text: 'No, as it is', k: 'heart_no', go: () => done('no') }, { text: 'Take heart', k: 'heart_yes', gold: true, go: () => done('yes') }], () => done('no'));
   }
 
   /** Balm is sealed while a replay burns under Fasting. */
@@ -1268,41 +1261,15 @@ export class World extends Phaser.Scene implements WorldApi {
 
   /** Before a replay: choose the Fire's conditions (none is an ordinary replay). */
   private chooseFire(n: number, roman: string, title: string, go: (on: FireId[]) => void) {
-    const root = document.createElement('div');
-    root.dataset.k = 'fire';
-    root.style.cssText = 'position:fixed;inset:0;z-index:40;background:rgba(6,5,10,.94);overflow-y:auto;font-family:Georgia,serif;color:#ddd4c6;padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 14px)';
-    const box = document.createElement('div');
-    box.style.cssText = 'max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:8px';
-    const on = new Set<FireId>(firesOn(this.save));
-    const close = () => { popLayer(root); root.remove(); };
-    const text = (t: string, css: string) => { const e = document.createElement('div'); e.textContent = t; e.style.cssText = css; return e; };
-    const button = (k: string) => { const b = document.createElement('button'); b.className = 'btn'; b.dataset.k = k; b.setAttribute('data-nav', ''); b.style.cssText = 'min-height:44px;text-align:left;font-size:calc(14px*var(--fs-k,1))'; return b; };
-    const draw = () => {
-      const heat = heatOf([...on]), tier = tierOf(heat), best = sealOf(this.save, n);
-      const head = text(`The Refiner's Fire · Chapter ${roman}`, 'font-family:Cinzel,Georgia,serif;color:#f6dea0;font-size:calc(19px*var(--fs-k,1))');
-      const sub = text(`${title}. Choose what the chapter is tried by. Fell its last boss to seal it; each seal pays once. ${best ? `Sealed so far at heat ${best} (Refined ${TIER_NAME[tierOf(best)]}).` : 'Not yet refined.'}`, 'font-size:calc(13px*var(--fs-k,1));color:#b9afc4;line-height:1.4');
-      const kids: HTMLElement[] = [head, sub];
-      for (const f of FIRES) {
-        const b = button(`fire_${f.id}`);
-        b.textContent = `${on.has(f.id) ? '✓ ' : ''}${f.name} · ${f.says} · heat +${f.heat}`;
-        if (on.has(f.id)) b.style.borderColor = '#ff9a50';
-        b.addEventListener('click', () => { if (on.has(f.id)) on.delete(f.id); else on.add(f.id); draw(); (root.querySelector(`[data-k=fire_${f.id}]`) as HTMLElement | null)?.focus(); });
-        kids.push(b);
-      }
-      const sum = text(heat ? `Heat ${heat} · Refined ${TIER_NAME[tier]} if you finish it${tier > tierOf(best) ? ' (a new seal: it pays)' : ''}` : 'No fire: an ordinary replay.', 'font-size:calc(13px*var(--fs-k,1));color:#ffb070;margin-top:4px');
-      sum.dataset.k = 'fire_sum';
-      const start = button('fire_go'); start.textContent = heat ? 'Enter the Fire' : 'Replay'; start.style.textAlign = 'center';
-      start.addEventListener('click', () => { close(); go([...on]); });
-      const back = button('fire_back'); back.textContent = 'Back'; back.style.textAlign = 'center';
-      back.addEventListener('click', close);
-      kids.push(sum, start, back);
-      box.replaceChildren(...kids);
+    const on = new Set<FireId>(firesOn(this.save)), best = sealOf(this.save, n);
+    const parts = () => {
+      const heat = heatOf([...on]), tier = tierOf(heat);
+      const sum = h('span', { 'data-k': 'fire_sum' }, heat ? `Heat ${heat}. Refined ${TIER_NAME[tier]} if you finish it${tier > tierOf(best) ? ', a new seal: it pays' : ''}.` : 'No fire: an ordinary replay.');
+      return { k: 'fire', title: 'The Refiner\'s Fire', sub: `Chapter ${roman}, ${title}. ${best ? `Sealed at heat ${best}, Refined ${TIER_NAME[tierOf(best)]}` : 'Not yet refined'}`,
+        body: [h('p', null, 'Choose what the chapter is tried by. Fell its last boss to seal it; each seal pays once.'), h('div', { style: 'margin-top:8px' }, FIRES.map((f) => tickRow({ k: `fire_${f.id}`, name: f.name, says: f.says, side: `+${f.heat}`, on: on.has(f.id), go: () => { if (!on.delete(f.id)) on.add(f.id); page.draw(parts()); } })))],
+        note: sum, foot: [button('Back', () => page.close(), { k: 'fire_back' }), primary(heat ? 'Enter the Fire' : 'Replay', () => { page.close(); go([...on]); }, { k: 'fire_go', auto: true })] };
     };
-    draw();
-    root.appendChild(box);
-    document.body.appendChild(root);
-    pushLayer({ el: root, onBack: close });
-    (root.querySelector('[data-k=fire_go]') as HTMLElement | null)?.focus();
+    const page = sheet(false, parts(), () => page.close(), 'fire');
   }
 
   get replaying() { return this.save.replay !== undefined && this.save.replay === chapterOf(this.room.id); }

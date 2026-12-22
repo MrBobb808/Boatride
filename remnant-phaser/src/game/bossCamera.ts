@@ -28,7 +28,7 @@ export class BossCamera {
     const width = w.scale.width / w.baseZoom;
     const span = Math.abs(dx) + ('box' in b ? b.box.width : b.body.w) + 150;
     const desired = Math.min(intro ? 1.04 : phase ? 0.94 : 1, width / Math.max(width * 0.82, span));
-    const floor = Math.max(w.scale.width / (w.room.w * 16), w.scale.height / (w.room.h * 16)) / w.baseZoom;
+    const floor = Math.max(w.scale.width / (w.room.w * 16), w.cameras.main.height / (w.room.h * 16)) / w.baseZoom;
     this.shot.zoom = Math.max(floor, 1 + (Math.max(0.82, desired) - 1) * reduced);
     this.shot.x = p.x + Phaser.Math.Clamp(dx * (intro ? 0.34 : 0.2), -70, 70) * reduced;
     this.shot.y = p.y - 24;
