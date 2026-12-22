@@ -13,7 +13,7 @@ interface Host { save: PhaserSave; refreshStats(): void; persist(): void }
 
 export function addPsalmsMenu(host: Host) {
   let on: PsalmId | null = null;
-  const cost = (n: number) => h('span', { class: 'pips', title: `${n} ${n === 1 ? 'slot' : 'slots'}` }, Array.from({ length: n }, () => loz()), h('span', { class: 'sr' }, `${n} slots`));
+  const cost = (n: number) => h('span', { class: 'pips', role: 'img', 'aria-label': `${n} ${n === 1 ? 'slot' : 'slots'}` }, Array.from({ length: n }, () => loz()));
   function page(kit: MenuPageKit) {
     const s = host.save, have = slots(s), use = used(s), hero = kit.hero.id as PlayableHero;
     const rank = (id: PsalmId) => (wears(s, id) ? 0 : owns(s, id) ? 1 : 2);

@@ -111,7 +111,29 @@ function navCandidates(root: HTMLElement, sel = NAV) {
   return Array.from(root.querySelectorAll<HTMLElement>(navOf(sel))).filter((e) => e.offsetParent !== null && e.getAttribute('aria-disabled') !== 'true');
 }
 
-function move(dir: 'left' | 'right' | 'up' | 'down') {
+type Dir = 'left' | 'right' | 'up' | 'down';
+/** The control a step that way leads to: the nearest by the gap between their edges, those level with it first, so a
+ * wide row beside a button is nearer than a small one past a corner. Where nothing lies squarely that way, the nearest
+ * by the middle. */
+function beside(r: DOMRect, els: HTMLElement[], dir: Dir) {
+  const flat = dir === 'left' || dir === 'right', way = dir === 'right' || dir === 'down' ? 1 : -1;
+  // [near edge, far edge] along the step, then across it.
+  const span = (q: DOMRect) => (flat ? [q.left, q.right, q.top, q.bottom] : [q.top, q.bottom, q.left, q.right]);
+  const [a0, a1, c0, c1] = span(r), mid = (a0 + a1) / 2, cmid = (c0 + c1) / 2;
+  let best: HTMLElement | null = null, bs = Infinity, second: HTMLElement | null = null, ss = Infinity;
+  for (const e of els) {
+    const [b0, b1, d0, d1] = span(e.getBoundingClientRect()), ahead = ((b0 + b1) / 2 - mid) * way, off = Math.abs((d0 + d1) / 2 - cmid);
+    if (ahead <= 4) continue;
+    if (ahead + off * 2.2 < ss) { ss = ahead + off * 2.2; second = e; }
+    const gap = way > 0 ? b0 - a1 : a0 - b1, aside = Math.max(0, d0 - c1, c0 - d1);
+    if (gap < -4 && aside > 0) continue;
+    const score = Math.max(0, gap) + aside * 2.2 + off * 0.15 + ahead * 0.02;
+    if (score < bs) { bs = score; best = e; }
+  }
+  return best ?? second;
+}
+
+function move(dir: Dir) {
   const top = topLayer();
   if (!top) return;
   const els = navCandidates(top.el, top.nav);
@@ -121,23 +143,7 @@ function move(dir: 'left' | 'right' | 'up' | 'down') {
     els[0].focus();
     return;
   }
-  const r = cur.getBoundingClientRect();
-  const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-  let best: HTMLElement | null = null;
-  let bs = Infinity;
-  for (const e of els) {
-    if (e === cur) continue;
-    const q = e.getBoundingClientRect();
-    const ex = q.left + q.width / 2, ey = q.top + q.height / 2;
-    const dx = ex - cx, dy = ey - cy;
-    let main = 0, cross = 0;
-    if (dir === 'right') { if (dx <= 4) continue; main = dx; cross = Math.abs(dy); }
-    if (dir === 'left') { if (dx >= -4) continue; main = -dx; cross = Math.abs(dy); }
-    if (dir === 'down') { if (dy <= 4) continue; main = dy; cross = Math.abs(dx); }
-    if (dir === 'up') { if (dy >= -4) continue; main = -dy; cross = Math.abs(dx); }
-    const score = main + cross * 2.2;
-    if (score < bs) { bs = score; best = e; }
-  }
+  const best = beside(cur.getBoundingClientRect(), els.filter((e) => e !== cur), dir);
   if (best) {
     best.focus();
     best.scrollIntoView({ block: 'nearest', inline: 'nearest' });

@@ -116,7 +116,7 @@ export function characterPage(H: HeroDef, c: PageCtx) {
     const pick = h('button', { type: 'button', class: 'pick', 'data-nav': '', 'data-k': `${P}stat_${k}`, onclick: () => choose(k) },
       h('span', { class: 'nm' }, STAT_INFO[k].name), h('span', { class: 'by' + (got.capped ? ' capd' : ''), 'data-k': `${P}preview_${k}` }, n || got.capped ? got.text : `${got.text.split(', ')[0]} a point`),
       h('span', { class: 'val' }, int(all)), h('span', { class: 'own' }, gear ? `${int(own)} ${gear > 0 ? '+' : '−'} ${int(Math.abs(gear))}` : null));
-    const add = n ? h('button', { type: 'button', class: 'add', 'data-nav': '', 'data-k': `${P}st_${k}`, 'data-autofocus': k === on ? '' : undefined, 'aria-label': `Raise ${STAT_INFO[k].name} by ${n}`, 'data-tip': `${STAT_INFO[k].name}, ${n === 1 ? 'one point' : n + ' points'}: ${got.text}. ${NOTES[k]}`,
+    const add = n ? h('button', { type: 'button', class: 'add', 'data-nav': '', 'data-k': `${P}st_${k}`, 'data-autofocus': k === on ? '' : undefined, 'aria-label': `Raise ${STAT_INFO[k].name} by ${n}`, 'data-tip': `${STAT_INFO[k].name}, ${n === 1 ? 'one point' : n + ' points'}: ${got.text}. ${NOTES[k]}`, 'data-tip-hold': '',
       onfocus: () => mark(k), onclick: () => { statOn[H.id] = k; if (H.spend(k, amount)) { sfx('uiConfirm'); H.changed(); c.rerender(); } } }, `+${n}`) : null;
     return h('div', { class: 'st' + (n ? '' : ' flat') + (k === on ? ' on' : ''), 'data-stat': k }, pick, add);
   });
@@ -158,13 +158,11 @@ export const SLOT_ICON: Record<string, string> = { weapon: 'sword', helm: 'helm'
 const KIND: Record<string, string> = { blade: 'sword', spear: 'spear', greatsword: 'greatsword' };
 const PLURAL: Record<string, string> = { boots: 'pairs of boots', gauntlets: 'pairs of gauntlets', armor: 'pieces of armor' };
 const eqOn: Record<string, { slot: Slot; uid: string | null }> = {};
-/** Opens a hero's Equipment on a slot, or on one piece. */
-export const showGear = (hero: string, slot: Slot, uid: string | null = null) => { eqOn[hero] = { slot, uid }; };
 
 /** How much stronger (a part: 0.09 is 9%) the hero is with each piece that fits a slot, worked out once per change. */
 const worthOf = new Map<string, { key: string; by: Map<string, number> }>();
 function worth(H: HeroDef, slot: Slot, pieces: ItemInst[]) {
-  const s = H.self(), worn = H.worn(), key = JSON.stringify([worn, s.level, s.stats, G.save.elixir ?? 0]) + pieces.map((i) => i.uid + i.plus + i.affixes.map((a) => a.v).join()).join();
+  const s = H.self(), worn = H.worn(), key = JSON.stringify([worn, s.level, s.stats, G.save.elixir ?? 0, H.nodes.reduce((a, n) => a + H.rank(n.id), 0)]) + pieces.map((i) => i.uid + i.plus + i.affixes.map((a) => a.v).join()).join();
   const at = H.id + slot, had = worthOf.get(at);
   if (had?.key === key) return had.by;
   const base = might(H.numbers()), by = new Map(pieces.map((it) => [it.uid, it.uid === worn[slot] ? 0 : might(H.withGear(slot, it.uid)) / base - 1]));
@@ -178,8 +176,8 @@ export function equipmentPage(H: HeroDef, c: PageCtx) {
   const st = (eqOn[H.id] ??= { slot: H.slots[0], uid: null }), slot = st.slot;
   const inSlot = (sl: Slot) => s.inventory.filter((it) => ITEMS[it.id]?.slot === sl && !H.barred?.(it.uid));
   const stronger = (sl: Slot) => { const l = inSlot(sl), w = worth(H, sl, l); return l.some((it) => it.uid !== worn[sl] && !H.wearer?.(it.uid) && w.get(it.uid)! >= 0.005); };
-  const slots = h('div', { class: 'slots', role: 'group', 'aria-label': 'Slots' }, H.slots.map((sl) => h('button', { type: 'button', class: 'slot' + (sl === slot ? ' on' : ''), 'data-nav': '', 'data-k': `${P}slot_${sl}`, 'aria-pressed': String(sl === slot), onclick: () => { sfx('ui'); st.slot = sl; st.uid = null; c.rerender(); } },
-    ic(worn[sl] && getItem(s, worn[sl]) ? gearIcon(getItem(s, worn[sl])!.id) : SLOT_ICON[sl]), h('span', null, SLOT_NAMES[sl]), stronger(sl) ? [loz('pt'), h('span', { class: 'sr' }, ', a stronger piece waits')] : null)));
+  const slots = h('div', { class: 'slots', role: 'group', 'aria-label': 'Slots' }, H.slots.map((sl) => { const more = stronger(sl); return h('button', { type: 'button', 'aria-description': more ? 'a stronger piece waits' : undefined, class: 'slot' + (sl === slot ? ' on' : ''), 'data-nav': '', 'data-k': `${P}slot_${sl}`, 'aria-pressed': String(sl === slot), onclick: () => { sfx('ui'); st.slot = sl; st.uid = null; c.rerender(); } },
+    ic(worn[sl] && getItem(s, worn[sl]) ? gearIcon(getItem(s, worn[sl])!.id) : SLOT_ICON[sl]), h('span', null, SLOT_NAMES[sl]), more ? loz('pt') : null); }));
   const pieces = inSlot(slot), w = worth(H, slot, pieces), wornIt = getItem(s, worn[slot]);
   pieces.sort((a, b) => Number(b.uid === worn[slot]) - Number(a.uid === worn[slot]) || w.get(b.uid)! - w.get(a.uid)! || b.rarity - a.rarity);
   const best = pieces.filter((it) => !H.wearer?.(it.uid)).reduce<ItemInst | null>((a, it) => (w.get(it.uid)! > (a ? w.get(a.uid)! : 0.004) ? it : a), null);

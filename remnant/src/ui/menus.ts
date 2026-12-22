@@ -6,7 +6,7 @@ import { islandCalibrate, ISLAND_LEN } from './island';
 import { checkForUpdate, applyUpdate, currentBuild, currentVersion } from '../core/update';
 import { G, flag } from '../game/ctx';
 import { h, btn, pushLayer, popLayer, clear, focusFirst } from './dom';
-import { ic, loz, button, details, dropUndo } from './kit';
+import { ic, loz, button, twice, details, dropUndo } from './kit';
 import { int, num, count } from './fmt';
 import { ELIOR } from './eliorHero';
 import { characterPage, equipmentPage, skillsPage, abilitiesPage, movesPage, type HeroDef, type PageCtx } from './heroPages';
@@ -85,7 +85,6 @@ let who: HeroDef = ELIOR;
 const SHARED_TABS: Tab[] = [];
 /** A host build adds a hero: one Character, Equipment, Skills, Abilities and Moves page draws them all. */
 export function addHero(def: HeroDef) { if (!HEROES.some((x) => x.id === def.id)) HEROES.push(def); }
-export const heroShown = () => who;
 let inPlay: () => string = () => 'elior';
 /** Who is being played (the Phaser build's four): the menu opens on that hero. */
 export function setHeroInPlay(fn: () => string) { inPlay = fn; }
@@ -189,13 +188,12 @@ export function setPageHook(fn: (open: boolean) => void) { onPage = fn; }
 function shape(): { cls: string; ctx: PageCtx } {
   const w = innerWidth, hh = innerHeight, k = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--fs-k')) || 1;
   const tall = hh > w || w < 600, big = !tall && ((hh < 520 && k >= 1.25) || w < 760), mini = big || (tall && hh / k < 800);
-  return { cls: (tall ? 'tall' : 'land') + (big ? ' big' : '') + (mini ? ' mini' : ''), ctx: { rerender: render, goto: setTab, mini, short: tall ? hh / k < 900 : hh / k < 430 } };
+  return { cls: (tall ? 'tall' : 'land') + (big ? ' big' : '') + (mini ? ' mini' : ''), ctx: { rerender: () => { renderTabs(); render(); }, goto: setTab, mini, short: tall ? hh / k < 900 : hh / k < 430 } };
 }
-let form = shape;
 let ctx: PageCtx;
 function fit() {
   if (!menuEl) return;
-  const s = form();
+  const s = shape();
   ctx = s.ctx;
   menuEl.className = `menu sectioned shell ${s.cls}` + (only ? ' only' : '');
 }
@@ -213,13 +211,11 @@ export function openMenu(t?: string, settingsOnly = false) {
   if (!only && (!G.save || G.inCutscene)) return;
   sfx('uiOpen');
   pause(true);
+  // It opens on the hero in play: on the page named, or on the kind of page last open.
+  const was = heroPage(tab);
+  who = HEROES.find((x) => x.id === inPlay()) ?? ELIOR;
   if (t) aim(t);
-  else {
-    // It opens on the hero in play, on the kind of page last open.
-    const H = HEROES.find((x) => x.id === inPlay()) ?? ELIOR, was = heroPage(tab);
-    if (was) tab = H.pre + was.page;
-    who = H;
-  }
+  else if (was) tab = who.pre + was.page;
   if (only) tab = only;
   tabsEl = h('div', { class: 'tabs', role: 'tablist' });
   whoEl = h('div', { class: 'who', role: 'group', 'aria-label': 'Heroes' });
@@ -310,16 +306,16 @@ function renderTabs() {
   clear(tabsEl); clear(railEl); clear(whoEl);
   if (!only) for (const sec of SECTIONS) {
     const on = sec === cur, heroes = sec.id === 'heroes', n = sec.id === 'pack' ? G.save.inventory.filter((it) => it.isNew).length : sec.id === 'echoes' ? pendingImprints() : 0;
-    railEl.appendChild(h('button', { type: 'button', class: 'sec' + (on ? ' on' : ''), 'data-nav': '', 'aria-current': on ? 'page' : undefined, 'data-k': heroes && !many ? 'sec_elior' : 'sec_' + sec.id,
+    railEl.appendChild(h('button', { type: 'button', class: 'sec' + (on ? ' on' : ''), 'data-nav': '', 'aria-current': on ? 'page' : undefined, 'data-k': heroes && !many ? 'sec_elior' : 'sec_' + sec.id, 'aria-description': heroes && !on && HEROES.some(waits) ? 'points wait' : undefined,
       onclick: () => { if (!on) setTab(heroes ? who.pre + (lastIn.heroes ?? 'character') : tabsOf(sec).some((x) => x.id === lastIn[sec.id]) ? lastIn[sec.id] : tabsOf(sec)[0].id); } },
-      ic(sec.icon), h('span', null, heroes && !many ? 'Elior' : sec.label), n ? h('b', { class: 'mark' }, n > 99 ? '99+' : String(n)) : heroes && !on && HEROES.some(waits) ? [loz('pt'), h('span', { class: 'sr' }, ', points wait')] : null));
+      ic(sec.icon), h('span', null, heroes && !many ? 'Elior' : sec.label), n ? h('b', { class: 'mark' }, n > 99 ? '99+' : String(n)) : heroes && !on && HEROES.some(waits) ? loz('pt') : null));
   }
   lastIn[cur.id] = cur.id === 'heroes' ? heroPage(tab)?.page ?? 'character' : tab;
   const heroes = cur.id === 'heroes' && many && !only;
   whoEl.style.display = heroes ? '' : 'none';
   if (heroes) {
-    const face = (H: HeroDef, on: boolean, go: () => void, k: string) => h('button', { type: 'button', class: 'face' + (on ? ' on' : ''), 'data-nav': '', 'data-k': k, 'aria-pressed': String(on), onclick: go },
-      H.face?.() ?? ic('heroes'), h('span', null, H.name), H !== who && waits(H) ? [loz('pt'), h('span', { class: 'sr' }, ', points wait')] : null);
+    const face = (H: HeroDef, on: boolean, go: () => void, k: string) => h('button', { type: 'button', class: 'face' + (on ? ' on' : ''), 'data-nav': '', 'data-k': k, 'aria-pressed': String(on), 'aria-description': H !== who && waits(H) ? 'points wait' : undefined, onclick: go },
+      H.face?.() ?? ic('heroes'), h('span', null, H.name), H !== who && waits(H) ? loz('pt') : null);
     if (menuEl!.classList.contains('big')) whoEl.appendChild(face(who, true, chooseHero, 'hero_pick'));
     else for (const H of HEROES) whoEl.appendChild(face(H, H === who, () => pickHero(H), 'sec_' + H.id));
   }
@@ -365,7 +361,7 @@ function render() {
     case 'gear': bodyEl.appendChild(gearTab()); break;
     case 'settings': bodyEl.appendChild(settingsTab()); break;
     case 'system': bodyEl.appendChild(systemTab()); break;
-    default: if (EXTRA_PAGES[tab]) bodyEl.appendChild(EXTRA_PAGES[tab]({ rerender: render, setTab, hero: who, ctx }));
+    default: if (EXTRA_PAGES[tab]) bodyEl.appendChild(EXTRA_PAGES[tab]({ rerender: ctx.rerender, setTab, hero: who, ctx }));
   }
   const key = placeOf(), sc = scroller();
   bodyEl.dataset.at = key;
@@ -848,18 +844,6 @@ function settingsTab() {
     }, listening === a ? 'Press a key…' : st.keys[a].map((c) => input.keyName(c)).join(' / ')))));
   const codeArea = h('textarea', { class: 'code', 'data-nav': '', placeholder: 'Paste a save code here to import it into the current slot.' }) as HTMLTextAreaElement;
   return h('div', { class: 'col scroll', style: 'flex:1' },
-    h('div', { class: 'box' }, h('h3', null, 'Game updates'),
-      h('p', { 'data-k': 'current_version', style: 'font-size:1.1em;margin:4px 0' }, 'Version ', h('b', { style: 'color:var(--gold-hi)' }, currentVersion())),
-      h('p', { class: 'muted', 'data-k': 'current_build' }, 'Installed build: ' + (currentBuild() || 'development')),
-      btn('Check for updates', async () => {
-        if (G.inCutscene || G.world?.bossActive || G.world?.transitioning || G.world?.story.ch3.rounds.active) { G.ui.toast('Finish the encounter before installing an update.', 'info'); return; }
-        const ready = await checkForUpdate(true);
-        if (!ready) { G.ui.toast('No newer build found. Connect to the internet to check.', 'info'); return; }
-        // Recheck after the request: the player may have left Settings while it was in flight.
-        if (G.inCutscene || G.world?.bossActive || G.world?.transitioning || G.world?.story.ch3.rounds.active) { G.ui.toast('Update ready. It will install at the next doorway.', 'info'); return; }
-        if (G.save) G.world.autosave(true);
-        applyUpdate(G.save ? G.slot : null);
-      }, 'btn small', { 'data-k': 'check_updates' })),
     only ? h('div', { class: 'box game-modes' }, h('h3', null, 'Game modes'),
       h('p', { class: 'muted' }, 'Continue your journey to choose endless monster waves, unlocked round checkpoints, or the Boss Gauntlet.'),
       lastSlot() !== null ? btn('Continue to game modes', () => {
@@ -918,8 +902,20 @@ function settingsTab() {
       row('Island length', 'Turn the phone sideways and slide until the bright outline just hugs the island. Sets the size to Measured.', slider(st.islandLen ?? ISLAND_LEN.compact, 70, 140, 1, (v) => { st.islandLen = v; st.islandSize = 'custom'; islandCalibrate(); }, 'dil')),
     ) : null,
     h('div', { class: 'box' }, h('h3', null, 'Keyboard'), h('p', { class: 'muted', style: 'margin:0 0 6px;font-size:0.85em' }, 'Select a binding, then press the new key.'),
-      binds, h('div', { style: 'margin-top:8px' }, btn('Reset all settings', () => { resetSettings(); applyTextSize(); renderAny(); }, 'btn small', { 'data-k': 'reset' }))),
+      binds, h('div', { style: 'margin-top:8px' }, twice('Reset all settings', 'every setting', () => { resetSettings(); applyTextSize(); renderAny(); }, { k: 'reset', cls: 'small' }))),
     controllerBox(renderAny),
+    h('div', { class: 'box' }, h('h3', null, 'Game updates'),
+      h('p', { 'data-k': 'current_version', style: 'font-size:1.1em;margin:4px 0' }, 'Version ', h('b', { style: 'color:var(--gold-hi)' }, currentVersion())),
+      h('p', { class: 'muted', 'data-k': 'current_build' }, 'Installed build: ' + (currentBuild() || 'development')),
+      btn('Check for updates', async () => {
+        if (G.inCutscene || G.world?.bossActive || G.world?.transitioning || G.world?.story.ch3.rounds.active) { G.ui.toast('Finish the encounter before installing an update.', 'info'); return; }
+        const ready = await checkForUpdate(true);
+        if (!ready) { G.ui.toast('No newer build found. Connect to the internet to check.', 'info'); return; }
+        // Recheck after the request: the player may have left Settings while it was in flight.
+        if (G.inCutscene || G.world?.bossActive || G.world?.transitioning || G.world?.story.ch3.rounds.active) { G.ui.toast('Update ready. It will install at the next doorway.', 'info'); return; }
+        if (G.save) G.world.autosave(true);
+        applyUpdate(G.save ? G.slot : null);
+      }, 'btn small', { 'data-k': 'check_updates' })),
     h('div', { class: 'box' }, h('h3', null, 'Save backup'),
       h('p', { class: 'muted', style: 'margin:0 0 6px;font-size:0.85em' }, 'On iPhone, the Home Screen app and Safari keep separate saves. Copy a code from one and import it in the other.'),
       h('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px' },
@@ -957,8 +953,6 @@ export { applyTextSize };
 
 // ---------------------------------------------------------------- system
 
-let confirmQuit = false;
-
 function systemTab() {
   const s = G.save;
   const slots = listSlots();
@@ -970,13 +964,7 @@ function systemTab() {
     h('div', { class: 'box' }, h('h3', null, 'Game'),
       h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' },
         btn('Save now', () => { G.world.autosave(); renderAny(); }, 'btn primary', { 'data-k': 'save' }),
-        btn(confirmQuit ? 'Confirm: quit to title' : 'Quit to title', () => {
-          if (!confirmQuit) { confirmQuit = true; renderAny(); return; }
-          confirmQuit = false;
-          G.world.autosave(true);
-          closeMenu();
-          returnToTitle();
-        }, 'btn', { 'data-k': 'quit' }),
+        twice('Quit to title', 'save and quit', () => { G.world.autosave(true); closeMenu(); returnToTitle(); }, { k: 'quit' }),
         btn('Credits', () => G.ui.showCredits(), 'btn', { 'data-k': 'cred' }),
       ),
       h('p', { class: 'muted', style: 'font-size:0.85em;margin:8px 0 0' }, 'The game also saves itself at altars, at story moments and when you move between areas. You return to your last altar after a fall.'),
@@ -987,8 +975,8 @@ function systemTab() {
           h('div', { class: 'meta' }, sl.data ? `Level ${sl.data.level} · ${ROOMS[sl.data.room]?.name ?? sl.data.room} · ${formatTime(sl.data.playtime)} · ${new Date(sl.data.updated).toLocaleString()}` : 'Empty')),
         h('div', { class: 'acts' },
           sl.data && sl.slot !== G.slot ? btn('Load', () => { G.world.autosave(true); closeMenu(); loadGameSlot(sl.slot); }, 'btn small', { 'data-k': 'ld' + sl.slot }) : null,
-          sl.slot !== G.slot ? btn(sl.data ? 'Overwrite' : 'Save here', () => { saveSlot(sl.slot, s); G.ui.toast(`Saved to slot ${sl.slot + 1}`, 'good'); renderAny(); }, 'btn small', { 'data-k': 'sv' + sl.slot }) : null,
-          sl.data && sl.slot !== G.slot ? btn('Delete', () => { deleteSlot(sl.slot); renderAny(); }, 'btn small', { 'data-k': 'dl' + sl.slot }) : null,
+          sl.slot !== G.slot ? (sl.data ? twice : (text: string, _ask: string, go: () => void, o: object) => button(text, go, o))(sl.data ? 'Overwrite' : 'Save here', `overwrite slot ${sl.slot + 1}`, () => { saveSlot(sl.slot, s); G.ui.toast(`Saved to slot ${sl.slot + 1}`, 'good'); renderAny(); }, { k: 'sv' + sl.slot, cls: 'small' }) : null,
+          sl.data && sl.slot !== G.slot ? twice('Delete', `delete slot ${sl.slot + 1}`, () => { deleteSlot(sl.slot); renderAny(); }, { k: 'dl' + sl.slot, cls: 'small' }) : null,
         )))),
     ),
     backup,
@@ -997,12 +985,18 @@ function systemTab() {
     currentBuild().startsWith('phaser-') ? h('div', { class: 'box' }, h('h3', null, 'Original edition'), h('p', { class: 'muted' }, 'Your original saves remain separate and available.'), h('a', { class: 'btn small', href: new URL(location.pathname.includes('/phaser/') ? '../classic/' : './classic/', document.baseURI).href }, 'Open original edition')) : null,
     flag('ch1_done') ? h('div', { class: 'box' }, h('h3', null, 'New Game+'),
       h('p', { class: 'muted', style: 'margin:0 0 6px' }, 'Begin Chapter I again with your level, gear, skills and Echoes. Foes grow stronger and give more experience.'),
-      btn('Begin New Game+', () => { closeMenu(); startNewGamePlus(); }, 'btn primary', { 'data-k': 'ngp' })) : null,
+      twice('Begin New Game+', 'begin Chapter I again', () => { closeMenu(); startNewGamePlus(); }, { k: 'ngp', cls: 'primary' })) : null,
   );
 }
 
 function renderAny() {
-  if (menuEl) render();
+  if (menuEl) {
+    // The text size may just have changed, and the page's shape with it.
+    const was = menuEl.className;
+    fit();
+    if (menuEl.className !== was) renderTabs();
+    render();
+  }
   if (shopEl) renderShop();
 }
 

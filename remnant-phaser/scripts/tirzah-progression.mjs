@@ -169,7 +169,8 @@ try {
   await page.keyboard.press('Escape');
   await until(page, () => !document.querySelector('#ui .menu'));
   await page.keyboard.press('Escape');
-  await until(page, () => document.querySelector('.tab.on')?.dataset.k === 'tab_tz_character');
+  // Elior's page was open; it opens on the same page of hers.
+  await until(page, () => document.querySelector('.tab.on')?.dataset.k === 'tab_tz_abilities');
   await click(page, 'sec_pack');
   await click(page, 'tab_gear');
   assert.ok(await E(page, () => document.querySelector('[data-k="gear_who_tirzah"]').getAttribute('aria-pressed') === 'true'), "Pack → Gear opens on Tirzah's gear while she fights");

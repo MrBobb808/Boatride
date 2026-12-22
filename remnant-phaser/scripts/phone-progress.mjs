@@ -39,7 +39,7 @@ try {
   await p.goto(base + '?debug&nostory&island=compact&autostart'); await until(() => window.__remnant?.world?.player);
   assert.equal(await p.evaluate(() => window.__remnant.G.slot),2); assert.equal(await p.evaluate(() => window.__remnant.world.save.silver),7654);
   assert.notEqual(await p.evaluate(() => JSON.parse(localStorage.getItem('remnant-phaser.save.v2')).silver),7654,'slot 0 stayed independent');
-  await p.evaluate(() => window.__remnant.G.ui.openMenu('system')); await p.click('[data-k="ngp"]'); await until(() => window.__remnant.world.save.ng === 1);
+  await p.evaluate(() => window.__remnant.G.ui.openMenu('system')); await p.click('[data-k="ngp"]'); assert.equal(await p.evaluate(() => window.__remnant.world.save.ng), 0, 'the first press only asks'); await p.click('[data-k="ngp"]'); await until(() => window.__remnant.world.save.ng === 1);
   assert.equal(await p.evaluate(() => window.__remnant.world.save.level),37); assert.equal(await p.evaluate(() => window.__remnant.world.save.silver),7654);
   console.log('Progress: independent slot copy/load survives reload; New Game+ carries level, silver, skills and gear into a fresh journey');
   const scaling = await p.evaluate(() => {

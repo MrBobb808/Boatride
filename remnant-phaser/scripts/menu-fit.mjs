@@ -34,7 +34,7 @@ const measure = ([page, done]) => {
   for (const e of root.querySelectorAll('.menu-body *')) {
     const b = box(e); if (!seen(e)) continue;
     if (b.right > W + 1 || b.left < -1) { bad.push(`off the side: ${name(e)}`); break; }
-    if (!e.children.length && e.textContent.trim() && cs(e).overflow !== 'visible' && !e.closest('.sr') && e.scrollWidth > e.clientWidth + 2) bad.push(`cut: ${e.textContent.trim().slice(0, 30)}`);
+    if (!e.children.length && e.textContent.trim() && cs(e).overflow !== 'visible' && e.scrollWidth > e.clientWidth + 2) bad.push(`cut: ${e.textContent.trim().slice(0, 30)}`);
   }
   if (!done) return bad;
   const scrolls = [...root.querySelectorAll('.menu-body, .menu-body *')].filter((e) => /auto|scroll/.test(cs(e).overflowY) && e.scrollHeight > e.clientHeight + 2);

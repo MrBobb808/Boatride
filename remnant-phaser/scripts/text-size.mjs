@@ -11,8 +11,8 @@ const { base, close } = await serve();
 const browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}) });
 const errors = [];
 const E = (page, fn, arg) => page.evaluate(fn, arg);
-const PAGES = ['quests', 'map', 'chapters', 'valor', 'character', 'equipment', 'skills', 'progression', 'moves', 'crafting', 'store',
-  'tz_character', 'tz_equipment', 'tz_skills', 'tz_abilities', 'ur_character', 'ur_equipment', 'ur_skills', 'bk_character', 'bk_equipment', 'bk_skills', 'psalms', 'items', 'gear', 'echoes', 'imprints', 'lore', 'bestiary', 'codex', 'settings', 'system'];
+const PAGES = ['quests', 'map', 'chapters', 'valor', 'character', 'equipment', 'skills', 'abilities', 'progression', 'moves', 'crafting', 'store',
+  'tz_character', 'tz_equipment', 'tz_skills', 'tz_abilities', 'tz_moves', 'ur_character', 'ur_equipment', 'ur_skills', 'ur_abilities', 'ur_moves', 'bk_character', 'bk_equipment', 'bk_skills', 'bk_moves', 'psalms', 'items', 'gear', 'echoes', 'imprints', 'lore', 'bestiary', 'codex', 'settings', 'system'];
 
 /** Anything under `sel` that runs past the screen's sides (outside a strip that scrolls sideways), or text cut off. */
 const OVERFLOW = (sel) => {

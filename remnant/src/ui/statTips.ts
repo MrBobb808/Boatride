@@ -118,9 +118,11 @@ export function hideTip() {
 /** Hover, focus or long-press any [data-tip] inside root. */
 export function installTips(root: HTMLElement) {
   const tipOf = (e: Event) => (e.target as Element | null)?.closest?.('[data-tip]') as HTMLElement | null;
-  root.addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse') { const t = tipOf(e); if (t) show(t); else hideTip(); } });
+  // Marked `data-tip-hold`, it is told only by holding: the page already says it another way.
+  const quiet = (t: HTMLElement | null) => (t?.hasAttribute('data-tip-hold') ? null : t);
+  root.addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse') { const t = quiet(tipOf(e)); if (t) show(t); else hideTip(); } });
   root.addEventListener('pointerleave', hideTip);
-  root.addEventListener('focusin', (e) => { const t = tipOf(e); if (t) show(t); });
+  root.addEventListener('focusin', (e) => { const t = quiet(tipOf(e)); if (t) show(t); });
   root.addEventListener('pointerdown', (e) => {
     clearTimeout(holdT); held = false;
     const t = tipOf(e);

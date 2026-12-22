@@ -70,9 +70,11 @@ async function navTo(page, k, press) {
     const d = await page.evaluate((k) => {
       const t = document.querySelector(`[data-k="${k}"]`), a = document.activeElement;
       if (a === t) return null;
-      const q = t.getBoundingClientRect(), r = a?.getBoundingClientRect?.() ?? { left: 0, top: 0, width: 0, height: 0 };
+      const q = t.getBoundingClientRect(), r = a?.getBoundingClientRect?.() ?? { left: 0, top: 0, width: 0, height: 0, bottom: 0 };
       const dx = q.left + q.width / 2 - (r.left + r.width / 2), dy = q.top + q.height / 2 - (r.top + r.height / 2);
-      return Math.abs(dy) > 6 ? (dy > 0 ? 'down' : 'up') : (dx > 0 ? 'right' : 'left');
+      // Level with it (they share a line) means sideways; the buttons are not all one height.
+      const level = r.top < q.bottom && q.top < r.bottom;
+      return !level && Math.abs(dy) > 6 ? (dy > 0 ? 'down' : 'up') : (dx > 0 ? 'right' : 'left');
     }, k);
     if (!d) return;
     await press(d);
