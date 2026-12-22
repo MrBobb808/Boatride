@@ -635,11 +635,15 @@ the air for every hero. `lendWings` gives it as any room of XIV loads, or anywhe
 (`beenToXIV`: this cycle's flags or rooms, or the opening's scripture, which New Game+ keeps). `Player.airJumpCount` adds
 it to the Plume's and the Four Winds'; without the Plume it is the second jump. The wings' leap is the one after the
 Plume's (`Player.airJump`), as strong as the first (the Plume's is 0.9 of it), with `WingBeat` behind him and the sound
-`wingBeat`; a pogo or a hook gives it back. The card shows once (the lore entry `deu3211` remembers), and `LESSONS` gets one
-more lesson. A breach no longer spends the first air jump on the press that made it.
+`wingBeat`; a pogo or a hook gives it back (with the Four Winds worn, theirs after it). The card shows once, with no foe
+near (the lore entry `deu3211` remembers; the original edition's Inscriptions pass over an id they do not know), lets
+touches through to the buttons under it, and keeps to the one sentence where large text would cover them; `LESSONS` gets
+one more lesson. A breach no longer spends the first air jump on the press that made it.
 What it opens on a later cycle: secrets sooner (the Ashen Road's far roof without the dash; hidden rooms without their
 waymark), no door. A story's line across a room (a trigger seven tiles tall or more) now stands to the ceiling, or to the
 ledge above it, since a third jump cleared nine tiles: the Regent, the temple steps' fall and the Threshold were passable.
+So do the arenas' gates (`World.raiseGates`), which were eight or nine tiles tall under open sky; and no door opens while
+one is shut (`checkExits`), as in the original.
 
 **Numbers** (`remnant/src/core/fmt.ts`): `num` and `pct` print every stat, bonus, Power and cost: whole, with thousands
 separators, one decimal at most. Verified by `scripts/numbers.mjs`; the wings by `scripts/wings.mjs`.
@@ -657,7 +661,7 @@ POLISH_PLAN §12d. The owner chose: 3 slots growing to 7, Psalms from bosses, an
   | Kind | Psalm | Cost | Effect | Where it applies |
   |---|---|---|---|---|
   | Movement | Open Gate | 2 | a second air dash | `Player.airDashes`; Uri's second Flame Dash in `UriKit.update` |
-  | Movement | Four Winds | 3 | a third air jump, with the Eagle Plume | `Player.airJumpCount` |
+  | Movement | Four Winds | 3 | one more air jump, on top of the Eagle Plume's and the Bearing Wings' (either is enough) | `Player.airJumpCount` |
   | Movement | Wind | 2 | the air dash lasts 0.28 s, not 0.2 | `Player` (airdash); Uri's air Flame Dash ×1.4 (`UriKit.dodge`) |
   | Echoes | Banner | 2 | Echo damage ×1.25 | `World.refreshStats` |
   | Echoes | Cleansing | 2 | Echo health ×1.3 | `World.refreshStats` |

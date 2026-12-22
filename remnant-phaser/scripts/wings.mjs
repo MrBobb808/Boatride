@@ -14,15 +14,15 @@ await mkdir('qa', { recursive: true });
 const errors = [];
 const VERSE = 'As an eagle stirreth up her nest, fluttereth over her young, spreadeth abroad her wings, taketh them, beareth them on her wings';
 
-const open = async (o, q) => {
+const open = async (o, q, set = {}) => {
   const page = await (await browser.newContext(o)).newPage();
   page.on('pageerror', (e) => errors.push(e.stack ?? e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('404')) errors.push(m.text()); });
-  await page.addInitScript(() => {
-    if (!localStorage.getItem('remnant-phaser.settings.v1')) localStorage.setItem('remnant-phaser.settings.v1', JSON.stringify({ fps: 'auto', quality: 'low' }));
+  await page.addInitScript((set) => {
+    if (!localStorage.getItem('remnant-phaser.settings.v1')) localStorage.setItem('remnant-phaser.settings.v1', JSON.stringify({ fps: 'auto', quality: 'low', ...set }));
     window.__pad = { index: 0, id: 'DualSense Wireless Controller', mapping: 'standard', connected: true, timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 18 }, () => ({ pressed: false, touched: false, value: 0 })) };
     navigator.getGamepads = () => (window.__padOn ? [window.__pad] : []);
-  });
+  }, set);
   await page.goto(base + q);
   await page.waitForFunction(() => window.__remnant?.world?.player?.onGround && window.__remnant.phys.backend === 'wasm', null, { timeout: 60000 });
   return page;
@@ -98,7 +98,9 @@ try {
   // ---- after a pogo, out of the water, off a ring
   const again = await E(() => {
     const w = T.w, p = () => w.player, out = {}; const spend = () => { for (let k = 0; k < 3; k++) { T.press.touch(true); T.step(20); T.press.touch(false); T.step(); } };
-    T.room('gog_hub'); spend(); out.spent = p().airJumps; p().pogo(); T.step(); const n = p().wingLeaps; T.press.touch(true); T.step(2); T.press.touch(false); out.pogo = p().wingLeaps - n; T.step(80);
+    T.room('gog_hub'); spend(); out.spent = p().airJumps; const hop = () => { p().pogo(); T.step(); const n = p().wingLeaps; T.press.touch(true); T.step(2); T.press.touch(false); return [p().wingLeaps - n, Math.round(-p().body.velocity.y)]; }; const one = hop(); out.pogo = one[0]; T.step(80);
+    // With the Four Winds over them it is still the wings' leap that comes back, no weaker.
+    const s = w.save; s.psalms.worn = ['four_winds']; T.room('gog_hub'); spend(); T.press.touch(true); T.step(20); T.press.touch(false); T.step(); out.windsSpent = p().airJumps; out.winds = [hop(), one]; s.psalms.worn = []; T.step(80);
     T.room('river_measure', 'left'); p().placeAt(110 * 16, 26 * 16, 1); T.step(60); out.swims = p().water.swimming;
     for (let i = 0; i < 60 && p().water.swimming; i++) { T.press.touch(i % 6 < 3); T.step(); } T.press.touch(false); T.step(); out.breached = [p().water.swimming, p().airJumps];
     const m = p().wingLeaps; for (let k = 0; k < 2; k++) { T.press.touch(true); T.step(8); T.press.touch(false); T.step(); } out.wet = p().wingLeaps - m;
@@ -108,6 +110,7 @@ try {
     return out;
   });
   assert.deepEqual([again.spent, again.pogo, again.swims, again.breached, again.wet], [0, 1, true, [false, 2], 1], `a pogo gives the wings back, and the water both jumps (${JSON.stringify(again)})`);
+  assert.deepEqual([again.windsSpent, again.winds[0]], [0, again.winds[1]], `and with the Four Winds worn the same leap (${JSON.stringify(again)})`);
   assert.deepEqual(again.ring, ['hid_cleft', true, false, 2], 'and so does letting go of a ring');
   console.log('By touch, key and pad; one beat of the wings, folded again; again after a pogo, out of the water and off a ring');
 
@@ -160,6 +163,41 @@ try {
   const ng = await phone.evaluate(() => ({ wings: window.__remnant.world.save.keyItems.includes('bearing_wings'), told: window.__remnant.world.save.lore.includes('deu3211'), card: !!document.querySelector('[data-k=gift_wings]') }));
   assert.deepEqual(ng, { wings: true, told: true, card: false }, 'New Game+ keeps the wings and does not tell him twice');
   console.log('New Game+: kept, and the card stays shut');
+
+  // ---- Largest text on the smallest phone, both ways up: clear of the hero and of every button, touches passing under it;
+  // it waits for the foes to be gone; an inscription another edition wrote does not shut the page; and it goes with the
+  // journey it was for.
+  for (const [name, device] of [['upright', 'iPhone SE'], ['sideways', 'iPhone SE landscape']]) {
+    const se = await open({ ...devices[device] }, '?debug&nostory&autostart&fresh', { textSize: 'xxl', v: 5 });
+    await se.evaluate(() => { const w = window.__remnant.world; Object.assign(w.save.flags, { ch1_done: true, relic_taken: true, ch14_intro: true, ch14_done: true }); w.save.keyItems.push('eagle_wings'); window.__remnant.warp('village_square', 'left'); });
+    await se.waitForFunction(() => { const w = window.__remnant.world; return w.room.id === 'village_square' && !w.transitioning && w.player.onGround; }, null, { timeout: 60000 });
+    if (name === 'upright') {
+      await se.evaluate(() => { const w = window.__remnant.world; for (const e of w.classic.ents) if (e.isFoe) e.remove = true; window.foe = w.classic.spawnEnemy('husk', w.player.x + 120, w.player.feet); window.foe.update = () => {}; });
+      await se.waitForTimeout(6000);
+      assert.equal(await se.evaluate(() => !window.foe.remove && !!document.querySelector('[data-k=gift_wings]')), false, 'no card with a foe at hand');
+      await se.evaluate(() => { window.foe.remove = true; });
+    }
+    await se.waitForSelector('[data-k=gift_wings]', { timeout: 60000 });
+    await se.waitForTimeout(500); await se.screenshot({ path: `qa/wings-card-largest-${name}.png` });
+    const at = await se.evaluate(() => {
+      const w = window.__remnant.world, r = document.querySelector('[data-k=gift_wings]').getBoundingClientRect(), v = w.cameras.main.worldView, k = innerWidth / v.width, p = w.player, d = devicePixelRatio;
+      const hit = (x0, y0, x1, y1) => x1 > r.left && x0 < r.right && y1 > r.top && y0 < r.bottom, under = [];
+      if (hit((p.x - 8 - v.x) * k, (p.feet - 44 - v.y) * k, (p.x + 8 - v.x) * k, (p.feet - v.y) * k)) under.push('hero');
+      for (const b of w.hud.btns) if (['attack', 'jump', 'dodge'].includes(b.a)) { const q = w.hud.scale.width / innerWidth; if (hit((b.x - b.r) / q, (b.y - b.r) / q, (b.x + b.r) / q, (b.y + b.r) / q)) under.push(b.a); }
+      const c = document.querySelector('[data-k=gift_close]').getBoundingClientRect(), on = (x, y) => document.elementFromPoint(x, y)?.closest('[data-k]')?.dataset.k ?? 'game';
+      return { under, card: [r.left, r.top, r.width, r.height].map(Math.round), body: on(r.left + r.width / 2, r.bottom - 6), close: [on(c.left + c.width / 2, c.top + c.height / 2), Math.min(c.width, c.height) >= 44], in: r.left >= 0 && r.right <= innerWidth, text: document.querySelector('[data-k=gift_wings]').textContent };
+    });
+    assert.deepEqual([at.under, at.body, at.close, at.in, at.text.includes('Jump a third time')], [[], 'game', ['gift_close', true], true, true], `${name}: ${JSON.stringify(at)}`);
+    console.log(`Largest text, an iPhone SE ${name}: the card is ${at.card[2]} by ${at.card[3]} px, clear of the hero and the buttons`);
+    if (name === 'sideways') { await se.context().close(); continue; }
+    const page = await se.evaluate(async () => { const G = window.__remnant.G; G.save.lore.unshift('from_elsewhere'); G.ui.openMenu('lore'); await new Promise((r) => setTimeout(r, 300)); const t = document.querySelector('.menu')?.textContent ?? ''; G.save.lore.shift(); return [t.includes('The Bearing Wings'), t.includes('from_elsewhere')]; });
+    assert.deepEqual(page, [true, false], 'the Inscriptions pass over one this edition does not know');
+    assert.ok(await se.evaluate(() => !!document.querySelector('[data-k=gift_wings]')), 'the card waits under the menu');
+    await se.evaluate(() => { window.__remnant.G.ui.closeMenu?.(); window.__remnant.world.quitToTitle(); });
+    await se.waitForSelector('[data-k=home], .hm-rise', { state: 'attached', timeout: 60000 });
+    assert.equal(await se.evaluate(() => !!document.querySelector('[data-k=gift_wings]')), false, 'and goes when he leaves for the title');
+    await se.context().close();
+  }
 
   assert.deepEqual(errors, [], 'no page errors');
   console.log('Bearing Wings: all checks passed');

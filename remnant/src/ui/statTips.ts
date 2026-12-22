@@ -60,7 +60,7 @@ export const DERIVED_TIPS: Record<string, string> = {
 /** Derived numbers worth comparing when gear changes: [label, value, format]. */
 export function derivedRows(d: Derived): [string, number, (v: number) => string][] {
   return [
-    ['Health', d.maxHp, num], ['Attack power', d.atk, num], ['Damage reduction', d.dr, pct],
+    ['Health', d.maxHp, num], ['Attack power', d.atk, (v) => num(v, 1)], ['Damage reduction', d.dr, pct],
     ['Critical chance', d.crit, pct], ['Critical damage', d.critDmg, pct], ['Attack speed', d.aspd, pct],
     ['Move speed', d.speed, pct], ['Ability power', d.abil, pct], ['Parry window', d.parryWin * 1000, (v) => num(v) + ' ms'],
     ['Echo damage', d.echoDmg, pct], ['Echo health', d.echoHp, pct], ['Covenant Energy', d.maxCe, num],

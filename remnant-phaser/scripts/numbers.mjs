@@ -26,6 +26,17 @@ try {
       const f = await page.evaluate(() => { const { num, pct } = window.__remnant; return [num(604.2121970778013), num(0), num(-1234.6), num(1234567.89), num(999.7), num(12.04, 1), num(3.25, 1), num(-0.04, 1), num(1e15), num(NaN), pct(0.12345), pct(1.05), pct(9.999)]; });
       assert.deepEqual(f, ['604', '0', '-1,235', '1,234,568', '1,000', '12', '3.3', '0', '1,000,000,000,000,000', '0', '12.3%', '105%', '999.9%'], 'the formatter');
     }
+    if (name === 'iPhone SE') {
+      // A small gain is shown for what it is: half a point of attack is not "17 → 17".
+      const gain = await page.evaluate(async () => {
+        const R = window.__remnant, w = R.world, s = w.save, G = R.G, wait = () => new Promise((r) => setTimeout(r, 160)), give = (id, plus, uid) => { const it = R.gear.makeItem(id, 0, 0); Object.assign(it, { uid, plus, affixes: [] }); s.inventory.push(it); return uid; };
+        s.equipment.weapon = give('militia_sword', 0, 'n_sword'); s.equipment.gauntlets = give('bronze_gauntlets', 1, 'n_g1'); give('bronze_gauntlets', 2, 'n_g2'); w.refreshStats();
+        G.ui.openMenu('equipment'); await wait(); document.querySelector('[data-k=slot_gauntlets]').click(); await wait(); document.querySelector('[data-k=it_n_g2]').click(); await wait();
+        const line = [...document.querySelectorAll('[data-k=if_equipped] .kv > span')], at = line.findIndex((e) => e.textContent === 'Attack power'), before = w.d.atk; s.equipment.gauntlets = 'n_g2'; w.refreshStats();
+        return { shown: line[at + 1]?.textContent, want: `${R.num(before, 1)} → ${R.num(w.d.atk, 1)}`, whole: [before, w.d.atk].map((v) => R.num(v)) };
+      });
+      assert.ok(gain.shown === gain.want && gain.whole[0] === gain.whole[1], `the gain in attack power is seen though both round alike (${JSON.stringify(gain)})`);
+    }
     // Three cycles on: hundreds of points in every stat, gear whose Power makes fractions of them, and a full purse.
     await page.evaluate(() => {
       const R = window.__remnant, w = R.world, s = w.save;

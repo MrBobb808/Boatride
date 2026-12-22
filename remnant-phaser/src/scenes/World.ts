@@ -435,6 +435,7 @@ export class World extends Phaser.Scene implements WorldApi {
     for (let i = 0; i < this.grid.length; i++) if (this.grid[i] === T.Gate) { this.grid[i] = T.Empty; this.gates.push(i); }
 
     this.classic.load();
+    this.raiseGates();
     barTiles(this);
     this.waymarks.load();
     for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) this.grid[y * r.w + x] = this.classic.grid.get(x, y) === T.Gate ? T.Empty : this.classic.grid.get(x, y);
@@ -850,6 +851,16 @@ export class World extends Phaser.Scene implements WorldApi {
     }
   }
 
+  /** A gate stands to the ceiling, or to the stone over it: drawn for two jumps, it would let a third carry him over it
+   * and out of the fight. */
+  private raiseGates() {
+    const g = this.classic.grid;
+    for (const i of [...this.gates]) {
+      const x = i % this.gw;
+      for (let y = Math.floor(i / this.gw) - 1; y >= 0 && g.get(x, y) === T.Empty; y--) { g.set(x, y, T.Gate); this.gates.push(y * this.gw + x); }
+    }
+  }
+
   /** The arena gate: solid while a boss fight is on. */
   closeGate(on: boolean) {
     if (this.gateClosed === on || !this.gates.length) return;
@@ -878,6 +889,8 @@ export class World extends Phaser.Scene implements WorldApi {
   }
 
   private checkExits() {
+    // No door lets him out of a fight, whatever carried him to it (nor in the original).
+    if (this.gateClosed) return;
     const b = this.player.body;
     for (const ex of this.room.exits) {
       if (!this.flag(ex.cond)) continue;

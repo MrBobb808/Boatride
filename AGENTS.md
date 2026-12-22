@@ -470,8 +470,8 @@ Never ship files from `art/incoming/` directly.
   `bearing_wings`, Deuteronomy 32:11 (KJV)), lent to all four heroes as any room of Chapter XIV loads, and at once to a
   journey that has been there in any cycle; New Game+ keeps it with the key items. One more jump after the Eagle Plume's
   (or in its place), the Four Winds' on top (`Player.airJumpCount`, `airJump`). No door of I–XIII opens to it
-  (`ch14-walls.mjs`); tall story triggers reach the ceiling so that it cannot pass over them (`World.spawnEnt`). See
-  PORTING.md. Verified by `scripts/wings.mjs`.
+  (`ch14-walls.mjs`); tall story triggers and the arenas' gates reach the ceiling so that it cannot pass over them
+  (`World.spawnEnt`, `raiseGates`). See PORTING.md. Verified by `scripts/wings.mjs`.
 - **Numbers on screen:** print a stat, bonus, Power, cost or silver through `num` / `pct` (`remnant/src/core/fmt.ts`): whole,
   thousands separators, one decimal at most. Verified by `remnant-phaser/scripts/numbers.mjs`.
 - **Psalms (Phaser build):** `remnant-phaser/src/game/psalms.ts`: one per boss,

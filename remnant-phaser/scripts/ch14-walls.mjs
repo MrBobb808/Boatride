@@ -1,8 +1,8 @@
 // The way through Chapter XIV (remnant/src/game/rooms14.ts) asks no more than a plain jump, for any hero, in either
 // direction. The heroes are measured first (how high a plain jump lifts each, how far, and the vault onto a lip); then
 // every room's tiles, as the game loads them, are searched for the footings a plain jump can reach (scripts/reach.mjs):
-// from every door and altar to every door, and from anywhere a hero can fall to; with an arena's gate shut, and the same
-// on a replay and in a later cycle; and no hidden room by a plain jump. Then the slowest hero plays the search's own way
+// from every door and altar to every door, and from anywhere a hero can fall to; with an arena's gate shut (and no way over
+// one, in any chapter, with every jump there is); the same on a replay and in a later cycle; and no hidden room by a plain jump. Then the slowest hero plays the search's own way
 // through every room, both ways, and the others the rooms that used to stop them. Last, the main path of every other
 // chapter is searched: none asks more than the Eagle Plume that Chapter I gives, and the third jump opens no door there
 // that the second did not. Frames are 1/60 s, stepped by hand and unpainted. Run after `npm run build`.
@@ -113,7 +113,7 @@ try {
       w.goTo = T.goTo; w.loadRoom(id, Object.keys(R.rooms[id].spawns)[0]); const r = w.room;
       if (prep.gate) w.closeGate(true); else if (prep.crack) for (let i = 0; i < w.grid.length; i++) if (w.grid[i] === 6) w.grid[i] = 0;
       const t = [...w.grid]; if (prep.gate) w.closeGate(false);
-      return { id, w: w.gw, h: w.gh, t, chapter: R.chapterOf(id), exits: r.exits.map((e) => ({ x: e.x, y: e.y, w: e.w, h: e.h, to: e.to, spawn: e.spawn, cond: e.cond, secret: !!R.rooms[e.to]?.secret })), spawns: r.spawns, secret: !!r.secret, gates: w.gates.length, triggers: r.ents.filter((e) => e.t === 'trigger').map((e) => ({ id: e.id, x: e.x, y: e.y, w: e.w, h: e.h })) };
+      return { id, w: w.gw, h: w.gh, t, chapter: R.chapterOf(id), exits: r.exits.map((e) => ({ x: e.x, y: e.y, w: e.w, h: e.h, to: e.to, spawn: e.spawn, cond: e.cond, secret: !!R.rooms[e.to]?.secret })), spawns: r.spawns, secret: !!r.secret, gates: w.gates.length, drawn: r.rows.join(''), triggers: r.ents.filter((e) => e.t === 'trigger').map((e) => ({ id: e.id, x: e.x, y: e.y, w: e.w, h: e.h })) };
     });
     const [f, ng, rep, keys] = JSON.parse(keep); s.flags = f; s.ng = ng; s.replay = rep; s.keyItems = keys;
     return out;
@@ -157,7 +157,25 @@ try {
     const g = reach(r), t = r.triggers[0], at = g.under(t.x + 1, t.y + t.h); if (r.id !== 'salt_marshes') assert.ok(g.route(at, r.exits.findIndex((e) => e.cond)), `${r.id}: with the gate shut behind him the far door is still a plain way off`);
     assert.ok([...g.from(at).seen].every((i) => g.nodes[i].kind !== 'foot' || g.route(i, 1) || r.id === 'salt_marshes'), `${r.id}: and no corner of it holds him`);
   }
-  console.log('Moving tiles: the same on a replay and in a fourth cycle; the winepress wall broken; four arenas with the gate shut');
+  // Every arena in the game, its gate shut: from any line that shuts one, the Plume, the wings and the Four Winds on top
+  // find no way over it, only the far door its boss keeps. The gates as the rooms draw them (nine tiles) would let him out.
+  const arenas = (await load(null, { gate: true })).filter((r) => r.gates);
+  const leaves = (r) => { const g = reach(r, { air: 3, hazards: true }), out = new Set(); for (const t of r.triggers) for (const i of g.doorsFrom(g.under(t.x + 1, t.y))) if (!r.exits[i].cond) out.add(`${r.id} → ${r.exits[i].to}`); return [...out]; };
+  assert.deepEqual(arenas.flatMap(leaves), [], 'no arena is left over its shut gate');
+  const tents = arenas.find((r) => r.id === 'princes_tents');
+  assert.deepEqual(leaves({ ...tents, t: tents.t.map((k, i) => (k === 11 && tents.drawn[i] !== 'G' ? 0 : k)) }), ['princes_tents → ford_of_host'], 'a nine-tile gate would be leapt');
+  // And played, by a hero with both: against the shut gate he comes down in the arena, and a door gives onto nothing; open, he goes.
+  const held = await E((ids) => ids.map((id) => {
+    const w = T.w, p = () => w.player; w.save.keyItems = ['eagle_wings', 'bearing_wings'];
+    T.room(id, 'left'); const gate = Math.max(...w.gates.map((i) => i % w.gw)), ex = w.room.exits.find((e) => e.x === 0), floor = Math.max(...w.gates.map((i) => Math.floor(i / w.gw))) + 1, top = Math.min(...w.gates.map((i) => Math.floor(i / w.gw)));
+    w.closeGate(true); p().placeAt((gate + 1) * 16 + 10, floor * 16, -1); T.step(4); let high = p().feet;
+    for (let k = 0; k < 3; k++) { T.axis(-1); T.jump(true); for (let i = 0; i < 22; i++) { T.step(); high = Math.min(high, p().feet); } T.jump(false); T.step(); }
+    for (let i = 0; i < 200; i++) T.step(); T.axis(0);
+    const out = { id, top, rose: (floor * 16 - high) / 16, inside: p().x > (gate + 1) * 16, over: T.went };
+    p().placeAt((ex.x + ex.w) * 16, floor * 16, -1); T.step(4); out.door = T.went; w.closeGate(false); T.step(4); out.open = T.went; w.save.keyItems = []; return out;
+  }), shut.map((r) => r.id));
+  for (const o of held) assert.ok(o.rose > 9.5 && o.inside && o.over === null && o.door === null && o.open, `${o.id}: three jumps at the shut gate leave him in the arena (${JSON.stringify(o)})`);
+  console.log(`Moving tiles: the same on a replay and in a fourth cycle; the winepress wall broken; four arenas with the gate shut, and none of the game's ${arenas.length} left over its gate`);
 
   // ---------------------------------------------------------------- played
   const tally = {}; let leaps = 0, again = 0;

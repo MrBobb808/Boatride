@@ -963,8 +963,10 @@ function journalTab(view: typeof jView) {
   } else if (jView === 'beasts') {
     [left, right] = bestiaryPanes(jSel, (id) => { jSel = id; render(); });
   } else {
-    if (!jSel && s.lore[0]) jSel = s.lore[0];
-    left = h('div', { class: 'list' }, s.lore.length ? s.lore.map((id) => h('button', { class: 'row-item' + (id === jSel ? ' sel' : ''), 'data-nav': '', 'data-k': 'l_' + id, onclick: () => { jSel = id; render(); } },
+    // A save from the other edition may hold an inscription this one does not know.
+    const known = s.lore.filter((id) => LORE[id]);
+    if (!jSel && known[0]) jSel = known[0];
+    left = h('div', { class: 'list' }, known.length ? known.map((id) => h('button', { class: 'row-item' + (id === jSel ? ' sel' : ''), 'data-nav': '', 'data-k': 'l_' + id, onclick: () => { jSel = id; render(); } },
       img('book', '#f6dea0'), h('div', null, h('div', { class: 'nm' }, LORE[id].title), h('div', { class: 'sub' }, LORE[id].ref)), h('span'))) : h('div', { class: 'muted' }, 'Inscriptions you read are kept here.'));
     const L = jSel ? LORE[jSel] : null;
     right = L ? h('div', { class: 'box' }, h('div', { class: 'title-text' }, L.title), h('p', { style: 'font-style:italic;font-size:1.08em;line-height:1.5' }, '“' + L.text + '”'), h('div', { class: 'eyebrow' }, L.ref), h('p', { class: 'muted' }, L.note)) : h('div', { class: 'box muted' }, 'Select an inscription.');

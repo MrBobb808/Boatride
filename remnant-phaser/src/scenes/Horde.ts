@@ -1044,9 +1044,9 @@ export class Horde extends Phaser.Scene {
     this.pauseField(true);
     this.overlay = overlay((p) => {
       p.append(el('div', 'hz-title', this.held ? 'THE NIGHT IS HELD' : left ? 'THE REMNANT WITHDRAWS' : 'THE HORDE PREVAILS'), el('p', 'hz-sub', `Stage ${reached} · ${best ? 'a new best' : `best: stage ${this.save.horde?.best ?? reached}`}`), this.statGrid(true));
-      const em = el('p', 'hz-sub', `+${num(this.embersWon)} embers${this.muts.length ? ` (×${mutBonus(this.muts).toFixed(1)} for the hardships)` : ''}${this.held ? ' · the Night held ×1.5' : ''}${this.eventEmbers ? ` · ${this.eventEmbers} of them the caravans'` : ''} · ${hordeOf(this.save).embers ?? 0} to spend at the camp`);
+      const em = el('p', 'hz-sub', `+${num(this.embersWon)} embers${this.muts.length ? ` (×${mutBonus(this.muts).toFixed(1)} for the hardships)` : ''}${this.held ? ' · the Night held ×1.5' : ''}${this.eventEmbers ? ` · ${num(this.eventEmbers)} of them the caravans'` : ''} · ${num(hordeOf(this.save).embers ?? 0)} to spend at the camp`);
       em.dataset.k = 'hz_embers'; p.append(em);
-      if (this.daily) { const dl = el('p', 'hz-sub', this.dayFirst ? `Today's Horde: stage ${reached}, ${this.kills} foes. That is today's ranked run.` : 'Today\'s Horde: practice. Your ranked run for today is already spent.'); dl.dataset.k = 'hz_day_said'; p.append(dl); }
+      if (this.daily) { const dl = el('p', 'hz-sub', this.dayFirst ? `Today's Horde: stage ${reached}, ${num(this.kills)} foes. That is today's ranked run.` : 'Today\'s Horde: practice. Your ranked run for today is already spent.'); dl.dataset.k = 'hz_day_said'; p.append(dl); }
       for (const line of this.deedNews) { const n = el('p', 'hz-sub', line); n.dataset.k = 'hz_deed_done'; p.append(n); }
       for (const line of this.dayNews) { const n = el('p', 'hz-sub', line); n.dataset.k = 'hz_day'; p.append(n); }
       const b = el('div', 'hz-btns');
@@ -1055,7 +1055,7 @@ export class Horde extends Phaser.Scene {
       const back = el('button', 'hz-btn', 'Return to the journey', () => { this.closeCard(); void startScene(this, 'world', { fresh: false }); });
       back.dataset.k = 'hz_return';
       // The run's card for the share sheet (game/shareCard.ts).
-      const share = shareButton({ mode: this.daily ? `Today's Horde · ${dayHorde().key}` : this.night ? 'The Long Night' : 'The Horde', big: `${reached}`, unit: this.held ? 'THE NIGHT HELD' : 'STAGE REACHED', lines: [['Foes', `${this.kills}`], ['Embers', `${this.embersWon}`]], rules: this.muts.length ? MUTATORS.filter((m) => this.muts.includes(m.id)).map((m) => m.name).join(' · ') : undefined });
+      const share = shareButton({ mode: this.daily ? `Today's Horde · ${dayHorde().key}` : this.night ? 'The Long Night' : 'The Horde', big: `${reached}`, unit: this.held ? 'THE NIGHT HELD' : 'STAGE REACHED', lines: [['Foes', num(this.kills)], ['Embers', num(this.embersWon)]], rules: this.muts.length ? MUTATORS.filter((m) => this.muts.includes(m.id)).map((m) => m.name).join(' · ') : undefined });
       if (share) { share.className = 'hz-btn'; b.append(again, share, back); } else b.append(again, back);
       p.append(b);
     });

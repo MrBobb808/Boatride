@@ -68,28 +68,40 @@ let calm = 0, upFor = 0;
 
 function shut() { card?.remove(); card = null; }
 
+/** Not the moment for it: a scene, a menu, a boss, or a foe near enough to be fighting. */
+function busy(w: World) {
+  if (G.inCutscene || G.paused || layerCount() > 0 || G.world.transitioning || w.classic.bossActive) return true;
+  const { x, feet } = w.player;
+  return w.foes().some((f) => f.alive && Math.abs(f.x - x) < 260 && Math.abs(f.box.bottom - feet) < 140);
+}
+
 /** Every frame of the World: once he has the wings and the moment is quiet, the card says so, once for good. */
 export function tickWingsCard(w: World, dt: number) {
   if (card) {
-    card.classList.toggle('hush', G.inCutscene || layerCount() > 0);
-    if (!card.isConnected || (upFor += dt) > 16) shut();
+    const hush = busy(w);
+    card.classList.toggle('hush', hush);
+    if (!hush && (upFor += dt) > 16) shut();
     return;
   }
   const s = w.save;
   if (!hasWings(s) || s.lore.includes(WINGS_LORE)) return;
-  calm = G.inCutscene || G.paused || layerCount() > 0 || G.world.transitioning || w.classic.bossActive || !!document.querySelector('.coach, .dialogue, .banner') ? 0 : calm + dt;
+  calm = busy(w) || document.querySelector('.coach, .dialogue, .banner') ? 0 : calm + dt;
   if (calm < 1.2) return;
   calm = upFor = 0;
   s.lore.push(WINGS_LORE);
-  const L = LORE[WINGS_LORE], both = s.keyItems.includes('eagle_wings');
-  card = h('div', { class: 'coach gift', role: 'status', 'data-k': 'gift_wings', style: 'width:min(480px, calc(100vw - 32px));display:grid;grid-template-columns:auto minmax(0, 1fr) auto;gap:4px 12px' },
-    h('div', { class: 'coach-key', style: 'animation:none;width:48px;height:48px', 'aria-hidden': 'true' }, h('img', { src: iconUrl('eagle', '#f6dea0'), alt: '', style: 'width:34px;height:34px' })),
-    h('div', { class: 'coach-body' },
-      h('div', { class: 'eyebrow' }, ITEMS[WINGS].name),
-      h('p', null, both ? 'Jump a third time in the air: the wings bear every hero up once more, on every journey.' : 'Jump again in the air: the wings bear every hero up, on every journey.')),
-    btn('Close', shut, 'btn small coach-skip', { 'data-k': 'gift_close', style: 'min-width:44px;min-height:44px' }),
-    h('p', { class: 'muted', style: 'grid-column:1 / -1;font-style:italic;font-size:0.82em;line-height:1.35;margin:0' }, `“${L.text}” ${L.ref}`));
-  document.getElementById('ui')!.appendChild(card);
+  const L = LORE[WINGS_LORE], both = s.keyItems.includes('eagle_wings'), how = both ? 'Jump a third time in the air' : 'Jump again in the air', host = document.getElementById('ui')!;
+  const says = h('p', { style: 'grid-column:1 / -1;margin:0' }, how + (both ? ': the wings bear every hero up once more, on every journey.' : ': the wings bear every hero up, on every journey.'));
+  const verse = h('p', { class: 'muted', style: 'grid-column:1 / -1;font-style:italic;font-size:0.82em;line-height:1.35;margin:0' }, `“${L.text}” ${L.ref}`);
+  // Play goes on under it, so only Close takes a touch.
+  card = h('div', { class: 'coach gift', role: 'status', 'data-k': 'gift_wings', style: 'width:min(480px, calc(100vw - 32px));display:grid;grid-template-columns:auto minmax(0, 1fr) auto;gap:4px 12px;pointer-events:none' },
+    h('div', { class: 'coach-key', style: 'animation:none;width:40px;height:40px', 'aria-hidden': 'true' }, h('img', { src: iconUrl('eagle', '#f6dea0'), alt: '', style: 'width:28px;height:28px' })),
+    h('div', { class: 'eyebrow' }, ITEMS[WINGS].name),
+    btn('Close', shut, 'btn small coach-skip', { 'data-k': 'gift_close', style: 'min-width:44px;min-height:44px;pointer-events:auto' }),
+    says, verse);
+  host.appendChild(card);
+  // Large text on a small phone: the lesson alone, clear of the hero and the buttons. The verse is kept in the Inscriptions.
+  if (card.offsetHeight > host.clientHeight * 0.36) { says.textContent = how + '.'; verse.remove(); }
+  w.events.once('shutdown', shut);
   w.playEffect('wingBeat');
   w.persist();
 }

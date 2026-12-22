@@ -174,8 +174,9 @@ export class Player {
     this.body.setVelocityY(-JUMP_V * (borne ? WING_JUMP : 0.9));
     if (borne) { this.wingLeaps++; this.wingBeat.beat(this.x, this.feet); this.sqV += 3.2; }
   }
-  /** After a pogo or a hook the wings may bear him again, though his jumps were spent. */
-  private wingsAgain() { if (this.airJumps < 1 && hasWings(this.w.save)) this.airJumps = 1; }
+  /** After a pogo or a hook the wings may bear him again, though his jumps were spent: back to their place in the order
+   * (`airJump`), after the Plume's and before the Four Winds'. */
+  private wingsAgain() { if (hasWings(this.w.save)) this.airJumps = Math.max(this.airJumps, this.airJumpCount() - (this.plume ? 1 : 0)); }
   sinceHurt = 0;
   private vigilParryCd = 0;
   private airAttacks = 0;
