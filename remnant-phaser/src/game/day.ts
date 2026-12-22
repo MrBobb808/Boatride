@@ -147,6 +147,19 @@ function draw(pool: Def[], n: number, key: string, s: PhaserSave): DayCall[] {
   return out;
 }
 
+/** New Game+ closes the chapters again, and with them the day's boss and the Fire: an unanswered call for either gives
+ * its place to one that can be answered, measured from the same start of the day or week as the rest. */
+export function redrawLocked(s: PhaserSave) {
+  const d = s.day;
+  if (!d || dayBoss(s)) return;
+  for (const [list, pool, key, weekly] of [[d.calls, DAILY, d.day, false], [d.weekly, WEEKLY, d.week, true]] as const) {
+    const group = (c: DayCall) => pool.find((p) => p.tally === c.tally)?.group;
+    const locked = (c: DayCall) => (c.mode === 'dayboss' || c.mode === 'chapters') && !isDone(s, c, weekly);
+    const spare = draw(pool, pool.length, key, s).filter((c) => !list.some((x) => group(x) === group(c)));
+    for (let i = list.length - 1; i >= 0; i--) if (locked(list[i])) list.splice(i, 1, ...spare.splice(0, 1));
+  }
+}
+
 export const progress = (s: PhaserSave, c: DayCall, weekly = false) => {
   const d = s.day!, base = (weekly ? d.weekBase : d.base)[c.tally] ?? 0;
   return Math.max(0, Math.min(c.goal, tallyNow(s, c.tally) - base));

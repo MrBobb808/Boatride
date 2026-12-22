@@ -32,6 +32,7 @@ facing.mjs
 powers.mjs
 foes.mjs
 saves.mjs
+newgame-plus.mjs
 economy.mjs
 echoes.mjs
 echo-bond.mjs
@@ -103,3 +104,4 @@ wings.mjs
 numbers.mjs
 marks.mjs
 sudden.mjs
+frame-guard.mjs

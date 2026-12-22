@@ -202,7 +202,8 @@ try {
         if (scene.at) w.player.placeAt(scene.at[0], scene.at[1], 1);
         window.ran = { done: false, asked: 0, lines: 0, begun: performance.now() };
         const send = (code, down) => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, bubbles: true }));
-        const n0 = w.skip.skipped; let f = 0, down = false, line = '';
+        const n0 = w.skip.skipped; let f = 0, down = false, line = '', pressed = 0;
+        // A press the loaded runner lost is pressed again, as a reader would whose line still stands two seconds on.
         const tick = () => {
           f++;
           const box = document.querySelector('.dialogue'), choices = box ? [...box.querySelectorAll('.choices button')] : [], lore = document.querySelector('.lore-card button');
@@ -211,7 +212,7 @@ try {
           // Held: one press, from the scene's first moments until it skips.
           if (skip) { if (!down && f > 3 && w.skip.skipped === n0) { send('Space', true); down = true; } else if (down && w.skip.skipped > n0) { send('Space', false); down = false; window.ran.from = f; } return; }
           if (lore) lore.click();
-          else if (box && box.querySelector('.next').style.display !== 'none') { const t = box.querySelector('.text').textContent; if (t !== line) { line = t; window.ran.lines++; setTimeout(() => { send('Enter', true); send('Enter', false); }, 170); } }
+          else if (box && box.querySelector('.next').style.display !== 'none') { const t = box.querySelector('.text').textContent, news = t !== line; if (news) window.ran.lines++; if (news || f - pressed > 120) { line = t; pressed = f; setTimeout(() => { send('Enter', true); send('Enter', false); }, 170); } }
         };
         w.events.on('postupdate', tick);
       }, { blank, scene, skip });
@@ -353,8 +354,17 @@ try {
     console.log('Lessons come once, wait if the hero is left at once, replay from Settings, and skip with a held button');
     await page.close();
 
-    // ---- by touch, on a phone without the Heavy button: nothing is asked for that the screen has not got
-    const phone = await newPage(PHONE);
+    // ---- by touch: Barak's lesson asks for Heavy, whose button is his by default and is lit for it; and with that
+    // button switched off nothing is asked for that the screen has not got
+    const his = await newPage(PHONE);
+    await begun(his);
+    await E(his, () => { for (const e of window.__remnant.world.classic.ents) if (e.isFoe) e.remove = true; window.__remnant.world.player.switchHero('barak'); });
+    await his.waitForSelector('[data-k=coach_barak]');
+    assert.ok(await E(his, () => [...document.querySelectorAll('.coach-steps li')].some((l) => /Chain Lightning/.test(l.textContent))), 'with his button there, Heavy is in the lesson');
+    await E(his, () => document.dispatchEvent(new CustomEvent('remnant-coach', { detail: 'heavy' })));
+    await until(his, () => window.__remnant.world.hud.btns.find((b) => b.a === 'heavy').fade === 1);
+    await his.close();
+    const phone = await newPage(PHONE, { heavyButton: false });
     await begun(phone);
     await E(phone, () => { window.__remnant.world.player.switchHero('barak'); });
     await phone.waitForSelector('[data-k=coach_barak]');
@@ -383,10 +393,10 @@ try {
     // On his own, so no one's talk is offered.
     await E(small, () => { const w = window.__remnant.world; for (const e of w.classic.ents) if (e.isFoe) e.remove = true; });
     const thumb = await small.context().newCDPSession(small);
-    for (const [hero, asks] of [['tirzah', ['attack', 'dodge']], ['uri', ['attack', 'dodge', 'echo']], ['barak', ['attack', 'dodge', 'jump']]]) {
+    for (const [hero, asks] of [['tirzah', ['attack', 'dodge']], ['uri', ['attack', 'dodge', 'echo', 'heavy']], ['barak', ['attack', 'dodge', 'jump', 'heavy']]]) {
       await E(small, (h) => { const p = window.__remnant.world.player; p.switchCd = 0; p.switchHero(h); }, hero);
       await small.waitForSelector(`[data-k=coach_${hero}]`);
-      const over = await E(small, (asks) => { const c = document.querySelector('.coach').getBoundingClientRect(), k = devicePixelRatio, hud = window.__remnant.world.hud, p = document.querySelector('.coach p'); return { bottom: c.bottom, skip: Math.min(...['width', 'height'].map((d) => document.querySelector('[data-k=coach_skip]').getBoundingClientRect()[d])), cut: p.scrollWidth > p.clientWidth + 1, found: asks.filter((a) => hud.btns.some((b) => b.a === a && b.live)), under: hud.btns.filter((b) => asks.includes(b.a) && (b.y - b.r) / k < c.bottom).map((b) => b.a) }; }, asks);
+      const over = await E(small, (asks) => { const c = document.querySelector('.coach').getBoundingClientRect(), k = devicePixelRatio, hud = window.__remnant.world.hud, p = document.querySelector('.coach p'); return { bottom: c.bottom, skip: Math.min(...['width', 'height'].map((d) => document.querySelector('[data-k=coach_skip]').getBoundingClientRect()[d])), cut: p.scrollWidth > p.clientWidth + 1, found: asks.filter((a) => hud.btns.some((b) => b.a === a && (b.live || a === 'heavy'))), under: hud.btns.filter((b) => asks.includes(b.a) && (b.y - b.r) / k < c.bottom).map((b) => b.a) }; }, asks);
       assert.ok(!over.under.length && !over.cut && over.skip >= 44 && over.found.length === asks.length, `${hero} at Largest on an iPhone SE: ${asks} are all below the card (${JSON.stringify(over)})`);
       await small.screenshot({ path: `qa/lesson-se-largest-${hero}.png` });
     }
@@ -411,6 +421,12 @@ try {
       await page.screenshot({ path: `qa/moves-${hero}.png` });
       await page.keyboard.press('Escape'); await until(page, () => !document.querySelector('.menu'));
     }
+    // The jump the Bearing Wings lend is on every list once he has it, and on none before.
+    const third = () => E(page, async () => { const out = []; for (const t of ['moves', 'tz_moves', 'ur_moves', 'bk_moves']) { window.__remnant.G.ui.openMenu(t); await new Promise((r) => setTimeout(r, 60)); const row = [...document.querySelectorAll('.menu-body .mv')].find((x) => /Bearing Wings/.test(x.textContent)); out.push(row?.querySelector('.nm').textContent ?? null); } return out; });
+    assert.deepEqual(await third(), [null, null, null, null], 'no third jump before it is given');
+    await E(page, () => { window.__remnant.world.save.keyItems.push('eagle_wings', 'bearing_wings'); });
+    assert.deepEqual(await third(), Array(4).fill('Third Jump'), 'and then on every hero\'s page');
+    await page.keyboard.press('Escape'); await until(page, () => !document.querySelector('.menu'));
     // A key the player has moved, then a pad.
     await E(page, () => { window.__remnant.settings.keys.heavy = ['KeyO']; window.__remnant.G.ui.openMenu('bk_moves'); });
     const keysNow = () => E(page, () => { const r = [...document.querySelectorAll('[data-k=mv_row]')].find((x) => x.textContent.startsWith('Chain Lightning')); return r.querySelector('.mv-key').textContent; });
@@ -455,9 +471,29 @@ try {
       const foe = () => E(page, () => { const w = window.__remnant.world; for (const e of w.classic.ents) if (e.isFoe) e.remove = true; const f = w.classic.spawnEnemy('husk', w.player.x + 60, w.player.feet); f.hp = f.maxHp = 1e7; f.think = function () { this.body.vx = 0; }; });
       await foe();
       await until(page, () => window.__remnant.world.hud.btns.find((b) => b.a === 'parry').fade === 1);
-      assert.equal((await btn('heavy')).live, false, `${name}: no Heavy button until it is asked for`);
-      await E(page, () => window.__remnant.G.ui.openMenu('set_controls')); await page.waitForSelector('[data-k=heavy_btn]'); await page.waitForTimeout(250);
-      await E(page, () => { document.querySelector('[data-k=heavy_btn]').click(); document.querySelector('[data-k=menu_resume]').click(); });
+      assert.equal((await btn('heavy')).live, false, `${name}: Elior has no Heavy button until it is asked for`);
+      // Tirzah's Recall and Uri's and Barak's Heavy have no other way: it is there in their fights by default, clear of every other control,
+      // and gone again with them; a player who has switched it off keeps it off.
+      const live = (h) => E(page, (h) => new Promise((done) => { const w = window.__remnant.world, p = w.player; p.switchCd = 0; if (p.hero !== h) p.switchHero(h); let n = 0; const t = () => { if (++n < 40) return; w.events.off('postupdate', t); const hud = w.hud, b = hud.btns.find((x) => x.a === 'heavy'), up = hud.btns.filter((x) => x.live); done({ hero: w.player.hero, live: b.live, face: b.t.text, over: b.live ? up.filter((x) => x !== b && Math.hypot(x.x - b.x, x.y - b.y) < x.r + b.r).map((x) => x.a) : [], size: (b.r * 2 * 1.25) / devicePixelRatio }); }; w.events.on('postupdate', t); }), h);
+      const by = {}; for (const h of ['tirzah', 'uri', 'barak', 'elior']) by[h] = await live(h);
+      assert.deepEqual(['tirzah', 'uri', 'barak', 'elior'].map((h) => [by[h].hero, by[h].live]), [['tirzah', true], ['uri', true], ['barak', true], ['elior', false]], `${name}: Heavy is there for all but Elior by default (${JSON.stringify(by)})`);
+      assert.ok(!by.tirzah.over.length && !by.uri.over.length && !by.barak.over.length && by.uri.size >= 44, `${name}: it covers nothing (${JSON.stringify(by)})`);
+      await E(page, () => { window.__remnant.settings.heavyButton = false; });
+      assert.ok(!(await live('tirzah')).live && !(await live('uri')).live && !(await live('barak')).live, `${name}: switched off, it stays off`);
+      await page.screenshot({ path: `qa/heavy-off-${w}.png` });
+      // Off, her Moves page says what Recall needs and gives it back.
+      const recall = () => E(page, () => { window.__remnant.G.ui.openMenu('tz_moves'); const r = [...document.querySelectorAll('[data-k=mv_row]')].find((x) => x.textContent.startsWith('Recall')); return { needs: /needs the Heavy button/i.test(r.textContent), offer: !!document.querySelector('[data-k=moves_heavy_on]') }; });
+      assert.deepEqual(await recall(), { needs: true, offer: true }, `${name}: without the button Recall cannot be made, and the page offers it`);
+      // (A menu lets the tap that opened it go by.)
+      await page.waitForTimeout(500); await E(page, () => document.querySelector('[data-k=moves_heavy_on]').click());
+      assert.deepEqual(await recall(), { needs: false, offer: false }, `${name}: and there it is`);
+      await E(page, () => document.querySelector('[data-k=menu_resume]').click());
+      await E(page, () => { delete window.__remnant.settings.heavyButton; }); assert.ok((await live('barak')).live, `${name}: and Auto brings it back`); await page.screenshot({ path: `qa/heavy-barak-${w}.png` }); await live('elior');
+      await E(page, () => window.__remnant.G.ui.openMenu('set_controls')); await page.waitForSelector('[data-k=heavy_btnon]');
+      const picked = await E(page, () => [...document.querySelectorAll('[data-k^=heavy_btn]')].map((b) => [b.textContent, b.getAttribute('aria-pressed'), Math.min(b.offsetWidth, b.offsetHeight) >= 44]));
+      assert.deepEqual(picked, [['Auto', 'true', true], ['On', 'false', true], ['Off', 'false', true]], `${name}: Settings has the three choices, a thumb's size, on Auto until he chooses`);
+      await page.waitForTimeout(250);
+      await E(page, () => { document.querySelector('[data-k=heavy_btnon]').click(); document.querySelector('[data-k=menu_resume]').click(); });
       await until(page, () => window.__remnant.world.hud.btns.find((b) => b.a === 'heavy').fade === 1);
       // Clear of every other control, at every button size and in either hand.
       for (const set of [{ touchScale: 1 }, { touchScale: 0.8 }, { touchScale: 1.3 }, { touchScale: 1, leftHanded: true }]) {
@@ -500,7 +536,7 @@ try {
       const moved = await btn('heavy');
       assert.ok(Math.abs(moved.x - (at.x - 120)) < 2 && Math.abs(moved.y - (at.y - 60)) < 2, `${name}: it goes where it was dragged (${JSON.stringify([at, moved])})`);
       await page.close();
-      console.log(`HEAVY on an ${name}: off until asked for, only in fights, clear of every control at each size and hand, Uri's by a thumb, placed in the editor`);
+      console.log(`HEAVY on an ${name}: by default for all but Elior, his when asked for, off when switched off, only in fights, clear of every control at each size and hand, Uri's by a thumb, placed in the editor`);
     }
   }
 

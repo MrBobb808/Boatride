@@ -5,7 +5,7 @@
 // page where its lanes are. Buttons stand where hud/touchPlan.ts puts them, upright on a solid deck below the world.
 import Phaser from 'phaser';
 import { RANKS, type PlayableHero } from '../game/style';
-import { buttonFace, HERO_ICON } from '../game/moveInfo';
+import { buttonFace, heavyButtonFor, HERO_ICON } from '../game/moveInfo';
 import { xpToNext, type RoomDef } from '../shared';
 import { SKILLS, SLOTS, skillSlots } from '../game/abilities';
 import { heroLevel, formLevel } from '../game/archer';
@@ -38,10 +38,11 @@ import { EchoWheel, type WheelPage } from '../game/hud/wheel';
 import { deckOf, planUnit, rowSpot } from '../game/hud/touchPlan';
 import { BLACK, BONE, DIM, EDGE, ENERGY, GOLD, GROUND, INK, LIFE, PRESS, RALLY, READ, SOFT, TITLE, WORSE, css, dropHudTextures, glyph, pausePlate, plate, type Plate } from '../game/hud/kit';
 
-// The Chains button is this build's own, movable like the rest. Heavy comes when it is asked for (Settings, Controls).
+// The Chains button is this build's own, movable like the rest. Heavy (game/moveInfo.ts) is there in fights for all but
+// Elior unless it is switched off, and for him when asked for; the layout editor has it unless it is switched off.
 // (These places are the ones from before; hud/touchPlan.ts has the new.)
 addHostControl({ id: 'chain', icon: 'chains', size: 50, dx: 228, dy: -26, label: 'Chains' });
-addHostControl({ id: 'heavy', icon: 'heavy', size: 46, dx: 97, dy: 109, label: 'Heavy', when: () => settings.heavyButton === true });
+addHostControl({ id: 'heavy', icon: 'heavy', size: 46, dx: 97, dy: 109, label: 'Heavy', when: () => settings.heavyButton !== false });
 
 /** At most this many threat pips at once (Hud.drawThreatPips). */
 const MAX_PIPS = 6;
@@ -585,7 +586,7 @@ export class Hud extends Phaser.Scene {
     const names: Record<string, [string, string, string]> = {
       move: ['the left stick', 'A / D or the arrows', 'the left stick'],
       attack: [face('attack'), 'J', '□ / X'], jump: [face('jump'), 'Space', '✕ / A'], dodge: [face('dodge'), 'L', '○ / B'], interact: ['the context button', 'F', 'D-pad ↑'],
-      heavy: [settings.heavyButton ? face('heavy') : `a held ${face('attack')}`, 'K', '△ / Y'], parry: [face('parry'), 'I', 'L1'], heal: [face('heal'), 'H', 'D-pad ↓'],
+      heavy: [heavyButtonFor(this.world.player.hero) ? face('heavy') : `a held ${face('attack')}`, 'K', '△ / Y'], parry: [face('parry'), 'I', 'L1'], heal: [face('heal'), 'H', 'D-pad ↓'],
       skill1: [namesOfSkills[0], 'Q', 'R1'], skill2: [namesOfSkills[1], 'E', 'L2'], skill3: [namesOfSkills[2], 'R', 'R2'],
       left: ['the stick', 'A / ←', 'the stick'], right: ['the stick', 'D / →', 'the stick'], chain: ['Hook', 'Y', '↓ + △ / Y'], down: ['the stick down', 'S / ↓', 'down'], up: ['the stick up', 'W / ↑', 'up'],
     };
@@ -676,7 +677,7 @@ export class Hud extends Phaser.Scene {
       case 'interact': return !!this.interactLabel;
       case 'echo': return touch && (echoes || p.hero === 'uri');
       case 'switch': return touch && echoes && fight && p.hero !== 'uri';
-      case 'heavy': return touch && settings.heavyButton === true && (fight || this.coachAction === 'heavy');
+      case 'heavy': return touch && heavyButtonFor(p.hero) && (fight || this.coachAction === 'heavy');
       case 'parry': return touch && fight;
       case 'skill1': case 'skill2': case 'skill3': return fight && (touch || !!skillSlots(s)[Number(a[5]) - 1]);
       case 'heal': return !smart || (s.balm + wildVials() > 0 && p.hp < p.maxHp);

@@ -8,6 +8,7 @@ import { ic } from '../../../remnant/src/ui/kit';
 import { LESSONS } from '../../../remnant/src/ui/coach';
 import { LORE, ITEMS } from '../../../remnant/src/game/data';
 import { haptic } from '../../../remnant/src/core/haptics';
+import { heavyButtonFor } from './moveInfo';
 import type { WorldApi } from './types';
 import type { World } from '../scenes/World';
 import { hasWings, WINGS, WINGS_LORE } from './wings';
@@ -67,6 +68,8 @@ let card: HTMLElement | null = null;
 let calm = 0, upFor = 0;
 
 function shut() { card?.remove(); card = null; }
+/** The card is up: the coach and the reactions' lines wait for it (World.update, reactions.ts). */
+export const wingsCardUp = () => !!card;
 
 /** Not the moment for it: a scene, a menu, a boss, or a foe near enough to be fighting. */
 function busy(w: World) {
@@ -100,7 +103,7 @@ export function tickWingsCard(w: World, dt: number) {
   // Large text on a phone: clear of the hero and of the buttons that stand highest beside it, without the verse (it is kept in the
   // Inscriptions), and on a small one with the lesson alone.
   const cam = w.cameras.main, z = host.clientWidth / w.scale.width, touch = w.controls.device === 'touch', low = (w.player.feet - 48 - cam.worldView.y) * cam.zoom * z;
-  const end = Math.min(low, ...w.hud.btns.filter((b) => touch && (b.a === 'transform' || (b.a === 'heavy' && settings.heavyButton))).map((b) => (b.y - b.r) * z - 4)), over = () => card!.getBoundingClientRect().bottom > end;
+  const end = Math.min(low, ...w.hud.btns.filter((b) => touch && (b.a === 'transform' || (b.a === 'heavy' && heavyButtonFor(w.player.hero)))).map((b) => (b.y - b.r) * z - 4)), over = () => card!.getBoundingClientRect().bottom > end;
   if (over()) words.remove();
   if (over()) says.textContent = how + '.';
   w.events.once('shutdown', shut);

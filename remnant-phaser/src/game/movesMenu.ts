@@ -41,14 +41,16 @@ const FORM: Record<MovesHero, [string, string]> = {
   barak: ['Tempest Beast', 'A third harder, longer reach, and every jab and chain leaps once more. Dodge is the Lightning Step.'],
 };
 
-/** The third jump, every hero's (wings.ts). */
-const WINGS_MOVE = ['Bearing Wings', '{jump} {jump} {jump}', 'A third leap in the air, once the Eagle Plume has given the second.'] as const;
+/** The jump the Bearing Wings lend every hero (wings.ts): after the Eagle Plume's, or in its place for one without it. */
+const wingJump = (s: PhaserSave): MoveInfo => (s.keyItems.includes('eagle_wings')
+  ? { name: 'Third Jump', how: '{jump} {jump} {jump}', says: 'The Bearing Wings: once more in the air after the second jump, a little higher.' }
+  : { name: 'Jump in the Air', how: '{jump} {jump}', says: 'The Bearing Wings: once more in the air. With the Eagle Plume it is a third jump.' });
 
 /** The moves the kit's own data lists, as the page shows them. */
 export const kitMoves = (hero: MovesHero): MoveInfo[] => [...Object.values(hero === 'barak' ? BARAK_MOVES : hero === 'uri' ? URI_MOVES : BOW_MOVES) as MoveInfo[], ...MORE[hero]];
 
 export function movesFor(hero: MovesHero, host: { save: PhaserSave }): ReturnType<HeroDef['moves']> {
-  const s = host.save, heavy = heavyInReach(), how = (t: string) => caps(t, (a) => calm(controlName(a, hero)));
+  const s = host.save, heavy = heavyInReach(hero), how = (t: string) => caps(t, (a) => calm(controlName(a, hero)));
   const skills: (SkillDef & { level?: number })[] = hero === 'barak' ? STORM_IDS.map((id) => SKILLS[id]) : hero === 'uri' ? URI_SKILL_IDS.map((id) => URI_SKILLS[id]) : ARCHER_IDS.map((id) => ARCHER[id]);
   // Tirzah chooses three of six; the others keep each in its own slot.
   const slotOf = (id: string, i: number) => (hero === 'tirzah' ? (s.archerSkills ?? []).indexOf(id as never) : i);
@@ -57,12 +59,12 @@ export function movesFor(hero: MovesHero, host: { save: PhaserSave }): ReturnTyp
   const air = (m: MoveInfo) => /in the air|falling|jump\}/i.test(m.how), guard = (m: MoveInfo) => !air(m) && /^\{dodge\}|^\{parry\}/.test(m.how);
   const all = kitMoves(hero), row = (m: MoveInfo): MoveRow => ({ name: m.name, how: how(m.how), says: withControls(m.says, hero), ok: heavy || !m.how.includes('{heavy}'), why: 'needs the Heavy button' });
   return {
-    lead: !heavy && hero !== 'tirzah' ? h('div', { class: 'stack', style: 'padding-bottom:12px' },
-      h('p', { class: 'note' }, `${withControls('{heavy}', hero)} has no button on a touch screen until you ask for it. It shows in fights, beside Parry.`),
-      button('Show the Heavy button', () => { settings.heavyButton = true; saveSettings(); openMenu(menuTab()); }, { k: 'moves_heavy_on' })) : null,
+    lead: !heavy ? h('div', { class: 'stack', style: 'padding-bottom:12px' },
+      h('p', { class: 'note' }, `${withControls('{heavy}', hero)} is a button of its own on a touch screen, and you have it switched off. It shows in fights, beside Parry.`),
+      button('Show the Heavy button', () => { delete settings.heavyButton; saveSettings(); openMenu(menuTab()); }, { k: 'moves_heavy_on' })) : null,
     groups: [
       { title: 'Strikes', rows: all.filter((m) => !air(m) && !guard(m)).map(row) },
-      { title: 'In the air', rows: [...all.filter(air).map(row), { name: WINGS_MOVE[0], how: how(WINGS_MOVE[1]), says: WINGS_MOVE[2], ok: hasWings(s), why: 'lent in Chapter XIV', k: 'mv_wings' }] },
+      { title: 'In the air', rows: [...all.filter(air).map(row), ...(hasWings(s) ? [{ ...row(wingJump(s)), k: 'mv_wings' }] : [])] },
       { title: 'Dodge and parry', rows: all.filter(guard).map(row) },
       { title: 'Abilities', rows: skills.map((d, i): MoveRow => {
         const at = slotOf(d.id, i), learned = level >= (d.level ?? 0);
@@ -77,11 +79,14 @@ export function movesFor(hero: MovesHero, host: { save: PhaserSave }): ReturnTyp
 
 /** Elior's Move list is the shared one; what this build adds to him joins it. */
 export function addEliorMoves(host: { save: PhaserSave }) {
-  addTechniques(() => [
-    ['The Sundered Chains', `{chain} ×3${heavyInReach() ? ', or {down} + {heavy}' : ''}`, 'Two long lashes and a slam through every foe in reach; once more, the cyclone.', hasChains(host.save), 'strikes'],
-    ['Hook', '{chain} at a far foe', 'A light foe is dragged to him; a heavy one carries him to it, into a strike.', hasChains(host.save), 'strikes'],
-    ['Item Crash', '{up} + {sub}', `The sub-weapon made great, for ${CRASH_COST} hearts.`, !!host.save.sub, 'strikes'],
-    [...WINGS_MOVE, hasWings(host.save), 'air'],
-    ['Close Call', '{dodge} through a blow', 'The next strike within a moment lands half again harder.', true, 'guard'],
-  ]);
+  addTechniques(() => {
+    const s = host.save, wing = wingJump(s);
+    return [
+      ['The Sundered Chains', `{chain} ×3${heavyInReach('elior') ? ', or {down} + {heavy}' : ''}`, 'Two long lashes and a slam through every foe in reach; once more, the cyclone.', hasChains(s), 'strikes'],
+      ['Hook', '{chain} at a far foe', 'A light foe is dragged to him; a heavy one carries him to it, into a strike.', hasChains(s), 'strikes'],
+      ['Item Crash', '{up} + {sub}', `The sub-weapon made great, for ${int(CRASH_COST)} hearts.`, !!s.sub, 'strikes'],
+      ...(hasWings(s) ? [[wing.name, wing.how, wing.says, true, 'air']] as ReturnType<Parameters<typeof addTechniques>[0]> : []),
+      ['Close Call', '{dodge} through a blow', 'The next strike within a moment lands half again harder.', true, 'guard'],
+    ];
+  });
 }

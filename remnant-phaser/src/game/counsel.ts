@@ -57,6 +57,12 @@ const STRING: Record<string, string> = { 'arc-burst': 'spark-jab', 'flame-bolt':
 /** One move's blows come this close together (s); one that rains down may leave longer gaps. */
 const ONE_MOVE = 0.25, RAINS: Record<string, number> = { rain: 0.6, jonathan: 0.6 };
 
+/** What every jump in the air past the Plume's adds to a leap's length: with the Bearing Wings' (game/wings.ts) an ordinary
+ * leap hangs 1.4 times as long, so hanging must fill that much more of the seconds; never all of them (`most`). */
+export const LEAP = { more: 0.41, most: 0.9 };
+/** The share of the seconds in the air that is hanging, for a hero with `jumps` in the air. */
+export const airShare = (s: { air: number }, jumps: number) => (jumps > 1 ? Math.min(LEAP.most, s.air * (1 + LEAP.more * (jumps - 1))) : s.air);
+
 /** The share of the last `N` samples in which something was so, of those that count. */
 class Share {
   /** 0 a sample that does not count, 1 not so, 2 so. */
@@ -178,7 +184,7 @@ export class Counsel {
     switch (h) {
       case 'roll': return this.t - this.rolls[s.rolls - 1] < LOOK.rolls && this.t - this.rolls[0] < LOOK.now * 2;
       case 'balm': return this.t - this.drinkT < LOOK.drink && this.drinks >= s.drinks;
-      case 'air': return this.air.share >= s.air && this.air.since < LOOK.now;
+      case 'air': return this.air.share >= airShare(s, this.p().airJumpCount()) && this.air.since < LOOK.now;
       case 'range': return this.far.share >= s.far && this.far.since < LOOK.now;
       case 'repeat': return this.run >= s.blows && this.t - this.blowT < LOOK.blow;
     }

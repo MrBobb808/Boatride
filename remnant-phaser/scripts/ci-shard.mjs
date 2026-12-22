@@ -15,7 +15,7 @@ if (unlisted.length) console.log(`Not in ci-tests.txt (not run by CI): ${unliste
 // The long checks' seconds on a runner, rounded (from the shards' own logs); any other counts as 45. Longest first, each
 // goes to the shard with the least to do, so no shard keeps a deploy waiting for the others' time over again.
 const SECS = {
-  'classic-bosses.mjs': 900, 'ch14-bosses.mjs': 380, 'ch14.mjs': 300, 'wilderness-roads.mjs': 300, 'wilderness-look.mjs': 210,
+  'classic-bosses.mjs': 900, 'first-session.mjs': 450, 'counsel.mjs': 450, 'reactions.mjs': 210, 'newgame-plus.mjs': 140, 'ch14-bosses.mjs': 380, 'ch14.mjs': 300, 'wilderness-roads.mjs': 300, 'wilderness-look.mjs': 210,
   'tyrus.mjs': 200, 'animation-motion.mjs': 200, 'auto-battle.mjs': 200, 'horde.mjs': 190, 'ch14-walls.mjs': 300, 'waymarks.mjs': 175, 'north.mjs': 160,
   'marks.mjs': 150, 'uri.mjs': 150, 'bosses.mjs': 130, 'ch14-salt.mjs': 130, 'journey.mjs': 130, 'horde-board.mjs': 120, 'crowds.mjs': 115,
   'barak.mjs': 110, 'legends.mjs': 105, 'style-pays.mjs': 95, 'lens-fx.mjs': 95, 'story-flow.mjs': 90, 'wilderness-depth.mjs': 90,

@@ -160,7 +160,7 @@ export class Horde extends Phaser.Scene {
   /** Foe speed scale (a frost relic or a monarch's death can hold them). */
   foeSpeed = 1;
   private heroD!: Record<HeroId, Derived>;
-  /** Run-start strength, which the stages' foes are measured against. */
+  /** Run-start strength (the strongest of the four, as the run's health is), which the stages' foes are measured against. */
   private runPower = 1;
   private nums: { t: Phaser.GameObjects.Text; life: number; vy: number }[] = [];
   private numT = 0;
@@ -185,7 +185,7 @@ export class Horde extends Phaser.Scene {
   private get reach() { return 42 * (1 + 0.4 * this.passives.magnet) * this.bb.reach; }
   private get fortune() { return 1 + 0.15 * this.passives.fortune; }
   private get xpNext() { return 5 + this.level * 6 + Math.floor(Math.pow(this.level, 1.6)); }
-  private baseMaxHp() { return Math.round((60 + Math.max(this.heroD.elior.maxHp, this.heroD.tirzah.maxHp) * 0.4) * (1 + 0.2 * this.passives.vigor) * this.bb.hp * (this.muts.includes('frail') ? 0.7 : 1)); }
+  private baseMaxHp() { return Math.round((60 + Math.max(...HEROES.map((h) => this.heroD[h].maxHp)) * 0.4) * (1 + 0.2 * this.passives.vigor) * this.bb.hp * (this.muts.includes('frail') ? 0.7 : 1)); }
 
   /** Adds a game object to the world (seen by the zoomed camera) or the UI (seen by the screen camera). */
   wl<T extends Phaser.GameObjects.GameObject>(o: T): T { this.worldLayer.add(o); return o; }
@@ -204,7 +204,7 @@ export class Horde extends Phaser.Scene {
     setLegendWearer(() => this.hero?.hero ?? 'elior');
     const eliorD = stats(this.save);
     this.heroD = { elior: eliorD, tirzah: archerStats(this.save, eliorD), uri: uriStats(this.save, eliorD), barak: kitStats(this.save, 'barak', eliorD) };
-    this.runPower = Math.max(this.power('elior'), this.power('tirzah'));
+    this.runPower = Math.max(...HEROES.map((h) => this.power(h)));
     const hs = hordeOf(this.save);
     this.bb = boardBonus(hs); this.muts = activeMuts(hs); this.night = hs.mode === 'night'; this.daily = false; this.held = false; this.embersWon = 0;
     this.reset();
@@ -1037,7 +1037,7 @@ export class Horde extends Phaser.Scene {
   }
   private statRows() { return h('div', { class: 'cols2 even stats' }, this.stats().map(([k, v]) => h('div', { class: 'kv2' }, h('span', null, k), h('b', null, v)))); }
 
-  private lootName(l: Loot) { return l.item && ITEMS[l.item] ? ITEMS[l.item].name + (l.legend && LEGENDS[l.legend] ? `, ${LEGENDS[l.legend].name}` : '') : l.silver ? `${int(l.silver)} silver` : 'a keepsake'; }
+  private lootName(l: Loot) { return l.item && ITEMS[l.item] ? ITEMS[l.item].name + (l.legend && LEGENDS[l.legend] ? `, ${rankedName(this.save, l.legend)}` : '') : l.silver ? `${int(l.silver)} silver` : 'a keepsake'; }
   /** The run's gems are worth more to the journey the deeper it went. */
   private bankXp() { return Math.round(this.gemXp * (2 + this.stage * 0.25)); }
 

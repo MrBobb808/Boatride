@@ -5,6 +5,7 @@
 import type Phaser from 'phaser';
 import type { World } from '../scenes/World';
 import { G } from '../classic/shim/ctx';
+import { fellBefore } from './psalms';
 import { sfx } from '../classic/shim/audio';
 import { fx, PK } from '../../../remnant/src/render/fx';
 import { Proj } from '../../../remnant/src/game/projectiles';
@@ -31,10 +32,11 @@ export class Awakening {
     this.art.setFrame(f).setFlipX(p.face < 0).setOrigin(p.face < 0 ? 0.53 : 0.47, 0.948).setPosition(p.x, p.feet).setVisible(true);
   }
 
-  /** Journeys that beat the king before the form existed receive it on load. */
+  /** Journeys that beat the king before the form existed receive it on load, and one that has been past him in an earlier
+   * cycle (New Game+ once dropped it: newGamePlus.ts). */
   sync() {
     const s = this.w.save;
-    if (s.flags.ch12_done && !s.flags.unshorn) {
+    if (!s.flags.unshorn) {
       s.flags.unshorn = true;
       this.w.time.delayedCall(2600, () => this.w.toast('The Unshorn is yours: in the Shadow Mantle, press Transform again to ascend.'));
     }
@@ -49,7 +51,7 @@ export class Awakening {
 
   update(dt: number) {
     const w = this.w, s = w.save, p = w.player, b = w.cboss as unknown as (null | { key: string; state: string; phase: number; cd: number; hp: number; maxHp: number; body: { vx: number } });
-    if (s.flags.ch12_done && !s.flags.unshorn) this.sync();
+    if (!s.flags.unshorn && (s.flags.ch12_done || fellBefore(s, 'north_king'))) this.sync();
     // Once awakened there is nothing left to stage (the rise itself plays out first).
     if (s.flags.unshorn && this.stage !== 'rising') { if (this.stage !== 'idle' && this.stage !== 'done') this.reset(); return; }
     const fighting = !!b && b.key === 'north_king' && ['idle', 'attack', 'kneel', 'transition'].includes(b.state) && p.hero === 'elior' && !p.dead;

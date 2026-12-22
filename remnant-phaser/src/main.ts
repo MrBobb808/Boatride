@@ -18,6 +18,7 @@ import { songs } from '../../remnant/src/audio/songs';
 import { registerOffline, checkForUpdates } from './game/update';
 import { settings, onSettingsChange } from './classic/shim/settings';
 import { perfMeter } from './game/perfMeter';
+import { guardFrames, guard } from './game/frameGuard';
 import { installNav } from '../../remnant/src/ui/dom';
 import { applyTextSize } from '../../remnant/src/ui/textSize';
 import { applyColorVision } from '../../remnant/src/ui/colorVision';
@@ -52,6 +53,9 @@ const game = new Phaser.Game({
   scene: [Boot, Title],
 });
 
+// An error in one frame is reported and the next one still comes (game/frameGuard.ts).
+guardFrames(game);
+
 // A controller (or the keys) moves through every menu from the first screen: the home screen and the Watch are
 // layers of the shared navigation (POLISH_PLAN §19 phase 5).
 installNav();
@@ -80,7 +84,7 @@ void registerOffline();
 window.addEventListener('remnant-update-ready', () => { if (game.scene.isActive('title')) void checkForUpdates(() => {}); });
 
 // The debug API starts with the game itself (the world scene adds the rest), so the title can be driven too.
-if (new URLSearchParams(location.search).has('debug')) (window as unknown as { __remnant: unknown }).__remnant = { game, audio, music, songs, backup, day, colorVision: colorVisionState };
+if (new URLSearchParams(location.search).has('debug')) (window as unknown as { __remnant: unknown }).__remnant = { game, audio, music, songs, backup, day, colorVision: colorVisionState, guard };
 
 const fit = () => {
   const n = size();
