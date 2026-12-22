@@ -4,7 +4,7 @@
 // piece is worn by one hero at a time: Elior first, then whoever put it on. Their numbers are the original's derive()
 // over a view of the save holding their level, stats and gear, then their tree; covenant-wide numbers (the Echoes,
 // prices) stay Elior's.
-import { derive, makeItem, getItem, wornHooks, type SaveData, type Derived } from '../../../remnant/src/game/state';
+import { derive, makeItem, getItem, wornHooks, readerHooks, settleHoned, honed, type SaveData, type Derived, type Honed } from '../../../remnant/src/game/state';
 import { ITEMS, SLOTS, STAT_KEYS, xpToNext, type Rarity, type Slot, type StatKey } from '../../../remnant/src/game/data';
 import type { PhaserSave } from './save';
 
@@ -13,6 +13,8 @@ export const KIT_HEROES: KitHero[] = ['uri', 'barak'];
 export interface KitSave {
   level: number; xp: number; statPoints: number; skillPoints: number;
   stats: Record<StatKey, number>; skills: Record<string, number>; equipment: Partial<Record<Slot, string>>;
+  /** Points spent past a full tree (the shared HONE_IDS). */
+  honed?: Honed;
 }
 export const KIT_NAME: Record<KitHero, string> = { uri: 'Uri', barak: 'Barak' };
 export const KIT_COLOR: Record<KitHero, string> = { uri: '#ff9a50', barak: '#8fdcff' };
@@ -113,6 +115,7 @@ export function settleKits(s: PhaserSave) {
     const sk = k.skills && typeof k.skills === 'object' ? k.skills : {};
     k.skills = {};
     for (const [id, rk] of Object.entries(sk)) { const n = NODE.get(id); if (n && n.hero === hero && num(rk) > 0) k.skills[id] = Math.min(n.ranks, num(rk)); }
+    settleHoned(k);
     const eq = k.equipment && typeof k.equipment === 'object' ? k.equipment : {};
     k.equipment = {};
     for (const slot of SLOTS) { const it = getItem(s, eq[slot]); if (it && ITEMS[it.id]?.slot === slot && !taken.has(it.uid)) { k.equipment[slot] = it.uid; taken.add(it.uid); } }
@@ -128,6 +131,8 @@ export function kitWearer(s: SaveData, uid: string): KitHero | null {
 }
 // The shared isWorn counts their gear too, so the store will not sell it nor the forge break it.
 wornHooks.push((s, uid) => !!kitWearer(s, uid));
+// And a tome can be read by either, for his own points (the shared game/economy.ts usePack).
+for (const id of KIT_HEROES) readerHooks.push({ id, name: KIT_NAME[id], points: (s) => kitOf(s as PhaserSave, id) });
 
 /** Put a piece on a kit hero, taking it off whoever else of the two wore it (Elior's own gear cannot be taken). */
 export function equipKit(s: PhaserSave, hero: KitHero, slot: Slot, uid: string | null) {
@@ -186,7 +191,7 @@ export function kitStats(s: PhaserSave, hero: KitHero, elior: Derived): Derived 
   const k = kitOf(s, hero);
   // A piece Elior has since put on is his alone.
   for (const slot of SLOTS) if (k.equipment[slot] && s.equipment[slot] === k.equipment[slot]) delete k.equipment[slot];
-  const d = derive({ ...s, level: k.level, xp: k.xp, stats: k.stats, skills: {}, equipment: k.equipment, weaponMastery: {} });
+  const d = derive({ ...s, level: k.level, xp: k.xp, stats: k.stats, skills: {}, equipment: k.equipment, weaponMastery: {}, honed: k.honed });
   const r = (id: string) => k.skills[id] ?? 0, p = hero === 'uri' ? 'u_' : 'b_';
   d.meleeMult *= 1 + r(hero === 'uri' ? 'u_flame' : 'b_spark') * 0.08;
   d.crit = Math.min(0.75, d.crit + r(hero === 'uri' ? 'u_white' : 'b_keen') * 0.03 + (hero === 'uri' ? 0.04 : 0));
@@ -194,7 +199,7 @@ export function kitStats(s: PhaserSave, hero: KitHero, elior: Derived): Derived 
   d.speed *= 1 + r(hero === 'uri' ? 'u_stride' : 'b_swift') * 0.04;
   d.maxHp = Math.round(d.maxHp * (1 + r(p + 'vigor') * 0.04));
   d.dr = Math.min(0.9, 1 - (1 - d.dr) * Math.pow(0.95, r(p + 'hide')));
-  d.abil += r(p + 'focus') * 0.06;
+  d.abil += r(p + 'focus') * 0.06 * (1 + honed(k.honed, 'lamp') * 0.01);
   d.maxCe += r(p + 'focus') * 10;
   d.skillRecharge *= r(p + 'deep') ? 1.15 : 1;
   // The covenant's numbers stay Elior's: they belong to the Echoes and the store.

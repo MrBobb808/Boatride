@@ -13,6 +13,7 @@ import { ITEMS, type Rarity } from '../../../remnant/src/game/data';
 import { rollGear } from '../../../remnant/src/game/loot';
 import { rollPerk } from '../game/gearPerks';
 import { legendary, LEGENDS, setLegendWearer } from '../../../remnant/src/game/legendary';
+import { rankedName, teachLine } from '../../../remnant/src/game/legendRanks';
 import type { Loot } from '../../../remnant/src/game/tiles';
 import { dpr } from '../game/screen';
 import { music } from '../classic/shim/music';
@@ -363,7 +364,7 @@ export class Horde extends Phaser.Scene {
     this.evolve();
     this.rerolls++; this.banishes++;
     this.ui.banners(`${b.name} FALLS`, 'Its crown is broken', 2.2);
-    if (spoil.legend && LEGENDS[spoil.legend]) { const l = LEGENDS[spoil.legend]; this.time.delayedCall(1300, () => { sfx('lootRare'); this.ui.banners(`✦ ${l.name.toUpperCase()}`, `${ITEMS[spoil.item!].name} · a Legendary Power, banked with the run`, 2.4); }); }
+    if (spoil.legend && LEGENDS[spoil.legend]) { const id = spoil.legend; this.time.delayedCall(1300, () => { sfx('lootRare'); this.ui.banners(`✦ ${rankedName(this.save, id).toUpperCase()}`, `${ITEMS[spoil.item!].name} · a Legendary Power, banked with the run. ${teachLine(this.save, spoil)}`, 2.4); }); }
     b.destroy();
     this.boss = null;
     music.play('victory');

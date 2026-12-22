@@ -39,6 +39,7 @@ import { barakStrike } from '../game/barak';
 import type { Loot } from '../../../remnant/src/game/tiles';
 import { haptic } from '../../../remnant/src/core/haptics';
 import { LEGENDS, LEGEND_CHANCE, legendary, setLegendWearer } from '../../../remnant/src/game/legendary';
+import { rankedName, teachLine } from '../../../remnant/src/game/legendRanks';
 import { catchUpXp } from '../../../remnant/src/game/curve';
 import { tickElixir, keepReason, storeChapter, priceScale, storeOffers } from '../../../remnant/src/game/economy';
 import { FINISHERS } from '../../../remnant/src/game/finishers';
@@ -70,6 +71,8 @@ import { syncArcher, ARCHER, ARCHER_IDS, type SkillId } from '../game/abilities'
 import { archerStats, archerLevel, heroLevel, heroLevelOf, archerGainXp, archerDrop, learnArcher, allocateArcher, trank, newArcher, ARCHER_KEEPSAKES } from '../game/archer';
 import { kitOf, kitStats, kitGainXp, KIT_NAME, KIT_COLOR } from '../game/heroKit';
 import { addTirzahMenu, useAbilityTextures } from '../game/tirzahMenu';
+import { addCodexMenu } from '../game/codexMenu';
+import { addRespec } from '../game/respecMenu';
 import { addKitMenus } from '../game/heroKitMenu';
 import { Partner } from '../game/partner';
 import { lighting } from '../classic/shim/lighting';
@@ -228,7 +231,7 @@ export class World extends Phaser.Scene implements WorldApi {
     // Bosses beaten before Psalms existed leave theirs now.
     const late = syncPsalms(this.save);
     this.refreshStats();
-    addTirzahMenu(this); addKitMenus(this); useAbilityTextures(this.textures); addPsalmsMenu(this);
+    addTirzahMenu(this); addKitMenus(this); useAbilityTextures(this.textures); addPsalmsMenu(this); addCodexMenu(); addRespec(this);
     addHordeMode(() => this.save, () => this.enterHorde());
     addWatchMode(() => this.save, () => { this.persist(); this.scene.stop('hud'); void startScene(this, 'watch', { from: 'world' }); });
     if (late.length) this.time.delayedCall(2500, () => this.toast(`${late.length === 1 ? 'A Psalm' : `${late.length} Psalms`} from bosses you have beaten · Menu → Psalms`));
@@ -1527,7 +1530,8 @@ export class World extends Phaser.Scene implements WorldApi {
     this.slowTime(0.9, 0.3);
     haptic('heavy');
     islandRipple(lg.color);
-    this.banner(`✦ ${lg.name.toUpperCase()}`, `${ITEMS[l.item].name} · ${lg.desc}`);
+    // Its rank in the Codex, and what breaking this one down would do for it.
+    this.banner(`✦ ${rankedName(this.save, l.legend!).toUpperCase()}`, `${ITEMS[l.item].name} · ${lg.desc}\n${teachLine(this.save, l)}`);
   }
 
   /** A hidden room's cache opened (game/secrets.ts): what it kept goes straight to the pack, once in a journey. */

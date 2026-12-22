@@ -5,7 +5,12 @@
 // Barak's own gear acts for Barak, Uri's and Barak's own powers (Coals of Juniper, Kindled Heart, the Returning Bolt,
 // the Field of Static) work from their real moves, drops and the Chronicle's pieces roll for the hero in play, the
 // melee Psalms ride Uri's fire, Barak's lightning and Tirzah's dagger (src/game/psalmBlows.ts), and the Psalms page
-// dims the ones that do nothing for the hero in play. Run after `npm run build`.
+// dims the ones that do nothing for the hero in play. Ranks (shared game/legendRanks.ts): a further piece of a learned
+// power broken down takes it to rank II, then III; a sale bought back and a piece Dov imprinted teach nothing more; the
+// rank reaches the piece already worn; each power's damage at each rank is measured on a row of six (rank III under half
+// as much again as rank I); rank III's changes work (the Chariot's road slows a real foe, the swords cut an arrow down,
+// the coals keep Uri's Heat, the field draws foes in); drops lean to the power that can still deepen; the item card, the
+// Codex page and the drop's banner say the rank and what the next one gives. Run after `npm run build`.
 import { chromium } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
@@ -280,13 +285,138 @@ try {
   console.log('Psalms page: dims the Banner, the Cleansing and the Watch for Uri; nothing for Barak');
   await E(page, () => { const w = window.__remnant.world, p = w.player; p.switchCd = 0; p.state = 'free'; p.switchHero('elior'); });
 
+  // ---- what each rank is worth: the same hook on the same six foes, the powers' own clock stepped for nine seconds
+  const measure = (hero, id, act, rank) => E(page, ({ hero, id, act, rank }) => {
+    const w = window.__remnant.world, s = w.save, p = w.player, L = w.legends;
+    if (p.hero !== hero) { p.switchCd = 0; p.state = 'free'; p.switchHero(hero); }
+    s.inventory = s.inventory.filter((i) => i.uid !== 'lg_rank');
+    s.inventory.push({ uid: 'lg_rank', id: hero === 'tirzah' ? 'hood_wool' : 'iron_cap', rarity: 4, plus: 0, affixes: [], legend: id });
+    (hero === 'elior' ? s.equipment : hero === 'tirzah' ? s.archer.equipment : s.kits[hero].equipment)[hero === 'tirzah' ? 'hood' : 'helm'] = 'lg_rank';
+    s.codex = [id]; s.codexRank = rank > 1 ? { [id]: rank } : {};
+    L.clear(); L.refresh();
+    let total = 0, inward = 0, thrown = 0, seed = 7;
+    const mid = p.x, random = Math.random, power = w.player.power;
+    Math.random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    // A round thousand of power, so no blow is lost to rounding.
+    p.power = () => 1000;
+    const foe = (dx) => { const x = p.x + dx; return { x, alive: true, removed: false, box: { left: x - 8, right: x + 8, top: p.feet - 40, bottom: p.feet, centerX: x, centerY: p.feet - 20, width: 16, height: 40 }, hit(d, dir, f, c, o) { total += d; if (o?.kx) { thrown++; if (o.kx * (mid - x) > 0) inward++; } return true; } }; };
+    const foes = [-90, -54, -18, 18, 54, 90].map(foe), f = foes[3], blow = { crit: false, heavy: false, ender: false };
+    const before = { ...L.tally }, rank0 = L.rank(id);
+    w.foes = () => foes;
+    L.thunderCd = L.pillarCd = 0; L.chainT = 0; L.arrows = 0; L.brimBudget = 4; L.swordA = 0; L.brimT = 0;
+    if (act === 'crit') L.onHit(f, { ...blow, crit: true });
+    if (act === 'heavy') L.onHit(f, { ...blow, heavy: true });
+    if (act === 'ender') L.onHit(f, { ...blow, ender: true });
+    if (act === 'chain') for (let i = 0; i < 8; i++) L.onHit(f, blow);
+    if (act === 'kill') { f.alive = false; L.kill(f); }
+    if (act === 'parry') L.onParry();
+    if (act === 'dodge') L.onDodge();
+    if (act === 'slam') L.onSlam(p.x, p.feet);
+    if (act === 'charged') L.onArrow(f, { crit: false, charged: true, x: f.x, y: f.box.centerY, dir: 1 });
+    if (act === 'arrowcrit') L.onArrow(f, { crit: true, charged: false, x: f.x, y: f.box.centerY, dir: 1 });
+    if (act === 'six') for (let i = 0; i < 6; i++) L.onArrow(f, { crit: false, charged: false, x: f.x, y: f.box.centerY, dir: 1 });
+    if (act === 'arrowkill') { f.alive = false; L.onArrow(f, { crit: false, charged: false, x: f.x, y: f.box.centerY, dir: 1 }); }
+    if (act === 'combust') L.onCombust(f.x, p.feet);
+    if (act === 'leap') L.onChain(foes[2], foes[5]);
+    if (act === 'drop') L.onDrop(p.x, p.feet);
+    for (let i = 0; i < 540; i++) L.update(1 / 60);
+    Math.random = random; p.power = power; delete p.power; delete w.foes; L.clear();
+    const extra = Object.keys(L.tally).filter((k) => k !== id && L.tally[k] !== (before[k] ?? 0));
+    return { total, rank: rank0, extra, inward: thrown ? inward / thrown : 0 };
+  }, { hero, id, act, rank });
+  const POWERS = [...ELIOR.map(([id, act]) => ['elior', id, act]), ...TIRZAH.filter(([id]) => id !== 'brimstone').map(([id, act]) => ['tirzah', id, act]), ['uri', 'coals', 'combust'], ['barak', 'returning_arc', 'leap'], ['barak', 'static_field', 'drop']];
+  const table = [];
+  for (const [hero, id, act] of POWERS) {
+    const [one, two, three] = [await measure(hero, id, act, 1), await measure(hero, id, act, 2), await measure(hero, id, act, 3)];
+    const x2 = two.total / one.total, x3 = three.total / one.total;
+    table.push([id, x2, x3, one, two, three]);
+  }
+  console.log(`Ranks, damage on a row of six beside rank I: ${table.map(([id, a, b]) => `${id} ×${a.toFixed(2)} ×${b.toFixed(2)}`).join(', ')}; at rank III ×${(table.reduce((n, r) => n + r[2], 0) / table.length).toFixed(2)} on average`);
+  for (const [id, x2, x3, one, two, three] of table) {
+    assert.deepEqual([one.rank, two.rank, three.rank], [1, 2, 3], `${id} is worn at each rank`);
+    assert.ok(one.total > 0 && Math.abs(x2 - 1.15) < 0.02, `${id}: rank II is a modest number (×${x2.toFixed(3)})`);
+    assert.ok(x3 >= x2 - 0.001 && x3 < 1.5, `${id}: rank III stays modest (×${x3.toFixed(3)})`);
+    if (id === 'thunder' || id === 'pillar' || id === 'falling_star') assert.ok(three.extra.length === 1 && !two.extra.length, `${id}: rank III's own strikes, at rank III only (${two.extra} / ${three.extra})`);
+    if (id === 'static_field') assert.ok(three.inward === 1 && two.inward === 0, `rank III draws every foe in to the field's middle; rank II pushes them out (${two.inward} / ${three.inward})`);
+  }
+
+  // The Kindled Heart cools slower by rank, and at rank III Uri's coals keep his Heat while he stands by them.
+  const heat = async (id, rank, coals) => {
+    await as('uri', id);
+    return E(page, ({ id, rank, coals }) => {
+      const w = window.__remnant.world, s = w.save, L = w.legends, p = w.player, k = p.flame;
+      s.codex = [id]; s.codexRank = rank > 1 ? { [id]: rank } : {}; L.clear(); L.refresh();
+      w.foes = () => [];
+      if (coals) L.onCombust(p.x, p.feet);
+      k.heat = 90; k.heatRest = 10;
+      for (let i = 0; i < 60; i++) k.update(1 / 60);
+      delete w.foes; L.clear();
+      return 90 - k.heat;
+    }, { id, rank, coals });
+  };
+  const cools = [await heat('kindled', 1), await heat('kindled', 2), await heat('kindled', 3)];
+  assert.ok(cools[0] > 0 && Math.abs(cools[1] / cools[0] - 0.8) < 0.02 && Math.abs(cools[2] / cools[0] - 2 / 3) < 0.02, `the Kindled Heart cools slower at each rank (${cools.map((v) => v.toFixed(2))} a second)`);
+  const keep = [await heat('coals', 2, true), await heat('coals', 3, true), await heat('coals', 3, false)];
+  assert.ok(keep[0] > 0 && keep[1] === 0 && keep[2] > 0, `rank III's coals keep his Heat, only beside them (lost ${keep.map((v) => v.toFixed(2))})`);
+  console.log(`Uri: the Kindled Heart cools ${cools.map((v) => v.toFixed(2)).join(' → ')} a second; his coals at rank III keep his Heat (${keep[0].toFixed(2)} lost at II, ${keep[1]} at III)`);
+
+  // The Chariot's road, from a real dodge past real foes: at rank III who stands on it moves and strikes slower.
+  const road = async (rank) => {
+    await fresh();
+    return E(page, async (rank) => {
+      const w = window.__remnant.world, s = w.save, p = w.player, L = w.legends;
+      if (p.hero !== 'elior') { p.switchCd = 0; p.state = 'free'; p.switchHero('elior'); }
+      s.inventory = s.inventory.filter((i) => i.uid !== 'lg_rank');
+      s.inventory.push({ uid: 'lg_rank', id: 'iron_cap', rarity: 4, plus: 0, affixes: [], legend: 'chariot' }); s.equipment.helm = 'lg_rank';
+      s.codex = ['chariot']; s.codexRank = rank > 1 ? { chariot: rank } : {}; L.refresh();
+      const es = w.classic.ents.filter((e) => e.isFoe && !e.dying).slice(0, 6);
+      for (const e of es) { e.hp = e.maxHp = 1e7; e.x = p.x + p.face * 30; e.y = p.feet; e.vx = 0; }
+      p.startDodge();
+      let e;
+      for (let i = 0; i < 40 && !(e = es.find((o) => o.hp < o.maxHp && o.chill > 0)); i++) await new Promise((r) => setTimeout(r, 50));
+      const burned = es.some((o) => o.hp < o.maxHp);
+      if (!e) return { burned, slowed: false };
+      const st = e.st; e.update(0.01);
+      return { burned, slowed: true, pace: (e.st - st) / 0.01 };
+    }, rank);
+  };
+  const r2 = await road(2), r3 = await road(3);
+  assert.ok(r2.burned && !r2.slowed, `rank II's road burns and does not slow (${JSON.stringify(r2)})`);
+  assert.ok(r3.burned && r3.slowed && r3.pace > 0.4 && r3.pace < 0.7, `rank III's road slows who crosses it to about half pace (${JSON.stringify(r3)})`);
+
+  // Gideon's swords cut an arrow out of the air at rank III.
+  const cut = async (rank) => E(page, (rank) => {
+    const w = window.__remnant.world, s = w.save, p = w.player, L = w.legends;
+    s.inventory.find((i) => i.uid === 'lg_rank').legend = 'gideon'; s.codex = ['gideon']; s.codexRank = rank > 1 ? { gideon: rank } : {}; L.clear(); L.refresh();
+    if (p.dead) return 'the hero is down';
+    const f = w.foes()[0], shot = { x: p.x + 38, y: p.feet - 26, w: 8, h: 3, remove: false };
+    w.enemyShots = () => [shot];
+    L.onHit(f, { crit: false, heavy: false, ender: true });
+    for (let i = 0; i < 90; i++) L.update(1 / 60);
+    delete w.enemyShots; L.clear();
+    return shot.remove;
+  }, rank);
+  assert.deepEqual([await cut(2), await cut(3)], [false, true], 'a sword cuts an arrow down at rank III, not at II');
+  console.log(`Rank III: the Chariot's road slows a real foe to ${(r3.pace * 100).toFixed(0)}% pace; the swords cut an arrow down`);
+
+  // With every power learned, drops lean toward the one that can still deepen.
+  const lean = await E(page, () => {
+    const w = window.__remnant.world, s = w.save, all = ['chariot', 'thunder', 'jericho', 'gideon', 'samson', 'pillar', 'whirlwind', 'brimstone'];
+    s.codex = [...all]; s.codexRank = Object.fromEntries(all.filter((k) => k !== 'pillar').map((k) => [k, 3]));
+    let n = 0, hit = 0;
+    for (let i = 0; i < 4000; i++) { const l = w.gearDrop(true).legend; if (all.includes(l) && l !== 'brimstone') { n++; if (l === 'pillar') hit++; } }
+    return hit / n;
+  });
+  assert.ok(lean > 0.6 && lean < 0.9, `most drops carry the one power left to deepen (${lean.toFixed(2)})`);
+  console.log(`Drops lean to the power that can still deepen: ${(lean * 100).toFixed(0)}% of Elior's`);
+
   // ---- the Codex: breaking a piece down teaches its power; Dov imprints it onto another
   await E(page, () => {
     const w = window.__remnant.world, s = w.save;
     clearInterval(window.__god);
     s.playableHero = 'elior';
     w.loadRoom('groves_of_baal', 'start');
-    s.codex = [];
+    s.codex = []; s.codexRank = {}; s.inventory = s.inventory.filter((i) => !i.legend); delete s.equipment.helm;
     Object.assign(s, { silver: 50000 }); s.materials.relic_dust = 20;
     s.inventory.push({ uid: 'lg_old', id: 'chain_hauberk', rarity: 4, plus: 0, affixes: [], legend: 'thunder' });
     s.inventory.push({ uid: 'lg_new', id: 'greaves', rarity: 2, plus: 0, affixes: [] });
@@ -306,12 +436,62 @@ try {
   const after = await E(page, () => { const s = window.__remnant.world.save; return { legend: s.inventory.find((i) => i.uid === 'lg_new')?.legend, silver: s.silver, shards: s.materials.relic_dust }; });
   assert.ok(after.legend === 'thunder' && after.silver < cost.silver && after.shards < cost.shards, `Dov imprinted it, for silver and shards (${JSON.stringify({ cost, after })})`);
   await page.screenshot({ path: 'qa/legend-imprint.png' });
+  // ---- the ladder: the imprinted piece has nothing more to teach; each found one takes the power a rank deeper
+  const codex = () => E(page, () => { const s = window.__remnant.world.save; return [s.codexRank?.thunder ?? 1, s.codex.filter((k) => k === 'thunder').length]; });
+  const breakDown = async (uid) => { await click(page, `dis_${uid}`); await click(page, `dis_${uid}`); };
+  await E(page, () => { const w = window.__remnant.world, s = w.save; for (const [uid, id] of [['lg_2', 'iron_cap'], ['lg_3', 'chain_hauberk'], ['lg_4', 'chain_hauberk'], ['lg_worn2', 'iron_cap']]) s.inventory.push({ uid, id, rarity: 4, plus: 0, affixes: [], legend: 'thunder' }); s.equipment.helm = 'lg_worn2'; w.legends.refresh(); });
+  const ranks = [await E(page, () => window.__remnant.world.legends.rank('thunder'))];
+  await click(page, 'shop_dismantle');
+  assert.match(await E(page, () => document.querySelector('[data-k="teach_lg_2"]').textContent), /rank II: \+15% damage/, 'the piece says what breaking it down gives');
+  await breakDown('lg_new');
+  assert.deepEqual(await codex(), [1, 1], 'the piece Dov imprinted taught nothing more');
+  for (const uid of ['lg_2', 'lg_3']) { await breakDown(uid); ranks.push(await E(page, () => { const w = window.__remnant.world; w.legends.refresh(); return w.legends.rank('thunder'); })); }
+  assert.deepEqual(ranks, [1, 2, 3], `each piece broken down deepened it, on the helm already worn (${ranks})`);
+  assert.match(await E(page, () => document.querySelector('[data-k="teach_lg_4"]').textContent), /at rank III, its deepest/);
+  await breakDown('lg_4');
+  assert.deepEqual(await codex(), [3, 1], 'rank III is as deep as it goes');
+  // Dov's Imprint tab shows the rank.
+  await click(page, 'shop_imprint');
+  assert.equal(await E(page, () => document.querySelector('[data-k="rank_thunder"]').dataset.rank), '3', 'the Imprint tab shows rank III');
+  assert.match(await E(page, () => document.querySelector('[data-k="codex_thunder"]').textContent), /Voice of Thunder III/);
+  await page.screenshot({ path: 'qa/legend-rank-imprint.png' });
   await page.getByRole('button', { name: 'Leave', exact: true }).click();
   console.log(`Codex: dismantled → learned; imprinted onto greaves for ${cost.silver - after.silver} silver and ${cost.shards - after.shards} shards`);
 
+  // ---- a sale bought back does not teach twice
+  await E(page, () => { window.__remnant.world.save.inventory.push({ uid: 'lg_back', id: 'chain_hauberk', rarity: 4, plus: 0, affixes: [], legend: 'jericho' }); window.__remnant.G.ui.openShop('merchant'); });
+  await click(page, 'shop_sell');
+  for (const step of ['sell_lg_back', 'sell_lg_back', 'back_0', 'sell_lg_back', 'sell_lg_back']) await click(page, step);
+  const back = await E(page, () => { const s = window.__remnant.world.save; return [s.codex.includes('jericho'), s.codexRank.jericho ?? 1, s.inventory.some((i) => i.uid === 'lg_back')]; });
+  assert.deepEqual(back, [true, 1, false], `sold, bought back and sold again, it is still at rank I (${back})`);
+  await page.getByRole('button', { name: 'Leave', exact: true }).click();
+
+  // ---- the item card, the Codex page and the drop's banner say the rank and what the next gives
+  const said = await E(page, async () => {
+    const { world: w, G } = window.__remnant;
+    G.ui.openMenu('equipment');
+    // (A press in the same instant as the menu opens is the press that opened it, and is dropped.)
+    await new Promise((r) => setTimeout(r, 250));
+    document.querySelector('[data-k="slot_helm"]').click();
+    const card = document.querySelector('[data-k="legend_line"]').textContent;
+    G.ui.openMenu('codex');
+    const count = document.querySelector('[data-k="codex_count"]').textContent, jericho = document.querySelector('[data-k="rank_jericho"]').textContent, gideon = document.querySelector('[data-k="rank_gideon"]').textContent;
+    await new Promise((r) => setTimeout(r, 200));
+    return { card, count, jericho, gideon };
+  });
+  await page.screenshot({ path: 'qa/legend-codex.png' });
+  assert.match(said.card, /Rank III/); assert.match(said.card, /leap no further it bursts/);
+  assert.match(said.count, /2 of 17 learned · 1 at rank III/);
+  assert.match(said.jericho, /Rank I of III.*Rank II.*\+15% damage/); assert.match(said.gideon, /Not yet learned/);
+  await page.keyboard.press('Escape');
+  await until(page, () => !document.querySelector('#ui .menu'));
+  const banner = await E(page, () => { const w = window.__remnant.world; w.legendDropped(w.player.x, w.player.feet - 20, { item: 'iron_cap', legend: 'jericho' }); return w.hud.bannerBox.list.map((t) => t.text).join(' | '); });
+  assert.match(banner, /TRUMPET OF JERICHO \| .*rank II: \+15% damage/s, `the drop's banner says what breaking it down gives (${banner})`);
+  console.log(`Ranks said: card "${said.card.slice(0, 60)}…", Codex "${said.count}", banner "${banner.split('\n').pop()}"`);
+
   // ---- the card names the power, and the save keeps it
-  const kept = await E(page, () => { const w = window.__remnant.world; w.persist(); const raw = Object.keys(localStorage).map((k) => localStorage.getItem(k)).join(''); return raw.includes('"legend":"thunder"') && raw.includes('"codex"'); });
-  assert.ok(kept, 'the power and the Codex are saved');
+  const kept = await E(page, () => { const w = window.__remnant.world; w.persist(); const raw = Object.keys(localStorage).map((k) => localStorage.getItem(k)).join(''); return raw.includes('"legend":"thunder"') && raw.includes('"codex"') && raw.includes('"codexRank":{"thunder":3'); });
+  assert.ok(kept, 'the power, the Codex and its ranks are saved');
 
   assert.deepEqual(errors, [], 'no page errors');
   console.log('phaser legends: all checks passed');

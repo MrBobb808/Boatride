@@ -9,7 +9,7 @@ import {
 } from './data';
 import { uid, randInt, rand } from '../core/math';
 import { runBlessings } from './blessings';
-import { rollLegend, dropHero } from './legendary';
+import { rollLegend, dropHero, settleCodex } from './legendary';
 import { ASCENDANT_LOOT, lootScale, waveLootPower, sovereignDamage, softGrowth, trainingBonus } from './balance';
 import { masteryRank, migrateProgression, contractPrize, contractWins, type GearSetId, type ContractId, type ProgressionData } from './progression';
 import { migrateValor, type ValorSave } from './valor';
@@ -64,6 +64,10 @@ export interface SaveData extends ProgressionData, ValorSave, DailySave, ElixirS
   coached?: Record<string, number>;
   /** Legendary Powers learned by breaking legendary gear down; Dov imprints them (game/legendary.ts). */
   codex?: string[];
+  /** How deep each learned power goes, 2 or 3 (game/legendRanks.ts); a learned power without one is at rank I. */
+  codexRank?: Record<string, number>;
+  /** Elior's points spent past a full tree (HONE_IDS). */
+  honed?: Honed;
   /** Shadow Mantle gauge, 0–100 (from level 25). */
   mantle?: number;
   /** Hearts (sub-weapon ammunition) and the sub-weapon carried. */
@@ -109,7 +113,29 @@ export interface ArcherSave {
   stats: Record<StatKey, number>;
   skills: Record<string, number>;
   equipment: Partial<Record<Slot, string>>;
+  honed?: Honed;
 }
+
+// ---------------------------------------------------------------- points past a full tree
+
+/** A hero's skill points left over once every node is mastered go into four small lines, `HONE_MAX` steps each: in all
+ * +10% to his blows, +10% to his abilities, and about a fifth more toughness (+10% health, 10% less damage taken). */
+export type HoneId = 'edge' | 'lamp' | 'body' | 'ward';
+export type Honed = Partial<Record<HoneId, number>>;
+export const HONE_MAX = 10;
+export const HONE_IDS: HoneId[] = ['edge', 'lamp', 'body', 'ward'];
+/** Steps held in a line. */
+export const honed = (h: Honed | undefined, id: HoneId) => Math.min(HONE_MAX, h?.[id] ?? 0);
+/** Keep a loaded hero's lines well-formed. */
+export function settleHoned(o: { honed?: Honed }) {
+  if (o.honed === undefined) return;
+  const was = (o.honed ?? {}) as Record<string, unknown>;
+  o.honed = {};
+  for (const id of HONE_IDS) { const n = Math.min(HONE_MAX, Math.floor(Number(was[id]))); if (n > 0) o.honed[id] = n; }
+}
+
+/** A host build's other readers of a tome (the Phaser build's Uri and Barak): their own points. */
+export const readerHooks: { id: string; name: string; points: (s: SaveData) => { statPoints: number; skillPoints: number } }[] = [];
 
 /** Every item worn by Elior or Tirzah. */
 /** A host build's other wearers (the Phaser build's Uri and Barak): each says whether it wears a piece. */
@@ -288,10 +314,11 @@ export function derive(s: SaveData): Derived {
   const strength = softGrowth(stats.str, 60, 0.35), agility = softGrowth(stats.agi, 60, 0.35);
   const wisdom = softGrowth(stats.wis, 60, 0.35), sovereign = sovereignDamage(s.level) - 1;
   const ex = elixirOn(s);
-  const incoming = Math.pow(0.94, r('g_skin')) / (1 + stats.end * 0.025 + defense * 0.04) * (ex === 'warding' ? 0.8 : 1);
+  const hone = (id: HoneId) => honed(s.honed, id) * 0.01;
+  const incoming = Math.pow(0.94, r('g_skin')) * Math.pow(0.99, honed(s.honed, 'ward')) / (1 + stats.end * 0.025 + defense * 0.04) * (ex === 'warding' ? 0.8 : 1);
   return {
     stats,
-    maxHp: Math.round((80 + stats.vit * 12 + vitality * 12 + endurance * 8 + level * 10 + m('hp')) * (1 + vitality * 0.0075)),
+    maxHp: Math.round((80 + stats.vit * 12 + vitality * 12 + endurance * 8 + level * 10 + m('hp')) * (1 + vitality * 0.0075) * (1 + hone('body'))),
     maxCe: Math.round(40 + stats.wis * 12 + m('ce') + r('l_lamp') * 15),
     atk: (Math.max(1, m('atk')) * (1 + softGrowth(level, 99, 0.35) * 0.03) + Math.max(0, stats.str - 5) * 1.5) * (1 + strength * 0.05),
     dr: Math.min(0.9, 1 - incoming),
@@ -299,7 +326,7 @@ export function derive(s: SaveData): Derived {
     critDmg: 1.5 + softGrowth(m('critDmg'), 100, 0.25) / 100 + r('w_keen') * 0.1 + (agility + softGrowth(stats.res, 60, 0.35)) * 0.004,
     aspd: Math.min(3, 1 + agility * 0.012 + m('aspd') / 100 + (blade >= 6 ? 0.08 : 0) + (ex === 'swiftness' ? 0.1 : 0)),
     speed: 1 + m('speed') / 100 + (sets.rift >= 2 ? 0.08 : 0) + (ex === 'swiftness' ? 0.12 : 0),
-    abil: 1 + wisdom * 0.035 + softGrowth(m('abil'), 100, 0.25) / 100 + trainingBonus(r('l_lamp')) + sovereign + (spear >= 3 ? 0.15 : 0) + (sets.rift >= 2 ? 0.25 : 0) + (ex === 'focus' ? 0.15 : 0),
+    abil: (1 + hone('lamp')) * (1 + wisdom * 0.035 + softGrowth(m('abil'), 100, 0.25) / 100 + trainingBonus(r('l_lamp')) + sovereign + (spear >= 3 ? 0.15 : 0) + (sets.rift >= 2 ? 0.25 : 0) + (ex === 'focus' ? 0.15 : 0)),
     ceRegen: (1 + m('ceRegen') / 100 + (spear >= 6 ? 0.3 : 0) + (ex === 'focus' ? 0.4 : 0)) * (1 + r('l_radiance') * 0.5),
     echoDmg: (1 + softGrowth(m('echoDmg'), 100, 0.25) / 100 + trainingBonus(r('c_kin')) + softGrowth(resolve, 55, 0.35) * 0.008 + sovereign + (sets.legion >= 2 ? 0.3 : 0)) * runBlessings.echoes,
     echoHp: 1 + m('echoHp') / 100 + trainingBonus(r('c_kin')) + endurance * 0.005 + (sets.legion >= 2 ? 0.25 : 0),
@@ -313,7 +340,7 @@ export function derive(s: SaveData): Derived {
     weaponRarity: weapon?.rarity ?? 0,
     echoSlots: echoSlotsFor(s.level, s.storySlots, r('c_banner') > 0),
     defense,
-    meleeMult: (1 + trainingBonus(r('w_edge'))) * runBlessings.weapon * (1 + rank * 0.03) * (ex === 'might' ? 1.2 : 1),
+    meleeMult: (1 + trainingBonus(r('w_edge'))) * runBlessings.weapon * (1 + rank * 0.03) * (ex === 'might' ? 1.2 : 1) * (1 + hone('edge')),
     hpRegen: r('g_regen') * 0.0075 + runBlessings.regen + (sets.vigil >= 2 ? 0.005 : 0),
     masteryRank: rank, sets, skillRecharge: recharge,
     pursuitRecharge: recharge * (sets.rift >= 3 ? 1.75 : 1),
@@ -340,6 +367,8 @@ export function migrateSave(s: SaveData) {
   s.coached ??= {};
   s.locked ??= [];
   s.pack ??= {};
+  settleCodex(s);
+  settleHoned(s);
   for (const e of s.echoes) {
     e.absorptions ??= e.stage + 1;
     if (e.role && !ECHO_ROLES[e.role]) e.role = undefined;

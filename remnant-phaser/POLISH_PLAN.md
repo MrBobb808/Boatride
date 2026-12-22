@@ -564,6 +564,12 @@ seven worn; bosses always drop one, elites often, chests sometimes, foes rarely;
   ones fold into each hero's numbers, the blow ones (Broken Idol, Swarm, Balance, Hunt, Refiner) ride Tirzah's, Uri's
   and Barak's blows (`psalmBlows.ts`), the Open Gate and the Wind reach Uri's Flame Dash, and the Psalms page dims
   what still does nothing for the hero in play (for Uri, the Echoes' two and the Watch).
+- **Ranks** (the next-level roadmap's Steady upgrades): a further piece of a learned power, broken down, deepens it to
+  rank II (+15%) and III, on everything that carries it. Rank III changes eight powers (Elior's Chariot, Thunder,
+  Pillar and Gideon, Brimstone, Tirzah's Falling Star, Uri's Coals, Barak's Field) and is +30% for the rest. There is
+  no limit on how many are worn. Numbers measured in PORTING.md, "Legendary Powers".
+- **Learn anew** at any altar (skill and stat points back, free, each hero) and **past the tree** (four capped lines,
+  +10% each in all): `scripts/hero-kits.mjs`; PORTING.md.
 
 ### 14b. Gear that keeps pace (shipped: `scripts/gear-pace.mjs`)
 

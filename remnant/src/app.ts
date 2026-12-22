@@ -93,6 +93,10 @@ export function startNewGamePlus() {
   s.skillPoints = old.skillPoints;
   s.stats = { ...old.stats };
   s.skills = { ...old.skills };
+  s.honed = { ...old.honed };
+  // The Codex is learned for good.
+  if (old.codex) s.codex = [...old.codex];
+  if (old.codexRank) s.codexRank = { ...old.codexRank };
   s.abilities = [...old.abilities];
   s.equippedSkills = [...old.equippedSkills];
   s.equippedSuper = old.equippedSuper;
