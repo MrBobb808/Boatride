@@ -26,7 +26,8 @@ export function openTouchEditor(onClose?: () => void) {
   let scale = settings.touchScale, opacity = settings.touchOpacity;
   const lh = settings.leftHanded;
   let sel = 'attack';
-  const ids = ['stick', ...CONTROL_SPECS.filter((c) => c.when?.() ?? true).map((c) => c.id)];
+  // The corner's menu, map and voice are the original edition's own; a host build draws its pause where it stands.
+  const ids = ['stick', ...CONTROL_SPECS.filter((c) => (c.when?.() ?? true) && !(c.corner && hasTouchPlan())).map((c) => c.id)];
   const els: Record<string, HTMLDivElement> = {};
   const stage = h('div', { class: 'tce-stage' });
   const island = h('div', { class: 'tce-island' });

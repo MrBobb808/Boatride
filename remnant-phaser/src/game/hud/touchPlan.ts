@@ -24,11 +24,11 @@ export const newPlan = () => settings.touchPlan !== 'classic';
 export const deckOf = (W: number, H: number, touch: boolean) => (touch && H > W && newPlan() ? Math.round(296 * planUnit(W, H) + safe.bottom) : 0);
 
 /** The row at the top left (the next hero, the Echoes, the fight style, AUTO): its places by position, CSS px, into
- * `out`. Upright it opens the deck, on the stick's side. */
-export function rowSpot(i: number, W: number, H: number, touch: boolean, out: { cx: number; cy: number }) {
+ * `out`. Upright it opens the deck, on the stick's side. `m`: the HUD's own scale, where no thumb has to reach it. */
+export function rowSpot(i: number, W: number, H: number, touch: boolean, out: { cx: number; cy: number }, m = 1) {
   const u = planUnit(W, H);
   if (deckOf(W, H, touch)) { const x = safe.left + 40 * u + i * 54 * u; out.cx = settings.leftHanded ? W - x : x; out.cy = H - safe.bottom - 258 * u; }
-  else { out.cx = safe.left + 32 + i * 54; out.cy = safe.top + (W > H ? 118 : 96); }
+  else { out.cx = safe.left + (32 + i * 54) * m; out.cy = safe.top + (W > H ? 118 : 96) * m; }
   return out;
 }
 

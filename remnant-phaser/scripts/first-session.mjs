@@ -241,10 +241,13 @@ try {
     const coached = (h) => E(page, (h) => window.__remnant.world.save.coached[h] ?? 0, h);
     /** Take a hero with the key a player uses, and wait for the lesson. */
     const take = async (h) => {
+      // Every toast said from here on, for later news may push it out of the two that stand.
+      await E(page, () => { window.__news = []; window.__watch ??= new MutationObserver((l) => { for (const m of l) for (const n of m.addedNodes) if (n.classList?.contains('toast')) window.__news.push(n.textContent); }); window.__watch.observe(document.querySelector('.toasts'), { childList: true }); });
       await keys(page, [{ when: "a.state === 'free' && a.onGround && !(a.switchCd > 0)", press: ['KeyN'] }]);
       await until(page, (h) => window.__remnant.world.player.hero === h, h);
-      const toast = await E(page, () => document.querySelector('.toasts .toast').textContent);
-      assert.ok(toast.length < 40, `the toast only names who came (${toast})`);
+      await until(page, (h) => window.__news.some((t) => t.toLowerCase().startsWith(h)), h);
+      const toast = await E(page, (h) => window.__news.filter((t) => t.toLowerCase().startsWith(h)).at(-1), h);
+      assert.ok(toast && toast.length < 40, `the toast only names who came (${toast})`);
       await page.waitForSelector(`[data-k=coach_${h}]`);
     };
     const FREE = "a.state === 'free' && a.onGround";

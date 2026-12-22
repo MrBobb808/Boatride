@@ -530,7 +530,7 @@ POLISH_PLAN §12a.
   Buttons fade in and out where they stand (`Btn.fade`); only `live` ones take touches, and a held button stays until let go. A button with a foe or the hero behind it turns see-through (`Btn.behind`). With the setting off, every button shows as before.
 - **Look-ahead** (`settings.lookAhead`, on by default; Settings → Display). `World.leadCamera` sets the follow offset to lead the way the hero faces, by up to 72 world px (16% of the view), easing at 2.4/s. It switches sides only after the facing has held for 0.22 s, and it is off in story shots and boss framing. A new room starts already leading.
 - **HEAVY** (`settings.heavyButton`, off by default; Settings → Touch controls → Heavy button). A held Strike is Heavy only for Elior and Tirzah, so on a phone it is the one way to Uri's Flame Wave, Great Fireball, Supernova and Geyser and to Barak's Chain Lightning and Thunderhead. It follows the rules for Parry (fights only, with Smart buttons on) and sits between Parry, Dodge and Balm, clear of every control at every size on an iPhone SE and an 18 Pro. It is a host control with a `when` (`addHostControl`): the layout editor shows it once it is on.
-- **Zoom:** on touch, the normal camera distance shows 270 world px of height instead of 300; upright, about 240 above the deck, so more of the way ahead is in view.
+- **Zoom:** on touch, the normal camera distance shows 270 world px of height instead of 300, sideways and upright alike: upright that is above the deck, so the same things are in view (a hook-ring lights only where it can be seen) and half as much again of the way ahead.
 
 Verified by `scripts/phone-controls.mjs`, and the Heavy button by `scripts/first-session.mjs`.
 
@@ -1003,7 +1003,7 @@ banners, hints and captions are the shared DOM ones, and `tellLanes` gives the p
 - **Shape says what a button is:** a circle is a move, a rounded square an ability, a gold quatrefoil a gauge that is full.
   Plates and icons are textures painted once per size (`hud/kit.ts`).
 - **Places** (`hud/touchPlan.ts`) are offsets from the thumb's own corner of the safe area. `settings.touchPlan` is filled in
-  once on load: `'classic'` for a layout the player had arranged, which keeps every place it had. The layout editor's Places
+  once on load: `'classic'` for a layout the player had arranged, which keeps every place it had. The layout editor's Old places
   button turns between the two.
 - **Upright** the bottom of the screen is a solid deck for the thumbs and the World's camera ends above it. Anything that
   asks how high the view is must ask the camera (`cam.height`, `Hud.worldH`).

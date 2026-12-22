@@ -18,6 +18,7 @@ import { openMenu, closeMenu, isMenuOpen, setPageHook } from '../../../remnant/s
 import { settings, onSettingsChange } from '../classic/shim/settings';
 import { controlSpot, addHostControl } from '../../../remnant/src/ui/touch';
 import { hasChains } from '../game/chains';
+import { touchEditorOpen } from '../../../remnant/src/ui/touchEditor';
 import { drawIsland, islandSide } from '../../../remnant/src/ui/island';
 import { topLayer } from '../../../remnant/src/ui/dom';
 import { measureSafe as measureSharedSafe } from '../../../remnant/src/ui/safe';
@@ -157,7 +158,7 @@ export class Hud extends Phaser.Scene {
     // A full page (the pause menu, a stall) covers everything, so neither scene is drawn behind it. The Hud is made
     // again when the phone is turned, so it takes the hook up as things stand.
     const shown = (page: boolean) => { for (const sc of [this.world, this]) sc.scene.setVisible(!page); };
-    setPageHook(shown); shown(isMenuOpen());
+    setPageHook(shown); shown(isMenuOpen() && !touchEditorOpen());
     // Phaser reuses this scene after Continue and rotation, but destroys its objects.
     this.guideChip = this.guideArrow = this.threatG = undefined; this.pipCount = 0;
     this.interactLabel = this.coachAction = null;
@@ -358,7 +359,7 @@ export class Hud extends Phaser.Scene {
   /** Who else can fight: the next hero's face, the Echoes out, the fight style (away in a boss fight: it is in the wheel
    * too) and AUTO where it may be used. Returns whether any of it shows. */
   private placeRow(w: World, keys: boolean, inScene: boolean, bossOn: boolean) {
-    const { px, k } = this, W = this.scale.width / px, H = this.scale.height / px, p = w.player, s = w.save, touch = this.device === 'touch', deck = hudBoxes.deck > 0;
+    const { px, k } = this, W = this.scale.width / px, H = this.scale.height / px, p = w.player, s = w.save, touch = this.device === 'touch', deck = hudBoxes.deck > 0, m = touch ? 1 : k / px;
     const show = w.canUseKit && !p.dead && !inScene, auto = w.autoAllowed, uri = p.hero === 'uri', sq = w.classic.squad;
     // The Echo's place is its touch button's when that stands in the row.
     const echoes = uri || s.echoes.length > 0, own = touch && settings.touchPlan === 'classic';
@@ -367,12 +368,12 @@ export class Hud extends Phaser.Scene {
     this.rowKey = key;
     const set = (c: Chip, on: boolean, slot: number, badge: string) => {
       c.shown = on; c.g.setVisible(on); c.i.setVisible(on);
-      const at = rowSpot(slot, W, H, touch, this.rowAt), x = at.cx * px, y = at.cy * px;
+      const at = rowSpot(slot, W, H, touch, this.rowAt, m), x = at.cx * px, y = at.cy * px;
       c.g.setPosition(x, y); c.i.setPosition(x, y);
       c.n.setText(keys ? c.key : badge).setVisible(on && !!(keys ? c.key : badge)).setPosition(x + 16 * k, y - 17 * k);
       if (on) { hudBoxes.row[2] = Math.max(hudBoxes.row[2], x + 22 * k - hudBoxes.row[0]); }
     };
-    const first = rowSpot(0, W, H, touch, this.rowAt);
+    const first = rowSpot(0, W, H, touch, this.rowAt, m);
     box(hudBoxes.row, first.cx * px - 22 * k, first.cy * px - 22 * k, 0, 44 * k);
     const hero = this.chips.hero, face = 'hud-face-' + p.nextHero;
     if (!this.textures.exists(face)) { const c = heroFace(this, p.nextHero); if (c) this.textures.addCanvas(face, c); }
@@ -404,7 +405,7 @@ export class Hud extends Phaser.Scene {
     // A boss's words stand left of the buttons sideways, over the deck upright.
     set('--say-r', touch && !up ? W - safe.right - (894 - 496) * planUnit(W, H) : W);
     // A banner stands between the news and the buttons.
-    set('--ban-r', touch ? W - safe.right - (894 - 672) * planUnit(W, H) : W - left - Math.min(256, W * 0.31) - 10);
+    set('--ban-r', touch ? W - safe.right - (894 - 672) * planUnit(W, H) : W - left - (W >= 1200 ? 330 : Math.min(256, W * 0.31)) - 10);
     ui.classList.toggle('up', up); ui.classList.toggle('lh', settings.leftHanded && touch && !up); ui.classList.toggle('laned', true);
   }
 

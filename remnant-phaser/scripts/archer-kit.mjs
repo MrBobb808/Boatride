@@ -89,7 +89,7 @@ try {
   const wheel = await E(page, () => {
     const w = window.__remnant.world, hud = w.hud;
     hud.openWheel('archer');
-    const pick = (word) => hud.pickWheel(hud.wheelItems.findIndex((it) => it.label.includes(word)));
+    const pick = (word) => hud.pickWheel(hud.wheelItems.findIndex((it) => it.label.toUpperCase().includes(word)));
     pick('RAIN');
     const afterRain = [...w.save.archerSkills];
     pick('DELIVER'); pick('VOLLEY');

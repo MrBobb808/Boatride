@@ -209,7 +209,7 @@ try {
     const abandoned = await cinema.run(async (k) => { k.bars(true); await k.pan(p.x - 200, p.y, 3); await k.title('NEVER', '', 3); }, () => live);
     return { seen, after, abandoned, abandonMs: performance.now() - t0, restored: { focus: cam.focus, cut: G.inCutscene, card: !!document.querySelector('.title-card:not(.out)') } };
   });
-  assert.deepEqual(cine.seen, { focus: true, cut: true, zoom: true, slow: true, title: 'TEST TITLE' });
+  assert.deepEqual(cine.seen, { focus: true, cut: true, zoom: true, slow: true, title: 'Test Title' });
   assert.deepEqual(cine.after, { ok: true, focus: null, view: 1, cut: false, bars: false, slow: 1, card: false, fade: '0', done: 1 });
   assert.equal(cine.abandoned, false);
   assert.ok(cine.abandonMs < 1000, 'an abandoned scene stops at once');
@@ -232,7 +232,7 @@ try {
     const { G } = window.__remnant, b = G.world.boss; b.update(1.8);
     return { titles: window.__titles, fighting: b.fighting, focus: G.camera.focus, cut: G.inCutscene, music: window.__remnant.music.name };
   });
-  assert.ok(entrance.titles.includes('VARKHOS'), JSON.stringify(entrance.titles));
+  assert.ok(entrance.titles.includes('Varkhos'), JSON.stringify(entrance.titles));
   assert.deepEqual({ ...entrance, titles: 0 }, { titles: 0, fighting: true, focus: null, cut: false, music: 'beast_monarch' });
   await context.close();
 

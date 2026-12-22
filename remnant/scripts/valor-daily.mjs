@@ -89,7 +89,7 @@ try {
   for (const id of ['defeat_idol', 'defeat_gatekeeper', 'kills_1000', 'trial_10', 'stage3', 'level_50']) assert.equal(g[id], 0, `${id} credited from the older save`);
   for (const id of ['flawless_idol', 'parry_25', 'rush_done', 'defeat_marshal', 'trial_30', 'lamps_200', 'swift_ch1']) assert.equal(g[id], undefined, `${id} is not provable from the save`);
   await step(page, 260);
-  assert.match(await page.locator('.toast').allInnerTexts().then(t => t.join('|')), /Trials of Valor: \d+ trophies recognised/);
+  assert.match(await page.locator('.toast').allInnerTexts().then(t => t.join('|')), /Trials of Valor \d+ trophies recognised/);
   console.log('Retroactive credit from an older save:', Object.keys(g).join(', '));
 
   // Parries through Elior's real parry path.

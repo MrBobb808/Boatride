@@ -107,7 +107,8 @@ input[type=range] { width: 100%; accent-color: var(--gold); height: 28px; }
 .tce-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; } .tce-head .btn { font-size: 14px; padding: 4px 12px; }
 .tce-sel { flex: 1; min-width: 120px; display: flex; flex-direction: column; } .tce-name { color: var(--bone); font: 600 14px/1.2 var(--read); white-space: nowrap; }
 .tce-sliders { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; } .tce-sliders label { display: flex; flex-direction: column; min-width: 0; } .tce-sliders input { width: 100%; height: 30px; margin: 0; }
-@media (max-width: 599px) { .tce-panel { width: calc(100vw - 24px); } }
+@media (max-width: 599px) { .tce-panel { width: calc(100vw - 24px); } .tce-sel { flex: 1 0 100%; } .tce-head .btn { flex: 1; padding: 4px 6px; } }
+#ui:has(> .tc-editor) > .toasts { visibility: hidden; }
 
 /* Landscape phones (375-440px tall). */
 @media (max-height: 480px) {

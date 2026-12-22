@@ -119,9 +119,9 @@ try {
 
   // The result card and the board.
   await page.locator('[data-k=go_again]').waitFor();
-  assert.ok(await page.getByText('RUSH COMPLETE', { exact: true }).isVisible());
-  assert.ok(await page.getByText('5/5', { exact: true }).first().isVisible());
-  assert.ok(await page.getByText('NEW BEST', { exact: true }).isVisible());
+  assert.ok(await page.getByText('The rush is run', { exact: true }).isVisible());
+  assert.match(await page.locator('.gameover .big').innerText(), /^5\s+of 5 bosses beaten/);
+  assert.ok(await page.getByText('New best', { exact: true }).isVisible());
   await page.screenshot({ path: 'qa/boss-rush-result.png' });
   const boards = await page.evaluate(() => ({ rush: JSON.parse(localStorage.getItem('remnant.rush-board.v1')), boss: localStorage.getItem('remnant.boss-board.v1'), survival: localStorage.getItem('remnant.board.v1') }));
   assert.equal(boards.rush.length, 1);
@@ -159,8 +159,8 @@ try {
   });
   assert.ok(Math.abs(death.hp / run.out[0].hp - 1.7 / 1.3) < 0.02, `Difficulty scales boss health (${death.hp} vs ${run.out[0].hp})`);
   await page.locator('[data-k=go_again]').waitFor({ timeout: 15000 });
-  assert.ok(await page.getByText('THE RUSH ENDS', { exact: true }).isVisible());
-  assert.ok(await page.getByText('1/5', { exact: true }).first().isVisible());
+  assert.ok(await page.getByText('The rush ends', { exact: true }).isVisible());
+  assert.match(await page.locator('.gameover .big').innerText(), /^1\s+of 5 bosses beaten/);
   const rushBoard = await page.evaluate(() => JSON.parse(localStorage.getItem('remnant.rush-board.v1')));
   assert.equal(rushBoard.length, 2); assert.equal(rushBoard[0].done, true); assert.equal(rushBoard[1].rounds, 1); assert.equal(rushBoard[1].done, false);
   await page.locator('[data-k=go_again]').click();

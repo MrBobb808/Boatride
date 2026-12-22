@@ -512,11 +512,12 @@ try {
     // What the stone and the finds say fits the screen, whichever way up.
     const wide = await phone.evaluate((names) => { const w = T.w; return names.map(([t, d]) => { w.banner(t.toUpperCase(), d); const b = document.querySelector('#ui .banner').getBoundingClientRect(); return [t, +(b.left / innerWidth).toFixed(3), +(b.right / innerWidth).toFixed(3)]; }); }, KEPT);
     for (const [t, l, r] of wide) assert.ok(l >= 0.02 && r <= 0.98, `${name}: "${t}" fits (${l} to ${r} of the width)`);
-    // Upright, a phone shows four tiles to a side: a leap off the ledge brings each ring into view, and the chain takes it.
+    // Upright, a phone shows about six tiles to a side: from its ledge a ring is lit, with the chain button up, or he is told
+    // of it; either way a leap toward it lights it, and the chain takes it.
     if (name === 'up') for (const [id, room, col, row, floor] of [['hid_gallery', 'hall_of_tongues', 69, 15, 9], ['hid_lookout', 'stormwall_cliffs', 94, 18, 12], ['hid_cleft', 'steep_places', 61, 24, 19]]) {
-      // Off the screen from the ledge itself: he is told, and told what to press; the others are told whose it is.
-      const told = await phone.evaluate(([room, col, row]) => { const w = T.w; w.loadRoom(room, 'start'); for (const e of w.classic.ents) if (e.isFoe) e.remove = true; T.hero('elior'); T.put(col, row, 1); T.step(60); const hud = window.__remnant.game.scene.getScene('hud'), out = { lit: w.waymarks.aimed?.id ?? null, hint: w.waymarks.hint, text: hud.hintText.text }; T.hero('tirzah'); T.step(10); out.hers = w.waymarks.hint; T.hero('elior'); return out; }, [room, col, row]);
-      assert.ok(told.lit === null && /out of sight/.test(told.hint) && /then HOOK/.test(told.text) && /Elior's chains/.test(told.hers), `upright: ${id}'s ring is told of from its ledge (${JSON.stringify(told)})`);
+      // Off the screen from the ledge: he is told, and told what to press. The others are told whose it is.
+      const told = await phone.evaluate(([room, col, row]) => { const w = T.w; w.loadRoom(room, 'start'); for (const e of w.classic.ents) if (e.isFoe) e.remove = true; T.hero('elior'); T.put(col, row, 1); T.step(60); const hud = window.__remnant.game.scene.getScene('hud'), out = { lit: w.waymarks.aimed?.id ?? null, live: hud.btns.find((x) => x.a === 'chain').live, hint: w.waymarks.hint, text: hud.hintText.text }; T.hero('tirzah'); T.step(10); out.hers = w.waymarks.hint; T.hero('elior'); return out; }, [room, col, row]);
+      assert.ok((told.lit ? told.lit === id && told.live : /out of sight/.test(told.hint) && /then HOOK/i.test(told.text)) && /Elior's chains/.test(told.hers), `upright: ${id}'s ring is lit or told of from its ledge (${JSON.stringify(told)})`);
       const got = await phone.evaluate(([room, col, row]) => { const w = T.w, c = w.controls; w.loadRoom(room, 'start'); for (const e of w.classic.ents) if (e.isFoe) e.remove = true; T.hero('elior'); T.put(col - 1, row, 1); T.step(60); c.setTouchAxis(1, 0); T.until(() => w.player.x >= col * 16 + 8, 60); c.setTouch('jump', true); T.step(3); T.until(() => w.waymarks.ready || w.player.onGround, 60); const lit = w.waymarks.aimed?.id ?? null; c.setTouch('jump', false); c.setTouchAxis(0, 0); T.tap('chain'); T.until(() => !w.player.onRing, 120); T.until(() => w.player.onGround, 60); return { lit, row: w.player.feet / 16 }; }, [room, col, row]);
       assert.deepEqual(got, { lit: id, row: floor }, `upright: a leap lights ${id}'s ring, and the chain lands him by its mouth`);
     }
@@ -528,7 +529,7 @@ try {
     }
     await phone.context().close();
   }
-  console.log('Phone: every banner fits; sideways each ring is in view from its footing; upright a leap toward it brings it in, and the chain takes it');
+  console.log('Phone: every banner fits; sideways each ring is in view from its footing; upright it is lit or told of there, and after a leap toward it the chain takes it');
 
   assert.deepEqual(errors, [], 'no page errors');
   console.log('phaser waymarks: all checks passed');

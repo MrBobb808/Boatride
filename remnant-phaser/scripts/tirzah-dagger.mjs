@@ -136,6 +136,9 @@ try {
   await phone.goto(base + '?debug&nostory&autostart&fresh');
   await until(phone, () => window.__remnant?.world?.player?.onGround);
   const keys = () => E(phone, () => Object.fromEntries(window.__remnant.game.scene.getScene('hud').btns.map((b) => [b.a, b.i.texture.key])));
+  // Every button shown, so what is read is what a player sees.
+  await E(phone, () => { const w = window.__remnant.world; window.__remnant.settings.smartButtons = false; w.save.level = 30; if (w.save.archer) w.save.archer.level = 30; w.refreshStats(); });
+  await until(phone, () => window.__remnant.game.scene.getScene('hud').btns.find((b) => b.a === 'transform').fade === 1);
   const his = await keys();
   for (const a of ['attack', 'jump', 'dodge', 'parry', 'heal', 'echo', 'switch', 'transform', 'ultimate', 'sub']) assert.ok(his[a]?.startsWith('hud-ic-'), `${a} wears its own picture (${his[a]})`);
   const shown = ['attack', 'jump', 'dodge', 'parry', 'heal', 'echo', 'switch', 'transform', 'ultimate', 'sub'].map((a) => his[a].split('-')[2]);
@@ -143,6 +146,7 @@ try {
   assert.ok(his.attack.startsWith('hud-ic-attack-'), 'Elior strikes with a blade');
   await E(phone, () => { const p = window.__remnant.world.player; p.switchCd = 0; p.switchHero(); });
   await until(phone, () => window.__remnant.game.scene.getScene('hud').btns.find((b) => b.a === 'attack').i.texture.key.startsWith('hud-ic-bow-'));
+  await until(phone, () => window.__remnant.game.scene.getScene('hud').btns.find((b) => b.a === 'transform').fade === 1);
   assert.ok((await keys()).transform.startsWith('hud-ic-feather-'), 'her transformation button shows the Wings');
   await phone.screenshot({ path: 'qa/action-icons.png' });
   console.log('Buttons: every action wears its own picture; Strike and the transformation follow the hero');

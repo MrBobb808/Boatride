@@ -694,7 +694,7 @@ export class World extends Phaser.Scene implements WorldApi {
     // 300 world px tall, but never wider than the room (small rooms fill the screen).
     // On a phone the normal distance sits a little closer: the heroes read larger on a small screen.
     const phone = this.controls?.device === 'touch';
-    const height = VIEW_H * (settings.zoom === 'close' ? 0.82 : settings.zoom === 'wide' ? 1.2 : phone ? 0.9 : 1) * (deck ? 0.88 : 1);
+    const height = VIEW_H * (settings.zoom === 'close' ? 0.82 : settings.zoom === 'wide' ? 1.2 : phone ? 0.9 : 1);
     let zoom = H / height;
     zoom = Math.max(zoom, W / (r.w * TILE), H / (r.h * TILE));
     this.baseZoom = zoom;
