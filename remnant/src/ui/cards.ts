@@ -38,7 +38,7 @@ export function showRecap(r: RecapText) {
     if (recapOpen) return resolve();
     recapOpen = true;
     holdUI(1);
-    const page = sheet(false, { k: 'recap', title: r.title, sub: `Previously. ${r.chapter}`, body: r.lines.map((l) => h('p', null, l)), foot: [btn('Continue', () => close(), 'btn go', { 'data-autofocus': '', 'data-k': 'recap_skip' })] }, () => close(), 'recap'), layer = page.el;
+    const page = sheet(false, { k: 'recap', title: r.title, sub: `Previously, in ${r.chapter}`, body: r.lines.map((l) => h('p', null, l)), foot: [btn('Continue', () => close(), 'btn go', { 'data-autofocus': '', 'data-k': 'recap_skip' })] }, () => close(), 'recap'), layer = page.el;
     layer.classList.add('recap-layer');
     let closed = false;
     const close = () => {
