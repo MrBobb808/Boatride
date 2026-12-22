@@ -3,7 +3,7 @@
 import { CAPES } from '../../../remnant/src/game/valor';
 import { popLayer, pushLayer } from '../../../remnant/src/ui/dom';
 import { int, count } from '../../../remnant/src/ui/fmt';
-import { dayBoss, progress, stepProgress, stepOf, monthName, buyOwed, MARKS, STEPS, STEP_MARKS, OWED_COST, type DayCall, type DayMode } from './day';
+import { dayBoss, progress, stepProgress, stepOf, stepText, monthName, buyOwed, MARKS, STEPS, STEP_MARKS, OWED_COST, type DayCall, type DayMode } from './day';
 import { el, pressable, callText } from './home';
 import { writeSave, type PhaserSave } from './save';
 
@@ -31,7 +31,7 @@ export function openCalls(s: PhaserSave, start: (mode: DayMode) => void) {
   };
   const group = (title: string, side: string, list: DayCall[], weekly: boolean) => el('div', '', el('h2', '', title, el('span', 'hm-s hm-dim', side)), el('ol', '', ...list.map((c) => row(c, weekly))));
   const inner = el('div', 'hm-in', group('Today', `all of them, ${MARKS.all} more`, d.calls, false), group('This week', '', d.weekly, true));
-  const chron = el('p', 'hm-s', sp.done ? `The Chronicle of ${monthName(d.chron.month)} is finished.` : `Chronicle of ${monthName(d.chron.month)}: step ${d.chron.step + 1} of ${STEPS}, ${sp.have} of ${sp.need} marks. Next: ${stepOf(d.chron.step + 1, d.chron.month).text}.`);
+  const chron = el('p', 'hm-s', sp.done ? `The Chronicle of ${monthName(d.chron.month)} is finished.` : `Chronicle of ${monthName(d.chron.month)}: step ${d.chron.step + 1} of ${STEPS}, ${sp.have} of ${sp.need} marks. Next: ${stepText(s, d.chron.step + 1, d.chron.month)}.`);
   chron.dataset.k = 'title_chronicle'; chron.style.marginTop = '12px';
   inner.lastElementChild!.append(chron);
   const close = page('calls', 'All calls', `Day ${d.streak} in a row. One missed day a week is forgiven.`, inner);
@@ -41,11 +41,11 @@ export function openChronicle(s: PhaserSave) {
   const d = s.day!, month = d.chron.month, sp = stepProgress(d), at = d.chron.step + 1;
   const list = el('ol', '');
   for (let n = 1; n <= STEPS; n++) {
-    const st = stepOf(n, month), li = el('li', 'hm-step' + (n < at ? ' got' : n === at ? ' next' : '') + (st.kind === 'cape' || st.kind === 'legend' ? ' big' : ''), el('b', '', String(n)), el('span', '', st.text), el('span', 'r', n < at ? 'Given' : n === at ? 'Next' : ''));
+    const st = stepOf(n, month), li = el('li', 'hm-step' + (n < at ? ' got' : n === at ? ' next' : '') + (st.kind === 'cape' || st.kind === 'legend' ? ' big' : ''), el('b', '', String(n)), el('span', '', stepText(s, n, month)), el('span', 'r', n < at ? 'Given' : n === at ? 'Next' : ''));
     list.append(li);
   }
   const bar = el('div', 'hm-bar', el('i')); (bar.firstElementChild as HTMLElement).style.width = `${sp.done ? 100 : Math.round((sp.have / sp.need) * 100)}%`;
-  const info = el('div', '', el('p', 'hm-fig', sp.done ? 'Every step given' : stepOf(at, month).text), bar, el('p', 'hm-s', sp.done ? 'A new one opens with the month.' : `${sp.have} of ${STEP_MARKS} marks to step ${at}. ${int(d.chron.marks)} earned this month.`), el('p', 'hm-s hm-dim', `Each call of the day gives ${MARKS.call}, all of them ${MARKS.all} more, each of the week ${MARKS.weekly}. Nothing here is sold, and nothing earned is taken back.`));
+  const info = el('div', '', el('p', 'hm-fig', sp.done ? 'Every step given' : stepText(s, at, month)), bar, el('p', 'hm-s', sp.done ? 'A new one opens with the month.' : `${sp.have} of ${STEP_MARKS} marks to step ${at}. ${int(d.chron.marks)} earned this month.`), el('p', 'hm-s hm-dim', `Each call of the day gives ${MARKS.call}, all of them ${MARKS.all} more, each of the week ${MARKS.weekly}. Nothing here is sold, and nothing earned is taken back.`));
   info.lastElementChild!.setAttribute('style', 'margin-top:8px');
   if (d.owed?.length) {
     info.append(el('h2', '', 'From earlier months', el('span', 'hm-s hm-dim', count(d.spare ?? 0, 'spare mark'))));

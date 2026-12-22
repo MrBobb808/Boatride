@@ -73,6 +73,9 @@ try {
   assert.ok(await E(page, () => window.__remnant.world.save.inventory.some((i) => i.uid === 't_epic')), 'the first press only ticks it');
   assert.equal(await said(page, 'sell_go'), 'Sell 1');
   await click(page, 'sell_go');
+  assert.ok(await E(page, () => window.__remnant.world.save.inventory.some((i) => i.uid === 't_epic')), 'the first press only arms the sale');
+  assert.equal(await said(page, 'sell_go'), 'Press again: sell this Epic piece');
+  await click(page, 'sell_go');
   const s1 = await E(page, () => ({ silver: window.__remnant.world.save.silver, shards: window.__remnant.world.save.materials.relic_dust ?? 0, iron: window.__remnant.world.save.materials.iron_scrap, gone: !window.__remnant.world.save.inventory.some((i) => i.uid === 't_epic') }));
   assert.ok(s1.gone && s1.silver > s0.silver && s1.shards === s0.shards + 1 && s1.iron > 0, `the Epic sold for silver, iron and a shard (${JSON.stringify({ s0, s1 })})`);
   console.log(`Sell: Epic hauberk → ${s1.silver - s0.silver} silver, ${s1.iron} iron scrap, 1 Relic Shard`);
@@ -167,6 +170,19 @@ try {
   await until(page, () => !window.__remnant.world.save.elixir);
   assert.ok(Math.abs((await E(page, () => window.__remnant.world.d.meleeMult)) - m0) < 1e-6, 'Might wore off');
   console.log('Elixir: wore off on the playtime clock and the numbers returned');
+
+  // ---- Dov: anything dismantled is gone for good, so an Epic asks twice, and says what it is and that another list hides it
+  await E(page, () => { window.__remnant.world.save.inventory.push({ uid: 't_cap', id: 'iron_cap', rarity: 3, plus: 10, affixes: [], perk: 'banked' }); window.__remnant.G.ui.openShop('smith'); });
+  await click(page, 'shop_dismantle');
+  await click(page, 'dis_t_cap');
+  await click(page, 'part_feet');
+  const stake = await E(page, () => document.querySelector('.dock').textContent);
+  assert.ok(/\+10/.test(stake) && /Epic, Banked/.test(stake) && /not in the list/.test(stake), `the dock says what is at stake (${stake})`);
+  await click(page, 'dis_go');
+  assert.ok((await said(page, 'dis_go')) === 'Press again: dismantle this Epic piece' && (await E(page, () => window.__remnant.world.save.inventory.some((i) => i.uid === 't_cap'))), 'an Epic piece asks twice');
+  await E(page, () => { const s = window.__remnant.world.save; s.inventory = s.inventory.filter((i) => i.uid !== 't_cap'); });
+  await click(page, 'part_all');
+  await click(page, 'shop_leave');
 
   // ---- Dov: dismantle pays double the salvage and no silver; fuse a shard
   const d0 = await E(page, () => { const { G } = window.__remnant; G.ui.openShop('smith'); const s = window.__remnant.world.save; return { silver: s.silver, iron: s.materials.iron_scrap ?? 0, shards: s.materials.relic_dust ?? 0 }; });

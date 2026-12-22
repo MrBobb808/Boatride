@@ -34,7 +34,7 @@ const psalmApi = { wear, takeOff, slots, used, tally: psalmTally, idle: psalmIdl
 import { addPsalmsMenu } from '../game/psalmsMenu';
 import { addHordeMode } from '../game/horde/entry';
 import { addWatchMode, notNow } from '../game/watch/entry';
-import { addMode } from '../../../remnant/src/ui/modes';
+import { addMode, showMode } from '../../../remnant/src/ui/modes';
 import { waveLootPower } from '../../../remnant/src/game/balance';
 import { rollGear, reachedChapter, trialChapter, gearPower, gearRarityCap, type GearDepth } from '../../../remnant/src/game/loot';
 import { PERKS } from '../../../remnant/src/game/perks';
@@ -1101,7 +1101,7 @@ export class World extends Phaser.Scene implements WorldApi {
     const tryStart = (left: number) => {
       if (!this.scene.isActive()) return;
       if ((this.transitioning || G.inCutscene || !G.world) && left > 0) { this.time.delayedCall(150, () => tryStart(left - 1)); return; }
-      const page = () => G.ui?.openMenu?.('modes');
+      const page = () => { showMode(mode); G.ui?.openMenu?.('modes'); };
       switch (mode) {
         case 'chapters': G.ui?.openMenu?.('chapters'); break;
         case 'daily': page(); break;

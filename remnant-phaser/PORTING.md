@@ -964,8 +964,13 @@ Journey, Heroes, Echoes, Pack, Collection and Settings, each with its tabs, one 
   `progression` (Collection, Mastery) and the rest; `skills` is the tree, `abilities` the buttons and the super.
 - **The other pages** are a file each, named at the head of `ui/menus.ts`. Most are a list with its dock
   (`ui/page.ts`: `listPage`, `dock`, `filters`). The dock never scrolls: where it is one line, or its text longer than
-  its room, the text waits behind Details, and what is pressed in that card shows there at once. A toast raised while a
-  page is up is said over the page.
+  its room, the text waits behind Details (whole rows of a table go, the smallest first), and what is pressed in that
+  card shows there at once. What a thing costs is the dock's `price`, which never goes there.
+- **News over a page** stands on the page's head, where its tabs are, and never on what it asks; so does Undo upright and
+  with large text. News from before the page, a card or the command wheel waits behind it and is read once it is gone
+  (`toast` in `ui/ui.ts`; the class `over`). A notice about the page itself is a line of the page (`.moved`).
+- **What goes for good asks twice** (`twice`): anything dismantled, a sale of Rare or better or of more than buy back
+  holds, a power replaced, a run abandoned. The dock says what is at stake, and when a ticked piece is not in the list.
 - **Modes** (Journey) lists every other way to play, with its best result; a host adds its own with `addMode`
   (`ui/modes.ts`), as `chapterReplay` (`ui/chapters.ts`) gives Replay, the seal and the hidden rooms.
 - **Settings** are a line each (`setting`, `toggle`, `slider`, `strip` in `ui/kit.ts`): the name opens what it does. Tab
@@ -988,7 +993,8 @@ Journey, Heroes, Echoes, Pack, Collection and Settings, each with its tabs, one 
   a room's name and chapter; `roomIndex.ts` behind it is made by `node scripts/room-index.mjs --write` after a room is
   added, renamed or patched. The rooms and their patches (`roomPatches.ts`) load with the World.
 
-Verified by `scripts/menu-fit.mjs` (every page and stall at four screens and two text sizes), `menu-pad.mjs`, `hero-gear.mjs`,
+Verified by `scripts/menu-fit.mjs` (every page and stall at four screens and two text sizes), `menu-care.mjs` (what a
+press must not do by accident and what must never cover what), `menu-pad.mjs`, `hero-gear.mjs`,
 `fmt.test.mjs`, `room-index.mjs` and `text-size.mjs`.
 
 ## The HUD

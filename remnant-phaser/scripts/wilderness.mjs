@@ -354,6 +354,8 @@ try {
   await E(() => window.__remnant.wilds.card());
   await page.waitForFunction(() => document.querySelector('[data-k=wild_abandon]'), null, { timeout: 10000 });
   await page.click('[data-k=wild_abandon]');
+  assert.ok(await E(() => document.querySelector('[data-k=wild_abandon]')?.textContent === 'Press again: end it' && !!window.__remnant.wilds.saved()), 'one press on Abandon only asks');
+  await page.click('[data-k=wild_abandon]');
   await page.waitForFunction(() => document.querySelector('[data-k=wild_run_0]'), null, { timeout: 10000 });
   const gone = await E(() => ({ saved: window.__remnant.wilds.saved(), stored: JSON.parse(localStorage.getItem('remnant-phaser.save.v2')).wild?.run ?? null, st: window.__remnant.wilds.state(), board: (JSON.parse(localStorage.getItem('remnant.wilds-board.v1') ?? '[]') ?? []).length }));
   assert.ok(!gone.saved && !gone.stored && !gone.st && gone.board === board0, `abandoning clears the kept run; an unranked run goes on no board (${JSON.stringify(gone)})`);

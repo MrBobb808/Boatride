@@ -67,6 +67,8 @@ export function accessPage(c: PageCtx) {
 let listening: Action | null = null;
 const BOUND: Action[] = ['left', 'right', 'up', 'down', 'jump', 'attack', 'heavy', 'dodge', 'parry', 'skill1', 'skill2', 'skill3', 'interact', 'heal', 'echo', 'ultimate', 'switch', 'transform', 'menu', 'map'];
 const MENU_KEYS = ['confirm', 'back', 'tabL', 'tabR', 'heroL', 'heroR'];
+/** Nothing waits for a key any more: the page was left. */
+export function stopListening() { if (listening) { listening = null; input.captureNextKey(null); } }
 function listen(a: Action, c: PageCtx) {
   listening = a; c.rerender();
   input.captureNextKey((code) => {

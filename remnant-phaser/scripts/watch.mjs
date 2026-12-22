@@ -34,7 +34,7 @@ try {
   // The cards show the stat itself, now and after the purchase; his numbers sit under the stage bar.
   await page.waitForTimeout(300);
   const shown = await E(page, () => ({ atk: document.querySelector('[data-k=wt_val_attack]')?.textContent, hp: document.querySelector('[data-k=wt_val_health]')?.textContent, line: document.querySelector('[data-k=wt_stats]')?.textContent }));
-  assert.ok(/^\S+ → \S+$/.test(shown.atk) && /^100 → 120$/.test(shown.hp) && /ATK.+HEALTH.+SPEED.+DPS.+COINS/.test(shown.line), `upgrade cards show the value now and after; the stat line shows his numbers (${JSON.stringify(shown)})`);
+  assert.ok(/^\S+ → \S+$/.test(shown.atk) && /^100 → 120$/.test(shown.hp) && /Attack.+Health.+Speed.+A second.+Coins/.test(shown.line), `upgrade cards show the value now and after; the stat line shows his numbers (${JSON.stringify(shown)})`);
 
   // The wall starts below the bar over it (however that bar wraps on this phone), and the panel below the wall.
   const fit = await E(page, () => { const sc = window.__remnant.watch, cam = sc.cameras.main, k = sc.scale.width / innerWidth;
@@ -200,7 +200,7 @@ try {
     return { ok, during, moved, after: !!sc.cine, hit: before.length, hx: Math.round(sc.hx), call: call?.textContent, lit: call?.classList.contains('on') };
   });
   assert.ok(cine.ok && cine.during && !cine.after && cine.moved < 8, `Phantom Step plays slowed and ends back at his post (${JSON.stringify(cine)})`);
-  assert.ok(cine.call === 'PHANTOM STEP' && cine.lit, `an ability's name is called over the wall (${JSON.stringify(cine)})`);
+  assert.ok(cine.call === 'Phantom Step' && cine.lit, `an ability's name is called over the wall (${JSON.stringify(cine)})`);
   await page.click('[data-k=wt_cast_strike]');
   await E(page, () => { window.__remnant.watch.w.autoSkills = true; });
 

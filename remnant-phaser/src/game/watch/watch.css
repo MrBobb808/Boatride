@@ -21,9 +21,10 @@
   padding:4px 14px 4px 5px;border-radius:4px;background:rgba(33,30,85,.92);border:1px solid var(--line2);}
 .wt-coins i{display:inline-block;width:22px;height:22px;border-radius:50%;background:#ffd36b;}
 .wt-stage{font-weight:500;font-size:calc(14px*var(--fs-k,1));color:var(--txt);padding:3px 11px;border-radius:4px;background:rgba(14,13,39,.78);border:1px solid var(--line)}
-.wt-statline{display:grid;grid-template-columns:1fr 1.6fr 1fr 1fr 1fr;gap:4px;margin-top:6px;white-space:nowrap}
+.wt-statline{display:grid;grid-template-columns:minmax(0,1fr) auto repeat(3,minmax(0,1fr));gap:4px;margin-top:6px;white-space:nowrap}
 .wt-statline span{display:flex;flex-direction:column;align-items:center;min-width:0;font-size:calc(12px*var(--fs-n,1));font-weight:500;color:var(--mut);line-height:1.2;
   padding:3px 0;border-radius:4px;background:rgba(14,13,39,.7);border:1px solid var(--line)}
+.wt-statline span:nth-child(2){padding:3px 7px}
 .wt-statline b{color:var(--txt);font-weight:600;font-size:calc(14px*var(--fs-n,1));font-variant-numeric:tabular-nums;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .wt-statline b.low{color:#ff8fa3}
 .wt-bar{height:7px;background:rgba(10,9,30,.75);border-radius:4px;overflow:hidden;margin-top:5px;}
@@ -132,7 +133,7 @@
 
 /* ---- the skill bar */
 .wt-skillbar{display:flex;gap:8px;align-items:center;padding:7px 12px;border-bottom:1px solid var(--line);background:rgba(23,21,63,.96)}
-.wt-skillbar .sp{flex:1;font-size:calc(12px*var(--fs-n,1));color:var(--mut);font-weight:500}
+.wt-skillbar .sp{flex:1;min-width:0;font-size:calc(12px*var(--fs-n,1));color:var(--mut);font-weight:500}
 .wt-sk{pointer-events:auto;position:relative;width:44px;height:44px;border-radius:50%;border:2px solid var(--sky);background:#15133d;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;overflow:hidden;touch-action:manipulation;}
 .wt-sk svg{width:22px;height:22px;stroke:#e9f7ff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;position:relative;z-index:1}
 .wt-sk::before{content:'';position:absolute;inset:0;background:conic-gradient(rgba(5,5,20,.78) calc(var(--p,0)*1turn),transparent 0);z-index:0}
@@ -251,4 +252,8 @@
 .wt-btn,.wt-chip,.wt-amt button,.wt-ab .act button,.wt-sh .act button,.wt-sh select,.wt-ftitle select,.wt-node button,.wt-tip summary{min-height:44px;min-width:44px;font-weight:600;font-size:calc(14px*var(--fs-k,1))}
 .wt-card .c{min-height:40px}.wt-tab{min-height:48px;font-weight:600}.wt-tab.on{background:none}.wt-tab.dot::after{animation:none;width:8px;height:8px;border-radius:0;transform:rotate(45deg);background:var(--amber)}
 .wt-hud{padding-left:max(12px,env(safe-area-inset-left));padding-right:12px}.wt-panel{padding-right:0}.wt-side .wt-panel{padding-right:env(safe-area-inset-right)}.wt-row.mid{min-height:0}
+/* Seven names in half a small screen: each takes the width of its own word. */
+.wt-tab{flex:1 1 auto;min-width:44px;padding-left:0;padding-right:0;letter-spacing:-.01em}
+/* Large text on a small phone held sideways: the bar keeps to its half, two rows of figures, nothing cut. */
+@media (max-width:760px) and (orientation:landscape){.wt-skillbar:has(.sp:not(:empty)) .wt-sk.empty:nth-child(n+3){display:none}html:is(.text-xl,.text-xxl) .wt-side .wt-hud{--fs-k:1.15}html:is(.text-xl,.text-xxl) .wt-side .wt-statline{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}html:is(.text-xl,.text-xxl) .wt-side .wt-hud .wt-btn{padding:4px 10px}html:is(.text-xl,.text-xxl) .wt-side .wt-card{padding:9px 7px}html:is(.text-xl,.text-xxl) .wt-side .wt-card .n span{font-size:17px;letter-spacing:-.02em}}
 .wt-call{animation-duration:1.15s}@media (prefers-reduced-motion:reduce){.wt-call.on{opacity:1}}

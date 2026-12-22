@@ -78,17 +78,27 @@ function waitAdvance(el: HTMLElement, onAdvance: () => void): { off: () => void;
   return { off, go };
 }
 
+/** What stands over the game and the news of it. */
+const COVERS = ':scope > .menu, :scope > .layer.dim';
+
 const hooks: UIHooks = {
   voiceOrders: openVoiceOrders,
   toast(text, kind = 'info', color) {
     // Two at most: a third pushes the oldest out.
-    // What a card brings about is said over it; older news waits behind.
-    const over = uiRoot.querySelector(':scope > .layer.dim') ? ' over' : '';
+    // What a card, a page or the wheel brings about is said over it; older news waits behind, and is read when it is gone.
+    const over = uiRoot.querySelector(COVERS) || uiRoot.classList.contains('at-wheel') ? ' over' : '';
     const [head, rest] = headline(text), t = h('div', { class: 'toast ' + kind + over }, h('b', color ? { style: `color:${color}` } : null, head), rest ? h('span', null, ' ' + rest) : null);
     toastBox.prepend(t);
-    [...toastBox.querySelectorAll('.toast')].slice(2).forEach((x) => x.remove());
-    setTimeout(() => t.classList.add('out'), 3200);
-    setTimeout(() => t.remove(), 3700);
+    [...toastBox.querySelectorAll(over ? '.toast.over' : '.toast:not(.over)')].slice(2).forEach((x) => x.remove());
+    const unseen = () => !!uiRoot.querySelector(':scope > .layer.full') || (!over && (!!uiRoot.querySelector(COVERS) || uiRoot.classList.contains('at-wheel')));
+    let waited = false;
+    const end = () => {
+      if (unseen()) { waited = true; setTimeout(end, 300); return; }
+      if (waited) { waited = false; setTimeout(end, 2600); return; }
+      t.classList.add('out');
+      setTimeout(() => t.remove(), 500);
+    };
+    setTimeout(end, 3200);
   },
 
   banner(title, sub = '', kind = 'area') {

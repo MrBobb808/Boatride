@@ -14,7 +14,7 @@ import { ROOMS } from '../../shared';
 import { G } from '../../classic/shim/ctx';
 import { h } from '../../../../remnant/src/ui/dom';
 import { sheet, offer, head, resultPage, type Sheet } from '../../../../remnant/src/ui/runPage';
-import { ic, button, primary, verse } from '../../../../remnant/src/ui/kit';
+import { ic, button, primary, twice, verse } from '../../../../remnant/src/ui/kit';
 import { int, count } from '../../../../remnant/src/ui/fmt';
 import { rushBoss } from '../../../../remnant/src/game/gauntlet';
 import { rushRoster, rushName } from '../../../../remnant/src/game/rushKeys';
@@ -479,7 +479,7 @@ export function wildsCard(w: World) {
   if (kept) {
     const ranked = kept.ranked && kept.day === dayKey();
     const page: Sheet = show({ k: 'wild_start', title: 'A run waits', sub: where(kept), body: [h('p', null, `Manna ${kept.manna}. Strands: ${strandsLine(kept.strands)}.${kept.gift && kept.gift in GIFTS ? ` ${GIFTS[kept.gift as GiftId].name}.` : ''}`), kept.daily ? h('p', { class: 'dim' }, ranked ? 'Still ranked today.' : 'Begun on another day: it goes on unranked.') : null, h('p', { class: 'dim' }, 'Abandoned, it ends as a fall would.')],
-      foot: [button('Not now', () => shut(page), { k: 'wild_not_now' }), button('Abandon', () => { shut(page); abandonWilds(w); wildsCard(w); }, { k: 'wild_abandon' }), primary('Resume run', () => { shut(page); resumeWilds(w); }, { k: 'wild_resume', auto: true })] }, () => shut(page), false, 'small');
+      foot: [button('Not now', () => shut(page), { k: 'wild_not_now' }), twice('Abandon', 'end it', () => { shut(page); abandonWilds(w); wildsCard(w); }, { k: 'wild_abandon' }), primary('Resume run', () => { shut(page); resumeWilds(w); }, { k: 'wild_resume', auto: true })] }, () => shut(page), false, 'small');
     return;
   }
   const top = openHeat(w.save), best = sealedHeat(w.save), ranked = dayRanked(w);

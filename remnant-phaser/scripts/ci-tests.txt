@@ -2,6 +2,7 @@
 smoke.mjs
 menu.mjs
 menu-fit.mjs
+menu-care.mjs
 menu-pad.mjs
 menu-cost.mjs
 hud-layout.mjs

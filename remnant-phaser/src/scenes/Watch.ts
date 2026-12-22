@@ -120,6 +120,8 @@ export class Watch extends Phaser.Scene {
   private cuts: { img: Phaser.GameObjects.Image; t: number; base: number }[] = [];
   private dim!: Phaser.GameObjects.Rectangle;
   private baseZoom = 1;
+  /** The middle of what is seen of the wall, from its top: lower where the sky is cut. */
+  private midY = SH / 2;
   /** Balm's softening, in seconds left. */
   private balmT = 0;
   private tapCd = 0;
@@ -252,16 +254,17 @@ export class Watch extends Phaser.Scene {
     measureSafe();
     const W = this.scale.width, H = this.scale.height, landscape = W > H * 1.1;
     const top = Math.max(safe.top, 6);
-    let vw = landscape ? Math.round(W * 0.52) : W, vh = Math.round((vw * SH) / SW);
     const cssScale = W / window.innerWidth;
+    // Sideways the panel keeps the width its seven tabs need.
+    const vw = landscape ? Math.round(Math.min(W * 0.52, W - (safe.right + 334) * cssScale)) : W;
     // The bar of coins, the stage and his numbers sits over the wall: the wall starts where it ends, however tall it
     // is on this phone, so nothing of either is hidden behind the other. Sideways, a wall too tall for what is left
-    // narrows to fit.
-    const hudBottom = this.ui.placeHud(top, landscape, vw / cssScale), under = Math.round((hudBottom + 4) * cssScale);
-    const y = landscape ? Math.max(under, Math.round((H - vh) / 2)) : under;
-    if (landscape && y + vh > H) { vh = H - y; vw = Math.round((vh * SW) / SH); }
-    this.baseZoom = vw / SW;
-    this.cameras.main.setViewport(0, y, vw, vh).setZoom(this.baseZoom * (this.cine ? 1.14 : 1)).centerOn(SW / 2, SH / 2);
+    // loses some of its sky.
+    let vh = Math.round((vw * SH) / SW);
+    const under = Math.round((this.ui.placeHud(top, landscape, vw / cssScale) + 4) * cssScale), y = landscape ? Math.max(under, Math.round((H - vh) / 2)) : under;
+    if (landscape && y + vh > H) vh = Math.max(1, H - y);
+    this.baseZoom = vw / SW; this.midY = SH - vh / this.baseZoom / 2;
+    this.cameras.main.setViewport(0, y, vw, vh).setZoom(this.baseZoom * (this.cine ? 1.14 : 1)).centerOn(SW / 2, this.midY);
     this.ui.layout(y / cssScale, (y + vh) / cssScale, landscape, vw / cssScale);
   }
   /** Fit again (the bar over the wall changed height). */
@@ -814,7 +817,7 @@ export class Watch extends Phaser.Scene {
       this.hx = c.home; this.face = 1; this.cine = null; this.shot = null;
       this.tweens.add({ targets: this.dim, alpha: 0, duration: 260 });
       this.cameras.main.zoomTo(this.baseZoom, 260, 'Sine.easeInOut');
-      this.cameras.main.pan(SW / 2, SH / 2, 260, 'Sine.easeInOut', true);
+      this.cameras.main.pan(SW / 2, this.midY, 260, 'Sine.easeInOut', true);
       sfx('finisher', { vol: 0.5 });
       return;
     }
@@ -824,7 +827,7 @@ export class Watch extends Phaser.Scene {
     if (s.clip === 'heavy') this.closingFx(s.foe, phantom);
     // The drawn-in view follows him from mark to mark (kept inside the place).
     const half = SW / 2 / 1.14;
-    this.cameras.main.pan(Phaser.Math.Clamp(s.x, half, SW - half), SH / 2, 140, 'Sine.easeOut', true);
+    this.cameras.main.pan(Phaser.Math.Clamp(s.x, half, SW - half), this.midY, 140, 'Sine.easeOut', true);
     this.shot = { clip: s.clip, t: 0, dur: STEP * 0.95, hitAt: 0.42, hit: false, mult: s.mult, target: s.foe.alive ? s.foe : null };
     sfx(s.clip === 'heavy' ? 'execute' : 'slice', { vol: 0.45, pitch: 0.9 + c.i * 0.04 });
     if (s.clip === 'heavy') this.land('medium');

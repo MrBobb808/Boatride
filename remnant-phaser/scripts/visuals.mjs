@@ -110,7 +110,9 @@ try {
   console.log('Boss cameras: intro, combat and phase framing; movement stays live; story focus and motion preference take priority; room changes clear the shot');
   await page.evaluate(() => { window.oldVisuals = window.__remnant.world.visuals; window.__remnant.G.ui.openMenu('system'); });
   await page.tap('[data-k="quit"]'); await page.tap('[data-k="quit"]');
-  await until(() => window.__remnant.game.scene.isActive('title'));
+  await until(() => window.__remnant.game.scene.isActive('title') && !!document.querySelector('.hm [data-k=title_first]'));
+  // A press within 150 ms of a screen's arrival is the one that brought it (ui/dom.ts, ghostClick), so it is not a press of its own.
+  await page.waitForTimeout(300);
   await page.keyboard.press('Enter');
   await until(() => window.__remnant.game.scene.isActive('world') && window.__remnant.world.visuals !== window.oldVisuals && window.__remnant.world.player.sprite.active);
   await page.keyboard.press('KeyD'); await page.waitForTimeout(150);

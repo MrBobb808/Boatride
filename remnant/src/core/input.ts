@@ -190,7 +190,7 @@ export class Input {
     this.deviceCbs.push(cb);
   }
 
-  captureNextKey(cb: (code: string) => void) {
+  captureNextKey(cb: ((code: string) => void) | null) {
     this.rebindCb = cb;
   }
 

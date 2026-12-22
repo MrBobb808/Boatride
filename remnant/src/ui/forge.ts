@@ -39,8 +39,9 @@ export function temperPage(c: PageCtx) {
     dock: !sel ? null : (() => {
       const cost = upgradeCost(sel), full = sel.plus >= MAX_PLUS;
       return dock(c, {
-        title: names(sel), sub: kindOf(sel), text: () => [full ? h('p', null, 'Fully tempered.') : compare(`At +${sel.plus + 1}`, lineChanges(itemMods(sel), itemMods({ ...sel, plus: sel.plus + 1 })), c.short ? 3 : 5), full ? null : costTable(cost),
+        title: names(sel), sub: kindOf(sel), text: () => [full ? h('p', null, 'Fully tempered.') : compare(`At +${sel.plus + 1}`, lineChanges(itemMods(sel), itemMods({ ...sel, plus: sel.plus + 1 })), c.short ? 3 : 5),
           !full && ITEMS[sel.id].family && sel.plus < 3 && !c.short ? h('p', { class: 'dim' }, 'A weapon begins to glow at +3, and burns with white fire at +5.') : null],
+        price: full ? undefined : () => [costTable(cost)],
         act: [primary(`Temper to +${sel.plus + 1}`, () => { if (!payMaterials(s, cost)) return; sel.plus++; tempering = sel.uid; if (sel.plus >= MAX_PLUS) finished = true; sfx('hitMetal'); sfx('loot'); G.d = derive(s); c.rerender(); }, { k: 'tmp_' + sel.uid, auto: true, off: full ? 'Finished' : shortOf(cost) })],
       });
     })(),
@@ -72,7 +73,7 @@ export function imprintPage(c: PageCtx) {
     dock: !it ? null : (() => {
       const cost = imprintCost(it), bill = { silver: cost.silver, [SHARD]: cost.shards }, short = shortOf(bill);
       const go = () => { if (!imprint(s, it, sel, SHARD)) return; sfx('hitMetal'); sfx('loot'); G.ui.toast(`${l.name} is imprinted on ${ITEMS[it.id].name}`, 'good'); G.d = derive(s); choosing = 'power'; c.rerender(); };
-      return dock(c, { title: names(it), sub: kindOf(it), text: () => [h('p', null, h('b', { class: 'bone' }, `${rankedName(s, sel)}. `), l.desc), it.legend && LEGENDS[it.legend] ? h('p', { class: 'loss' }, `It loses ${rankedName(s, it.legend)}.`) : null, costTable(bill), h('p', { class: 'dim' }, 'One power on a piece. An imprinted piece teaches the Codex nothing more.')],
+      return dock(c, { title: names(it), sub: kindOf(it), text: () => [h('p', null, h('b', { class: 'bone' }, `${rankedName(s, sel)}. `), l.desc), it.legend && LEGENDS[it.legend] ? h('p', { class: 'loss' }, `It loses ${rankedName(s, it.legend)}.`) : null, h('p', { class: 'dim' }, 'One power on a piece. An imprinted piece teaches the Codex nothing more.')], price: () => [costTable(bill)],
         act: [short ? primary('Imprint', go, { k: 'imp_' + it.uid, off: short }) : twice('Imprint', it.legend ? 'replace its power' : 'imprint it', go, { k: 'imp_' + it.uid, cls: 'go', auto: true })] });
     })(),
   });
@@ -92,13 +93,13 @@ export function reforgePage(c: PageCtx) {
     side: side(c, 'reforge_'), scroll: sort, head: h('span', null, `${count(gear.length, 'piece')} with rolled lines`),
     rows: gear.flatMap((x) => { const open = x === it, left = x.affixes.filter((_, i) => betterChance(x, i) > 0).length; return [
       row({ k: 'rf_' + x.uid, on: open, go: () => { forging = { uid: x.uid, line: best(x) }; c.rerender(); }, lead: tile(x), name: names(x), sub: worn(x) ?? RARITY_NAMES[x.rarity], side: h('small', null, left ? count(left, 'line') : 'At its best') }),
-      ...(open ? x.affixes.map((_, i) => row({ k: `rf_${x.uid}_${i}`, on: i === line, go: () => { forging = { uid: x.uid, line: i }; c.rerender(); }, attrs: { 'data-line': '', 'data-chance': String(Math.round(betterChance(x, i) * 100)) }, name: text(x, i), sub: bar(x, i), side: h('small', null, betterChance(x, i) > 0 ? pct(Math.round(betterChance(x, i) * 100) / 100) : 'best') })) : [])]; }),
+      ...(open ? x.affixes.map((_, i) => row({ k: `rf_${x.uid}_${i}`, on: i === line, go: () => { forging = { uid: x.uid, line: i }; c.rerender(); }, attrs: { 'data-line': '', 'data-chance': String(Math.round(betterChance(x, i) * 100)) }, name: text(x, i), sub: bar(x, i), side: betterChance(x, i) > 0 ? [pct(Math.round(betterChance(x, i) * 100) / 100), h('small', null, 'to better')] : h('small', null, 'at its best') })) : [])]; }),
     empty: 'No piece with a rolled line here. Rare gear and better carries them; Dov rolls one again, within its own range.',
     dock: !it ? null : (() => {
       const r = lineRange(it, it.affixes[line].key), ch = betterChance(it, line), cost = reforgeCost(it), bill = { silver: cost.silver, [REFORGE_SHARD]: cost.shards };
       return dock(c, {
         title: text(it, line), sub: ['On ', ...names(it)], side: ch > 0 ? [h('span', { class: 'fig' }, pct(Math.round(ch * 100) / 100)), h('span', { class: 'sub' }, 'to better it')] : null,
-        text: () => [r ? h('div', { class: 'rangeline' }, h('span', null, int(r.lo)), bar(it, line), h('span', null, int(r.hi))) : null, h('p', null, ch > 0 ? 'He keeps the better of the old and the new. It is never made worse.' : 'It stands at the top of its range.'), ch > 0 ? costTable(bill) : null],
+        text: () => [r ? h('div', { class: 'rangeline' }, h('span', null, int(r.lo)), bar(it, line), h('span', null, int(r.hi))) : null, h('p', null, ch > 0 ? 'He keeps the better of the old and the new. It is never made worse.' : 'It stands at the top of its range.')], price: ch > 0 ? () => [costTable(bill)] : undefined,
         act: [primary('Reforge', () => { const was = text(it, line), out = reforge(s, it, line); if (!out) return; forging = { uid: it.uid, line }; sfx('hitMetal'); G.ui.toast(out.now > out.was ? `Better: ${was} is now ${text(it, line)}` : `No better this time. It stays ${was}`, out.now > out.was ? 'good' : 'info'); G.d = derive(s); c.rerender(); }, { k: 'rf_go', auto: true, off: ch <= 0 ? 'At its best' : shortOf(bill) })],
       });
     })(),

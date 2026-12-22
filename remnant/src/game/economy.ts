@@ -113,7 +113,7 @@ export function salvageOf(it: ItemInst, dismantle = false): Record<string, numbe
 
 interface Sale { it: ItemInst; silver: number; mats: Record<string, number> }
 /** The last ten sales, newest first. Not saved: buyback lasts the session. */
-export const buyback: Sale[] = [];
+export const buyback: Sale[] = [], BUYBACK = 10;
 
 function removeItem(s: SaveData, it: ItemInst) {
   s.inventory = s.inventory.filter((x) => x !== it);
@@ -128,7 +128,7 @@ export function sellItem(s: SaveData, it: ItemInst): Sale | null {
   for (const [k, n] of Object.entries(sale.mats)) addMaterial(s, k, n);
   removeItem(s, it);
   buyback.unshift(sale);
-  buyback.length = Math.min(buyback.length, 10);
+  buyback.length = Math.min(buyback.length, BUYBACK);
   return sale;
 }
 

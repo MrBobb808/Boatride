@@ -40,6 +40,8 @@ export interface DockOpts {
   /** What it says of the chosen thing, made anew each time it is asked for. */
   text?: () => Kid[];
   act?: Kid[];
+  /** What it costs: always in view above the action (behind Details where the dock is one line). */
+  price?: () => Kid[];
   /** Lesser buttons, in a row above the action (behind Details where the dock is one line). */
   also?: () => Kid[];
   /** What Details holds; without it Details appears only where `text` does not fit. */
@@ -49,7 +51,7 @@ let card: { key: string; body: HTMLElement } | null = null;
 /** The chosen thing and what can be done with it. It never scrolls: where the dock is one line, or its text is longer
  * than its room, the text waits behind Details. */
 export function dock(c: PageCtx, o: DockOpts) {
-  const key = o.moreK ?? 'more', all = () => [o.sub ? h('p', { class: 'dim' }, o.sub) : null, ...(c.mini && o.also ? [h('div', { class: 'also' }, o.also())] : []), ...(o.more ?? o.text ?? (() => []))()];
+  const key = o.moreK ?? 'more', all = () => [o.sub ? h('p', { class: 'dim' }, o.sub) : null, ...(c.mini && o.also ? [h('div', { class: 'also' }, o.also())] : []), ...(o.more ?? o.text ?? (() => []))(), ...(o.price?.() ?? [])];
   const open = () => { const body = h('div', null, all()); card = { key, body }; details(o.title, [body], key + '_card'); };
   // Something pressed in the open card redrew the page: the card says what is so now.
   if (card?.body.isConnected && card.key === key) {
@@ -59,13 +61,16 @@ export function dock(c: PageCtx, o: DockOpts) {
   }
   const detail = () => button('Details', open, { k: key });
   const text = c.mini ? [] : (o.text?.() ?? []).filter(Boolean), mid = h('div', { class: 'mid' }, text);
-  const act = h('div', { class: 'act' }, o.act ?? null, o.more || (c.mini && (o.text || o.also)) ? detail() : null), also = c.mini || !o.also ? null : h('div', { class: 'also' }, o.also());
+  const act = h('div', { class: 'act' }, o.act ?? null, o.more || (c.mini && (o.text || o.also || o.price)) ? detail() : null), also = c.mini || !o.also ? null : h('div', { class: 'also' }, o.also()), price = c.mini || !o.price ? null : h('div', { class: 'price-of' }, o.price());
   const el = h('div', { class: 'dock', 'data-k': o.k },
-    h('div', { class: 'hd' }, h('div', null, h('h2', null, o.title), o.sub ? h('div', { class: 'sub' }, o.sub) : null), o.side ? h('div', { class: 'r' }, o.side) : null), mid, also?.childNodes.length ? also : null, act.childNodes.length ? act : null);
+    h('div', { class: 'hd' }, h('div', null, h('h2', null, o.title), o.sub ? h('div', { class: 'sub' }, o.sub) : null), o.side ? h('div', { class: 'r' }, o.side) : null), mid, also?.childNodes.length ? also : null, price?.childNodes.length ? price : null, act.childNodes.length ? act : null);
   // Once, when it is laid out.
   if (text.length) requestAnimationFrame(() => {
     if (mid.scrollHeight <= mid.clientHeight + 3) return;
-    mid.classList.add('long');
+    // Whole rows go behind Details, the smallest changes first; only prose fades out.
+    const rows = mid.lastElementChild?.matches('.cmp') ? [...mid.querySelectorAll('.cmp:last-child tr')] : [];
+    while (rows.length > 3 && mid.scrollHeight > mid.clientHeight + 3) rows.pop()!.remove();
+    if (mid.scrollHeight > mid.clientHeight + 3) mid.classList.add('long');
     if (!o.more) { act.appendChild(detail()); if (!act.isConnected) el.appendChild(act); }
   });
   return el;

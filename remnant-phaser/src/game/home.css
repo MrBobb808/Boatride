@@ -87,6 +87,6 @@ html:is(.text-large, .text-xl, .text-xxl) .hm-grid { grid-auto-rows: auto; min-h
 .hm-fig { font: 600 var(--f20)/1.2 var(--read); margin-top: 10px; }
 .hm-page h2 .hm-s { font-family: var(--read); }
 .hm-page .hm-owed { width: 100%; margin-top: 8px; text-align: left; }
-@media (max-width: 599px), (orientation: portrait) { .hm-in, .hm-in.hm-steps { grid-template-columns: 1fr; } .hm-in.hm-steps { display: block; overflow-y: auto; } .hm-in > div + div { margin-top: 16px; } .hm-in.hm-steps > div { overflow: visible; } }
+@media (max-width: 599px), (orientation: portrait) { .hm-in, .hm-in.hm-steps { grid-template-columns: 1fr; } .hm-in.hm-steps { display: flex; flex-direction: column; gap: 16px; overflow: hidden; padding-bottom: 0; } .hm-in > div + div { margin-top: 16px; } .hm-in.hm-steps > div { margin: 0; } .hm-in.hm-steps > div:first-child { flex: 0 1 auto; max-height: 60%; } .hm-in.hm-steps > div + div { flex: 1 1 0; border-top: 1px solid var(--rule); padding-bottom: max(16px, var(--sab)); } }
 @media (prefers-reduced-motion: no-preference) { @keyframes hmIn { from { opacity: 0; } } .hm-side, .hm-modes, .hm-page { animation: hmIn .16s ease-out; } }
 @media (prefers-reduced-motion: reduce) { .hm { transition: none; } }

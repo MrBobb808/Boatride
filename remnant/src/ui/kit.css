@@ -3,7 +3,7 @@
    `big` (large text on a short screen: one column) and `mini` (the dock is a single line). menus.ts sets the classes. */
 
 /* ---- the shell */
-.menu { position: absolute; inset: 0; background: var(--ground); color: var(--soft); font: 400 var(--f16)/1.3 var(--read); display: flex; flex-direction: column; }
+.menu { position: absolute; inset: 0; background: var(--ground); color: var(--soft); font: 400 var(--f16)/1.3 var(--read); display: flex; flex-direction: column; isolation: isolate; }
 .menu.shell { display: grid; grid-template-columns: calc(var(--sal) + 80px) minmax(0, 1fr); grid-template-rows: 54px minmax(0, 1fr); padding: 0 var(--sar) var(--sab) 0; }
 .menu-rail { grid-row: 1 / 3; display: flex; flex-direction: column; padding: 6px 0 0 var(--sal); border-right: 1px solid var(--rule); min-height: 0; }
 .sec, .tab, .face, .slot { appearance: none; background: none; border: 0; border-radius: 0; padding: 0; min-width: 0; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
@@ -17,7 +17,7 @@
 .tab .ic { width: 20px; height: 20px; }
 .tab.on { color: var(--gold); font-weight: 600; }
 .tab.on::after, .face.on::after { content: ""; position: absolute; left: 6px; right: 6px; bottom: -1px; height: 3px; background: var(--gold); }
-.who { order: 1; display: flex; gap: 2px; padding-right: 12px; border-right: 1px solid var(--rule); }
+.menu .who { order: 1; display: flex; gap: 2px; padding-right: 12px; border-right: 1px solid var(--rule); }
 .face { width: 48px; }
 .face canvas { width: 28px; height: 28px; border-radius: 4px; opacity: .72; image-rendering: pixelated; background: var(--raise); }
 .face.on { color: var(--bone); font-weight: 600; }
@@ -162,7 +162,7 @@
 .mini .dock { flex-direction: row; align-items: center; min-height: 64px; padding: 8px 12px; }
 .tall.mini .dock { margin: 0 -16px; }
 .big.mini .dock { margin: 0 -10px 0 -12px; }
-.mini .dock .mid, .mini .dock .kseg, .mini .dock .hd .sub, .mini .dock .btn.sq { display: none; }
+.mini .dock .mid, .mini .dock .kseg, .mini .dock .hd > :first-child .sub, .mini .dock .hd .r > .sub:first-child, .mini .dock .btn.sq { display: none; }
 .mini .dock .hd { flex: 1; min-width: 0; align-items: center; } .mini .dock .hd h2 { font-size: var(--f17); } .mini .dock .fig { font-size: var(--f17); }
 .mini .dock .act .btn.go, .mini .dock .act .btn.wide { flex: none; }
 
@@ -177,7 +177,8 @@
 .kcard .choice .btn:has(canvas) { justify-content: flex-start; min-height: 56px; } .kcard .choice canvas { width: 32px; height: 32px; image-rendering: pixelated; border-radius: 4px; }
 /* what was just done, with the way back */
 .undo { position: absolute; z-index: 8; left: 50%; transform: translateX(-50%); bottom: calc(var(--sab) + 12px); display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 14px; max-width: calc(100% - 32px); background: var(--ground); border: 1px solid var(--edge); color: var(--bone); font: 400 var(--f14)/1.3 var(--read); }
-.tall .undo { bottom: calc(var(--sab) + 70px); } .land .undo { left: calc(var(--sal) + 96px); transform: none; max-width: calc(50vw - 40px); }
+/* over the page's head, where the page asks nothing (the dock and its button are at the foot) */
+.tall .undo, .big .undo { bottom: auto; top: calc(var(--sat) + 1px); left: 12px; right: 108px; transform: none; max-width: none; justify-content: space-between; } .land:not(.big) .undo { left: calc(var(--sal) + 96px); transform: none; max-width: calc(50vw - 40px); } .big .undo { left: calc(var(--sal) + 80px); right: calc(var(--sar) + 60px); }
 
 /* ================================================================ the hero pages */
 .pg { flex: 1; min-width: 0; min-height: 0; display: grid; gap: 0 20px; }
@@ -310,7 +311,7 @@ details.fold > summary:focus-visible { outline: 2px solid var(--bone); outline-o
 .lst > .hdr:not(:has(button)) { min-height: 34px; }
 .dock .kseg button { flex: 1 1 auto; padding: 0 5px; } .dock .kseg + p { margin-top: 8px; }
 a.btn { text-decoration: none; } .pg.set > .fold:first-child > summary { margin-top: 0; }
-.dock > .also { margin: 0; } .dock > .also .btn { flex: 1 1 auto; }
+.dock > .also { margin: 0; } .dock > .price-of { flex: none; } .mini .dock > .price-of { display: none; } .dock > .also .btn { flex: 1 1 auto; }
 .pg.alone { display: flex; flex-direction: column; } .pg.alone > .lst { flex: 1; }
 .pg.two > .lst > .rows, .pg.eq > .lst > .rows { padding-right: 1px; }
 .grp { font: 400 var(--f14)/1.2 var(--read); color: var(--dim); margin: 0; padding: 14px 10px 6px; border-bottom: 1px solid var(--edge); } .grp:first-child { padding-top: 6px; }
@@ -325,7 +326,7 @@ a.btn { text-decoration: none; } .pg.set > .fold:first-child > summary { margin-
 .btn.soft { font-weight: 400; color: var(--soft); } .btn.primary .ic { width: 16px; height: 16px; } .btn.go.warn:not([disabled]) { background: none; border-color: var(--down); color: var(--down); }
 .dock .mid.long { -webkit-mask-image: linear-gradient(#000 calc(100% - 28px), transparent); mask-image: linear-gradient(#000 calc(100% - 28px), transparent); }
 .dock.none { justify-content: center; } .tall .dock.none, .mini .dock.none { display: none; }
-.dock .bone, .kcard .bone { color: var(--bone); font-weight: 600; } .kv2 small { margin: 0 0 0 6px; } .kv2 b.gain { color: var(--up); } .kv2 b.dim { color: var(--dim); font-weight: 400; }
+.dock .bone, .kcard .bone { color: var(--bone); font-weight: 600; } .kv2 b + small, .kv2 b small { margin: 0 0 0 6px; } .kv2 b.gain { color: var(--up); } .kv2 b.dim { color: var(--dim); font-weight: 400; }
 .also { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; } .dock .also { margin: 2px 0 0; } .also .btn { font-size: var(--f14); padding: 4px 12px; }
 .choice { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5em), 1fr)); gap: 8px; } .choice.six { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 4px; } .choice .btn { padding: 4px 6px; }
 .dock .choice .btn { font-size: var(--f14); }
@@ -349,7 +350,7 @@ a.btn { text-decoration: none; } .pg.set > .fold:first-child > summary { margin-
 .tall .sec { font-size: min(var(--f12), 3.4vw); } .tall.mini .face { width: 50px; } .tall.mini .chead { flex-wrap: wrap; gap: 6px 10px; } .tall.mini .chead .kseg { flex: 1 0 100%; }
 .tall.mini .lst > .hdr { flex-wrap: wrap; } .tall.mini .hdr .tools { flex: 1 1 auto; } .tall.mini .hdr .tools .btn { flex: 1 1 auto; padding: 4px 6px; }
 .tall.mini .sr:has(> .btn:not(.key)) { grid-template-columns: minmax(0, 1fr); } .tall.mini .sr > .btn:not(.key) { justify-self: start; margin: 0 10px 8px; } .tall.mini .sr:has(> .btn:not(.key)) .why { grid-column: 1; }
-.tall.mini .dock { flex-direction: column; align-items: stretch; gap: 8px; } .tall.mini .dock .act .btn.go, .tall.mini .dock .act .btn.wide { flex: 1; } .mini .dock .act .btn { flex: none; }
+.tall.mini .dock { flex-direction: column; align-items: stretch; gap: 8px; } .tall.mini .dock .act .btn.go, .tall.mini .dock .act .btn.wide { flex: 1; } .mini .dock .act .btn { flex: none; } .mini:not(.tall) .dock:has(.btn.warn) .hd { flex: 1 0 auto; } .mini:not(.tall) .dock:has(.btn.warn) .act, .mini .dock .act .btn.warn { flex: 0 1 auto; min-width: 0; }
 .slot .mark { right: 4px; top: 1px; }
 .rn { width: 34px; flex: none; font: 400 var(--f17) var(--title); color: var(--dim); } .kr.on .rn { color: var(--bone); }
 .tile.echo { overflow: hidden; } .tile.echo canvas { width: 38px; height: 38px; }
@@ -410,9 +411,12 @@ textarea.code:focus-visible { outline: 2px solid var(--bone); outline-offset: 2p
 .kcard .fold > summary small { font: 400 var(--f14) var(--read); color: var(--dim); } .kcard .fold > summary { font-size: var(--f17); margin-top: 0; } .kcard .fold .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 0 20px; }
 table.board { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: var(--f14); text-align: right; } .board th { font-weight: 400; color: var(--dim); padding: 0 0 6px 10px; } .board td { border-top: 1px solid var(--rule); padding: 7px 0 7px 10px; color: var(--soft); white-space: nowrap; } .board b { color: var(--bone); font-weight: 600; }
 .board :is(th, td):first-child { text-align: left; padding-left: 6px; width: 3em; } .board :is(th, td):nth-child(2) { text-align: left; } .board .b-name { color: var(--bone); white-space: normal; overflow-wrap: anywhere; } .board .mine td { background: var(--raise); } .board .mine .b-name { color: var(--gold); font-weight: 600; }
-.undo.said { padding: 12px 16px; }
-/* What a press in a page has done, said over the page for a moment. */
-#ui:has(> .menu) > .toasts { z-index: 9; top: auto; bottom: calc(var(--sab) + 14px); left: calc(var(--sal) + 100px); max-width: min(46vw, 420px); }
-#ui:has(> .menu) > .toasts .toast { border: 1px solid var(--edge); background: var(--ground); font-size: var(--f14); } #ui:has(> .menu) > .toasts .toast:nth-child(n+3) { display: none; }
-#ui:has(> .menu.tall) > .toasts { bottom: auto; top: calc(var(--sat) + 116px); left: 16px; max-width: calc(100% - 32px); } #ui:has(> .menu.stall:not(.tall)) > .toasts { left: calc(var(--sal) + 12px); }
+.menu-body.noted { flex-direction: column; } .noted > .pg.char { overflow-y: auto; scrollbar-width: none; } .moved { flex: none; display: flex; align-items: center; gap: 12px; padding: 5px 5px 5px 14px; border: 1px solid var(--edge); color: var(--bone); font-size: var(--f14); } .moved span { flex: 1; min-width: 0; } .moved .btn { flex: none; font-size: var(--f14); padding: 4px 12px; }
+/* What a press in a page has done is said over the head of the page for a moment: the tabs are there, and nothing the page
+   itself says or asks. News of the game from before waits until the page is closed (ui.ts). */
+#ui:has(> .menu) > .toasts { z-index: 9; top: calc(var(--sat) + 6px); left: calc(var(--sal) + 92px); right: calc(var(--sar) + 108px); width: auto; max-width: none; align-items: center; }
+#ui:has(> .menu) > .toasts .toast { border: 1px solid var(--edge); background: var(--ground); font-size: var(--f14); } #ui:has(> .menu) > .toasts > :is(:not(.over), .over ~ .over) { display: none; }
+#ui:has(> .menu.big) > .toasts { right: calc(var(--sar) + 62px); } #ui:has(> .menu.big) > .toasts .toast { padding-top: 4px; padding-bottom: 4px; } #ui:has(> .menu.tall) > .toasts { left: 12px; } #ui:has(> .menu.stall:not(.tall)) > .toasts { left: calc(var(--sal) + 12px); }
+#ui:has(> .menu:is(.tall, .big) > .undo) > .toasts { top: calc(var(--sat) + 64px); }
+@media (min-width: 1100px) and (min-height: 600px) { #ui:has(> .menu.land) > .toasts { top: calc(50% - 274px); left: calc(50% - 440px); right: calc(50% - 420px); } }
 @media (prefers-reduced-motion: reduce) { .unfold .ic { transition: none; } }

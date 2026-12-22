@@ -3,7 +3,7 @@
 import { G } from '../game/ctx';
 import { ITEMS, RARITY_COLORS, RARITY_NAMES, SLOT_NAMES, type ItemInst, type Slot } from '../game/data';
 import { derive, itemMods } from '../game/state';
-import { storeOffers, buyOffer, storeBlocked, OFFER_KINDS, SHARD, keepReason, sellPrice, salvageOf, sellItem, dismantleItem, junk, junkBelow, buyback, canBuyBack, buyBack, type Offer, type OfferKind } from '../game/economy';
+import { storeOffers, buyOffer, storeBlocked, OFFER_KINDS, SHARD, keepReason, sellPrice, salvageOf, sellItem, dismantleItem, junk, junkBelow, buyback, BUYBACK, needsConfirm, canBuyBack, buyBack, type Offer, type OfferKind } from '../game/economy';
 import { restStock } from '../game/settlement';
 import { ELIXIRS, elixirOn, elixirLeft } from '../game/elixirs';
 import { LEGENDS, teaches } from '../game/legendary';
@@ -43,8 +43,9 @@ export function buyPage(c: PageCtx, atStall: boolean, lead?: Kid) {
       sub: o.closed ?? (o.item ? RARITY_NAMES[o.item.rarity] : null), side: o.closed ? null : [h('span', { class: s.silver >= o.silver ? '' : 'loss' }, int(o.silver)), h('small', { class: o.shards && (s.materials[SHARD] ?? 0) < o.shards ? 'loss' : '' }, o.shards ? count(o.shards, 'shard') : 'silver')] })),
     dock: dock(c, {
       title: sel.name, sub: sel.item ? [h('span', { style: rarityStyle(sel.item.rarity) }, pips(sel.item.rarity)), `${RARITY_NAMES[sel.item.rarity]} ${SLOT_NAMES[ITEMS[sel.item.id].slot as Slot].toLowerCase()}`] : OFFER_KINDS.find((k) => k.id === sel.kind)!.label, moreK: 'offer_more',
-      text: () => [sel.item ? versus(sel.item, c.short ? 3 : 5) : h('p', null, sel.why), sel.closed ? h('p', { class: 'dim' }, sel.closed) : costTable(cost(sel))],
-      more: sel.item ? () => [h('p', null, sel.why), h('div', null, modLines(itemMods(sel.item!))), versus(sel.item!, 99), legendLine(sel.item!), perkLine(sel.item!), costTable(cost(sel))] : undefined,
+      text: () => [sel.item ? versus(sel.item, c.short ? 3 : 5) : h('p', null, sel.why), sel.closed ? h('p', { class: 'dim' }, sel.closed) : null],
+      price: sel.closed ? undefined : () => [costTable(cost(sel))],
+      more: sel.item ? () => [h('p', null, sel.why), h('div', null, modLines(itemMods(sel.item!))), versus(sel.item!, 99), legendLine(sel.item!), perkLine(sel.item!)] : undefined,
       act: [primary('Buy', () => {
         const said = buyOffer(s, sel);
         if (!said) return;
@@ -99,7 +100,10 @@ export function partPage(c: PageCtx, dismantle: boolean, lead?: Kid) {
   for (const uid of ticked) if (!free.some((it) => it.uid === uid)) ticked.delete(uid);
   const chosen = free.filter((it) => ticked.has(it.uid)), spare = junk(s);
   const mats: Record<string, number> = {}; for (const it of chosen) for (const [k, n] of Object.entries(salvageOf(it, dismantle))) mats[k] = (mats[k] ?? 0) + n;
-  const silver = dismantle ? 0 : chosen.reduce((n, it) => n + sellPrice(it), 0), grand = chosen.some((it) => it.rarity >= 4 || it.legend), verb = dismantle ? 'Dismantle' : 'Sell';
+  const silver = dismantle ? 0 : chosen.reduce((n, it) => n + sellPrice(it), 0), verb = dismantle ? 'Dismantle' : 'Sell', one = chosen.length === 1 ? chosen[0] : null;
+  // What goes for good asks twice: anything dismantled, a sale of Rare or better, and one that buy back could not hold.
+  const asks = dismantle || chosen.length > BUYBACK || chosen.some((it) => needsConfirm(it) || it.legend);
+  const kinds = [...RARITY_NAMES.keys()].reverse().map((r): [number, number] => [r, chosen.filter((it) => it.rarity === r).length]).filter(([, n]) => n), top = kinds.length ? RARITY_NAMES[kinds[0][0]] : '', unseen = chosen.filter((it) => !list.includes(it)).length;
   const part = () => {
     let got = 0; const said: string[] = [];
     for (const it of chosen) {
@@ -115,6 +119,7 @@ export function partPage(c: PageCtx, dismantle: boolean, lead?: Kid) {
     G.d = derive(s); c.rerender();
   };
   const all = chosen.length ? `${verb} ${int(chosen.length)}` : verb, k = dismantle ? 'dis_go' : 'sell_go';
+  const untick = () => button('Clear', () => { ticked.clear(); c.rerender(); }, { k: 'part_clear' });
   const rule = () => h('div', null, h('p', { class: 'dim' }, 'Junk is spare gear up to:'), strip([0, 1, 2, 3].map((r): [number, string] => [r, RARITY_NAMES[r]]), junkBelow(s), (r) => { (s.store ??= {}).junk = r; c.rerender(); }, 'junk_', 'What counts as junk'), h('p', { class: 'dim' }, 'Untempered and without a power, where something as rare is worn.'));
   const teach = chosen.filter((it) => it.legend && LEGENDS[it.legend]);
   return listPage({
@@ -125,11 +130,12 @@ export function partPage(c: PageCtx, dismantle: boolean, lead?: Kid) {
       side: dismantle ? change(by.get(it.uid) ?? 0) : [int(sellPrice(it)), change(by.get(it.uid) ?? 0)] }); }),
     empty: free.length ? 'Nothing of this kind to part with.' : 'Nothing to part with. What is worn, locked or a keepsake stays with you.',
     dock: dock(c, {
-      title: chosen.length === 1 ? ITEMS[chosen[0].id].name : chosen.length ? `${int(chosen.length)} chosen` : dismantle ? 'Dismantle' : 'Sell', sub: chosen.length ? 'You get' : null, side: silver ? [h('span', { class: 'fig' }, int(silver)), h('span', { class: 'sub' }, 'silver')] : null, moreK: 'part_more',
-      text: () => (chosen.length ? [h('div', null, Object.entries(mats).map(([id, n]) => h('div', { class: 'kv2', 'data-got': id }, h('span', null, ITEMS[id].name), h('span', null, h('b', { class: 'gain' }, '+' + int(n)), h('small', null, ` have ${int(s.materials[id] ?? 0)}`))))),
+      title: one ? [ITEMS[one.id].name, one.plus ? h('small', null, ` +${one.plus}`) : null] : chosen.length ? `${int(chosen.length)} chosen` : dismantle ? 'Dismantle' : 'Sell', sub: one ? (itemSub(one) === top ? top : `${top}, ${itemSub(one)}`) : kinds.length ? kinds.slice(0, 3).map(([r, n]) => `${int(n)} ${RARITY_NAMES[r]}`).join(', ') : null, side: silver ? [h('span', { class: 'fig' }, int(silver)), h('span', { class: 'sub' }, 'silver')] : null, moreK: 'part_more',
+      text: () => (chosen.length ? [unseen ? h('p', { class: 'loss', 'data-k': 'part_unseen' }, `${one ? 'It is' : `${int(unseen)} of them ${unseen === 1 ? 'is' : 'are'}`} not in the list beside this.`) : null, one ? perkLine(one) : null, h('div', null, h('p', { class: 'dim' }, 'You get'), Object.entries(mats).map(([id, n]) => h('div', { class: 'kv2', 'data-got': id }, h('span', null, ITEMS[id].name), h('span', null, h('b', { class: 'gain' }, '+' + int(n)), h('small', null, ` have ${int(s.materials[id] ?? 0)}`))))),
           ...teach.slice(0, 2).map((it) => h('p', { class: teaches(s, it) ? 'gain' : 'dim', 'data-k': 'teach_' + it.uid }, h('b', null, `${LEGENDS[it.legend!].name}. `), teachLine(s, it))), teach.length > 2 ? h('p', { class: 'dim' }, `And ${count(teach.length - 2, 'more power')}.`) : null]
         : [h('p', null, dismantle ? 'Dov breaks gear down for twice the salvage of a sale, and no silver.' : 'Silver and salvage for each piece. Epic and better also give Relic Shards.'), rule(), h('p', { class: 'dim' }, 'Beside each piece: how it would serve against what is worn. What is worn, locked or a keepsake is not shown.')]),
-      act: [grand ? twice(all, `${verb.toLowerCase()} ${count(chosen.length, 'piece')}`, part, { k, cls: 'go', auto: true }) : primary(all, part, { k, auto: true, off: chosen.length ? null : 'Tick a piece' }), chosen.length ? button('Clear', () => { ticked.clear(); c.rerender(); }, { k: 'part_clear' }) : null],
+      act: [asks && chosen.length ? twice(all, one ? `${verb.toLowerCase()} this ${top} piece` : `${verb.toLowerCase()} ${int(chosen.length)}, up to ${top}`, part, { k, cls: 'go', auto: true }) : primary(all, part, { k, auto: true, off: chosen.length ? null : 'Tick a piece' }), chosen.length && !c.mini ? untick() : null],
+      also: chosen.length && c.mini ? () => [untick()] : undefined,
     }),
   });
 }
@@ -142,7 +148,7 @@ function backPage(c: PageCtx, side: HTMLElement, lead?: Kid) {
   const cost = { silver: sale.silver, ...sale.mats };
   return listPage({ side, scroll: 'back', cls: 'part', head: [lead, h('span', null, 'Kept until the game is closed')],
     rows: buyback.map((x, i) => row({ k: 'back_' + i, on: i === back, go: () => { back = i; c.rerender(); }, lead: tile(x.it), name: [ITEMS[x.it.id].name, x.it.plus ? h('small', null, ` +${x.it.plus}`) : null], sub: itemSub(x.it), side: [int(x.silver), h('small', null, 'silver')] })),
-    dock: dock(c, { title: ITEMS[sale.it.id].name, sub: RARITY_NAMES[sale.it.rarity], text: () => [h('p', null, 'The salvage goes back with the silver.'), costTable(cost)],
+    dock: dock(c, { title: ITEMS[sale.it.id].name, sub: RARITY_NAMES[sale.it.rarity], text: () => [h('p', null, 'The salvage goes back with the silver.')], price: () => [costTable(cost)],
       act: [primary('Buy back', () => { if (buyBack(s, sale)) { sfx('loot'); c.rerender(); } }, { k: 'back_go', auto: true, off: canBuyBack(s, sale) ? null : shortOf(cost) ?? 'Not now' })] }) });
 }
 

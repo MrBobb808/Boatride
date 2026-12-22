@@ -320,7 +320,7 @@ Never ship files from `art/incoming/` directly.
   `remnant-phaser/src/game/heroMenus.ts`), with a hero switcher when there is more than one. Page ids (`equipment`,
   `tz_equipment`, `psalms`, `progression`) are what `openMenu` takes. Build pages from `ui/kit.ts` and `kit.css`, write
   every number with `ui/fmt.ts`, draw icons from `ui/iconPaths.ts`, and take colours and sizes from `ui/tokens.css`. See
-  PORTING.md, "The menus". Verified by `remnant-phaser/scripts/menu-fit.mjs`, `menu-pad.mjs` and `hero-gear.mjs`.
+  PORTING.md, "The menus". Verified by `remnant-phaser/scripts/menu-fit.mjs`, `menu-care.mjs`, `menu-pad.mjs` and `hero-gear.mjs`.
   Menus are layers (`pushLayer`, `ui/dom.ts`) that a controller or the keys work: a
   focused control, the d-pad, ✕/○; a layer may name its own controls (`nav`). The
   Phaser build's home screen and Watch are layers too, and Settings → Text size
@@ -331,7 +331,8 @@ Never ship files from `art/incoming/` directly.
 - **Outside the menus:** `ui/runPage.ts` with `cards.css` builds what stands over the game on the menus' own parts: a full
   page or a card with a head and foot that stay (`sheet`), a thing at a price (`offer`), a tick (`tickRow`), a question
   (`ask`) and the end of a run (`resultPage`). The well, the camp, level-ups, blessings, the fall, chapter ends and every
-  result use them; a new one should too. Toasts, banners, hints and captions are `ui/ui.ts`'s for both editions.
+  result use them; a new one should too. Toasts, banners, hints and captions are `ui/ui.ts`'s for both editions; news
+  never covers what a page asks, and what goes for good is pressed twice (`twice`; PORTING.md, "The menus").
 - **The HUD (Phaser build):** `remnant-phaser/src/scenes/Hud.ts` with `src/game/hud/` (`kit.ts` plates, colours, faces;
   `touchPlan.ts` the buttons' places and the upright control deck; `wheel.ts` the command wheel). Show only what matters
   now; redraw only when a value changes. A button's look is decided in one place (`drawButtons`). `settings.touchPlan`:

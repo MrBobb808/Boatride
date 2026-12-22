@@ -33,35 +33,42 @@ export class EchoWheel {
   /** Which seven Echoes the Choose page shows. */
   private from = 0;
   private cx = 0; private cy = 0; private outer = 0; private inner = 0;
+  /** Large text on a small wheel: fewer Echoes to a page. */
+  private tight = false;
+  /** The fingers that were down when it opened (one of them on the button that opened it), and a CSS pixel. */
+  private held = new Set<number>(); private px = 1;
 
   constructor(private sc: Phaser.Scene, private world: () => World, private say: (t: string) => void) {}
 
   show(page: WheelPage, k: number, T: number) {
     const w = this.world(), s = w.save, sq = w.classic.squad;
     if (!s.echoes.length && !['heroes', 'archer', 'style'].includes(page)) page = 'heroes';
+    if (!this.open) { this.held.clear(); for (const p of this.sc.input.manager.pointers) if (p?.isDown) this.held.add(p.id); }
     this.close(false);
     this.open = true; this.page = page;
     w.physics.pause();
-    const [title, sub, items] = this.read(page), W = this.sc.scale.width, H = this.sc.scale.height;
+    const W = this.sc.scale.width, H = this.sc.scale.height;
+    this.px = W / innerWidth;
     // Clear of the camera's island at the ends and of the home bar.
     this.outer = Math.min(204 * k * 1.15, Math.min(W, H) / 2 - 14 * k); this.inner = Math.max(74 * k * Math.min(1.12, T), this.outer * 0.36); this.cx = W / 2; this.cy = H / 2;
+    this.tight = T > 1.2 && this.outer < 200 * T * this.px;
+    const [title, sub, items] = this.read(page), ui = document.getElementById('ui');
+    // The page's own news waits behind it (cards.css); what the wheel says stands beside it.
+    ui?.style.setProperty('--wheel-r', Math.round(this.outer / this.px) + 'px'); ui?.classList.add('at-wheel');
     const shade = this.sc.add.rectangle(0, 0, W, H, GROUND, 0.8).setOrigin(0).setInteractive();
-    shade.on('pointerup', (p: Phaser.Input.Pointer) => this.tap(p.x, p.y));
+    shade.on('pointerup', (p: Phaser.Input.Pointer) => this.tap(p));
     const g = (this.g = this.sc.add.graphics()), mid: Phaser.GameObjects.GameObject[] = [], text = (y: number, t: string, px: number, color: string, font = READ) => { const o = this.sc.add.text(this.cx, this.cy + y * k, t, { fontFamily: font, fontSize: `${px * T * k}px`, color, align: 'center', wordWrap: { width: this.inner * 1.7 } }).setOrigin(0.5); mid.push(o); return o; };
-    const wide = this.outer - this.inner, n = items.length;
+    const n = items.length;
     text(-20 * T, title, 20, css(BONE), TITLE); if (sub) text(3 * T, sub, 12, css(SOFT)); text(22 * T, UP[page] && !(page === 'heroes' && !s.echoes.length) ? 'Back' : 'Close', 14, css(SOFT)).setFontStyle('600');
     const box = (this.box = this.sc.add.container(0, 0, [shade, g, ...mid]).setDepth(90));
     this.items = items.map((it, i) => {
-      const a = -Math.PI / 2 + (i / n) * Math.PI * 2, r = this.inner + wide * 0.54, x = this.cx + Math.cos(a) * r, y = this.cy + Math.sin(a) * r, chord = Math.min(150 * k, 2 * r * Math.sin(Math.PI / Math.max(3, n)) - 14 * k);
+      const a = -Math.PI / 2 + (i / n) * Math.PI * 2, x = this.cx, y = this.cy, size = (it.face ? 38 : 26) * k;
       let pic: Phaser.GameObjects.Image | null = null;
       if (it.face && it.faceKey) { const key = 'hud-face-' + it.faceKey; if (!this.sc.textures.exists(key)) { const c = it.face(); if (c) this.sc.textures.addCanvas(key, c); } if (this.sc.textures.exists(key)) pic = this.sc.add.image(x, y, key); }
       pic ??= it.tex && this.sc.textures.exists(it.tex) ? this.sc.add.image(x, y, it.tex) : this.sc.add.image(x, y, glyph(this.sc, it.icon ?? 'echo', '#ffffff', 26 * k));
-      pic.setDisplaySize((it.face ? 38 : 26) * k, (it.face ? 38 : 26) * k);
-      const t = this.sc.add.text(x, y, it.label, { fontFamily: READ, fontSize: `${14 * T * k}px`, fontStyle: '600', color: '#ffffff', align: 'center', wordWrap: { width: chord } }).setOrigin(0.5).setName(`wheel_${it.label}`);
-      const s2 = it.sub ? this.sc.add.text(x, y, it.sub, { fontFamily: READ, fontSize: `${12 * T * k}px`, color: '#ffffff', align: 'center', wordWrap: { width: chord } }).setOrigin(0.5) : null;
-      // Picture, name and state as one block about the slice's middle.
-      const ph = pic.displayHeight, gap = 3 * k, all = ph + gap + t.height + (s2?.height ?? 0); let top = y - all / 2;
-      pic.y = top + ph / 2; top += ph + gap; t.y = top + t.height / 2; top += t.height; if (s2) s2.y = top + s2.height / 2;
+      const t = this.sc.add.text(x, y, it.label, { fontFamily: READ, fontSize: `${14 * T * k}px`, fontStyle: '600', color: '#ffffff', align: 'center' }).setOrigin(0.5).setName(`wheel_${it.label}`);
+      const s2 = it.sub ? this.sc.add.text(x, y, it.sub, { fontFamily: READ, fontSize: `${12 * T * k}px`, color: '#ffffff', align: 'center' }).setOrigin(0.5) : null;
+      this.fit(pic, size, t, s2, a, Math.PI / Math.max(3, n), k, T);
       box.add(s2 ? [pic, t, s2] : [pic, t]);
       return { ...it, t, i: pic, s: s2 };
     });
@@ -69,7 +76,38 @@ export class EchoWheel {
     this.mark();
   }
 
+  /** Picture, name and state as one block inside their slice: the text as large as the slice holds, moved in or out to
+   * where it is widest, and never under 12 px. */
+  private fit(pic: Phaser.GameObjects.Image, size: number, t: Phaser.GameObjects.Text, sub: Phaser.GameObjects.Text | null, a: number, half: number, k: number, T: number) {
+    const gap = 3 * k, wide = this.outer - this.inner, least = 12 * this.px, cos = Math.cos(a), sin = Math.sin(a);
+    /** Whether a box about (x, y), from the wheel's centre, stands inside the slice. */
+    const holds = (x: number, y: number, w: number, h: number) => {
+      for (let i = 0; i < 4; i++) {
+        const px = x + (i & 1 ? w : -w) / 2, py = y + (i & 2 ? h : -h) / 2, d = Math.hypot(px, py);
+        let off = Math.abs(Math.atan2(py, px) - a) % (Math.PI * 2); if (off > Math.PI) off = Math.PI * 2 - off;
+        if (d < this.inner + 3 * k || d > this.outer - 3 * k || off > half - (2 * k) / d) return false;
+      }
+      return true;
+    };
+    for (let f = 1; ; f -= 0.08) {
+      const name = Math.max(least, 14 * T * k * f), last = name === least, ph = size * Math.max(0.7, Math.min(1, f)), r0 = this.inner + wide * 0.54;
+      t.setFontSize(name).setWordWrapWidth(Math.min(150 * k, 2 * r0 * Math.sin(half) - 12 * k)); sub?.setFontSize(Math.max(least, 12 * T * k * f));
+      const all = ph + gap + t.height + (sub?.height ?? 0);
+      for (let i = 0; i < 9; i++) {
+        // From the middle outward, then inward.
+        const r = this.inner + wide * (0.54 + (i & 1 ? 1 : -1) * Math.ceil(i / 2) * 0.05), x = cos * r, top = sin * r - all / 2, y1 = top + ph + gap + t.height / 2, y2 = top + all - (sub?.height ?? 0) / 2;
+        const ok = holds(x, top + ph / 2, ph * 0.8, ph * 0.9) && holds(x, y1, t.width, t.height * 0.86) && (!sub || holds(x, y2, sub.width, sub.height * 0.8));
+        if (!ok && !(last && i === 8)) continue;
+        const at = ok ? 0 : this.inner + wide * 0.54 - r;
+        pic.setDisplaySize(ph, ph).setPosition(this.cx + x + cos * at, this.cy + top + ph / 2 + sin * at);
+        t.setPosition(pic.x, this.cy + y1 + sin * at); sub?.setPosition(pic.x, this.cy + y2 + sin * at);
+        return;
+      }
+    }
+  }
+
   close(resume = true) {
+    document.getElementById('ui')?.classList.remove('at-wheel');
     this.box?.destroy(); this.box = this.g = undefined; this.items = [];
     if (!this.open) return;
     this.open = false;
@@ -88,7 +126,12 @@ export class EchoWheel {
     if (d < this.inner || d > this.outer * 1.12 || !n) return -1;
     return ((Math.round(((Math.atan2(dy, dx) + Math.PI / 2) / (Math.PI * 2)) * n) % n) + n) % n;
   }
-  private tap(x: number, y: number) { const i = this.at(x, y); if (i < 0) this.back(); else { this.sel = i; this.pick(i); } }
+  private tap(p: Phaser.Input.Pointer) {
+    const i = this.at(p.x, p.y);
+    // The finger that opened it lifts: that is no press of its own, unless it has slid onto a slice.
+    if (this.held.delete(p.id) && (i < 0 || p.getDistance() < 24 * this.px)) return;
+    if (i < 0) this.back(); else { this.sel = i; this.pick(i); }
+  }
 
   pick(i: number) {
     const it = this.items[i];
@@ -166,7 +209,7 @@ export class EchoWheel {
     ]];
     if (page === 'choose') {
       // Every Echo you have, strongest first; the one picked fights beside you alone, with the whole bond.
-      const list = [...s.echoes].sort((a, b) => b.stage - a.stage || b.level - a.level), per = list.length > 8 ? 7 : 8, lead = pre === 'one' ? s.active[0] : null;
+      const list = [...s.echoes].sort((a, b) => b.stage - a.stage || b.level - a.level), most = this.tight ? 6 : 8, per = list.length > most ? most - 1 : most, lead = pre === 'one' ? s.active[0] : null;
       const items: Item[] = list.slice(this.from * per, this.from * per + per).map((e) => ({ label: echoName(s, e.uid), sub: (e.downFor ?? 0) > 0 ? 'resting' : `Level ${e.level}`, off: (e.downFor ?? 0) > 0, on: e.uid === lead,
         faceKey: e.species + e.stage + echoRole(e), face: () => face(e.species, e.stage, echoRole(e)).querySelector('canvas'), run: () => {
           if ((e.downFor ?? 0) > 0) { this.say(`${echoName(s, e.uid)} is still recovering.`); return; }

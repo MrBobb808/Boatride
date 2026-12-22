@@ -26,14 +26,14 @@ export function face(species: string, stage: number, role: EchoRole) {
   let src = faces.get(key);
   if (!src) {
     const all = document.createElement('canvas'), kit = kitFor(species, role), S = 320; all.width = all.height = S;
-    const x = all.getContext('2d', { willReadFrequently: true })!, sc = 5.4 * Math.min(1, 42 / kit.h);
+    const x = all.getContext('2d')!, sc = 5.4 * Math.min(1, 42 / kit.h);
     x.translate(S / 2, S - 30); x.scale(sc, sc);
-    drawHumanoid(x, solve(kit.base, kit.dims, true, newJoints()), kit.style(stage), 0);
-    // Where it begins, and the middle of what is there: that is its head.
-    const px = x.getImageData(0, 0, S, S).data; let top = -1, sum = 0, n = 0;
-    for (let y = 0; y < S && (top < 0 || y < top + 60); y++) for (let i = 0; i < S; i++) if (px[(y * S + i) * 4 + 3] > 150) { if (top < 0) top = y; if (y > top + 14) { sum += i; n++; } }
+    const j = solve(kit.base, kit.dims, true, newJoints());
+    drawHumanoid(x, j, kit.style(stage), 0);
+    // About its head, wherever its weapon is held.
+    const hx = S / 2 + j.headX * sc, hy = S - 30 + j.headY * sc;
     src = document.createElement('canvas'); src.width = src.height = 80;
-    src.getContext('2d')!.drawImage(all, (n ? sum / n : S / 2) - 55, Math.max(0, top - 6), 110, 110, 0, 0, 80, 80);
+    src.getContext('2d')!.drawImage(all, hx - 55, Math.max(0, hy - 46), 110, 110, 0, 0, 80, 80);
     faces.set(key, src);
   }
   const c = h('canvas', { width: '80', height: '80' }); c.getContext('2d')!.drawImage(src, 0, 0);

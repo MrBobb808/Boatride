@@ -35,7 +35,7 @@ try {
   await page.waitForSelector('[data-k=rf_rf_test_0]');
   const look = async (i) => { await page.click(`[data-k=rf_rf_test_${i}]`); return E(page, (i) => { const b = document.querySelector('[data-k=rf_go]'); return { chance: document.querySelector(`[data-k=rf_rf_test_${i}] .r`).textContent, dock: document.querySelector('.dock').textContent, go: b.textContent, off: b.disabled }; }, i); };
   const shown = { top: await look(1), low: await look(0) };
-  assert.ok(/^\d+%$/.test(shown.low.chance) && shown.low.dock.includes(shown.low.chance) && !shown.low.off && shown.top.go === 'At its best' && shown.top.off, `a low line shows its chance; a line at the top cannot be reforged (${JSON.stringify(shown)})`);
+  assert.ok(/^\d+%to better$/.test(shown.low.chance) && shown.low.dock.includes(shown.low.chance + ' it') && !shown.low.off && shown.top.go === 'At its best' && shown.top.off, `a low line shows its chance, and says it is one; a line at the top cannot be reforged (${JSON.stringify(shown)})`);
   await page.screenshot({ path: 'qa/reforge.png' });
 
   // Reforge the low line until it is at its best: it never falls, and every try is paid for.

@@ -68,7 +68,8 @@ export function craftingPage(c: PageCtx, forge = false) {
     head: h('span', null, `${list.filter((r) => !no(r)).length} of ${list.length} can be made now`),
     rows: list.map((r) => { const why = no(r); return row({ k: 'recipe_' + r.id, on: r === sel, off: !!why, go: () => { on = r.id; c.rerender(); }, lead: h('span', { class: 'tile dark' }, ic(r.icon)), name: r.name, sub: why ?? (r.many ? `Enough for ${int(most(r.cost))}` : 'Can be made') }); }),
     dock: dock(c, {
-      title: sel.name, sub: sel.forge ? 'Forged by Dov' : 'Made anywhere', text: () => [h('p', null, sel.desc), costTable(sel.cost, n), sel.many && most(sel.cost) > 1 ? strip(AMOUNTS, amount, (v) => { amount = v; c.rerender(); }, 'craft_n_', 'How many') : null],
+      title: sel.name, sub: sel.forge ? 'Forged by Dov' : 'Made anywhere', text: () => [h('p', null, sel.desc), sel.many && most(sel.cost) > 1 ? strip(AMOUNTS, amount, (v) => { amount = v; c.rerender(); }, 'craft_n_', 'How many') : null],
+      price: () => [costTable(sel.cost, n)],
       act: [primary(n > 1 ? `Make ${int(n)}` : 'Make', () => {
         let made = 0;
         while (made < n && payMaterials(s, sel.cost)) { sel.make(); made++; }

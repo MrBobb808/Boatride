@@ -30,7 +30,7 @@ import { lorePage } from './collection';
 import { bestiaryPage } from './bestiary';
 import { valorPage } from './valor';
 import { progressionTab } from './progression';
-import { soundPage, displayPage, controlsPage, accessPage, gamePage } from './settingsPages';
+import { soundPage, displayPage, controlsPage, accessPage, gamePage, stopListening } from './settingsPages';
 import { savePage } from './savePage';
 import { cancelPadCapture } from './controller';
 import { openTouchEditor } from './touchEditor';
@@ -157,6 +157,8 @@ addEventListener('resize', () => { if (!isMenuOpen()) return; clearTimeout(fitT)
 
 /** Opened from the title: Settings alone. */
 let only = false;
+/** The notice that pages moved: a line of the page itself, so it covers nothing. */
+let moved: HTMLElement | null = null;
 export function openMenu(t?: string, settingsOnly = false) {
   if (menuEl) { if (t) setTab(t); return; }
   only = settingsOnly;
@@ -174,6 +176,12 @@ export function openMenu(t?: string, settingsOnly = false) {
   railEl = h('nav', { class: 'menu-rail', 'aria-label': 'Menu sections' });
   bodyEl = h('main', { class: 'menu-body' });
   const close = btn([ic('play'), h('span', null, only ? 'Done' : 'Resume')], () => closeMenu(), 'btn menu-close', { 'data-k': 'menu_resume', 'aria-label': only ? 'Done' : 'Resume' });
+  // The first time after the pages moved, one quiet line at the head of the page for those who knew where they were.
+  moved = null;
+  if (!only && !flag('menu_moved')) {
+    G.save.flags.menu_moved = true;
+    if (G.save.playtime > 900) moved = h('div', { class: 'moved', role: 'status' }, h('span', null, 'Store and Crafting are in Pack now, Mastery and Valor in Collection, and the ways to play in Journey, Modes.'), button('Close', () => { moved = null; render(); }, { k: 'moved_close', label: 'Close this notice' }));
+  }
   menuEl = h('div', null, railEl, h('header', { class: 'menu-top' }, whoEl, close, tabsEl), bodyEl);
   fit();
   document.getElementById('ui')!.appendChild(menuEl);
@@ -182,11 +190,6 @@ export function openMenu(t?: string, settingsOnly = false) {
   render();
   pageShown();
   pushLayer({ el: menuEl, onBack: () => closeMenu(), onAction });
-  // The first time after the pages moved, one quiet line for those who knew where they were.
-  if (!only && G.save && !flag('menu_moved')) {
-    G.save.flags.menu_moved = true;
-    if (G.save.playtime > 900) say('Store and Crafting are in Pack now, Mastery and Valor in Collection, and the ways to play in Journey, Modes.');
-  }
 }
 
 function onAction(a: Action) {
@@ -208,15 +211,9 @@ function onAction(a: Action) {
   return false;
 }
 
-function say(text: string) {
-  const line = h('div', { class: 'undo said', role: 'status' }, text);
-  menuEl?.appendChild(line);
-  setTimeout(() => line.remove(), 6000);
-}
-
 export function closeMenu() {
   if (!menuEl) return;
-  cancelPadCapture();
+  cancelPadCapture(); stopListening();
   dropUndo();
   pageKeys = null;
   const el = menuEl;
@@ -250,7 +247,7 @@ function editControls() {
 // ---------------------------------------------------------------- what is drawn
 
 function setTab(t: string) {
-  cancelPadCapture();
+  cancelPadCapture(); stopListening();
   dropUndo();
   if (menuEl) popAbove(menuEl);
   aim(t);
@@ -311,6 +308,8 @@ function render() {
   ctx.hero = who;
   const at = heroPage(tab);
   bodyEl.appendChild(at ? HERO_PAGES[at.page](who, ctx) : (PAGES[tab] ?? questsPage)(ctx));
+  if (moved) bodyEl.prepend(moved);
+  bodyEl.classList.toggle('noted', !!moved);
   takePlace(bodyEl);
   if (input.lastDevice === 'touch' || over) return;
   // A controller keeps its place; where the control it was on is gone, it goes to the page's main one.

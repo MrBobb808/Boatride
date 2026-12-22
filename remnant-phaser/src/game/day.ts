@@ -176,6 +176,11 @@ export function stepOf(n: number, month: string): Step {
 export const hasCape = (s: PhaserSave, id: string) => !!s.store?.capes?.includes(id);
 const giveCape = (s: PhaserSave, id: string) => { const st = (s.store ??= {}); (st.capes ??= []).includes(id) || st.capes.push(id); };
 const silverFor = (s: PhaserSave, k = 1) => Math.round((150 + (s.level ?? 1) * 25) * k);
+/** A step in words, with what it would pay this player today. */
+export function stepText(s: PhaserSave, n: number, month: string) {
+  const st = stepOf(n, month), silver = st.kind === 'silver' ? 1 : st.kind === 'chests' && !s.watch?.daily ? 2 : 0;
+  return silver ? `${silverFor(s, silver).toLocaleString('en-US')} silver` : st.kind === 'chests' ? '2 Watch chests' : st.text;
+}
 /** The hero a legendary reward is for: one the player fights as (Uri and Barak once their kits are begun), the hero in
  * play half the time. Tirzah's gear is her own, so her rewards come from her drops. */
 function legendHero(s: PhaserSave, rnd: () => number): 'elior' | 'uri' | 'barak' {

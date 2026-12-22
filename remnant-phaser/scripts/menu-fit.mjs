@@ -48,8 +48,8 @@ const measure = ([page, stall]) => {
   if (gold.length > 1) bad.push(`${gold.length} gold buttons`);
   if (gold.some((e) => !inside(box(e)))) bad.push('the gold button is off the screen');
   for (const e of root.querySelectorAll('.menu-body button')) if (seen(e) && e.scrollWidth > e.clientWidth + 1) { bad.push(`wider than its button: ${e.textContent.trim().slice(0, 30)}`); break; }
-  // (The game's version is a date and a time, 2026.12.22.0631.)
-  const text = root.querySelector('.menu-body').innerText.replace(/\b\d{4}\.\d\d\.\d\d\.\d{4}\b/g, ''), raw = [...(text.match(/\d+\.\d{3,}/g) ?? []), ...(text.match(/(?<![\d,.])\d{5,}/g) ?? []), ...(text.match(/NaN|undefined|Infinity/g) ?? [])];
+  // (The game's version is a date and a time, 2026.12.22.0631, and its build two hashes, phaser-9ae16248-dffa036a28.)
+  const text = root.querySelector('.menu-body').innerText.replace(/\b\d{4}\.\d\d\.\d\d\.\d{4}\b|\bphaser-[\da-f]+-[\da-f]+\b/g, ''), raw = [...(text.match(/\d+\.\d{3,}/g) ?? []), ...(text.match(/(?<![\d,.])\d{5,}/g) ?? []), ...(text.match(/NaN|undefined|Infinity/g) ?? [])];
   if (raw.length) bad.push(`raw numbers: ${raw.slice(0, 4)}`);
   return bad;
 };

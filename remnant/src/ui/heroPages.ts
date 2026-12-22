@@ -342,15 +342,18 @@ export function abilitiesPage(H: HeroDef, c: PageCtx) {
     const sel = sup.list.find((x) => x.id === st.id) ?? supNow, on = sel.id === supNow.id;
     return h('div', { class: 'pg abl' }, btns, fading(h('div', { class: 'rows lst scroll', 'data-scroll': '' }, sup.list.map((x) => row({ k: `${P}super_${x.id}`, on: x === sel, off: !x.open, go: () => { st.id = x.id; c.rerender(); }, lead: h('span', { class: 'tile dark' }, ic(x.open ? x.icon : 'lock')), name: x.name, sub: x.open ? x.id === supNow.id ? [ic('check', 'tick'), 'Chosen'] : 'A full Super gauge' : x.why })))),
       h('div', { class: 'dock' }, h('div', { class: 'hd' }, h('div', null, h('h2', null, sel.name), h('div', { class: 'sub' }, 'Super, spends the whole gauge'))), h('div', { class: 'mid' }, h('p', null, sel.desc)),
-        sup.put ? h('div', { class: 'act' }, primary('Choose', () => { sup.put!(sel.id); sfx('uiConfirm'); c.rerender(); }, { k: `${P}super_put`, off: !sel.open ? 'Locked' : on ? 'Chosen' : null })) : null));
+        sup.put || c.mini ? h('div', { class: 'act' }, sup.put ? primary('Choose', () => { sup.put!(sel.id); sfx('uiConfirm'); c.rerender(); }, { k: `${P}super_put`, off: !sel.open ? 'Locked' : on ? 'Chosen' : null }) : null,
+          c.mini ? button('Details', () => details(sel.name, [h('p', { class: 'dim' }, 'Super, spends the whole gauge'), h('p', null, sel.desc), sel.open ? null : h('p', { class: 'dim' }, sel.why)], 'ability_card'), { k: `${P}ability_details` }) : null) : null));
   }
-  const sel = list.find((a) => a.id === st.id) ?? list.find((a) => a.id === slots[st.slot]) ?? list.find((a) => a.open) ?? list[0], at = slots.indexOf(sel.id);
+  const sel = list.find((a) => a.id === st.id) ?? list.find((a) => a.id === slots[st.slot]) ?? list.find((a) => a.open) ?? list[0], at = slots.indexOf(sel.id), clears = !!A.put && at === st.slot && sel.open, clear = () => { A.put!(null, st.slot); c.rerender(); };
+  // Where the dock is one line, what it does and taking it off wait behind Details.
+  const tell = () => { const close = details(sel.name, [h('p', { class: 'dim' }, `${sel.cost} energy, ready again in ${dec(sel.cd)} s`), h('p', null, sel.desc), verse(sel.verse), sel.open ? null : h('p', { class: 'dim' }, sel.why), A.fixed ? h('p', { class: 'dim' }, A.fixed) : null], 'ability_card', clears ? [button(`Take off button ${st.slot + 1}`, () => { close(); clear(); }, { k: `${P}ability_clear` })] : undefined); };
   return h('div', { class: 'pg abl' }, btns,
     fading(h('div', { class: 'rows lst scroll', 'data-scroll': '' }, [...list].sort((a, b) => Number(b.open) - Number(a.open)).map((a) => { const i = slots.indexOf(a.id); return row({ k: `${P}ab_${a.id}`, on: a === sel, off: !a.open, go: () => { st.id = a.id; c.rerender(); }, lead: h('span', { class: 'tile dark' }, a.open ? a.icon() : ic('lock')), name: a.name, sub: a.open ? `${a.cost} energy, ${dec(a.cd)} s` : a.why, side: a.open && i >= 0 ? h('span', { class: 'cap' }, String(i + 1)) : null }); }))),
     h('div', { class: 'dock' }, h('div', { class: 'hd' }, h('div', null, h('h2', null, sel.name), h('div', { class: 'sub' }, `${sel.cost} energy, ready again in ${dec(sel.cd)} s`))),
       h('div', { class: 'mid' }, h('p', null, sel.desc), verse(sel.verse), A.fixed ? h('p', { class: 'dim' }, A.fixed) : null),
-      A.put ? h('div', { class: 'act' }, primary(`Put on button ${st.slot + 1}`, () => { A.put!(sel.id, st.slot); sfx('uiConfirm'); c.rerender(); }, { k: `${P}ability_put`, auto: true, off: !sel.open ? 'Locked' : at === st.slot ? `On button ${at + 1}` : null }),
-        at === st.slot && sel.open ? button('Clear', () => { A.put!(null, st.slot); c.rerender(); }, { k: `${P}ability_clear` }) : null) : null));
+      A.put || c.mini ? h('div', { class: 'act' }, A.put ? primary(`Put on button ${st.slot + 1}`, () => { A.put!(sel.id, st.slot); sfx('uiConfirm'); c.rerender(); }, { k: `${P}ability_put`, auto: true, off: !sel.open ? 'Locked' : at === st.slot ? `On button ${at + 1}` : null }) : null,
+        c.mini ? button('Details', tell, { k: `${P}ability_details` }) : clears ? button('Clear', clear, { k: `${P}ability_clear` }) : null) : null));
 }
 
 // ---------------------------------------------------------------- Moves

@@ -64,6 +64,15 @@ try {
   await page.waitForFunction(() => !!document.querySelector('#ui .menu [data-k=ch_1]'), null, { timeout: 60000 });
   console.log('Chapters: the card opened the Chapters page');
 
+  // ---- the Daily Challenge opens Modes on itself, its own button ready
+  await home();
+  await page.click('[data-k=title_daily]');
+  await page.waitForFunction(() => !!document.querySelector('#ui .menu [data-k=mode_daily]'), null, { timeout: 60000 });
+  await page.waitForTimeout(300);
+  const daily = await E(page, () => { const r = document.querySelector('[data-k=mode_daily]'), b = r.getBoundingClientRect(), l = r.closest('.rows').getBoundingClientRect(); return { on: r.classList.contains('on'), seen: b.top >= l.top - 1 && b.bottom <= l.bottom + 1, gold: document.querySelector('.menu .btn.go').dataset.k }; });
+  assert.deepEqual(daily, { on: true, seen: true, gold: 'daily_ranked' }, `the card opens the mode it names (${JSON.stringify(daily)})`);
+  console.log('Daily: the card opened Modes on the Daily Challenge');
+
   // ---- sideways
   await home();
   await page.setViewportSize({ width: 852, height: 393 });

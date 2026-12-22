@@ -96,10 +96,13 @@ function contracts(c: PageCtx) {
   const close = details('Five-wave contracts', [body], 'contracts_card', [go]);
 }
 
-let on: string | null = null;
+let on: string | null = null, bring = false;
+/** The page opens on this way to play, its row in view (a mode asked for by name on the home screen). */
+export function showMode(id: string) { on = id; bring = true; }
 export function modesPage(c: PageCtx) {
   const list = [...OWN, ...ARENA], sel = list.find((m) => m.id === on) ?? list.find((m) => !m.shut?.()) ?? list[0], shut = sel.shut?.() ?? null;
   const start = sel.start, off = start.off?.() ?? null, line = (m: Mode) => { const no = m.shut?.(); return row({ k: 'mode_' + m.id, on: m === sel, off: !!no, go: () => { on = m.id; c.rerender(); }, lead: h('span', { class: 'tile dark' }, ic(no ? 'lock' : m.icon)), name: m.name, sub: no ?? m.best() }); };
+  if (bring) { bring = false; requestAnimationFrame(() => document.querySelector(`.menu [data-k="mode_${sel.id}"]`)?.scrollIntoView({ block: 'center' })); }
   const also = shut ? [] : sel.also?.(c) ?? [];
   return listPage({
     rows: [...OWN.map(line), OWN.length ? group('In the arena') : null, ...ARENA.map(line)],
