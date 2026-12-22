@@ -38,7 +38,8 @@ try {
     const f = w.classic.ents.find((e) => e.isFoe && !e.dying && !e.flying);
     for (const e of w.classic.ents) if (e !== f && e.isFoe) e.remove = true;
     const feet = w.player.feet, flat = (x) => { for (let dx = -200; dx <= 60; dx += 8) if (open(x + dx, feet + 2) || !open(x + dx, feet - 2) || !open(x + dx, feet - 40)) return false; return true; };
-    let x = 0; for (let tx = 220; tx < w.roomW() - 80; tx += 8) if (flat(tx)) { x = tx; break; }
+    // Far enough in that a place 200 to the left of it is clear of the hall's door.
+    let x = 0; for (let tx = 260; tx < w.roomW() - 80; tx += 8) if (flat(tx)) { x = tx; break; }
     f.x = x; f.y = feet; f.hp = f.maxHp = 1e8; f.think = function () { this.body.vx = 0; }; f.executable = () => false;
     window.target = f;
     window.place = (dx) => { const p = w.player; f.staggered = 0; f.x = x; f.y = feet; f.body.vx = f.body.vy = 0; p.placeAt(x + dx, feet, Math.sign(-dx) || 1); p.body.setVelocity(0, 0); p.bow.cancel(); };
