@@ -3,11 +3,12 @@
 // Each level-up offers one of three upgrades; each stage ends with a monarch; each stage after is harder. What a
 // run earns (silver, XP, the monarchs' gear) goes back to the journey's save.
 import '../../../remnant/src/ui/styles.css';
+import '../../../remnant/src/ui/kit.css';
 import Phaser from 'phaser';
 import { loadSave, newSave, writeSave, gainXp, stats, type PhaserSave } from '../game/save';
 import { settleDay } from '../game/day';
 import { shareButton } from '../../../remnant/src/ui/share';
-import { BOARD, MUTATORS, NIGHT_STAGES, hordeOf, rank, costOf, buy, boardBonus, activeMuts, mutsOpen, toggleMut, mutBonus, embersFor, MUT_OPEN, dayHorde, dayRunUsed, recordDayRun, DAY_EMBERS, DEEDS, tally, deedDone, startRelic, chooseStart, bankEvents, caravanEmbers, type MutId } from '../game/horde/board';
+import { BOARD, MUTATORS, NIGHT_STAGES, NIGHT_BONUS, hordeOf, rank, costOf, buy, boardBonus, activeMuts, mutsOpen, toggleMut, mutBonus, embersFor, MUT_OPEN, dayHorde, dayRunUsed, recordDayRun, DAY_EMBERS, DEEDS, tally, deedDone, startRelic, chooseStart, bankEvents, caravanEmbers, type MutId, type BoardId } from '../game/horde/board';
 import { archerStats, archerGainXp, archerDrop, newArcher, heroLevelOf } from '../game/archer';
 import { makeItem, type Derived } from '../../../remnant/src/game/state';
 import { ITEMS, type Rarity } from '../../../remnant/src/game/data';
@@ -37,7 +38,11 @@ import { Hazards } from '../game/horde/hazards';
 import { StageEvents } from '../game/horde/events';
 import { Pickups, type DropKind } from '../game/horde/pickups';
 import { cardsDue, firstCards } from '../game/firstCards';
-import { HordeUI, overlay, el, type Act } from '../game/horde/ui';
+import { HordeUI, type Act } from '../game/horde/ui';
+import { h } from '../../../remnant/src/ui/dom';
+import { ic, cells, button, primary, fold } from '../../../remnant/src/ui/kit';
+import { sheet, offer, tickRow, head, resultPage } from '../../../remnant/src/ui/runPage';
+import { calm, int, mult, count } from '../../../remnant/src/ui/fmt';
 import { startScene } from '../game/scenes';
 import { lateArt, finishLateArt } from '../game/lateArt';
 
@@ -51,6 +56,11 @@ const KIT: Record<HeroId, { name: string; weapon: WeaponId; skillCd: number; ski
   barak: { name: 'Barak', weapon: 'spark', skillCd: 10, skillSfx: 'thunder', form: [1.4, 0.75, 1.35], formName: 'TEMPEST BEAST', formSub: 'Lightning claws · swifter · every bolt leaps twice more', formSfx: 'transform', arrive: 'Barak · Chain Lightning' },
 };
 const FORM_TIME = 14;
+
+/** The picture on each choice's card, and on each step of the board. */
+const PICTURE: Record<WeaponId | PassiveId, string> = { blade: 'sword', bow: 'bow', flame: 'ember', spark: 'arc', seraphs: 'core', pillar: 'pillar', lion: 'lion', chains: 'chains', hallowed: 'cross', crescent: 'recall', frost: 'frost',
+  might: 'aggressive', swift: 'boot', haste: 'rush', reach: 'reach', vigor: 'heart', renewal: 'heal', magnet: 'recall', fortune: 'star', precision: 'target', plenty: 'plus', armor: 'shield' };
+const KEPT: Record<BoardId, string> = { might: 'sword', vigor: 'heart', haste: 'gauntlet', reach: 'reach', redraw: 'recall', banish: 'defensive', headstart: 'jump' };
 
 type Choice = { kind: 'weapon'; id: WeaponId } | { kind: 'passive'; id: PassiveId } | { kind: 'boon'; id: 'heal' | 'silver' };
 /** A choice's name for banishing. */
@@ -346,7 +356,7 @@ export class Horde extends Phaser.Scene {
     this.event.close();
     const p = this.ring(-30), id = this.biome.boss;
     this.boss = monarch(this, id, p.x, p.y, BOSS_HP[id] * this.foeHp * (1 + this.stage * 0.08), 13 * this.foeDmg);
-    this.ui.banners(this.boss.name, `${this.boss.title} · stage ${this.stage}`, 3);
+    this.ui.banners(this.boss.name, `${this.boss.title}, stage ${this.stage}`, 3);
     music.play(id);
     sfx('monarchRoar'); this.shake(0.01, 400); haptic('phase');
   }
@@ -371,7 +381,7 @@ export class Horde extends Phaser.Scene {
     // A broken crown evolves a ready weapon too, and grants a redraw and a banish.
     this.evolve();
     this.rerolls++; this.banishes++;
-    this.ui.banners(`${b.name} FALLS`, 'Its crown is broken', 2.2);
+    this.ui.banners(`${b.name} falls`, 'Its crown is broken', 2.2);
     if (spoil.legend && LEGENDS[spoil.legend]) { const id = spoil.legend; this.time.delayedCall(1300, () => { sfx('lootRare'); this.ui.banners(`✦ ${rankedName(this.save, id).toUpperCase()}`, `${ITEMS[spoil.item!].name} · a Legendary Power, banked with the run. ${teachLine(this.save, spoil)}`, 2.4); }); }
     b.destroy();
     this.boss = null;
@@ -844,20 +854,19 @@ export class Horde extends Phaser.Scene {
     return out;
   }
 
-  private describe(c: Choice): [string, string, string] {
+  /** A choice as its card says it: its name and picture, how far it has come, what this step does, what it can become. */
+  private describe(c: Choice): { name: string; icon: string; tag: string; have: number; max: number; does: string; last: string } {
     if (c.kind === 'weapon') {
-      const def = WEAPONS[c.id], lv = this.arsenal.level(c.id), e = EVOLUTIONS[c.id];
-      // The last level says what it evolves with.
-      const tag = lv ? `Level ${lv + 1}${lv + 1 === 6 ? ` · evolves with ${PASSIVES[e.with].name}` : ''}` : 'New';
-      return [def.name, tag, lv ? def.levels[lv - 1] : def.desc];
+      const def = WEAPONS[c.id], lv = this.arsenal.level(c.id), e = EVOLUTIONS[c.id], max = def.levels.length + 1;
+      return { name: def.name, icon: PICTURE[c.id], tag: lv ? `Level ${lv + 1} of ${max}` : 'New', have: lv, max, does: lv ? def.levels[lv - 1] : def.desc, last: `With ${PASSIVES[e.with].name}, becomes ${e.name}` };
     }
     if (c.kind === 'passive') {
       const p = PASSIVES[c.id], lv = this.passives[c.id];
       // A passive that will evolve a weapon already carried says so.
       const pair = (Object.keys(EVOLUTIONS) as WeaponId[]).find((w) => EVOLUTIONS[w].with === c.id && this.arsenal.level(w) > 0 && !this.arsenal.evolved.has(w));
-      return [p.name, (lv ? `Level ${lv + 1}` : 'New') + (pair && !lv ? ` · evolves ${WEAPONS[pair].name}` : ''), p.desc];
+      return { name: p.name, icon: PICTURE[c.id], tag: lv ? `Level ${lv + 1} of ${p.max}` : 'New', have: lv, max: p.max, does: p.desc, last: pair ? `With ${WEAPONS[pair].name}, becomes ${EVOLUTIONS[pair].name}` : '' };
     }
-    return c.id === 'heal' ? ['Rest', 'Boon', 'Recover half your health'] : ['Silver', 'Boon', `+${30 * this.stage} silver`];
+    return c.id === 'heal' ? { name: 'Rest', icon: 'heart', tag: 'Boon', have: 0, max: 0, does: 'Recover half your health', last: '' } : { name: 'Silver', icon: 'store', tag: 'Boon', have: 0, max: 0, does: `+${int(30 * this.stage)} silver`, last: '' };
   }
 
   take(c: Choice) {
@@ -871,38 +880,31 @@ export class Horde extends Phaser.Scene {
 
   private openLevelUp() {
     this.pendingLevels--;
-    const title = this.giftName || `LEVEL ${this.level - this.pendingLevels}`; this.giftName = '';
-    let opts = this.choices(), banishing = false, panel: HTMLElement | null = null;
+    const title = calm(this.giftName) || `Level ${this.level - this.pendingLevels}`; this.giftName = '';
+    let opts = this.choices(), banishing = false;
     sfx('levelup', { vol: 0.6 }); haptic('select');
     this.pauseField(true);
     const pick = (c: Choice) => {
       if (!banishing) { this.chose(c); return; }
       // A banished choice never comes again this run; the offer is drawn afresh.
       this.banned.add(key(c)); this.banishes--; banishing = false;
-      opts = this.choices(); sfx('uiBack'); draw();
+      opts = this.choices(); sfx('uiBack'); draw('hz_card_0');
     };
     const reroll = () => { if (this.rerolls <= 0) return; this.rerolls--; banishing = false; opts = this.choices(); sfx('uiConfirm'); draw(); };
     const banish = () => { if (this.banishes <= 0 && !banishing) return; banishing = !banishing; draw(); };
-    const draw = () => {
-      if (!panel) return;
-      panel.replaceChildren(el('div', 'hz-title', title), el('p', 'hz-sub', banishing ? 'Choose one to banish from this run' : 'Choose one'));
-      const cards = el('div', 'hz-cards');
-      opts.forEach((c, i) => {
-        const [name, tag, desc] = this.describe(c);
-        const card = el('button', banishing ? 'hz-card hz-banish' : 'hz-card', '', () => pick(c));
-        card.dataset.k = `hz_card_${i}`;
-        card.append(el('b', '', name), el('small', '', tag), el('span', '', desc));
-        cards.append(card);
-      });
-      const row = el('div', 'hz-row');
-      const r = el('button', 'hz-btn small', `Reroll · ${this.rerolls}`, reroll), b = el('button', 'hz-btn small' + (banishing ? ' on' : ''), banishing ? 'Cancel banish' : `Banish · ${this.banishes}`, banish);
-      r.dataset.k = 'hz_reroll'; b.dataset.k = 'hz_banish';
-      if (this.rerolls <= 0) r.setAttribute('disabled', '');
-      if (this.banishes <= 0 && !banishing) b.setAttribute('disabled', '');
-      row.append(r, b);
-      panel.append(cards, row);
+    const left = (word: string, n: number) => [word, h('small', null, `${n} left`)];
+    const parts = () => ({ k: 'hz_level', title, sub: banishing ? 'Choose one to banish from this run' : 'Choose one', body: [h('div', { class: 'three' }, opts.map((c, i) => {
+      const d = this.describe(c);
+      return h('button', { type: 'button', class: 'way hz-card' + (banishing ? ' hz-banish' : ''), 'data-nav': '', 'data-k': `hz_card_${i}`, 'data-autofocus': i === 0 ? '' : undefined, onclick: () => pick(c) },
+        h('span', { class: 'hd' }, h('span', { class: 'tile dark' }, ic(d.icon)), h('span', null, h('b', null, d.name), d.tag)), d.max ? cells(d.max, d.have) : null, h('span', { class: 'does' }, d.does), d.last ? h('span', { class: 'last' }, d.last) : null);
+    }))], foot: [button(left('Reroll', this.rerolls), reroll, { k: 'hz_reroll' }), button(banishing ? 'Cancel banish' : left('Banish', this.banishes), banish, { k: 'hz_banish' })] });
+    const card = sheet(false, parts(), undefined, 'bare');
+    const draw = (focus?: string) => {
+      card.draw(parts(), focus);
+      for (const [k, off] of [['hz_reroll', this.rerolls <= 0], ['hz_banish', this.banishes <= 0 && !banishing]] as const) (card.el.querySelector(`[data-k=${k}]`) as HTMLButtonElement).disabled = off;
     };
-    this.overlay = overlay((p) => { panel = p; draw(); });
+    draw();
+    this.overlay = card.close;
     // AUTO chooses too, after a breath to read the offer: a weapon or a passive before a boon.
     // (A real timer: the card holds the scene's own clock.)
     if (this.auto) { const card = this.overlay; window.setTimeout(() => { if (this.overlay === card && this.auto && !banishing && this.scene.isActive()) pick(opts.find((c) => c.kind !== 'boon') ?? opts[0]); }, 1100); }
@@ -917,7 +919,7 @@ export class Horde extends Phaser.Scene {
   }
   private closeKeys: (() => void) | null = null;
   /** For the tests: the offer on the open card. */
-  get offer() { return Array.from(document.querySelectorAll('.hz-card b')).map((b) => b.textContent); }
+  get offer() { return Array.from(document.querySelectorAll('.hz-card .hd b')).map((b) => b.textContent); }
 
   private chose(c: Choice) {
     this.take(c);
@@ -943,87 +945,52 @@ export class Horde extends Phaser.Scene {
   /** Between runs: spend embers on the board, choose hardships (from a best stage of 3) and the kind of run. */
   private openCamp() {
     this.pauseField(true);
-    const h = hordeOf(this.save);
-    let panel: HTMLElement;
-    const draw = () => {
-      const kids: HTMLElement[] = [el('div', 'hz-title', 'THE CAMP'), el('p', 'hz-sub', `${h.embers ?? 0} embers · every run leaves more · best stage ${h.best}${h.nights ? ` · ${h.nights} ${h.nights === 1 ? 'Night' : 'Nights'} held` : ''}`)];
-      (kids[1] as HTMLElement).dataset.k = 'hz_camp_embers';
-      const board = el('div', 'hz-btns'); board.style.flexDirection = 'column';
-      for (const b of BOARD) {
-        const r = rank(h, b.id), c = costOf(b.id, r), full = r >= b.max;
-        const btn = el('button', 'hz-btn', `${b.name} ${r}/${b.max} · ${b.per}${full ? '' : ` · ${c} embers`}`, () => { if (buy(h, b.id)) { sfx('chest'); writeSave(this.save); draw(); } }) as HTMLButtonElement;
-        btn.dataset.k = `hz_board_${b.id}`;
-        btn.disabled = full || (h.embers ?? 0) < c;
-        board.append(btn);
-      }
-      kids.push(board);
-      if (mutsOpen(h)) {
-        kids.push(el('p', 'hz-sub', 'Hardships, for more embers:'));
-        const row = el('div', 'hz-btns');
-        for (const m of MUTATORS) {
-          const on = (h.muts ?? []).includes(m.id);
-          const btn = el('button', 'hz-btn' + (on ? ' primary' : ''), `${on ? '✓ ' : ''}${m.name} · ${m.says} · +${Math.round(m.embers * 100)}%`, () => { toggleMut(h, m.id); writeSave(this.save); draw(); });
-          btn.dataset.k = `hz_mut_${m.id}`;
-          row.append(btn);
-        }
-        kids.push(row);
-      } else kids.push(el('p', 'hz-sub', `Reach stage ${MUT_OPEN} to choose hardships for more embers.`));
-      // Deeds: a relic to begin with, opened by the stages' events.
-      kids.push(el('p', 'hz-sub', 'Deeds, each a relic to begin a run with (one at a time):'));
-      const deeds = el('div', 'hz-btns');
-      for (const d of DEEDS) {
-        const open = deedDone(h, d), on = startRelic(h) === d.relic;
-        const btn = el('button', 'hz-btn' + (on ? ' primary' : ''), open ? `${on ? '✓ ' : ''}Begin with ${d.name} · ${WEAPONS[d.relic].desc}` : `${d.says} ${tally(h, d.id)}/${d.goal} · opens ${d.name}`, () => { chooseStart(h, d.relic); writeSave(this.save); draw(); }) as HTMLButtonElement;
-        btn.dataset.k = `hz_deed_${d.id}`; btn.disabled = !open;
-        deeds.append(btn);
-      }
-      kids.push(deeds);
-      const mode = el('div', 'hz-btns');
-      const endless = el('button', 'hz-btn' + (h.mode !== 'night' ? ' primary' : ''), 'Endless stages', () => { h.mode = 'endless'; writeSave(this.save); draw(); });
-      const night = el('button', 'hz-btn' + (h.mode === 'night' ? ' primary' : ''), `The Long Night · ${NIGHT_STAGES} stages, an end, embers ×1.5`, () => { h.mode = 'night'; writeSave(this.save); draw(); });
-      endless.dataset.k = 'hz_mode_endless'; night.dataset.k = 'hz_mode_night';
-      mode.append(endless, night);
-      // Today's Horde: the date's hardship for everyone, embers ×1.25, and the first run of the day is the one that counts.
-      const td = dayHorde(), used = dayRunUsed(h);
-      const today = el('button', 'hz-btn' + (h.mode === 'day' ? ' primary' : ''), `Today's Horde · ${td.mut.name} · ${used ? 'practice (today\'s run is spent)' : 'one ranked run'} · embers ×${DAY_EMBERS}`, () => { h.mode = 'day'; writeSave(this.save); draw(); });
-      today.dataset.k = 'hz_mode_day';
-      mode.append(today);
-      // Always in reach, however far the board is scrolled.
-      const go = el('div', 'hz-btns hz-go');
-      const begin = el('button', 'hz-btn primary', 'Begin', () => {
-        this.closeCard();
-        this.bb = boardBonus(h); this.muts = activeMuts(h); this.night = h.mode === 'night'; this.daily = h.mode === 'day';
-        if (this.daily) { this.muts = [dayHorde().mut.id]; this.dayFirst = !dayRunUsed(h); }
-        this.rerolls = 3 + this.bb.redraws; this.banishes = 3 + this.bb.banishes; this.pendingLevels += this.bb.levels;
-        const relic = startRelic(h);
-        if (relic) this.arsenal.raise(relic);
-        // Today's stages hold the same events, in the same places, for everyone.
-        if (this.daily) { this.event.seed = `day:${dayHorde().key}`; this.event.stage(this.stage); }
-        this.maxHp = this.hp = this.baseMaxHp();
-        if (this.night) this.ui.banners('THE LONG NIGHT', `Hold until the fifth monarch falls`, 2.4);
-        if (this.daily) this.ui.banners('TODAY\'S HORDE', `${dayHorde().mut.name} · ${this.dayFirst ? 'your ranked run' : 'practice'}`, 2.4);
-        // From the camp, a hardship's own ×1.x already counts; today's run adds its own on top.
-        this.maxHp = this.hp = this.baseMaxHp();
-      });
-      begin.dataset.k = 'hz_begin';
-      go.append(begin);
-      kids.push(mode, go);
-      panel.replaceChildren(...kids);
+    const hs = hordeOf(this.save), td = dayHorde(), keep = () => { writeSave(this.save); page.draw(parts()); };
+    const begin = () => {
+      this.closeCard();
+      this.bb = boardBonus(hs); this.muts = activeMuts(hs); this.night = hs.mode === 'night'; this.daily = hs.mode === 'day';
+      if (this.daily) { this.muts = [dayHorde().mut.id]; this.dayFirst = !dayRunUsed(hs); }
+      this.rerolls = 3 + this.bb.redraws; this.banishes = 3 + this.bb.banishes; this.pendingLevels += this.bb.levels;
+      const relic = startRelic(hs);
+      if (relic) this.arsenal.raise(relic);
+      // Today's stages hold the same events, in the same places, for everyone.
+      if (this.daily) { this.event.seed = `day:${dayHorde().key}`; this.event.stage(this.stage); }
+      this.maxHp = this.hp = this.baseMaxHp();
+      if (this.night) this.ui.banners('The Long Night', 'Hold until the fifth monarch falls', 2.4);
+      if (this.daily) this.ui.banners('Today\'s Horde', `${dayHorde().mut.name}, ${this.dayFirst ? 'your ranked run' : 'practice'}`, 2.4);
+      // From the camp, a hardship's own ×1.x already counts; today's run adds its own on top.
+      this.maxHp = this.hp = this.baseMaxHp();
     };
-    this.overlay = overlay((p) => { panel = p; draw(); });
+    const parts = () => {
+      const mode = hs.mode ?? 'endless', used = dayRunUsed(hs), embers = hs.embers ?? 0, relic = startRelic(hs), done = DEEDS.filter((d) => deedDone(hs, d)).length;
+      const way = (id: 'endless' | 'night' | 'day', name: string, says: string) => { const r = offer({ k: `hz_mode_${id}`, name, says, on: mode === id, go: () => { hs.mode = id; keep(); } }); if (mode === id) r.classList.add('primary'); return r; };
+      const muts = mode === 'day' ? [td.mut] : MUTATORS.filter((m) => (hs.muts ?? []).includes(m.id) && mutsOpen(hs)), gain = mutBonus(muts.map((m) => m.id)) * (mode === 'day' ? DAY_EMBERS : mode === 'night' ? NIGHT_BONUS : 1);
+      return { k: 'hz_camp', title: 'The camp', sub: `Best stage ${hs.best}${hs.nights ? `, ${count(hs.nights, 'Night')} held` : ''}`, purse: [ic('ember'), h('b', { 'data-k': 'hz_camp_embers' }, int(embers)), 'embers'],
+        body: [h('div', { class: 'cols2' }, h('section', null, head('This run'),
+          way('endless', 'Endless', 'Stages without end'), way('night', 'The Long Night', `Ends with its fifth monarch, embers ×${NIGHT_BONUS}`), way('day', 'Today\'s Horde', `${td.mut.name}, embers ×${DAY_EMBERS}. ${used ? 'Practice: today\'s run is spent' : 'Ranked: one run'}`),
+          head('Hardships', mutsOpen(hs) ? 'more embers' : `from a best stage of ${MUT_OPEN}`), mutsOpen(hs) ? MUTATORS.map((m) => tickRow({ k: `hz_mut_${m.id}`, name: m.name, says: m.says, side: `+${Math.round(m.embers * 100)}%`, on: (hs.muts ?? []).includes(m.id), go: () => { toggleMut(hs, m.id); keep(); } })) : null),
+        h('section', null, head('Kept for every run'), BOARD.map((b) => {
+          const r = rank(hs, b.id), c = costOf(b.id, r), full = r >= b.max;
+          const row = offer({ k: `hz_board_${b.id}`, name: b.name, says: b.per, icon: KEPT[b.id], shut: full, off: !full && embers < c ? `needs ${int(c - embers)}` : null, price: full ? 'full' : h('span', { class: 'price' }, ic('ember'), int(c)), go: () => { if (buy(hs, b.id)) { sfx('chest'); keep(); } } });
+          row.setAttribute('aria-label', `${b.name}, ${b.per}, rank ${r} of ${b.max}${full ? ', full' : `, ${c} embers`}`);
+          const bar = cells(b.max, r); bar.style.width = `${b.max * 18}px`; row.querySelector('.r')!.before(bar);
+          return row;
+        }), fold('hz_deeds', `Deeds, ${done} of ${DEEDS.length} done`, done > 0 && !relic, h('p', null, 'Each opens a relic a run can begin with, one at a time.'), DEEDS.map((d) => {
+          const open = deedDone(hs, d), on = relic === d.relic, n = tally(hs, d.id);
+          return offer({ k: `hz_deed_${d.id}`, name: open ? `Begin with ${d.name}` : d.name, says: open ? WEAPONS[d.relic].desc : d.says, on, icon: on ? 'check' : PICTURE[d.relic], shut: !open, price: open ? (on ? 'Chosen' : undefined) : `${n} of ${d.goal}`, go: () => { chooseStart(hs, d.relic); keep(); } });
+        }))))],
+        note: `${mode === 'day' ? 'Today\'s Horde' : mode === 'night' ? 'The Long Night' : 'Endless'}${muts.length ? ` with ${muts.map((m) => m.name).join(', ')}` : ''}${gain > 1 ? `, embers ${mult(gain)}` : ''}`,
+        foot: [button('Leave', () => { this.closeCard(); void startScene(this, 'title'); }, { k: 'hz_camp_leave' }), primary('Begin', begin, { k: 'hz_begin', auto: true })] };
+    };
+    const page = sheet(true, parts(), undefined, 'camp');
+    this.overlay = page.close;
   }
 
   private openPause() {
     if (this.overlay) return;
     this.pauseField(true);
-    this.overlay = overlay((p) => {
-      p.append(el('div', 'hz-title', 'PAUSED'), el('p', 'hz-sub', `Stage ${this.stage} · ${this.biome.name}`), this.statGrid());
-      const b = el('div', 'hz-btns');
-      b.append(el('button', 'hz-btn primary', 'Resume', () => this.closeCard()), el('button', 'hz-btn', 'Leave with the spoils', () => { this.closeCard(); this.openResults(true); }));
-      (b.firstChild as HTMLElement).dataset.k = 'hz_resume';
-      (b.lastChild as HTMLElement).dataset.k = 'hz_leave';
-      p.append(b);
-    });
+    const resume = () => this.closeCard();
+    this.overlay = sheet(false, { k: 'hz_paused', title: 'Paused', sub: `Stage ${this.stage}, ${this.biome.name}`, body: [this.statRows()], foot: [button('Leave with the spoils', () => { this.closeCard(); this.openResults(true); }, { k: 'hz_leave' }), primary('Resume', resume, { k: 'hz_resume', auto: true })] }, resume).close;
   }
 
   private openCleared(spoil: Loot) {
@@ -1032,16 +999,8 @@ export class Horde extends Phaser.Scene {
     // The Long Night ends here: its last monarch has fallen.
     if (this.night && this.stage >= NIGHT_STAGES) { this.held = true; this.openResults(true); return; }
     this.pauseField(true);
-    this.overlay = overlay((p) => {
-      p.append(el('div', 'hz-title', `STAGE ${this.stage} CLEARED`), el('p', 'hz-sub', `Spoils: ${this.lootName(spoil)}`), this.statGrid());
-      const b = el('div', 'hz-btns');
-      const on = el('button', 'hz-btn primary', `Onward to stage ${this.stage + 1}`, () => { this.closeCard(); this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.3); this.startStage(this.stage + 1); });
-      on.dataset.k = 'hz_next';
-      const off = el('button', 'hz-btn', 'Leave with the spoils', () => { this.closeCard(); this.openResults(true); });
-      off.dataset.k = 'hz_leave';
-      b.append(on, off);
-      p.append(b);
-    });
+    this.overlay = sheet(false, { k: 'hz_cleared', title: `Stage ${this.stage} cleared`, sub: `Spoils: ${this.lootName(spoil)}`, body: [this.statRows()], foot: [button('Leave with the spoils', () => { this.closeCard(); this.openResults(true); }, { k: 'hz_leave' }),
+      primary(`Onward to stage ${this.stage + 1}`, () => { this.closeCard(); this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.3); this.startStage(this.stage + 1); }, { k: 'hz_next', auto: true })] }).close;
     // AUTO goes on to the next stage once the spoils have been seen.
     if (this.auto) { const card = this.overlay; window.setTimeout(() => { if (this.overlay === card && this.auto && this.scene.isActive()) (document.querySelector('[data-k=hz_next]') as HTMLButtonElement | null)?.click(); }, 2600); }
   }
@@ -1050,42 +1009,32 @@ export class Horde extends Phaser.Scene {
     if (this.overlay) return;
     const reached = this.stage, best = this.bank();
     this.pauseField(true);
-    this.overlay = overlay((p) => {
-      p.append(el('div', 'hz-title', this.held ? 'THE NIGHT IS HELD' : left ? 'THE REMNANT WITHDRAWS' : 'THE HORDE PREVAILS'), el('p', 'hz-sub', `Stage ${reached} · ${best ? 'a new best' : `best: stage ${this.save.horde?.best ?? reached}`}`), this.statGrid(true));
-      const em = el('p', 'hz-sub', `+${this.embersWon} embers${this.muts.length ? ` (×${mutBonus(this.muts).toFixed(1)} for the hardships)` : ''}${this.held ? ' · the Night held ×1.5' : ''}${this.eventEmbers ? ` · ${this.eventEmbers} of them the caravans'` : ''} · ${hordeOf(this.save).embers ?? 0} to spend at the camp`);
-      em.dataset.k = 'hz_embers'; p.append(em);
-      if (this.daily) { const dl = el('p', 'hz-sub', this.dayFirst ? `Today's Horde: stage ${reached}, ${this.kills} foes. That is today's ranked run.` : 'Today\'s Horde: practice. Your ranked run for today is already spent.'); dl.dataset.k = 'hz_day_said'; p.append(dl); }
-      for (const line of this.deedNews) { const n = el('p', 'hz-sub', line); n.dataset.k = 'hz_deed_done'; p.append(n); }
-      for (const line of this.dayNews) { const n = el('p', 'hz-sub', line); n.dataset.k = 'hz_day'; p.append(n); }
-      const b = el('div', 'hz-btns');
-      const again = el('button', 'hz-btn primary', 'Fight again', () => { this.closeCard(); this.scene.restart(); });
-      again.dataset.k = 'hz_again';
-      const back = el('button', 'hz-btn', 'Return to the journey', () => { this.closeCard(); void startScene(this, 'world', { fresh: false }); });
-      back.dataset.k = 'hz_return';
-      // The run's card for the share sheet (game/shareCard.ts).
-      const share = shareButton({ mode: this.daily ? `Today's Horde · ${dayHorde().key}` : this.night ? 'The Long Night' : 'The Horde', big: `${reached}`, unit: this.held ? 'THE NIGHT HELD' : 'STAGE REACHED', lines: [['Foes', `${this.kills}`], ['Embers', `${this.embersWon}`]], rules: this.muts.length ? MUTATORS.filter((m) => this.muts.includes(m.id)).map((m) => m.name).join(' · ') : undefined });
-      if (share) { share.className = 'hz-btn'; b.append(again, share, back); } else b.append(again, back);
-      p.append(b);
-    });
+    const mode = this.daily ? 'Today\'s Horde' : this.night ? 'The Long Night' : 'The Horde', name = KIT[this.heroId].name, bonus = [this.muts.length ? `${mult(mutBonus(this.muts))} for the hardships` : '', this.held ? '×1.5 for the Night held' : '', this.eventEmbers ? `${this.eventEmbers} of them the caravans'` : ''].filter(Boolean);
+    const said = (k: string, line: string) => h('p', { class: 'dim', 'data-k': k }, line);
+    const page = resultPage({ k: 'hz_results', over: `${mode}, as ${name}`, title: this.held ? 'The Night is held' : left ? 'The Remnant withdraws' : 'The Horde prevails', figure: int(reached), unit: reached === 1 ? 'stage reached' : 'stages reached', best: best ? h('span', { class: 'new-best' }, 'A new best') : `Your best is ${this.save.horde?.best ?? reached}.`,
+      takings: this.stats(true), more: [h('div', { class: 'kv2', 'data-k': 'hz_embers' }, h('span', null, 'Embers'), h('b', { class: 'gold' }, `+${int(this.embersWon)}`, h('small', null, `${int(hordeOf(this.save).embers ?? 0)} to spend`))), bonus.length ? said('hz_bonus', bonus.join(', ')) : null,
+        this.daily ? said('hz_day_said', this.dayFirst ? `Today's Horde: stage ${reached}, ${int(this.kills)} foes. That is today's ranked run.` : 'Today\'s Horde: practice. Your ranked run for today is already spent.') : null, ...this.deedNews.map((l) => said('hz_deed_done', l)), ...this.dayNews.map((l) => said('hz_day', l))],
+      verse: left && !this.held ? undefined : this.held ? '“weeping may endure for a night, but joy cometh in the morning.” — Psalm 30:5 (KJV)' : '“Rejoice not against me, O mine enemy: when I fall, I shall arise” — Micah 7:8 (KJV)',
+      main: { text: 'Fight again', k: 'hz_again', go: () => { this.closeCard(); this.scene.restart(); } },
+      others: [shareButton({ mode: this.daily ? `Today's Horde · ${dayHorde().key}` : mode, big: `${reached}`, unit: this.held ? 'THE NIGHT HELD' : 'STAGE REACHED', lines: [['Foes', int(this.kills)], ['Embers', int(this.embersWon)]], rules: this.muts.length ? MUTATORS.filter((m) => this.muts.includes(m.id)).map((m) => m.name).join(' · ') : undefined }),
+        button('Leave', () => { this.closeCard(); void startScene(this, 'world', { fresh: false }); }, { k: 'hz_return' })] });
+    this.overlay = page.close;
   }
 
-  private statGrid(spoils = false) {
-    const g = el('div', 'hz-stats'), row = (k: string, v: string) => { const a = el('span', '', k), b = el('b', '', v); g.append(a, b); };
-    row('Foes felled', String(this.kills));
-    row('Level', String(this.level));
-    row('Silver', String(this.silver));
-    row('Journey XP', String(this.bankXp()));
+  /** What the run has brought, as rows. */
+  private stats(spoils = false): [string, string][] {
+    const out: [string, string][] = [['Foes felled', int(this.kills)], ['Level', int(this.level)], ['Silver', int(this.silver)], ['Journey XP', int(this.bankXp())]], row = (k: string, v: string) => { out.push([k, v]); };
     const ev = this.event.won, held = ([['altars', ev.shrine], ['caravans', ev.caravan], ['braziers', ev.brazier]] as [string, number][]).filter(([, n]) => n > 0);
     if (held.length) row('Events', held.map(([k, n]) => `${k} ${n}`).join(', '));
-    if (this.banked) row('Uri', `level ${uriOf(this.save).level}${this.uriLevels ? ` (+${this.uriLevels})` : ''}`);
-    if (this.banked) row('Barak', `level ${kitOf(this.save, 'barak').level}${this.barakLevels ? ` (+${this.barakLevels})` : ''}`);
-    if (spoils || this.loot.length) row('Gear', this.loot.length ? this.loot.map((l) => this.lootName(l)).join(', ') : 'none yet');
-    const weapons = [...this.arsenal.lv.entries()].filter(([id]) => !WEAPONS[id].hero || this.arsenal.evolved.has(id)).map(([id, lv]) => this.arsenal.evolved.has(id) ? EVOLUTIONS[id].name : `${WEAPONS[id].name} ${lv}`);
-    if (weapons.length) row('Relics', weapons.join(', '));
-    return g;
+    if (this.banked) row('Uri', `level ${uriOf(this.save).level}${this.uriLevels ? `, +${this.uriLevels}` : ''}`);
+    if (this.banked) row('Barak', `level ${kitOf(this.save, 'barak').level}${this.barakLevels ? `, +${this.barakLevels}` : ''}`);
+    if (spoils || this.loot.length) row('Gear', this.loot.length > 3 ? `${this.loot.length} pieces${this.loot.some((l) => l.legend) ? `, ${count(this.loot.filter((l) => l.legend).length, 'power')}` : ''}` : this.loot.length ? this.loot.map((l) => this.lootName(l)).join(', ') : 'none yet');
+    if (!spoils) { const weapons = [...this.arsenal.lv.entries()].filter(([id]) => !WEAPONS[id].hero || this.arsenal.evolved.has(id)).map(([id, lv]) => this.arsenal.evolved.has(id) ? EVOLUTIONS[id].name : `${WEAPONS[id].name} ${lv}`); if (weapons.length) row('Relics', weapons.join(', ')); }
+    return out;
   }
+  private statRows() { return h('div', { class: 'cols2 even stats' }, this.stats().map(([k, v]) => h('div', { class: 'kv2' }, h('span', null, k), h('b', null, v)))); }
 
-  private lootName(l: Loot) { return l.item && ITEMS[l.item] ? ITEMS[l.item].name + (l.legend && LEGENDS[l.legend] ? ` ✦ ${LEGENDS[l.legend].name}` : '') : l.silver ? `${l.silver} silver` : 'a keepsake'; }
+  private lootName(l: Loot) { return l.item && ITEMS[l.item] ? ITEMS[l.item].name + (l.legend && LEGENDS[l.legend] ? `, ${LEGENDS[l.legend].name}` : '') : l.silver ? `${int(l.silver)} silver` : 'a keepsake'; }
   /** The run's gems are worth more to the journey the deeper it went. */
   private bankXp() { return Math.round(this.gemXp * (2 + this.stage * 0.25)); }
 

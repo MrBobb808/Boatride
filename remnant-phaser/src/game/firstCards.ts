@@ -43,10 +43,10 @@ export function firstCards(s: PhaserSave, mode: CardMode, done: () => void) {
   let i = 0, last = performance.now();
   // Straight from the home screen nothing has been pressed in play yet: a phone's words are touch words.
   if (input.lastDevice === 'keyboard' && matchMedia('(pointer: coarse)').matches) input.setDevice('touch');
-  const icon = h('div', { 'aria-hidden': 'true', style: 'height:48px', html: '<svg width="48" height="48" viewBox="0 0 40 40"><path fill="#f6dea0"/></svg>' }), head = h('div', { class: 'eyebrow' }), title = h('h2', { class: 'title-text', style: 'margin:4px 0 6px;font-size:calc(22px*var(--fs-k,1))' });
-  const text = h('p', { style: 'margin:0 0 12px;font-size:calc(17px*var(--fs-k,1));line-height:1.35' }), dots = h('div', { style: 'letter-spacing:0.3em;color:var(--gold)' });
+  const icon = h('div', { 'aria-hidden': 'true', style: 'height:48px', html: '<svg width="48" height="48" viewBox="0 0 40 40"><path fill="#F2ECDF"/></svg>' }), head = h('div', { class: 'eyebrow' }), title = h('h2', { class: 'title-text', style: 'margin:2px 0 6px;font-size:var(--f24)' });
+  const text = h('p', { style: 'margin:0 0 12px;font-size:calc(17px*var(--fs-k,1));line-height:1.35' }), dots = h('div', { style: 'letter-spacing:0.2em;color:var(--gold)' });
   const go = h('span', { class: 'muted', style: 'font-size:calc(14px*var(--fs-k,1))' });
-  const card = h('div', { class: 'panel scroll', style: 'max-width:min(420px,calc(100vw - 32px));max-height:calc(100% - 24px);box-sizing:border-box;padding:18px 20px;text-align:center', role: 'dialog', 'aria-modal': 'true', 'aria-label': `${name}: how it goes` },
+  const card = h('div', { class: 'panel scroll', style: 'max-width:min(420px,calc(100vw - 32px));max-height:calc(100% - 24px);box-sizing:border-box;padding:16px 20px 12px 28px;text-align:center', role: 'dialog', 'aria-modal': 'true', 'aria-label': `${name}: how it goes` },
     h('div', { class: 'eyebrow', style: 'margin-bottom:8px' }, name), icon, head, title, text, h('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px' }, dots, go));
   const layer = h('div', { class: 'layer dim', 'data-k': `first_${mode}`, style: 'position:fixed;inset:0;z-index:70;pointer-events:auto' }, card);
   const draw = () => {

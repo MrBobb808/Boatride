@@ -19,6 +19,7 @@ import { settings, onSettingsChange } from '../classic/shim/settings';
 import { controlSpot, addHostControl } from '../../../remnant/src/ui/touch';
 import { hasChains } from '../game/chains';
 import { drawIsland, islandSide } from '../../../remnant/src/ui/island';
+import { topLayer } from '../../../remnant/src/ui/dom';
 import { measureSafe as measureSharedSafe } from '../../../remnant/src/ui/safe';
 import { haptic } from '../../../remnant/src/core/haptics';
 import { guidePoint } from '../../../remnant/src/game/guide';
@@ -33,7 +34,7 @@ import { calm, int, num } from '../../../remnant/src/ui/fmt';
 import { heroFace } from '../game/heroFace';
 import { EchoWheel, type WheelPage } from '../game/hud/wheel';
 import { deckOf, planUnit, rowSpot } from '../game/hud/touchPlan';
-import { BLACK, BONE, DIM, EDGE, ENERGY, GOLD, GROUND, INK, LIFE, PRESS, RALLY, READ, SOFT, TITLE, css, dropHudTextures, glyph, plate, type Plate } from '../game/hud/kit';
+import { BLACK, BONE, DIM, EDGE, ENERGY, GOLD, GROUND, INK, LIFE, PRESS, RALLY, READ, SOFT, TITLE, css, dropHudTextures, glyph, pausePlate, plate, type Plate } from '../game/hud/kit';
 
 // The Chains button is this build's own, movable like the rest. Heavy comes when it is asked for (Settings, Controls).
 // (These places are the ones from before; hud/touchPlan.ts has the new.)
@@ -68,6 +69,8 @@ const HERO_ICON: Partial<Record<Action, Partial<Record<PlayableHero, string>>>> 
 const BAR: [Action, string, string][] = [['skill3', 'R', 'R2'], ['skill2', 'E', 'L2'], ['skill1', 'Q', 'R1'], ['ultimate', '', ''], ['transform', '', ''], ['heal', '', ''], ['sub', '', '']];
 const TEXT = { normal: 1, large: 1.1, xl: 1.2, xxl: 1.3 };
 const calmMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** Somebody is speaking: the words have the screen. */
+const talking = () => !!topLayer()?.el.classList.contains('talk');
 /** Text over the game that is the page's own: the hint the world is giving, with the shared ones. */
 class Hint { el: HTMLElement | null = null; text = ''; }
 
@@ -178,7 +181,7 @@ export class Hud extends Phaser.Scene {
     this.hpText = this.add.text(0, 0, '', font(14)).setOrigin(0, 0);
     this.silverText = this.add.text(0, 0, '', font(14, GOLD, '600')).setOrigin(0, 0).setAlpha(0);
     this.roomText = this.add.text(0, 0, '', font(17, BONE, '', TITLE)).setOrigin(1, 0).setAlpha(0);
-    this.menuBtn = this.add.image(0, 0, this.pausePlate()).setInteractive({ useHandCursor: true }).setName('menu').setDepth(6);
+    this.menuBtn = this.add.image(0, 0, pausePlate(this, 24 * k)).setInteractive({ useHandCursor: true }).setName('menu').setDepth(6);
     // DOM Resume can close its overlay before Phaser processes the release.
     // Only a press that began on this canvas button may activate it.
     this.menuBtn.on('pointerdown', (p: Phaser.Input.Pointer) => { if (!this.paused) this.pausePointer = p.id; });
@@ -233,15 +236,6 @@ export class Hud extends Phaser.Scene {
     const k = this.k;
     return this.add.text(0, 0, '', { fontFamily: READ, fontSize: `${12 * Math.min(1.2, this.T) * k}px`, fontStyle: '600', color: css(BONE), backgroundColor: 'rgba(16,15,22,0.9)', padding: { x: 4 * k, y: 1 * k } }).setOrigin(0.5).setVisible(false);
   }
-  private pausePlate() {
-    const key = plate(this, 'chip', 24 * this.k), own = 'hud-pause-' + key;
-    if (this.textures.exists(own)) return own;
-    const src = this.textures.get(key).getSourceImage() as HTMLCanvasElement, t = this.textures.createCanvas(own, src.width, src.height)!, c = t.getContext(), s = src.width;
-    c.drawImage(src, 0, 0); c.fillStyle = css(BONE);
-    for (const x of [0.4, 0.54]) c.fillRect(s * x, s * 0.34, s * 0.06, s * 0.32);
-    t.refresh();
-    return own;
-  }
 
   /** Re-place everything for the current screen, device and safe areas. */
   private layout() {
@@ -265,7 +259,7 @@ export class Hud extends Phaser.Scene {
     // The device in the hand, or a setting that changes sizes: put everything in its place again.
     if (settings.textSize !== this.textSize || (settings.touchPlan ?? 'new') !== this.plan) { this.scene.restart(); return; }
     if (this.device !== w.controls.device) { this.device = w.controls.device; this.layout(); }
-    const touch = this.device === 'touch', keys = this.device === 'keyboard', inScene = this.barsAmt > 0.02 || G.inCutscene;
+    const touch = this.device === 'touch', keys = this.device === 'keyboard', inScene = this.barsAmt > 0.02 || G.inCutscene || talking();
     this.drawBars();
     if (inScene !== this.scene0) { this.scene0 = inScene; document.getElementById('ui')?.classList.toggle('in-scene', inScene); }
     this.drawIslandStatus();

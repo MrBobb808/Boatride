@@ -3,7 +3,7 @@
 // went. Styles in cards.css; both keep their head and foot in view and scroll between them.
 import './cards.css';
 import { h, pushLayer, popLayer } from './dom';
-import { ic, loz, row, primary, button, verse } from './kit';
+import { ic, loz, row, primary, button, verse, fading } from './kit';
 import { sfx } from '../audio/audio';
 import type { Kid } from './page';
 
@@ -18,7 +18,7 @@ export function sheet(full: boolean, first: Parts, back?: () => void, cls = '', 
   let shut = false;
   const draw = (p: Parts, focus?: string) => {
     const was = (document.activeElement as HTMLElement | null)?.dataset?.k, at = box.querySelector('.in')?.scrollTop ?? 0, kids = p.foot.filter(Boolean);
-    const inner = h('div', { class: 'in scroll' }, p.body);
+    const inner = fading(h('div', { class: 'in scroll' }, p.body));
     box.replaceChildren(h('header', null, h('div', { class: 'ti' }, h('h2', null, p.title), p.sub ? h('p', null, p.sub) : null), p.purse ? h('div', { class: 'have' }, p.purse) : null), inner,
       ...(kids.length || p.note ? [h('footer', null, h('p', { class: 'note' }, p.note ?? ''), h('div', { class: 'act' }, kids))] : []));
     inner.scrollTop = at;

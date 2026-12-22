@@ -38,6 +38,17 @@ export function plate(sc: Phaser.Scene, kind: Plate, r: number, down = false) {
   return key;
 }
 
+/** The pause button: its plate with the two bars on it. */
+export function pausePlate(sc: Phaser.Scene, r: number) {
+  const key = plate(sc, 'chip', r), own = 'hud-pause-' + key;
+  if (sc.textures.exists(own)) return own;
+  const src = sc.textures.get(key).getSourceImage() as HTMLCanvasElement, s = src.width, t = sc.textures.createCanvas(own, s, s)!, c = t.getContext();
+  c.drawImage(src, 0, 0); c.fillStyle = css(BONE);
+  for (const x of [0.4, 0.54]) c.fillRect(s * x, s * 0.34, s * 0.06, s * 0.32);
+  t.refresh();
+  return own;
+}
+
 /** An icon's texture in a colour, sharp at the size it is shown. */
 export function glyph(sc: Phaser.Scene, name: string, color = css(BONE), px = 64) {
   px = Math.max(24, Math.ceil(px / 8) * 8);

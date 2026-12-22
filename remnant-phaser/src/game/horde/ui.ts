@@ -1,32 +1,33 @@
 // The Horde's controls and readouts. Built for a phone held upright: a stick wherever the left thumb lands, four
 // buttons in the right thumb's arc, bars along the top. Sideways, the same pieces reflow. Cards (level-ups, a
-// cleared stage, the end of a run) are DOM panels over the canvas, styled like the rest of the game's menus.
+// cleared stage, the end of a run) are the shared DOM pages (remnant/src/ui/runPage.ts, scenes/Horde.ts).
 import Phaser from 'phaser';
 import { dpr } from '../screen';
 import { safe, measureSafe } from '../../../../remnant/src/ui/safe';
 import { bakeActionIcons } from '../actionIcons';
 import { bakeAbilityIcons } from '../abilityIcons';
-import { sfx } from '../../../../remnant/src/audio/audio';
 import { input, type Action } from '../../../../remnant/src/core/input';
+import { settings } from '../../classic/shim/settings';
+import { calm, int, num } from '../../../../remnant/src/ui/fmt';
+import { heroFace } from '../heroFace';
+import { BLACK, BONE, DIM, GOLD, GROUND, INK, LIFE, READ, SOFT, TITLE, css, dropHudTextures, glyph, pausePlate, plate } from '../hud/kit';
 import type { Horde } from '../../scenes/Horde';
 import type { HeroId } from './defs';
 
-/** Each hero's skill and transformation buttons: icon, label (and a tint for the borrowed icon). */
-const FACES: Record<HeroId, [string, string, string, string, number]> = {
-  elior: ['action-ultimate', 'STORM', 'action-transform_elior', 'MANTLE', 0xffffff],
-  tirzah: ['ability-rain', 'RAIN', 'action-transform_tirzah', 'WINGS', 0xffffff],
-  uri: ['ability-pillar_fire', 'FIRE', 'action-transform_elior', 'CROWN', 0xff9a50],
-  barak: ['action-attack_barak', 'STARS', 'action-transform_elior', 'BEAST', 0x9fe6ff],
+/** Each hero's skill (its own picture) and transformation (as on the journey's HUD), with their names. */
+const FACES: Record<HeroId, [string, string, string, string]> = {
+  elior: ['action-ultimate', 'Storm', 'mantle', 'Mantle'],
+  tirzah: ['ability-rain', 'Rain', 'feather', 'Wings'],
+  uri: ['ability-pillar_fire', 'Fire', 'core', 'Crown'],
+  barak: ['action-attack_barak', 'Stars', 'beast', 'Beast'],
 };
 
 /** Elior's violet, Tirzah's dawn gold, Uri's ember, Barak's lightning. */
 const PIPS = [0xb48cff, 0xffe6a8, 0xff9a50, 0x9fe6ff];
-/** Gild a button's label; only on a change, since recolouring redraws the text. */
-const tint9 = (t: Phaser.GameObjects.Text, gold: boolean) => { const c = gold ? '#f6dea0' : '#ddd4c6'; if (t.style.color !== c) t.setColor(c); };
 export type Act = 'dash' | 'skill' | 'form' | 'switch';
 /** The story's controls, carried over: Jump and Dodge dash, Attack and the skills cast, the Mantle's keys transform. */
 const BINDS: [Action, Act | 'pause'][] = [['dodge', 'dash'], ['jump', 'dash'], ['attack', 'skill'], ['skill1', 'skill'], ['skill2', 'skill'], ['heavy', 'skill'], ['transform', 'form'], ['ultimate', 'form'], ['skill3', 'form'], ['switch', 'switch'], ['menu', 'pause']];
-interface Button { a: Act; x: number; y: number; r: number; g: Phaser.GameObjects.Graphics; icon: Phaser.GameObjects.Image; label: Phaser.GameObjects.Text }
+interface Button { a: Act; x: number; y: number; r: number; g: Phaser.GameObjects.Image; icon: Phaser.GameObjects.Image; label: Phaser.GameObjects.Text; look: string }
 
 export interface Readout {
   hp: number; maxHp: number; xp: number; xpNext: number; level: number;
@@ -53,6 +54,12 @@ export class HordeUI {
   private safeKey = '';
   private safeT = 1;
   private bars: Phaser.GameObjects.Graphics;
+  private barsKey = '';
+  /** The rings round the buttons: a recharge, the transformation's gauge, each hero's pip. */
+  private rings: Phaser.GameObjects.Graphics;
+  private ringKey = '';
+  /** Settings, Text size, on the canvas. */
+  private T = 1;
   private stickG: Phaser.GameObjects.Graphics;
   private stick: { id: number; ox: number; oy: number; x: number; y: number } | null = null;
   private buttons: Button[] = [];
@@ -63,9 +70,11 @@ export class HordeUI {
   private bannerT = 0;
   private toastT = 0;
   private toastText: Phaser.GameObjects.Text;
-  /** AUTO, beside the pause button. */
-  private autoBtn: Phaser.GameObjects.Text;
-  private autoOn = false;
+  /** AUTO, under the pause button. */
+  private autoBtn: Phaser.GameObjects.Image;
+  private autoIcon: Phaser.GameObjects.Image;
+  private pauseBtn: Phaser.GameObjects.Image;
+  private autoOn: boolean | null = null;
 
   constructor(private h: Horde) {
     if (!h.textures.exists('action-dodge')) bakeActionIcons(h);
@@ -73,22 +82,27 @@ export class HordeUI {
     const ul = <T extends Phaser.GameObjects.GameObject>(o: T) => h.ul(o);
     this.bars = ul(h.add.graphics());
     this.stickG = ul(h.add.graphics());
-    const font = (size: number, color = '#f3ead8') => ({ fontFamily: 'Cinzel, Georgia, serif', fontSize: `${size * this.k}px`, color, stroke: '#07060a', strokeThickness: 3 * this.k });
-    this.texts.level = ul(h.add.text(0, 0, '', font(12, '#cfe6ff')));
-    this.texts.stage = ul(h.add.text(0, 0, '', font(13, '#f6dea0')).setOrigin(0.5, 0));
-    this.texts.kills = ul(h.add.text(0, 0, '', font(11)).setOrigin(1, 0));
-    this.texts.hp = ul(h.add.text(0, 0, '', font(10)));
-    this.texts.event = ul(h.add.text(0, 0, '', font(12, '#f6dea0')).setOrigin(0.5, 0));
-    this.texts.boss = ul(h.add.text(0, 0, '', font(12, '#ffb9a8')).setOrigin(0.5, 0));
-    this.banner = ul(h.add.text(0, 0, '', { ...font(26, '#f6dea0'), fontStyle: 'bold' }).setOrigin(0.5).setAlpha(0));
-    this.bannerSub = ul(h.add.text(0, 0, '', { ...font(13, '#ddd4c6'), fontStyle: 'italic', align: 'center' }).setOrigin(0.5, 0).setAlpha(0));
-    this.toastText = ul(h.add.text(0, 0, '', { ...font(12), backgroundColor: 'rgba(14,10,18,0.78)', padding: { x: 10 * this.k, y: 5 * this.k } }).setOrigin(0.5).setAlpha(0));
-    this.autoBtn = ul(h.add.text(0, 0, 'AUTO', { ...font(10, '#ffe9a8'), backgroundColor: 'rgba(48,36,12,0.82)', padding: { x: 8 * this.k, y: 4 * this.k } }).setOrigin(1, 0.5).setName('hz_auto'));
+    dropHudTextures(h);
+    this.T = ({ normal: 1, large: 1.1, xl: 1.2, xxl: 1.3 })[settings.textSize] ?? 1;
+    const font = (size: number, color = BONE, weight = '', family = READ) => ({ fontFamily: family, fontSize: `${size * this.T * this.k}px`, color: css(color), fontStyle: weight, stroke: BLACK, strokeThickness: 2 * this.k });
+    const text = (o: Phaser.Types.GameObjects.Text.TextStyle, x = 0, y = 0) => ul(h.add.text(0, 0, '', o).setOrigin(x, y));
+    this.rings = ul(h.add.graphics());
+    this.texts.level = text({ ...font(14, BONE, '600'), strokeThickness: 0 }, 0.5, 0.5);
+    this.texts.stage = text(font(14, BONE, '600'), 0.5, 0);
+    this.texts.kills = text(font(14, SOFT), 1, 0);
+    this.texts.hp = text(font(14));
+    this.texts.event = text(font(14, GOLD, '600'), 0.5, 0);
+    this.texts.boss = text(font(14, BONE, '600'), 0, 1);
+    this.texts.pct = text(font(14), 1, 1);
+    this.banner = text(font(28, BONE, '', TITLE), 0.5, 0.5).setAlpha(0);
+    this.bannerSub = text({ ...font(16, SOFT), align: 'center' }, 0.5, 0).setAlpha(0);
+    this.toastText = text({ ...font(14, BONE, '600'), strokeThickness: 0, backgroundColor: 'rgba(16,15,22,0.9)', padding: { x: 12 * this.k, y: 7 * this.k } }, 0.5, 0.5).setAlpha(0);
+    this.pauseBtn = ul(h.add.image(0, 0, pausePlate(h, 24 * this.k)));
+    this.autoBtn = ul(h.add.image(0, 0, plate(h, 'small', 22 * this.k)).setName('hz_auto')); this.autoIcon = ul(h.add.image(0, 0, glyph(h, 'play', css(BONE), 24 * this.k)));
+    this.texts.auto = text(font(12, BONE, '600'), 0.5, 0);
     for (const a of ['dash', 'skill', 'form', 'switch'] as Act[]) {
-      const g = ul(h.add.graphics());
-      const icon = ul(h.add.image(0, 0, 'action-dodge'));
-      const label = ul(h.add.text(0, 0, '', font(9, '#ddd4c6')).setOrigin(0.5, 0));
-      this.buttons.push({ a, x: 0, y: 0, r: 0, g, icon, label });
+      const g = ul(h.add.image(0, 0, plate(h, 'move', 24 * this.k))), icon = ul(h.add.image(0, 0, glyph(h, 'dodge', css(BONE), 24 * this.k)));
+      this.buttons.push({ a, x: 0, y: 0, r: 0, g, icon, label: text(font(12, BONE, '600'), 0.5, 0), look: '' });
     }
     h.input.addPointer(3);
     h.input.on('pointerdown', this.down, this);
@@ -115,29 +129,31 @@ export class HordeUI {
     // The right thumb's arc: dash biggest and lowest, the others around it.
     const bx = W - Math.max(safe.right * k, 0) - big * 1.55, by = H - Math.max(safe.bottom * k, 8 * k) - big * 1.45;
     const place: Record<Act, [number, number, number]> = portrait
-      ? { dash: [bx, by, big], skill: [bx - big * 2.15, by + big * 0.35, big * 0.78], form: [bx - big * 0.55, by - big * 2.0, big * 0.78], switch: [bx - big * 2.25, by - big * 1.55, big * 0.66] }
-      : { dash: [bx, by, big * 0.95], skill: [bx - big * 2.05, by + big * 0.3, big * 0.74], form: [bx - big * 0.2, by - big * 1.95, big * 0.74], switch: [bx - big * 2.0, by - big * 1.5, big * 0.62] };
-    for (const b of this.buttons) {
-      [b.x, b.y, b.r] = place[b.a];
-      b.icon.setPosition(b.x, b.y).setDisplaySize(b.r * 1.1, b.r * 1.1);
-      b.label.setPosition(b.x, b.y + b.r + 2 * k);
-    }
-    this.pause = { x: W - Math.max(safe.right * k, 0) - 24 * k, y: this.top + 34 * k, r: 15 * k };
-    // Under the pause button, clear of the kill count beside it.
-    this.autoBtn.setPosition(this.pause.x + this.pause.r, this.pause.y + this.pause.r + 16 * k);
-    const left = Math.max(safe.left * k, 10 * k), right = W - Math.max(safe.right * k, 10 * k);
-    this.texts.level.setPosition(left, this.top + 12 * k);
-    this.texts.stage.setPosition(W / 2, this.top + 12 * k);
-    this.texts.kills.setPosition(right - 46 * k, this.top + 12 * k);
-    this.texts.hp.setPosition(left, this.top + 50 * k);
-    this.texts.boss.setPosition(W / 2, this.top + 64 * k); this.texts.event.setPosition(W / 2, this.top + 64 * k);
+      ? { dash: [bx, by, big], skill: [bx - big * 2.15, by + big * 0.35, big * 0.78], form: [bx - big * 0.55, by - big * 2.15, big * 0.78], switch: [bx - big * 2.3, by - big * 1.7, big * 0.66] }
+      : { dash: [bx, by, big * 0.95], skill: [bx - big * 2.05, by + big * 0.3, big * 0.74], form: [bx - big * 0.2, by - big * 2.25, big * 0.74], switch: [bx - big * 2.05, by - big * 1.85, big * 0.62] };
+    for (const b of this.buttons) { [b.x, b.y, b.r] = place[b.a]; b.label.setPosition(b.x, b.y + b.r + 3 * k); b.look = ''; }
+    const left = Math.max((safe.left + 8) * k, 12 * k), right = W - Math.max(safe.right * k, 12 * k), row = this.top + 14 * k;
+    this.pause = { x: right - 24 * k, y: row + 20 * k, r: 24 * k };
+    this.pauseBtn.setPosition(this.pause.x, this.pause.y);
+    this.autoBtn.setPosition(this.pause.x, this.pause.y + 56 * k); this.autoIcon.setPosition(this.pause.x, this.pause.y + 56 * k); this.texts.auto.setPosition(this.pause.x, this.pause.y + 80 * k);
+    this.left = left; this.right = right; this.row = row;
+    this.texts.level.setPosition(left + 20 * k, row + 16 * k);
+    this.texts.hp.setPosition(left + 46 * k, row + 20 * k);
+    // Sideways the stage stands at the middle of the top, upright under the health; the monarch's lane takes its place.
+    const under = row + (20 + 20 * this.T) * k + 6 * k;
+    this.texts.stage.setOrigin(portrait ? 0 : 0.5, 0).setPosition(portrait ? left + 46 * k : W / 2, portrait ? under : row);
+    this.texts.kills.setOrigin(portrait ? 0 : 0.5, 0).setPosition(portrait ? left + 46 * k : W / 2, (portrait ? under : row) + 19 * this.T * k);
+    this.lane = portrait ? { x: left, w: right - left - 60 * k, y: under + 20 * this.T * k } : { x: left + 46 * k + 212 * k + 30 * k, w: 0, y: row + 19 * this.T * k };
+    if (!portrait) this.lane.w = Math.min(560 * k, right - 64 * k - this.lane.x);
+    this.texts.event.setOrigin(portrait ? 0 : 0.5, 0).setPosition(portrait ? left + 46 * k : W / 2, (portrait ? under : row) + 38 * this.T * k);
+    this.barsKey = this.ringKey = '';
     // Where an event's arrow may stand: inside the bars, the buttons and the insets.
     this.edge.l = Math.max(safe.left * k, 0) + 40 * k; this.edge.r = W - Math.max(safe.right * k, 0) - 40 * k;
     this.edge.t = this.top + (portrait ? 124 : 104) * k; this.edge.b = H - Math.max(safe.bottom * k, 0) - 40 * k;
     this.edge.bx = bx - big * 3.4; this.edge.by = by - big * 2.8 - 30 * k;
     const by0 = H * (portrait ? 0.32 : 0.37);
     this.banner.setPosition(W / 2, by0);
-    this.bannerSub.setPosition(W / 2, by0 + 21 * k).setWordWrapWidth(Math.min(W - 32 * k, 560 * k));
+    this.bannerSub.setPosition(W / 2, by0 + 21 * this.T * k).setWordWrapWidth(Math.min(W - 32 * k, 560 * k));
     this.toastText.setPosition(W / 2, H * (portrait ? 0.62 : 0.72));
   }
 
@@ -149,18 +165,22 @@ export class HordeUI {
   /** Where each button sits on screen, in CSS pixels (for the checks). */
   get spots() { const o: Record<string, { x: number; y: number; r: number }> = {}; for (const b of this.buttons) o[b.a] = { x: b.x / this.k, y: b.y / this.k, r: b.r / this.k }; o.pause = { x: this.pause.x / this.k, y: this.pause.y / this.k, r: this.pause.r / this.k }; return o; }
 
-  banners(title: string, sub = '', dur = 2.4) { this.banner.setText(title); this.bannerSub.setText(sub); this.bannerT = dur; }
+  banners(title: string, sub = '', dur = 2.4) {
+    this.banner.setText(calm(title)).setScale(1); this.bannerSub.setText(sub); this.bannerT = dur;
+    const room = this.W - 32 * this.k; if (this.banner.width > room) this.banner.setScale(room / this.banner.width);
+  }
+  private left = 0; private right = 0; private row = 0; private lane = { x: 0, w: 0, y: 0 };
   toast(text: string) { this.toastText.setText(text); this.toastT = 2.6; }
 
   private hitButton(x: number, y: number): Act | 'pause' | null {
     for (const b of this.buttons) if ((x - b.x) ** 2 + (y - b.y) ** 2 < (b.r * 1.25) ** 2) return b.a;
-    if ((x - this.pause.x) ** 2 + (y - this.pause.y) ** 2 < (this.pause.r * 1.6) ** 2) return 'pause';
+    if ((x - this.pause.x) ** 2 + (y - this.pause.y) ** 2 < (this.pause.r * 1.2) ** 2) return 'pause';
     return null;
   }
 
   private down(p: Phaser.Input.Pointer) {
     if (this.h.overlay) return;
-    if (this.autoBtn.getBounds().contains(p.x, p.y)) { this.h.toggleAuto(); return; }
+    if (Math.hypot(p.x - this.autoBtn.x, p.y - this.autoBtn.y) < 24 * this.k) { this.h.toggleAuto(); return; }
     const hit = this.hitButton(p.x, p.y);
     if (hit) { this.pressed.add(hit); return; }
     // The stick starts wherever the thumb lands below the bars, away from the buttons.
@@ -181,7 +201,7 @@ export class HordeUI {
       for (const [a, act] of BINDS) if (input.pressed(a)) this.pressed.add(act);
       input.endStep();
     }
-    if (this.autoOn !== this.h.auto) { this.autoOn = this.h.auto; this.autoBtn.setText(this.autoOn ? 'AUTO ON' : 'AUTO').setColor(this.autoOn ? '#1a1206' : '#ffe9a8').setStroke(this.autoOn ? '#ffd66e' : '#07060a', this.autoOn ? 0 : 3 * this.k).setBackgroundColor(this.autoOn ? 'rgba(255,214,110,0.95)' : 'rgba(48,36,12,0.82)'); }
+    if (this.autoOn !== this.h.auto) { this.autoOn = this.h.auto; this.autoBtn.setTexture(plate(this.h, this.autoOn ? 'full' : 'small', (this.autoOn ? 20 : 22) * k)); this.autoIcon.setTexture(glyph(this.h, 'play', this.autoOn ? INK : css(BONE), 24 * k)).setDisplaySize(22 * k, 22 * k); this.texts.auto.setText(this.autoOn ? 'On' : 'Auto'); }
     let mx = input.axisX, my = input.axisY;
     this.stickG.clear();
     if (this.stick) {
@@ -190,69 +210,78 @@ export class HordeUI {
       if (d > R) { this.stick.ox += (dx / d) * (d - R); this.stick.oy += (dy / d) * (d - R); }
       const ex = this.stick.x - this.stick.ox, ey = this.stick.y - this.stick.oy, m = Math.min(1, Math.hypot(ex, ey) / R);
       if (m > 0.12) { const a = Math.atan2(ey, ex); mx = Math.cos(a) * m; my = Math.sin(a) * m; }
-      this.stickG.fillStyle(0x07060a, 0.35).fillCircle(this.stick.ox, this.stick.oy, R).lineStyle(2 * k, 0xe2b85a, 0.45).strokeCircle(this.stick.ox, this.stick.oy, R);
-      this.stickG.fillStyle(0xf6dea0, 0.75).fillCircle(this.stick.ox + Math.min(R, Math.hypot(ex, ey)) * Math.cos(Math.atan2(ey, ex)), this.stick.oy + Math.min(R, Math.hypot(ex, ey)) * Math.sin(Math.atan2(ey, ex)), 18 * k);
+      this.stickG.fillStyle(GROUND, 0.35).fillCircle(this.stick.ox, this.stick.oy, R).lineStyle(1.5 * k, BONE, 0.5).strokeCircle(this.stick.ox, this.stick.oy, R);
+      this.stickG.fillStyle(BONE, 0.75).fillCircle(this.stick.ox + Math.min(R, Math.hypot(ex, ey)) * Math.cos(Math.atan2(ey, ex)), this.stick.oy + Math.min(R, Math.hypot(ex, ey)) * Math.sin(Math.atan2(ey, ex)), 18 * k);
     } else if (this.h.touch) {
       // A faint ring shows where the stick waits.
       const x = Math.max(safe.left * k, 0) + 80 * k, y = this.H - Math.max(safe.bottom * k, 8 * k) - 90 * k;
-      this.stickG.lineStyle(2 * k, 0xe2b85a, 0.18).strokeCircle(x, y, 46 * k).fillStyle(0xf6dea0, 0.12).fillCircle(x, y, 18 * k);
+      this.stickG.lineStyle(1.5 * k, BONE, 0.25).strokeCircle(x, y, 46 * k).fillStyle(BONE, 0.14).fillCircle(x, y, 18 * k);
     }
     const n = Math.hypot(mx, my);
     if (n > 1) { mx /= n; my /= n; }
     this.mx = mx; this.my = my;
 
-    // The bars along the top: experience across the whole width, health under the level, the monarch's below.
-    g.clear();
-    const left = Math.max(safe.left * k, 10 * k), right = W - Math.max(safe.right * k, 10 * k), bw = right - left;
-    g.fillStyle(0x07060a, 0.7).fillRect(left, this.top, bw, 6 * k);
-    g.fillStyle(0x4fb3ff, 1).fillRect(left, this.top, bw * Math.min(1, s.xp / s.xpNext), 6 * k);
-    g.lineStyle(1, 0xe2b85a, 0.5).strokeRect(left, this.top, bw, 6 * k);
-    const hw = Math.min(170 * k, bw * 0.42), hy = this.top + 36 * k;
-    g.fillStyle(0x07060a, 0.7).fillRect(left, hy, hw, 10 * k);
-    g.fillStyle(s.hp < s.maxHp * 0.3 ? 0xff4a4a : 0xd8384a, 1).fillRect(left, hy, hw * Math.max(0, s.hp / s.maxHp), 10 * k);
-    g.lineStyle(1, 0xe2b85a, 0.6).strokeRect(left, hy, hw, 10 * k);
-    if (s.boss) {
-      const w = Math.min(bw * 0.8, 420 * k), x = (W - w) / 2, y = this.top + 84 * k;
-      g.fillStyle(0x07060a, 0.75).fillRect(x, y, w, 9 * k);
-      g.fillStyle(0xe2493a, 1).fillRect(x, y, w * (s.boss.hp / s.boss.max), 9 * k);
-      // Where its phases turn.
-      g.fillStyle(0xfff1c4, 0.9).fillRect(x + w * 0.5 - k, y, 2 * k, 9 * k).fillRect(x + w * 0.2 - k, y, 2 * k, 9 * k);
-      g.lineStyle(1, 0xffb9a8, 0.8).strokeRect(x, y, w, 9 * k);
-      this.texts.boss.setText(`${s.boss.name} · ${s.boss.title}`).setVisible(true);
-    } else this.texts.boss.setVisible(false);
-    this.texts.event.setVisible(!s.boss && !!s.event).setText(s.event);
-    const mm = Math.floor(s.time / 60), ss = Math.floor(s.time % 60);
-    this.texts.level.setText(`LV ${s.level}`);
-    this.texts.stage.setText(s.boss ? `STAGE ${s.stage}` : `STAGE ${s.stage} · ${mm}:${String(ss).padStart(2, '0')}`);
-    this.texts.kills.setText(`☠ ${s.kills}   ◈ ${s.silver}`);
-    this.texts.hp.setText(`${s.hero} · ${Math.ceil(s.hp)} / ${s.maxHp}`);
-    // The pause button.
-    g.fillStyle(0x07060a, 0.6).fillCircle(this.pause.x, this.pause.y, this.pause.r).lineStyle(1.5 * k, 0xe2b85a, 0.7).strokeCircle(this.pause.x, this.pause.y, this.pause.r);
-    g.fillStyle(0xf6dea0, 1).fillRect(this.pause.x - 5 * k, this.pause.y - 6 * k, 3 * k, 12 * k).fillRect(this.pause.x + 2 * k, this.pause.y - 6 * k, 3 * k, 12 * k);
-
-    for (const b of this.buttons) {
-      const cd = s.cd[b.a], ready = b.a === 'form' ? s.gauge >= 1 || s.form > 0 || s.trinity : cd <= 0;
-      // The Trinity turns the form button gold; an open tag window makes the switch pulse.
-      const glow = (b.a === 'form' && s.trinity) || (b.a === 'switch' && s.tag && cd <= 0);
-      b.g.clear().fillStyle(0x07060a, ready ? 0.6 : 0.45).fillCircle(b.x, b.y, b.r);
-      if (glow) b.g.fillStyle(0xf6dea0, 0.18 + 0.14 * Math.sin(this.h.time.now / 90)).fillCircle(b.x, b.y, b.r + 4 * k);
-      b.g.lineStyle(2 * k, glow ? 0xf6dea0 : b.a === 'form' && ready ? 0xc59bff : 0xe2b85a, ready ? 0.9 : 0.35).strokeCircle(b.x, b.y, b.r);
-      // A cooldown sweeps round the rim; the transformation's gauge fills it.
-      const fill = b.a === 'form' ? (s.form > 0 ? s.form : Math.min(1, s.gauge)) : 1 - Math.min(1, cd);
-      if (fill < 1 || b.a === 'form') b.g.lineStyle(3 * k, b.a === 'form' ? 0xc59bff : 0xf6dea0, 0.95).beginPath().arc(b.x, b.y, b.r - 3 * k, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * fill).strokePath();
-      b.icon.setAlpha(ready ? 1 : 0.4);
-      // A pip over the form button for each hero's gauge.
-      if (b.a === 'form') s.gauges.forEach((v, i) => {
-        const px = b.x + (i - (s.gauges.length - 1) / 2) * 9 * k, py = b.y - b.r - 6 * k;
-        b.g.fillStyle(0x07060a, 0.7).fillCircle(px, py, 3.4 * k).fillStyle(PIPS[i], v >= 1 ? 1 : 0.35 + 0.4 * v).fillCircle(px, py, (v >= 1 ? 2.8 : 1.2 + 1.4 * v) * k);
-      });
+    // Experience across the whole top, the level and health under it, the monarch's lane beside (or, upright, below).
+    const q = (v: number, w: number) => Math.round(Math.max(0, Math.min(1, v)) * w), left = this.left, bw = this.right - left, hx = left + 46 * k, hw = Math.min(212 * k, this.pause.x - 40 * k - hx), L = this.lane;
+    const key = `${q(s.xp / s.xpNext, bw)},${q(s.hp / s.maxHp, hw)},${s.boss ? q(s.boss.hp / s.boss.max, L.w) : -1}`;
+    if (key !== this.barsKey) {
+      this.barsKey = key;
+      g.clear();
+      g.fillStyle(0x07060a, 0.8).fillRect(left, this.top, bw, 5 * k).fillStyle(GOLD, 1).fillRect(left, this.top, q(s.xp / s.xpNext, bw), 5 * k);
+      const cx = left + 20 * k, cy = this.row + 16 * k, r = 20 * k;
+      g.fillStyle(GROUND, 0.9).lineStyle(1.5 * k, BONE, 0.85).beginPath().moveTo(cx, cy - r).lineTo(cx + r, cy).lineTo(cx, cy + r).lineTo(cx - r, cy).closePath().fillPath().strokePath();
+      g.fillStyle(0x07060a, 0.8).fillRect(hx - k, this.row - k, hw + 2 * k, 18 * k).fillStyle(LIFE, 1).fillRect(hx, this.row, q(s.hp / s.maxHp, hw), 16 * k);
+      if (s.boss) {
+        g.fillStyle(0x07060a, 0.8).fillRect(L.x - k, L.y - k, L.w + 2 * k, 14 * k).fillStyle(BONE, 1).fillRect(L.x, L.y, q(s.boss.hp / s.boss.max, L.w), 12 * k);
+        // Where its phases turn.
+        g.fillStyle(0x07060a, 1).fillRect(L.x + L.w * 0.5 - k, L.y - 2 * k, 2 * k, 16 * k).fillRect(L.x + L.w * 0.2 - k, L.y - 2 * k, 2 * k, 16 * k);
+      }
     }
-    const [dash, skill, form, sw] = this.buttons;
-    dash.icon.setTexture('action-dodge'); dash.label.setText('DASH');
-    const [skillIcon, skillName, formIcon, formName, tint] = FACES[s.heroId];
-    skill.icon.setTexture(skillIcon); skill.label.setText(skillName);
-    form.icon.setTexture(formIcon).setTint(tint); form.label.setText(s.trinity ? 'TRINITY' : formName); tint9(form.label, s.trinity);
-    sw.icon.setTexture('action-switch'); sw.label.setText(s.tag && s.cd.switch <= 0 ? 'TAG!' : s.other.toUpperCase()); tint9(sw.label, s.tag && s.cd.switch <= 0);
+    const T = this.texts, put = (t: Phaser.GameObjects.Text, v: string) => { if (t.text !== v) t.setText(v); };
+    T.boss.setVisible(!!s.boss); T.pct.setVisible(!!s.boss);
+    if (s.boss) { put(T.boss, calm(s.boss.name)); T.boss.setPosition(L.x, L.y - 3 * k); put(T.pct, `${Math.ceil((s.boss.hp / s.boss.max) * 100)}%`); T.pct.setPosition(L.x + L.w, L.y - 3 * k); }
+    T.event.setVisible(!s.boss && !!s.event); put(T.event, s.event);
+    const mm = Math.floor(s.time / 60), ss = Math.floor(s.time % 60);
+    put(T.level, String(s.level)); T.level.setScale(Math.min(1, (26 * k) / Math.max(1, T.level.width)));
+    T.stage.setVisible(!s.boss); put(T.stage, `Stage ${s.stage}, ${mm}:${String(ss).padStart(2, '0')}`);
+    T.kills.setVisible(!s.boss); put(T.kills, `${int(s.kills)} felled, ${num(s.silver, true)} silver`);
+    put(T.hp, `${int(Math.ceil(s.hp))} of ${int(s.maxHp)}`);
+
+    const [skillIcon, skillName, formIcon, formName] = FACES[s.heroId], full = s.gauge >= 1 || s.trinity;
+    let rk = '';
+    for (const b of this.buttons) {
+      const cd = s.cd[b.a], ready = b.a === 'form' ? full || s.form > 0 : cd <= 0, tag = b.a === 'switch' && s.tag && cd <= 0;
+      const gold = (b.a === 'form' && full && s.form <= 0) || tag, kind = gold ? 'full' : b.a === 'dash' ? 'move' : 'small';
+      const look = `${kind}${b.a === 'skill' ? skillIcon : b.a === 'form' ? formIcon : b.a === 'switch' ? s.other : ''}`;
+      if (look !== b.look) {
+        b.look = look;
+        b.g.setTexture(plate(this.h, kind, b.r)).setPosition(b.x, b.y);
+        const face = 'hud-face-' + s.other.toLowerCase(), c = gold ? INK : css(BONE);
+        if (b.a === 'switch' && !this.h.textures.exists(face)) { const f = heroFace(this.h, s.other.toLowerCase() as HeroId); if (f) this.h.textures.addCanvas(face, f); }
+        const pic = b.a === 'skill' ? skillIcon : b.a === 'switch' && this.h.textures.exists(face) ? face : glyph(this.h, b.a === 'dash' ? 'dodge' : b.a === 'form' ? formIcon : 'switch', c, b.r * 1.05);
+        const size = b.r * (b.a === 'switch' && pic === face ? 1.4 : b.a === 'skill' ? 1.2 : 1.05);
+        b.icon.setTexture(pic).setPosition(b.x, b.y).setDisplaySize(size, size);
+      }
+      b.icon.setAlpha(ready ? 1 : 0.45); b.g.setAlpha(ready ? 1 : 0.8);
+      put(b.label, b.a === 'dash' ? 'Dash' : b.a === 'skill' ? skillName : b.a === 'form' ? (s.trinity ? 'Trinity' : formName) : tag ? 'Tag!' : s.other);
+      const fill = b.a === 'form' ? (s.form > 0 ? s.form : Math.min(1, s.gauge)) : 1 - Math.min(1, cd);
+      rk += `${Math.round(fill * 90)}${gold}${s.form > 0};`;
+    }
+    for (const v of s.gauges) rk += Math.round(v * 20) + '.';
+    if (rk !== this.ringKey) {
+      this.ringKey = rk;
+      const G = this.rings.clear();
+      for (const b of this.buttons) {
+        const cd = s.cd[b.a], form = b.a === 'form', fill = form ? (s.form > 0 ? s.form : Math.min(1, s.gauge)) : 1 - Math.min(1, cd), r = b.r + 1.5 * k;
+        // A recharge sweeps round the rim; the transformation's gauge fills it.
+        if (fill < 1 || (form && s.form > 0)) G.lineStyle(4 * k, 0x07060a, 0.7).strokeCircle(b.x, b.y, r).lineStyle(3 * k, form && s.form > 0 ? GOLD : form ? SOFT : DIM, 1).beginPath().arc(b.x, b.y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * fill).strokePath();
+        // A pip over the form button for each hero's gauge.
+        if (form) s.gauges.forEach((v, i) => {
+          const px = b.x + (i - (s.gauges.length - 1) / 2) * 11 * k, py = b.y - b.r - 11 * k;
+          G.fillStyle(0x07060a, 0.8).fillCircle(px, py, 4.6 * k).fillStyle(PIPS[i], v >= 1 ? 1 : 0.6).fillCircle(px, py, (v >= 1 ? 3.8 : 0.8 + 2 * v) * k);
+        });
+      }
+    }
 
     this.bannerT -= dt; this.toastT -= dt;
     const ba = Math.max(0, Math.min(1, this.bannerT * 2, (2.4 - this.bannerT) * 4));
@@ -267,69 +296,4 @@ export class HordeUI {
     this.h.input.off('pointerup', this.up, this);
     this.h.input.off('pointerupoutside', this.up, this);
   }
-}
-
-// ---------------------------------------------------------------- the cards
-
-const CSS = `
-.hz-layer{position:fixed;inset:0;bottom:auto;height:var(--app-h,100%);display:flex;align-items:center;justify-content:center;z-index:20;pointer-events:auto;
-  padding:max(14px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
-  background:radial-gradient(ellipse at center,rgba(7,6,11,.62),rgba(7,6,11,.9));font-family:Georgia,serif;color:#ddd4c6}
-.hz-panel{width:min(440px,100%);max-height:100%;overflow:auto;text-align:center}
-.hz-title{font-family:Cinzel,Georgia,serif;color:#f6dea0;font-size:calc(22px*var(--fs-k,1));letter-spacing:.2em;margin:4px 0 2px}
-.hz-sub{color:#9b92a6;font-style:italic;margin:0 0 12px;font-size:calc(14px*var(--fs-k,1))}
-.hz-cards{display:flex;flex-direction:column;gap:10px}
-@media (orientation:landscape){.hz-panel{width:min(760px,100%)}.hz-cards{flex-direction:row}.hz-card{flex:1}}
-.hz-card{background:rgba(20,14,24,.92);border:1px solid rgba(226,184,90,.45);border-radius:6px;padding:12px 14px;text-align:left;cursor:pointer;color:#ddd4c6;font:inherit}
-.hz-card:active,.hz-card:hover,.hz-card:focus{border-color:#f6dea0;background:rgba(40,28,34,.95)}
-.hz-card b{font-family:Cinzel,Georgia,serif;color:#f6dea0;font-size:calc(15px*var(--fs-k,1));display:block}
-.hz-card small{color:#c59bff;display:block;margin:2px 0 4px;letter-spacing:.06em}
-.hz-card span{font-size:calc(13px*var(--fs-k,1));color:#cfc6b6}
-.hz-stats{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;margin:10px 0 14px;text-align:left;font-size:calc(14px*var(--fs-k,1))}
-.hz-stats b{color:#f6dea0;font-weight:normal}
-.hz-btns{display:flex;flex-direction:column;gap:8px}
-.hz-btns+.hz-sub{margin-top:14px}.hz-btns+.hz-btns{margin-top:8px}
-.hz-go{position:sticky;bottom:0;padding-top:10px;background:linear-gradient(rgba(10,8,14,0),#0a080e 10px)}
-.hz-btn{font-family:Cinzel,Georgia,serif;font-size:calc(15px*var(--fs-k,1));min-height:44px;padding:11px 14px;border-radius:6px;border:1px solid rgba(226,184,90,.55);background:rgba(20,14,24,.92);color:#ddd4c6;cursor:pointer}
-.hz-btn:focus,.hz-card:focus{outline:2px solid #f6dea0;outline-offset:2px}
-.hz-btn.primary{background:linear-gradient(#6b4a1c,#3e2a10);color:#fff1c4;border-color:#f6dea0}
-.hz-row{display:flex;gap:8px;justify-content:center;margin-top:10px}
-.hz-btn.small{font-size:calc(13px*var(--fs-k,1));padding:8px 12px;flex:1;max-width:180px}
-.hz-btn.on{border-color:#ff8a7a;color:#ffd2c8}
-.hz-btn[disabled]{opacity:.4;cursor:default}
-.hz-card.hz-banish{border-color:rgba(255,120,100,.6)}
-.hz-card.hz-banish b{color:#ffb4a4;text-decoration:line-through rgba(255,120,100,.5)}
-`;
-
-/** Show a card over the game; the returned function closes it. Arrows, the D-pad and the stick move between its
- * buttons; Enter, Space or ✕ presses one. */
-export function overlay(build: (root: HTMLElement) => void) {
-  if (!document.getElementById('hz-css')) { const st = document.createElement('style'); st.id = 'hz-css'; st.textContent = CSS; document.head.appendChild(st); }
-  const root = document.createElement('div');
-  root.className = 'hz-layer';
-  root.dataset.horde = '1';
-  const panel = document.createElement('div');
-  panel.className = 'hz-panel';
-  root.appendChild(panel);
-  build(panel);
-  document.body.appendChild(root);
-  const buttons = () => Array.from(root.querySelectorAll('button')) as HTMLButtonElement[];
-  if (input.lastDevice !== 'touch') buttons()[0]?.focus();
-  input.flush();
-  const off = input.onAction((a, repeat) => {
-    const list = buttons(), i = list.indexOf(document.activeElement as HTMLButtonElement);
-    if (a === 'left' || a === 'up' || a === 'right' || a === 'down') { list[(i + (a === 'left' || a === 'up' ? -1 : 1) + list.length) % list.length]?.focus(); return true; }
-    if ((a === 'confirm' || a === 'jump') && !repeat) { (list[i] ?? list[0])?.click(); return true; }
-    if ((a === 'menu' || a === 'back') && !repeat) { (root.querySelector('[data-k=hz_resume]') as HTMLButtonElement | null)?.click(); return true; }
-    return false;
-  });
-  return () => { off(); root.remove(); };
-}
-
-export function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = '', onClick?: () => void) {
-  const e = document.createElement(tag);
-  e.className = cls;
-  if (text) e.textContent = text;
-  if (onClick) e.addEventListener('click', () => { sfx('uiConfirm'); onClick(); });
-  return e;
 }

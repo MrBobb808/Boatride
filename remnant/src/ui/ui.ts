@@ -118,7 +118,7 @@ const hooks: UIHooks = {
       const choices = h('div', { class: 'choices' });
       const next = h('div', { class: 'next', 'aria-hidden': 'true' });
       const box = h('div', { class: 'dialogue panel' }, canvas, h('div', { class: 'dl-body scroll' }, who, textEl, choices), next);
-      const layer = h('div', { class: 'layer', style: 'align-items:flex-end;padding:0;' }, box);
+      const layer = h('div', { class: 'layer talk', style: 'align-items:flex-end;padding:0;' }, box);
       uiRoot.appendChild(layer);
       let full = '';
       let shown = 0;

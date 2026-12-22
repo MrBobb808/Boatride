@@ -173,7 +173,7 @@ export class EchoWheel {
           sq.choose(e.uid); w.persist(); this.say(`${echoName(s, e.uid)} fights beside you: ${ECHO_ROLES[echoRole(e)].name.toLowerCase()}`);
         } }));
       if (list.length > per) items.push({ label: 'More…', icon: 'next', page: true, run: () => { this.from = (this.from + 1) % Math.ceil(list.length / per); this.turn('choose'); } });
-      return ['Choose one', '+80% attack, +50% health alone', items];
+      return ['Choose one', '+80% attack alone', items];
     }
     if (page === 'style') return ['Style', 'how blows chain', (['vanguard', 'wraith', 'sentinel'] as const).map((id) => ({ label: STYLE_NAMES[id], icon: ({ vanguard: 'aggressive', wraith: 'dodge', sentinel: 'shield' })[id], on: w.player.combatStyle === id, run: () => {
       if (!['free', 'swim'].includes(w.player.state)) { this.say('Change style after the current move.'); return; }
