@@ -2,7 +2,8 @@
 // first parts is carried over (level and its points, flags, beaten bosses,
 // purified Echoes); a live game slot is brought over from the title, copied and
 // never changed; Elior's stats come from his stats and gear as in the original;
-// and a chest gives the original's loot. Run after `npm run build`.
+// and a chest gives the original's loot. A save from before ranks and the lines past the tree loads as it was; one
+// whose ranks and lines are damaged is repaired, never refused. Run after `npm run build`.
 import { chromium } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
@@ -88,6 +89,26 @@ try {
   assert.deepEqual(got, { level: 12, room: 'kiln_yard', silver: 4242 }, 'the live journey continues here');
   assert.equal(await E(page, () => localStorage.getItem('remnant-save-1')), live, 'the live slot is left exactly as it was');
   console.log('Import: live slot 2 (level 12, Kiln Yard) came over on a second tap; the live slot is unchanged');
+
+  // ---- a save from before the Codex's ranks and the lines past the tree: its power acts at rank I, nothing is added
+  const load = async (edit) => {
+    await E(page, (edit) => {
+      const s = JSON.parse(localStorage.getItem('remnant-phaser.save.v2'));
+      new Function('s', edit)(s);
+      window.__remnant.world.persist = () => {};
+      for (const k of ['remnant-phaser.save.v2', 'remnant-phaser.save.v2.bak']) localStorage.setItem(k, JSON.stringify(s));
+    }, edit);
+    await page.goto(base + '?debug&nostory&autostart');
+    await inWorld(page);
+    return E(page, () => { const w = window.__remnant.world, s = w.save; w.legends.refresh(); return { codex: s.codex, ranks: s.codexRank ?? null, honed: s.honed ?? null, hers: s.archer.honed ?? null, his: s.kits?.barak?.honed ?? null, rank: w.legends.rank('thunder'), level: s.level, skill: s.skills.w_edge, mult: w.eliorD.meleeMult }; });
+  };
+  await E(page, () => { const w = window.__remnant.world, p = w.player; p.switchCd = 0; p.state = 'free'; p.switchHero('barak'); p.switchCd = 0; p.state = 'free'; p.switchHero('elior'); w.persist(); });
+  const old = await load(`s.inventory.push({ uid: 'sv_t', id: 'iron_cap', rarity: 4, plus: 0, affixes: [], legend: 'thunder' }); s.equipment.helm = 'sv_t'; s.codex = ['thunder', 'samson']; s.skills = { w_edge: 3 }; delete s.codexRank; delete s.honed; delete s.archer.honed; delete s.kits.barak.honed;`);
+  assert.deepEqual([old.codex, old.ranks, old.honed, old.hers, old.his, old.rank, old.skill], [['thunder', 'samson'], null, null, null, null, 1, 3], `an older save loads as it was, its power at rank I (${JSON.stringify(old)})`);
+  const hurt = await load(`s.codexRank = { thunder: 99, samson: 'x', jericho: 2, pillar: -4 }; s.honed = { edge: 400, lamp: 'x', body: 3.7, crown: 9 }; s.archer.honed = [5]; s.kits.barak.honed = null;`);
+  assert.deepEqual([hurt.codex, hurt.ranks, hurt.honed, hurt.hers, hurt.his, hurt.rank, hurt.level], [['thunder', 'samson', 'jericho'], { thunder: 3, jericho: 2 }, { edge: 10, body: 3 }, {}, {}, 3, old.level], `damaged ranks and lines are repaired (${JSON.stringify(hurt)})`);
+  assert.ok(Math.abs(hurt.mult / old.mult - 1.1) < 0.001, `and no line goes past its ten steps (${old.mult} → ${hurt.mult})`);
+  console.log('Ranks and lines: an older save loads as it was; a damaged one is repaired (99 → III, 400 → 10)');
 
   assert.deepEqual(errors, [], 'no page errors');
   console.log('phaser saves: all checks passed');

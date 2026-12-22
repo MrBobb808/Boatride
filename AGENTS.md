@@ -252,7 +252,7 @@ Never ship files from `art/incoming/` directly.
   - Selling pays silver and materials, and Epic gear and up also pays Relic Shards (`relic_dust`). Dov dismantles for double materials. Locks are `SaveData.locked`. Sell all junk and session-only buyback are there too.
   - The stock turns over each local day: three featured `curio_*` items scaled to the chapter, supplies, Balm vials, elixirs, the classic gear, tomes once per chapter, dyed capes and the Sealed Satchel. Purchases are recorded in `SaveData.store`.
   - Elixirs are timed buffs on the playtime clock (`game/elixirs.ts`, `SaveData.elixir`, folded in by `derive`).
-  - Elixirs, Balm vials, tomes and the Sealed Satchel go into the pack when bought or brewed (`SaveData.pack`, `PACK`, `stow` and `usePack` in `game/economy.ts`). They are used from the pause menu's Pack → Items; a tome can be read by either hero. Pack → Gear lists each hero's gear with Equip, opening on the hero in play.
+  - Elixirs, Balm vials, tomes and the Sealed Satchel go into the pack when bought or brewed (`SaveData.pack`, `PACK`, `stow` and `usePack` in `game/economy.ts`). They are used from the pause menu's Pack → Items; a tome can be read by any of the four heroes for that hero's own points (`readers`, `readerHooks` in `state.ts`). Pack → Gear lists each hero's gear with Equip, opening on the hero in play.
   - The curios add four mods: `barter`, `salvage`, `mantleGain` and `parryHeal`.
   - The screens are in `ui/menus.ts`: Ilan's stall, Dov's Dismantle tab, and the pause menu's Elior → Store, which is closed during fights.
   - Capes show on Elior in the Phaser build: `fighterRig.ts` dyes the cape when it bakes the sprite sheet.
@@ -268,7 +268,12 @@ Never ship files from `art/incoming/` directly.
   Uri's or Barak's powers while he fights (`setLegendWearer`, `dropHero`), and the Chronicle's piece rolls for a hero
   the player uses (`giveLegend` in `day.ts`). Breaking one down writes its power into the Codex (`SaveData.codex`);
   Dov's Imprint tab puts a learned power on other gear. The effects are the Phaser build's
-  (`remnant-phaser/src/game/legends.ts`). Verified by `remnant-phaser/scripts/legends.mjs`.
+  (`remnant-phaser/src/game/legends.ts`). Ranks (`game/legendRanks.ts`, `SaveData.codexRank`): each further piece of a
+  learned power broken down deepens it, to rank III, on every piece that carries it: rank II ×1.15 damage, rank III
+  ×1.3 or a change in how it works (`RANK_III_CHANGE`; the Chariot's road slows, the swords cut arrows). A piece
+  teaches once (`ItemInst.taught`: sold and bought back, or imprinted, it deepens nothing). Drops lean to powers not
+  yet learned, then to ones below rank III. The Phaser build shows them all in Collection → Codex
+  (`codexMenu.ts`). Verified by `remnant-phaser/scripts/legends.mjs`.
 - **Gear that keeps pace:** `game/loot.ts` (`rollGear(minBoost, at?)`): with a depth (`GearDepth`: the hero in play's
   level and the chapter) a drop's Power is `gearPower` (Tirzah's `archerLootPower` is the same numbers), the pool widens
   with the chapter (plain pieces only, never a keepsake), rarity rises a step at VI and XI and reaches Covenant from VII.
@@ -535,6 +540,14 @@ Never ship files from `art/incoming/` directly.
   worn by another (`wornHooks` in the shared `state.ts`). Their nodes reach their moves (`krank` in `uriKit.ts`,
   `barak.ts`, `player.ts`); `formLevel` opens their forms at the journey's level or their own. The Horde uses the same
   kits. Verified by `remnant-phaser/scripts/hero-kits.mjs`.
+- **Learn anew and past the tree (Phaser build):** `remnant-phaser/src/game/respec.ts` (rules), `respecMenu.ts` (the
+  altar's page, `setAltarPage`; the panel under every skill tree, `setSkillPanel` for Elior's). Any altar gives any
+  hero's skill points or stat points back for nothing, on a second press; Elior's reset also takes what the tree gave
+  (its abilities and their slots, Steadfast's Balm charge, the Second Banner's place, the Commander): a node that gives
+  something new outside `skills` must be undone in `resetSkills`. Once a hero's tree is full (230 points for Elior, 122
+  Tirzah, 114 Uri, 110 Barak) points go into four lines of ten steps (`HONE_IDS`, `honed` on `SaveData`,
+  `ArcherSave` and `KitSave`, read by the shared `derive`): +10% blows, +10% abilities, +10% health and ×0.904 damage
+  taken in all, then no more. Verified by `scripts/hero-kits.mjs` and `scripts/saves.mjs`.
 - **AUTO (Phaser build):** `remnant-phaser/src/game/autoBattle.ts`. In the survival modes (the Trial's arena: the
   Trial, Extreme, the Gauntlet, the Rush, the Daily Challenge) the AUTO chip or P lets the hero in play fight alone:
   `AutoPilot` presses buttons through `Controls.bot` (real input still counts first), reaches, turns, strings blows,

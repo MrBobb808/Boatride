@@ -298,6 +298,9 @@ export interface ItemInst {
   lootWave?: number;
   /** A Legendary Power (game/legendary.ts LEGENDS), one per piece. */
   legend?: string;
+  /** Its power has nothing (more) to teach the Codex past learning it: the piece was sold and bought back, or Dov
+   * imprinted it. */
+  taught?: boolean;
   /** A hero line (game/perks.ts PERKS): read only by one hero's kit, in the Phaser build. */
   perk?: string;
 }
