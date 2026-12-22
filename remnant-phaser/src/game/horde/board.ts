@@ -30,9 +30,21 @@ export const MUT_OPEN = 3;
 export const NIGHT_STAGES = 5, NIGHT_BONUS = 1.5;
 export type HordeMode = 'endless' | 'night' | 'day';
 
+/** A stage's events (events.ts): an altar held, a caravan brought through, a cursed brazier lit and outlived. */
+export type EventId = 'shrine' | 'caravan' | 'brazier';
+/** Deeds: enough of one event, over any runs, opens a relic a run may begin with. One at a time, worth one level-up card. */
+export interface DeedDef { id: EventId; goal: number; says: string; relic: 'hallowed' | 'seraphs' | 'pillar'; name: string }
+export const DEEDS: DeedDef[] = [
+  { id: 'shrine', goal: 3, says: 'Hold the old altar', relic: 'hallowed', name: 'Hallowed Ground' },
+  { id: 'caravan', goal: 3, says: 'Bring a caravan through', relic: 'seraphs', name: 'Ring of Light' },
+  { id: 'brazier', goal: 3, says: 'Light and outlive a cursed brazier', relic: 'pillar', name: 'Pillar of Fire' },
+];
+
 export interface HordeSave { best: number; runs: number; kills: number; bestKills: number; embers?: number; board?: Partial<Record<BoardId, number>>; muts?: MutId[]; mode?: HordeMode; nights?: number;
   /** Today's Horde: the day its one ranked run was spent, and the best of each day's (key, stage, foes). */
-  dayRun?: string; dayBest?: { key: string; stage: number; kills: number } }
+  dayRun?: string; dayBest?: { key: string; stage: number; kills: number };
+  /** Events won over every run, and the relic a run begins with (one a deed has opened). */
+  events?: Partial<Record<EventId, number>>; start?: DeedDef['relic'] }
 export const hordeOf = (s: PhaserSave): HordeSave => (s.horde ??= { best: 0, runs: 0, kills: 0, bestKills: 0 });
 
 export const rank = (h: HordeSave | undefined, id: BoardId) => Math.max(0, Math.min(DEF[id].max, Math.floor(h?.board?.[id] ?? 0)));
@@ -61,6 +73,28 @@ export function toggleMut(h: HordeSave, id: MutId) {
 }
 export const mutBonus = (muts: MutId[]) => 1 + muts.reduce((a, m) => a + (MUTATORS.find((d) => d.id === m)?.embers ?? 0), 0);
 
+export const tally = (h: HordeSave | undefined, id: EventId) => Math.max(0, Math.floor(h?.events?.[id] ?? 0));
+export const deedDone = (h: HordeSave | undefined, d: DeedDef) => tally(h, d.id) >= d.goal;
+/** The relic the next run begins with, if its deed is done. */
+export const startRelic = (h: HordeSave | undefined) => DEEDS.find((d) => d.relic === h?.start && deedDone(h, d))?.relic ?? null;
+export function chooseStart(h: HordeSave, relic: DeedDef['relic']) {
+  if (h.start === relic) delete h.start;
+  else if (DEEDS.some((d) => d.relic === relic && deedDone(h, d))) h.start = relic;
+}
+/** A run's events into the record; the deeds they finished. */
+export function bankEvents(h: HordeSave, won: Record<EventId, number>) {
+  const done: DeedDef[] = [];
+  for (const d of DEEDS) {
+    if (!won[d.id]) continue;
+    const was = deedDone(h, d);
+    (h.events ??= {})[d.id] = tally(h, d.id) + won[d.id];
+    if (!was && deedDone(h, d)) done.push(d);
+  }
+  return done;
+}
+/** What a caravan's chest adds to the run's embers. */
+export const caravanEmbers = (stage: number) => 6 + 2 * stage;
+
 /** The embers a run leaves: for the foes felled and the stages reached, more under mutators and for a Night held. */
 export function embersFor(kills: number, stage: number, muts: MutId[], held: boolean) {
   return Math.round((kills / 20 + (stage - 1) * 12 + stage * 4) * mutBonus(muts) * (held ? NIGHT_BONUS : 1));
@@ -79,6 +113,10 @@ export function settleHorde(s: PhaserSave) {
   h.board = b;
   h.muts = Array.isArray(h.muts) ? MUTATORS.map((m) => m.id).filter((m) => h.muts!.includes(m)) : [];
   h.mode = h.mode === 'night' || h.mode === 'day' ? h.mode : 'endless';
+  const ev: Partial<Record<EventId, number>> = {}, had = h.events as Partial<Record<EventId, unknown>> | undefined;
+  for (const d of DEEDS) { const v = Math.min(1e6, n(had?.[d.id])); if (v) ev[d.id] = v; }
+  if (Object.keys(ev).length) h.events = ev; else delete h.events;
+  if (!startRelic(h)) delete h.start;
   if (typeof h.dayRun !== 'string') delete h.dayRun;
   if (h.dayBest && (typeof h.dayBest.key !== 'string' || !(n(h.dayBest.stage) > 0))) delete h.dayBest;
 }

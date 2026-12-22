@@ -836,7 +836,7 @@ function mapTab() {
 /** Rooms visited out of rooms that exist, for this chapter and the whole game (the Trial arena doesn't count). */
 function explored() {
   const s = G.save, n = chapterOf(G.world.room.id === 'trial_arena' ? s.flags.trial_return?.toString().split('|')[0] ?? 'valley_camp' : G.world.room.id);
-  const ids = Object.keys(ROOMS).filter((id) => id !== 'trial_arena');
+  const ids = Object.keys(ROOMS).filter((id) => id !== 'trial_arena' && !ROOMS[id].secret);
   const seen = new Set(s.visited);
   const pct = (list: string[]) => list.length ? Math.floor((100 * list.filter((id) => seen.has(id)).length) / list.length) : 0;
   return { n, ch: pct(ids.filter((id) => chapterOf(id) === n)), all: pct(ids) };
@@ -852,7 +852,8 @@ function drawMap(c: HTMLCanvasElement) {
   const s = G.save;
   // One chapter's map at a time.
   const ch = chapterOf(G.world.room.id);
-  const rooms = Object.values(ROOMS).filter((rm) => chapterOf(rm.id) === ch);
+  // A hidden room (a host build's) is on the map only once entered.
+  const rooms = Object.values(ROOMS).filter((rm) => chapterOf(rm.id) === ch && (!rm.secret || s.visited.includes(rm.id)));
   let minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
   for (const rm of rooms) {
     minX = Math.min(minX, rm.map.x); minY = Math.min(minY, rm.map.y);

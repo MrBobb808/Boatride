@@ -60,7 +60,29 @@ try {
   assert.equal(cc.calls, 1, `a Close Call (${JSON.stringify(cc)})`);
   assert.ok(cc.slow > 0.1, `the world slows a moment (${JSON.stringify(cc)})`);
   assert.ok(cc.drained < cc.wound - 5 && Math.abs(cc.pool - cc.wound) < 0.5, `the Rally band is refilled (${JSON.stringify(cc)})`);
-  assert.ok(cc.counter > 0.5 && Math.abs(cc.ratio - 1.5) < 0.01, `a counter is ready: blows land half again harder (${JSON.stringify(cc)})`);
+  assert.ok(cc.counter > 0.5 && Math.abs(cc.ratio - 1) < 0.01, `a counter is ready, and rides the blow, not his power (${JSON.stringify(cc)})`);
+  // The same roll and the same strike, with and without a blow passing through the roll (the damage roll held still; whole numbers, so within a rounding).
+  const blows = await E(() => {
+    const p = window.__remnant.world.player, f = window.foe, random = Math.random;
+    const strike = (close) => {
+      f.setState('idle'); f.poise = f.maxPoise = 1e6; f.hitstun = 0;
+      window.reset(); f.body.x = 340; f.body.vx = 0; Math.random = () => 0.5;
+      window.tap('dodge'); window.step(3); if (close) window.swing();
+      for (let i = 0; i < 40 && p.state !== 'free'; i++) window.step(1);
+      const ready = p.closeCallT, lost = [];
+      p.placeAt(f.body.x - 24, p.feet, 1);
+      window.tap('attack');
+      for (let i = 0; i < 90 && lost.length < 2; i++) { const hp = f.hp; window.step(1); if (f.hp < hp) lost.push(hp - f.hp); if (i === 20) window.tap('attack'); }
+      Math.random = random;
+      return { ready, lost };
+    };
+    return { plain: strike(false), counter: strike(true) };
+  });
+  assert.ok(blows.plain.ready === 0 && blows.counter.ready > 0, `only the timed roll readies a counter (${JSON.stringify(blows)})`);
+  assert.ok(Math.abs(blows.counter.lost[0] - blows.plain.lost[0] * 1.5) <= 1.25, `the next blow lands half again harder (${JSON.stringify(blows)})`);
+  assert.ok(blows.counter.lost[1] === blows.plain.lost[1], `and only that one (${JSON.stringify(blows)})`);
+  // Wounded, and a counter ready again, for the spending below.
+  await E(() => { const p = window.__remnant.world.player; window.reset(); window.foe.body.x = p.x + 30; p.hurt({ dmg: 60, dir: 1 }); window.step(150); p.invuln = 0; window.tap('dodge'); window.step(3); window.swing(); });
   const spend = await E(() => {
     const w = window.__remnant.world, p = w.player, v = window.view();
     const hp = p.hp; w.heroHit(v, 20, false);

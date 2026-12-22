@@ -417,6 +417,7 @@ export class Visuals {
     if (!this.softGl) {
       w.player.flame.hazeSources(this.addHaze);
       if (this.tier === 2) for (const f of this.fires) if (f.x > v.x - 40 && f.x < v.right + 40 && f.y > v.y - 40 && f.y < v.bottom + 40) this.addHaze(f.x, f.y, 26, 0.7);
+      if (this.tier === 2) w.waymarks.hazeSources(this.addHaze);
     }
     const shocking = this.shocks.some((s) => s.t > 0);
     if (!this.hot && !this.wet && !this.hazeN && !shocking) return;

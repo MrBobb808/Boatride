@@ -53,13 +53,16 @@ try {
       const r = w.room;
       return {
         id, biome: r.biome, w: r.w, foes: w.classic.ents.filter((e) => e.isFoe && !e.isBoss).length,
-        decor: r.ents.filter((e) => e.t === 'decor').length, exits: r.exits.map((x) => [x.to, x.spawn, !!x.cond]), spawns: Object.keys(r.spawns),
+        decor: r.ents.filter((e) => e.t === 'decor').length, exits: r.exits.filter((x) => !R[x.to]?.secret).map((x) => [x.to, x.spawn, !!x.cond]),
+        // The hidden rooms (game/secrets.ts) join their one parent both ways.
+        hidden: r.exits.filter((x) => R[x.to]?.secret).map((x) => [x.to, !!R[x.to].spawns[x.spawn], R[x.to].exits.every((b) => b.to === id && !!r.spawns[b.spawn])]), spawns: Object.keys(r.spawns),
         chapter: window.__remnant.chapterOf?.(id) ?? null,
       };
     });
   });
   assert.equal(rooms.length, 26, 'twenty-six rooms');
   const byId = Object.fromEntries(rooms.map((r) => [r.id, r]));
+  assert.deepEqual(rooms.flatMap((r) => r.hidden.map((h) => [r.id, ...h])), [['watch_hill', 'hid_press', true, true], ['steep_places', 'hid_cleft', true, true], ['gog_ascent', 'hid_ember', true, true]], 'three hidden rooms, each joined to its parent both ways');
   for (const r of rooms) {
     assert.ok(['unwalled', 'host', 'shaking', 'river'].includes(r.biome), `${r.id} is in one of the chapter's four lands (${r.biome})`);
     for (const [to, spawn] of r.exits) {

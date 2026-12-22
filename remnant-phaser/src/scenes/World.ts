@@ -21,7 +21,11 @@ import type { WorldApi, FoeLike, BossView } from '../game/types';
 import { chapterOf } from '../../../remnant/src/game/rooms';
 import { Shade } from '../game/shade';
 import { barTiles, barProps } from '../game/pilot';
-import { grantForBoss, syncPsalms, wears, wear, takeOff, slots, used, psalmStats, psalmIdle } from '../game/psalms';
+import { SECRETS, KEEPSAKES, secretByChest, findSecret, secretCount, secretsOf, secretNote } from '../game/secrets';
+import { keepsakeProps } from '../game/keepsakes';
+import { Waymarks } from '../game/waymarks';
+import { addWaymarks, WAYMARKS } from '../game/waymarkData';
+import { grantForBoss, syncPsalms, wears, wear, takeOff, slots, used, psalmStats, psalmIdle, MAX_SLOTS } from '../game/psalms';
 import { psalmTally } from '../game/psalmBlows';
 const psalmApi = { wear, takeOff, slots, used, tally: psalmTally, idle: psalmIdle };
 import { addPsalmsMenu } from '../game/psalmsMenu';
@@ -154,6 +158,8 @@ export class World extends Phaser.Scene implements WorldApi {
   classic!: ClassicLayer;
   art!: RoomArt;
   visuals!: Visuals;
+  /** Hook-rings, warm vents and cracked walls (game/waymarks.ts). */
+  waymarks!: Waymarks;
   /** The guide's trail of light toward the objective. */
   guideTrail!: GuideTrail;
   /** The Legendary Powers on the fighting hero's gear (game/legends.ts). */
@@ -235,6 +241,7 @@ export class World extends Phaser.Scene implements WorldApi {
     foeTokens.exempt = () => !!(this.boss?.fighting || (this.cboss && this.cboss.state !== 'dormant') || this.classic.bossActive);
     // Extreme Survival marks its elites here (the original edition leaves them plain).
     marksHost.extreme = true;
+    this.waymarks = new Waymarks(this);
     this.art = new RoomArt(this);
     this.visuals = new Visuals(this);
     this.guideTrail = new GuideTrail(this);
@@ -253,7 +260,7 @@ export class World extends Phaser.Scene implements WorldApi {
       this.time.delayedCall(1200, () => this.toast(heat ? `Chapter ${c.roman} under the Refiner's Fire · heat ${heat}: ${FIRES.filter((f) => on.includes(f.id)).map((f) => f.name).join(', ')}. Fell its last boss to seal it.` : `Replaying Chapter ${c.roman}: its bosses and commanders stand again, matched to your strength. Rewards already won are not given twice.`));
       this.persist();
     });
-    chapterReplay.note = (c) => { const t = tierOf(sealOf(this.save, c.n)); return t ? ` · Refined ${TIER_NAME[t]}` : ''; };
+    chapterReplay.note = (c) => { const t = tierOf(sealOf(this.save, c.n)); return (t ? ` · Refined ${TIER_NAME[t]}` : '') + (c.reached() ? secretNote(this.save, c.n) : ''); };
     // ?fixedstep (tests only): the physics too advances exactly 1/60 s a frame, so jumps and dashes measure as on a
     // 60 fps phone however slow the frames are.
     // The bodies step on a fixed clock slowed to the game's pace. At 120 steps a second that was 96 real steps: one
@@ -263,18 +270,21 @@ export class World extends Phaser.Scene implements WorldApi {
     {
       const pw = this.physics.world, step = pw.update.bind(pw);
       pw.setFPS(PHYS_FPS);
+      // The plugin took its own reference to `update` when the scene started: let go of it, then hand it this one.
+      this.physics.disableUpdate();
       pw.update = (time: number, delta: number) => {
         if (FIXED_STEP) return step(time, 1000 / 60);
         const ms = (1000 / PHYS_FPS) * pw.timeScale, k = Math.round(delta / ms);
         step(time, k >= 1 && Math.abs(delta - k * ms) < ms * 0.06 ? k * ms + 1e-6 : delta);
       };
+      this.physics.enableUpdate();
     }
     this.feedback = new Feedback(this);
     this.partner = new Partner(this);
     // A Wilderness run outlives no World: kept in the save (persist ran on the way out), let go from memory, so the
     // next World's first room does not end it and its card offers to take it up again.
     this.events.once('shutdown', () => { stashWild(this.save); forgetWild(); });
-    this.events.once('shutdown', () => { this.feedback.destroy(); this.visuals.destroy(); this.art.destroy(); this.classic.destroy(); this.partner.destroy(); this.legends.destroy(); });
+    this.events.once('shutdown', () => { this.feedback.destroy(); this.visuals.destroy(); this.art.destroy(); this.classic.destroy(); this.partner.destroy(); this.legends.destroy(); this.waymarks.destroy(); });
     // The HUD scene starts on the next step; the first room waits for it.
     this.ready = false;
     this.scene.launch('hud');
@@ -311,7 +321,7 @@ export class World extends Phaser.Scene implements WorldApi {
         hud: hudBoxes, audio, music, songs, settings, offlineReady, Proj,
         archer: { archerStats, archerDrop, archerGainXp, learnArcher, allocateArcher, trank, newArcher, keepReason },
         psalms: { grantForBoss, syncPsalms, wears, ...psalmApi },
-        normalsFrom, phys, foeTokens,
+        normalsFrom, phys, foeTokens, waymarkData: { WAYMARKS, addWaymarks }, secrets: SECRETS,
         // Marks (the shared game/affixes.ts): marks.spawn('warded', 'soldier') sets a marked elite before the hero.
         marks: { MARKS, marksFor, rollMark, markFoe, markElite, markRoom, fireLines, STONE, WARD_GAP, LINE, spawn: (id?: MarkId, kind: EnemyKind = 'soldier', x = this.player.x + this.player.face * 110, y = this.player.feet) => { const e = this.classic.spawnEnemy(kind, x, y); markElite(e, id ?? rollMark(Math.random, kind)); return e; } },
         wilds: { start: (seed?: number, o?: { heat?: number; daily?: boolean }) => startWilds(this, seed, o), card: () => wildsCard(this), state: wildState, guide: wildGuide, resume: () => resumeWilds(this), abandon: () => abandonWilds(this), saved: () => this.save.wild?.run ?? null, plan: planRun, patterns: wildPatterns },
@@ -356,6 +366,7 @@ export class World extends Phaser.Scene implements WorldApi {
     clearTokens();
     // Uri's fire in flight and on the ground stays in the room it was cast in.
     this.player?.flame.clearRoom();
+    this.waymarks.clear();
     this.legends.clear();
     this.feedback.clear();
     for (const c of this.colliders) c.destroy();
@@ -418,6 +429,8 @@ export class World extends Phaser.Scene implements WorldApi {
     const hearted = r0.ents.some((e) => e.t === 'boss' && this.save.flags[`heart_${e.k}`] === 'yes' && !this.save.defeated?.includes(e.k));
     setFire((burning?.hp ?? 1) * (hearted ? HEART.hp : 1), (burning?.dmg ?? 1) * (hearted ? HEART.dmg : 1));
     if (r.music) music.play(r.music);
+    // Fallen walls and the rooms behind them stand open in the rows; the rest is whole (game/waymarks.ts).
+    this.waymarks.sync();
     this.entrySpawn = r.spawns[spawnName] ? spawnName : r.spawns.start ? 'start' : Object.keys(r.spawns)[0];
     if (!wild) { this.save.room = id; this.save.spawn = this.entrySpawn; }
     this.gw = r.w;
@@ -429,6 +442,7 @@ export class World extends Phaser.Scene implements WorldApi {
 
     this.classic.load();
     barTiles(this);
+    this.waymarks.load();
     for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) this.grid[y * r.w + x] = this.classic.grid.get(x, y) === T.Gate ? T.Empty : this.classic.grid.get(x, y);
     // The World's grid lives in the physics core's memory, where the hero steps (game/phys.ts).
     this.grid = phys.bindHero(this.grid, r.w, r.h);
@@ -446,9 +460,15 @@ export class World extends Phaser.Scene implements WorldApi {
     // The Fire's Elites Marked: a few of the room's own foes, made elite and given a Mark.
     if (burning && firesOn(this.save).includes('marked')) markRoom(this.classic.ents, Math.random);
     barProps(this, (o) => this.roomObjs.push(o), (i) => this.interactables.push(i), (label) => { this.interactables = this.interactables.filter((i) => i.label !== label); });
+    keepsakeProps(this, (o) => this.roomObjs.push(o), (i) => this.interactables.push(i));
     if (this.classic.storyEnabled && id === 'covenant_chamber' && !this.save.flags.relic_taken) this.classic.addRelic();
     this.raiseShades(id);
-    if (!wild) placeLamps(r);
+    if (!wild) {
+      // Lamps stand where the eye sees floor: none in a room a cracked wall still hides (nor counted for the trophy).
+      const g = this.classic.grid; this.classic.grid = this.waymarks.artGrid(g);
+      placeLamps(r);
+      this.classic.grid = g;
+    }
     // The Echoes come along through every door, unless they were dismissed.
     // Echoes come along only once called (and until dismissed); they never appear on their own.
     if (this.save.echoes.length && this.save.flags.army_out === true) this.classic.summonEchoes(true);
@@ -733,6 +753,7 @@ export class World extends Phaser.Scene implements WorldApi {
     if (this.auto.on && !G.inCutscene) this.auto.think(dt, this.player, this.save, this.foes());
     this.player.update(dt);
     wildTick(this, rawDt);
+    this.waymarks.update(dt);
     this.legends.update(dt);
     this.awakening.update(rawDt);
     this.leadCamera(rawDt);
@@ -759,7 +780,7 @@ export class World extends Phaser.Scene implements WorldApi {
     if (!this.player.dead && !G.inCutscene && this.controls.pressed('interact')) { if (original) this.classic.tryInteract(); else near?.use(); }
     // Hints show while Elior walks through their stretch of the room.
     const hint = this.hints.find((h) => this.player.x >= h.x0 && this.player.x <= h.x1);
-    this.hud.setHint(hint?.text ?? null);
+    this.hud.setHint(this.waymarks.hint ?? hint?.text ?? null);
 
     if (this.classic.storyEnabled) valorTick(dt);
     if (this.player.dead) {
@@ -876,6 +897,8 @@ export class World extends Phaser.Scene implements WorldApi {
   goTo(id: string, spawn: string) {
     if (this.transitioning || !ROOMS[id]) return;
     this.transitioning = true;
+    // A ring lets go at a door: he is not carried on through the fade.
+    this.player.dropRing();
     this.save.hp = this.player.hp;
     this.controls.flush();
     const cam = this.cameras.main;
@@ -1041,11 +1064,12 @@ export class World extends Phaser.Scene implements WorldApi {
     // Foes keep a faint, dull glow: dark rooms stay dramatic but every threat can still be read.
     for (const e of this.classic.ents) if (e.isFoe && !e.dying && !e.remove) lighting.add(e.x, e.y - e.body.h / 2, Math.max(34, e.body.w * 0.9), '#c86a5a', e.isBoss ? 0.55 : 0.4, 0);
     this.visuals.atmosphere.lights();
+    this.waymarks.lights(lighting);
     // A shade carries its own violet light, so it can be found in the dark.
     for (const f of this.foeList) if ((f as Shade).shade && f.alive) lighting.add(f.x, f.box.centerY, 80, '#a47cff', 0.8, 0.45);
     for (const f of this.flashes) if (f.t > 0) { f.t -= dt; if (f.t > 0) lighting.add(f.x, f.y, f.r, f.c, 0.95 * (f.t / f.d), 0.9); }
   }
-  strikeLamps(box: { x: number; y: number; w: number; h: number }) { strikeLamps(box); wildStrike(this, box); }
+  strikeLamps(box: { x: number; y: number; w: number; h: number }) { strikeLamps(box); wildStrike(this, box); this.waymarks.strike(box); }
   /** Uri's fire on a wall: it breaks no lamps, but a cracked wall of the Wilderness falls to it as to any hero's blow. */
   strikeWall(box: { x: number; y: number; w: number; h: number }) { wildStrike(this, box); }
   /** A cracked wall fell (the classic layer's breakWalls). True in the Wilderness, whose rooms leave nothing in the save. */
@@ -1055,6 +1079,8 @@ export class World extends Phaser.Scene implements WorldApi {
   get hudColumn(): readonly number[] { return hudBoxes.column; }
   foeSpoils(e: Enemy) { return isWild(this.room.id) ? wildSpoils(e) : 'all' as const; }
   foeBlow(dmg: number) { return wildBlow(dmg, this.player.hp, this.player.maxHp); }
+  private wallBox = { x: 0, y: 0, w: 0, h: 0 };
+  strikeWalls(x: number, y: number, r: number) { const b = this.wallBox; b.x = x - r; b.y = y - r; b.w = b.h = r * 2; this.waymarks.strike(b); }
   shockwave(x: number, y: number, r: number, d = 0.6) { this.visuals.shock(x, y, r, d); }
   banner(title: string, sub: string) { this.hud.banner(title, sub); }
   toast(text: string) { this.hud.toast(text); }
@@ -1137,7 +1163,13 @@ export class World extends Phaser.Scene implements WorldApi {
       this.toast(`${ITEMS[l.mat]?.name ?? l.mat}${(l.n ?? 1) > 1 ? ' ×' + l.n : ''}`);
     } else if (l.item && ITEMS[l.item]) {
       const base = ITEMS[l.item];
-      if (base.slot === 'key') { if (!s.keyItems.includes(l.item)) s.keyItems.push(l.item); this.toast(base.name); return; }
+      if (base.slot === 'key') {
+        const spare = l.item.startsWith('psalter_') && !s.keyItems.includes(l.item) && slots(s) >= MAX_SLOTS;
+        if (!s.keyItems.includes(l.item)) s.keyItems.push(l.item);
+        this.toast(base.name);
+        if (spare) this.pieceUnder(this.player.x, this.player.feet - 12, 2600);
+        return;
+      }
       const it = makeItem(l.item, (l.rarity ?? base.rarity) as Rarity);
       it.isNew = true;
       if (l.power) it.lootPower = l.power;
@@ -1499,6 +1531,30 @@ export class World extends Phaser.Scene implements WorldApi {
     this.banner(`✦ ${lg.name.toUpperCase()}`, `${ITEMS[l.item].name} · ${lg.desc}`);
   }
 
+  /** A hidden room's cache opened (game/secrets.ts): what it kept goes straight to the pack, once in a journey. */
+  secretOpened(chest: string, x: number, y: number) {
+    const s = secretByChest(chest);
+    if (!s || !findSecret(this.save, s.id)) return;
+    const n = secretCount(this.save, s.ch), of = secretsOf(s.ch).length, count = `Hidden room ${n} of ${of} in this chapter`;
+    const spare = slots(this.save) >= MAX_SLOTS;
+    if (s.item) {
+      this.collect({ item: s.item });
+      const k = KEEPSAKES.find((q) => q.id === s.item);
+      if (k) this.banner(k.name.toUpperCase(), `${count} · It has a place in Remnant's Rest`);
+      else this.banner('A PSALTER PAGE', spare ? count : `${count} · One more Psalm can be worn`);
+    }
+    if (s.gift === 'legend') { this.banner('A HIDDEN ROOM', count); this.pieceUnder(x, y - 12, 2600); }
+    this.persist();
+  }
+  /** A legendary piece for the hero in play, shown after `delay` ms: a hidden room's cache, and whatever Psalter Page is
+   * found with every Psalm slot open already, which would change nothing by itself. */
+  private pieceUnder(x: number, y: number, delay: number) {
+    const at = this.gearDepth(), hers = this.player.hero === 'tirzah';
+    const l = rollPerk(legendary(this.save, hers ? archerDrop(this.save, at.chapter, 'boss') : rollGear(3, at)), this.player.hero);
+    this.collect(l);
+    this.time.delayedCall(delay, () => { if (this.player) this.legendDropped(x, y, l); });
+  }
+
   /** The chapter's last boss, fallen under the Fire: the chapter is refined. (A Crown's fall reaches here by its own
    * name from onBossDefeated, and an older boss's from its spoils; once per fall.) */
   private refinedAt = -1;
@@ -1537,9 +1593,13 @@ export class World extends Phaser.Scene implements WorldApi {
     this.save.flags[flag] = true;
     this.collect(rollPerk(archerDrop(this.save, this.gearDepth().chapter, 'boss'), 'tirzah'));
     // Each boss leaves its Psalm; two also leave a Psalter Page.
-    const g = grantForBoss(this.save, key);
+    const full = slots(this.save) >= MAX_SLOTS, g = grantForBoss(this.save, key);
     if (g.psalm) this.time.delayedCall(1200, () => this.hud.banner(g.psalm!.name.toUpperCase(), `${g.psalm!.desc} · Menu → Psalms`));
-    if (g.page) this.toast('A Psalter Page · one more Psalm can be worn');
+    if (g.page) {
+      this.toast(full ? 'A Psalter Page · every Psalm slot is open already, and a legendary piece lay under it' : 'A Psalter Page · one more Psalm can be worn');
+      // After the boss's own piece and the Psalm have had their banners.
+      if (full) this.pieceUnder(this.player.x, this.player.feet - 20, 6800);
+    }
     // Two of her keepsakes are won, once, from particular foes.
     const keep = key && ARCHER_KEEPSAKES[key];
     if (keep && !this.save.inventory.some((i) => i.id === keep)) this.collect({ item: keep });

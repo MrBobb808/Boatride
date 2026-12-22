@@ -33,6 +33,7 @@ screen-fx.mjs
 phone-controls.mjs
 shade.mjs
 ch1-pilot.mjs
+waymarks.mjs
 psalms.mjs
 horde.mjs
 bosses.mjs

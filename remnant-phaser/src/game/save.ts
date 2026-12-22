@@ -14,6 +14,7 @@ import { migrateDay } from './day';
 import { settleHorde } from './horde/board';
 import { settleFire } from './fire';
 import { settleWild } from './wilderness/wildSave';
+import { settleSecrets } from './secrets';
 
 export type ArrowType = 'standard' | 'fire' | 'frost' | 'storm' | 'holy';
 /** Phaser-only fields, all optional: the fighter in play, Elior's style, and Tirzah's loadout (her three ability slots,
@@ -44,6 +45,8 @@ export type PhaserSave = SaveData & {
   uri?: import('./horde/uri').UriSave;
   /** Uri's and Barak's own level, points, tree and gear (game/heroKit.ts). */
   kits?: Partial<Record<import('./heroKit').KitHero, import('./heroKit').KitSave>>;
+  /** The hidden rooms of Chapters II, X and XIV whose caches have been opened (game/secrets.ts). */
+  secretsFound?: string[];
   /** The Wilderness's Patterns learned and the wells' lasting steps (game/wilderness/patterns.ts). */
   wild?: import('./wilderness/wildSave').WildSave;
 };
@@ -88,6 +91,7 @@ function settle(d: SaveData): SaveData {
   settleHorde(d as PhaserSave);
   settleFire(d as PhaserSave);
   settleWild(d as PhaserSave);
+  settleSecrets(d as PhaserSave);
   // Repair, never refuse (save-systems skill): an amount that is not a finite number, or is negative, becomes 0, and
   // the level at least 1, so one bad value never stops a journey from loading.
   const num = d as unknown as Record<string, unknown>;

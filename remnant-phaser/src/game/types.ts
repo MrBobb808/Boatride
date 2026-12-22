@@ -75,6 +75,10 @@ export interface WorldApi {
   strikeWall?(box: { x: number; y: number; w: number; h: number }): void;
   /** A foe's blow about to land: what it takes (a Wilderness run's accursed chest deepens it). */
   foeBlow?(dmg: number): number;
+  /** A blow that breaks no lamps (Uri's fire) but chips a cracked wall within `r` of (x, y) (game/waymarks.ts). */
+  strikeWalls?(x: number, y: number, r: number): void;
+  /** Hook-rings, warm vents and cracked walls (game/waymarks.ts). */
+  waymarks?: import('./waymarks').Waymarks;
   /** Bring a new foe into the room (a boss's adds). */
   addFoe(f: FoeLike): void;
   /** Room width in pixels. */

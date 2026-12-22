@@ -588,13 +588,51 @@ POLISH_PLAN §12c. `src/game/pilot.ts` patches the shared Chapter I rooms once a
 
 Verified by `scripts/ch1-pilot.mjs`.
 
+## Waymarks
+
+The roadmap's Big swing B, in two steps: the mechanics here, and the hidden rooms that use them (below).
+
+- **The data** (`src/game/waymarkData.ts`): `addWaymarks(room, ...marks)`, called at startup as the pilot's patch is. All in tiles; `y` is the row whose top edge is stood on. One id per mark in the whole game (a wall's id names its flag).
+  - `ring`: `x, y` the ring, `to` the footing. Keep it one to three columns off the footing's edge, three rows over it, and within ten rows of the ground it is thrown from: a ring lights only in view, and a phone held sideways sees no higher. A chain is drawn to a ceiling within ten rows, else a crook standing on the footing.
+  - `vent`: `w` columns from `x`, rising `h` rows. A ceiling over it ends it lower. He hovers with his feet at the top, so put the shelf's row a little below it, beside the column.
+  - `crack`: the wall, and `hides`, the room behind as rows of the tile legend. The original's rows must be solid there. A light or decor inside takes `cond: 'wm_<id>'`; a `secret` chest needs nothing. Not in `temple_hall` or `upper_gallery`, whose story answers any wall that breaks.
+- **The hook-ring** (`Player`, state `'hook'`, phases throw, reel, set): `Waymarks.aim` takes the nearest ring in the chain's range and sight whose whole way (up to it, across, down) his body fits, so what is lit always lands. A foe in the chain's reach keeps the chain, unless Up is held. `Player.onRing` holds only in state `'hook'`, so whatever takes him over (a transformation, the super, an exchange) lets go. Where the screen is too narrow to show a ring from its ledge, a hint tells Elior to leap for it. He moves by velocity only, so the physics step stops him at walls as ever.
+- **The vent:** lift is velocity too, capped by a spring to the top of the column; it costs no breath of the Updraft, which is whole when he leaves.
+- **The cracked wall:** `Waymarks.sync` writes this journey's rows into `ROOMS` as a room loads (closed or fallen, by its flag or `broken:<room>`), so the map and the picture agree, and another save slot finds its walls whole. `load` then carves the hidden room into the live grid behind the wall. `artGrid` is the grid the room is painted from and the lamps are placed by. The Trumpet still breaks one. `RoomArt.repaint` bakes only the pieces a fallen wall touches; Trumpet walls use it too (they kept their picture until the next visit before).
+  - `mouth`: the opening of a hidden room, painted dark toward the way it leads (`dir`); behind a cracked wall it shows once the wall has fallen. `hide()` in secrets.ts adds it.
+- No save field of their own: flags only.
+
+### The hidden rooms
+
+`src/game/secrets.ts`, patched into the shared rooms at startup (this build only). Nine rooms, one of each mark in each chapter:
+
+| Room | Reached from | Mark | Second way in | Keeps |
+|---|---|---|---|---|
+| The Cold Kiln | the Brickworks | vent | the hoist board over the kiln loft and an air dash (the Plume widens the timing) | a Psalter Page |
+| The Unfinished Gallery | the Hall of Tongues | ring | the archers' ledge, the Plume and an air dash | a legendary cache |
+| The Bricklayers' Rest | the First Course | cracked wall | the Trumpet | the Brickmaker's Mould |
+| The Keepers' Lookout | the Stormwall Cliffs | ring | the last ledge, the Plume and an air dash | a legendary cache |
+| The Dry Scriptorium | the Drowned Library | vent | a broken shelf, the Plume and an air dash | the Dry Jar |
+| The Lamp-Keepers' Cellar | the Harbour of Chittim | cracked wall | the Trumpet | the Harbour Lamp |
+| The Cleft of the Rock | the Steep Places | ring | the ledge below, the Plume and an air dash | a legendary cache |
+| The Ember Hollow | Under the Cloud | vent | the ledge across the shaft and the Plume, or an air dash alone from the ledges further back | a legendary cache |
+| The Old Winepress | the Watchtower Hill | cracked wall | the Trumpet | the Vintage Bell |
+
+- **Placing one:** a plain jump rises about 3.9 rows (4.7 with the vault onto a ledge) and the Plume's two about 7 (7.8). Keep a mouth's floor at least six rows over any footing under it, or the gap past seven tiles. Where higher ground stands over a mouth, give it an eave four tiles wide, or a hero falling past steers in. A window under an eave wants to be four rows high (the Cleft's), or the second way asks too fine a timing. Upright, a phone sees four tiles to a side: a ring must come into view within a leap of its ledge.
+- **Off the chapters' lists:** `chapterOf` knows them (`CH2_ROOM_IDS`, `CH14_ROOM_IDS`, `FallenChapter.hidden`), so foes, gear, replays and the fall's altar follow the chapter. `RoomDef.secret` keeps them off the map until entered, and out of "Explored" always.
+- **Counted apart:** "Hidden rooms n/3" on the Chapters page and in the find's banner. These chapters have "hidden caches" of their own (`CH2_SECRETS`, Chapter X's `caches`, `CH14_SECRETS`), in chests of the same look, so the rooms are never called secrets or caches in the game's text.
+- **Paid once:** opening the cache adds its id to the optional `PhaserSave.secretsFound`; `settleSecrets` drops unknown ids and puts back any whose chest is in `opened`. The gift goes straight to the pack, not onto the floor.
+- The shaft Under the Cloud had no way out for a hero who fell to its foot (eleven rows); a one-way step at row 29 gives the Plume one.
+
+Verified by `scripts/waymarks.mjs`: the mechanics in a room it adds at run time (`__remnant.waymarkData`), then every hidden room.
+
 ## Psalms
 
 POLISH_PLAN §12d. The owner chose: 3 slots growing to 7, Psalms from bosses, and effects for combat, movement, and the Echoes and partner. Data and rules are in `src/game/psalms.ts`; the menu is `src/game/psalmsMenu.ts` (a Psalms section after Tirzah's, through `addMenuSection`).
 
 - **One Psalm per boss**, granted with its spoils (`World.bossSpoils` → `grantForBoss`). Saves that beat bosses before Psalms existed receive them on load (`syncPsalms`: the spoils flag, `defeated_*`, or the story flag in `BEATEN`). Every hero wears the same Psalms: the stat ones are folded into each hero's own numbers (`psalmStats`, from `World.refreshStats` for Elior and `World.heroD` for the others), and the blow ones ride Tirzah's arrows and dagger, Uri's fire and Barak's lightning through `src/game/psalmBlows.ts` (`psalmEdge` before the blow, `psalmLanded` after). The Psalms page dims one that does nothing for the hero in play, with why (`psalmIdle`: for Uri, the Banner, the Cleansing and the Watch, since no Echo or partner comes out for him); the Wilderness wells do not offer those. They are saved as the optional `PhaserSave.psalms` (`owned`, `worn`).
-- **Slots:** 3, plus one per Psalter Page (key items `psalter_1`–`psalter_4`, registered at startup by `registerPsalms`), up to 7. The Pages:
-  - two hide in secret chests (the cistern's and the Ashen Road's far roof);
+- **Slots:** 3, plus one per Psalter Page (key items `psalter_1`–`psalter_5`, registered at startup by `registerPsalms`), up to 7, so any four fill them; the one found last, wherever it was, has a legendary piece under it (`World.pieceUnder`). The Pages:
+  - two hide in secret chests (the cistern's and the Ashen Road's far roof), and one in Chapter II's Cold Kiln (Waymarks, above);
   - two come from bosses (the Crimson Marshal and the Storm Prince).
 - **Effects** (`wears(save, id)` where each applies):
 
@@ -628,9 +666,24 @@ POLISH_PLAN §13a. A scene of its own (`src/scenes/Horde.ts`), entered from the 
   - Surges ring the hero every 30 s; an elite with a chest comes every 34 s.
 - **Stages** (`defs.ts` `BIOMES`): six places in turn (the Ashen Fields, Shinar, the Valley of Bones, the Frozen Wood, the Blighted Marsh, the Foundry Waste), each with its foes, music and monarch.
   - Foe health and harm rise by stage (`stageHp`, `stageDmg`), measured against the run's starting strength, so a strong journey is strong but never untouchable.
-  - The monarch arrives when the stage's time runs out (`boss.ts`): the Fallen Crowns' atlases. It charges along a marked lane, looses rings of fire, slams marked ground and calls its brood, faster below half health.
+  - The monarch arrives when the stage's time runs out: the Fallen Crowns' atlases, each with a fight of its own (below).
   - A fallen monarch takes the field with it, leaves gear, and opens the stage-clear card: onward or leave.
-- **Weapons** (`weapons.ts`), automatic:
+- **The monarchs** (POLISH_PLAN §13e). `boss.ts` is what they share: a walk (faster when left behind, never as fast as a hero), a weighted choice of move by phase and distance (never the same twice running), phases at 50% and 20% of health that no blow carries it past (it holds there until the turn is made in `update`, however many land in one step), and after every move an opening (kneeling in a closing gold ring: it takes ×1.25 and its touch is harmless). `monarchs.ts` is what each does: `begin` lays a move's marks, `act` steps it.
+  - **Varkhos:** `pounce` (a lane that turns with the hero, holds still for 0.66 s, then two bounds in a chain, three from phase 2), `rake` (a sector, close only), `cross` (two lanes laid quickly one on another, run in that order; three from phase 2), last `chase` (five).
+  - **Morvane:** `spores` (pods that land and stay as clouds for 6.5–7.5 s), `volley` (fans of spores), `trail` (she walks him down, clouds behind her), last `marsh` (a ring of clouds with one break, then its middle bursts).
+  - **Azkar:** `ring` (one ring of fire with a gap, a pair from phase 2), `quake` (marked blasts; later a line of them marching out), `furrow` (a lane of fire, then a fan of three), last `crown` (five rings whose gap turns one way). A ring's gap is never set farther round than 60% of what the plain walk covers before it arrives (`Azkar.ring`).
+  - **What they lay** is `hazards.ts`: one pool (lane, blast, sweep, cloud, ring) drawn on one Graphics layer, clouds as pooled images of a baked texture. A new hazard needs its shape in `touches`, which both the blow and AUTO read; it must never harm outside what is drawn (a lane is held to its drawn ends).
+  - **The rule for numbers:** from when a mark stops moving, 96 px/s and a quarter second to see it must be enough, with no dash. `scripts/horde.mjs` measures every move in every phase, upright and sideways.
+  - **Health:** `BOSS_HP` (defs.ts).
+- **AUTO among the marks** (`Hazards.steer`, called by `Horde.autoSteer` while a monarch stands): sixteen bearings and standing still are walked 1.4 s ahead against `risk`; the way that meets least wins, with a pull toward the next ring's gap and out by a marsh's break. If nothing on foot is clear it dashes. It takes 0.3 s to see a mark (`react`) and misses two in five (`lapse`), so it plays like a fair hand; the checks set `lapse` to 0. It goes in on an opening, and braves the crowd more the longer the fight lasts (`boss.age`).
+- **The stage's event** (`events.ts`, POLISH_PLAN §13f): `StageEvents` (`Horde.event`), one object for the run, its pictures painted once and drawn on two world Graphics layers and one on the screen (the arrow, kept inside `HordeUI.edge`).
+  - `Horde.startStage` calls `stage(n)`, which deals the plan (`stageEvent(seed, n)`, pure); `spawning` calls `due`, `raiseBoss` calls `close`. Today's Horde sets the seed to `day:<date>` at the camp's Begin and deals stage 1 again.
+  - The numbers are `SHRINE`, `CARAVAN` and `BRAZIER`. What an event sends comes in through `Horde.enter`, from the nearer pair of edges: upright, the ordinary ring is a quarter minute's walk away.
+  - The caravan is `Swarm.prey`; a foe with `hunts` (a third of them, and every raider) walks to it instead of the hero. `Foe.cursed` marks the brazier's elites. `events.gems` doubles a gem as it drops.
+  - The altar's card is `Horde.gift` (a card with no level). The caravan's chest is the drop kind `cache` (`Horde.openCache`); its embers are added after the hardships' and the day's multipliers. A full field makes room for a chest (`Pickups.drop`: the farthest gem's worth joins its neighbour), and one still unopened flies home when the monarch falls (`gather`).
+  - AUTO reads `goal` (with `autoHeld`: it goes at 70% health and leaves at 50%) and `shun`, and goes to a caravan's chest (`Pickups.cache`) above 30%. The brazier counts only a hero the player is steering (`Horde.steered`).
+  - `bank` adds the run's wins to `HordeSave.events` (`bankEvents`); `settleHorde` repairs them and drops a `start` relic whose deed is not done.
+- **Weapons** (`weapons.ts`), automatic (the heroes' own go for a monarch that stands spent, or that has no foe near it: `Arsenal.spent`; Barak's bolt strikes it first and leaps on from there, and the Beast does not ride away):
   - Elior's Covenant Blade (arcs at the nearest foe) and Tirzah's Dawn Bow (arrows at the nearest foes), each fighting only while its hero does;
   - up to four relics: Ring of Light, Pillar of Fire, Roar of the Lion, Chains of Judgment, Hallowed Ground, Crescent of Light and Crown of Frost.
 
@@ -661,7 +714,7 @@ POLISH_PLAN §13a. A scene of its own (`src/scenes/Horde.ts`), entered from the 
   - **The Crown of Flame:** the shaman merges in (hidden); meteors (+2, wider); a ring of fire at Uri's feet (`crownStep`).
   - **Strength** (`uri.ts`): his own level and XP in the optional `PhaserSave.uri`. `uriStats` scales Elior's numbers by `(uri level + 4) / (Elior's level + 4)`, held between 0.6 and 1.3; `uriGainXp` banks the run's XP to him too, tripled while he is behind Elior.
 
-Verified by `scripts/horde.mjs`: upright touch (stick, DASH, buttons on screen), auto-weapons, a level-up card, a reroll and a banish, a tag combo, the Trinity, an evolution, the skill, transformation and switch, Uri, his shaman, his prayer and the Crown, a monarch's arrival and fall, stage 2, the landscape reflow, a fall banking the run, and both ways in.
+Verified by `scripts/horde.mjs`: upright touch (stick, DASH, buttons on screen), auto-weapons, a level-up card, a reroll and a banish, a tag combo, the Trinity, an evolution, the skill, transformation and switch, Uri, his shaman, his prayer and the Crown, a monarch's arrival and fall, each monarch's own fight (every move marked, walked clear of, varied, in three phases, upright and sideways), stage 2, the landscape reflow, a fall banking the run, and both ways in.
 
 ## The Wilderness (21 December 2026)
 
