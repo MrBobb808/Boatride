@@ -1,201 +1,161 @@
 /**
  * What stands in the Wilderness's rooms besides its foes (POLISH_PLAN §22 phase 5): a fork's two doors with the sign
- * over each of what is behind it, a Den's chest, a Cursed Altar, and a Passage's lines, vents of fire and wafers of
- * manna. All drawn here in code, once each, into textures at one pixel per world unit. Every kind has its own shape
- * (a horned mask, a burning altar, a running stride), never only a colour.
+ * over each of what is behind it, a Den's chest, a Cursed Altar, the accursed chest, a well and its keeper, the door
+ * that shuts with its lamps, a Passage's lines, vents of fire and wafers of manna. The art is art.ts's, painted once
+ * each into textures at one pixel per world unit; what is lit adds its light to the room's own list (render/lighting.ts).
  */
 import Phaser from 'phaser';
 import { TILE } from '../../shared';
 import { Entity } from '../../../../remnant/src/game/entity';
 import { FirePillar } from '../../../../remnant/src/game/babylon';
+import { dropArt } from '../../../../remnant/src/game/props';
 import { ellipse, glow, poly, type Ctx } from '../../../../remnant/src/render/draw';
+import { lighting } from '../../classic/shim/lighting';
 import { G } from '../../classic/shim/ctx';
 import { settings } from '../../classic/shim/settings';
 import type { World } from '../../scenes/World';
-import type { RoadKind, Stop } from './gen';
+import * as art from './art';
+import { patternEmblem } from './icons';
+import type { RoadKind } from './gen';
 
 export const ROAD_NAME: Record<RoadKind, string> = { den: 'Elite Den', altar: 'Cursed Altar', passage: 'Passage' };
-export const ROAD_LINE: Record<RoadKind, string> = { den: 'a strong foe, a chest', altar: 'a curse for double manna', passage: 'no foes: cross it quickly' };
-const INK = '#0c0810', BONE = '#efe2bc';
-export const ROAD_COLOR: Record<RoadKind, string> = { den: '#e0705a', altar: '#b98ae8', passage: '#8fd0a8' };
+export const ROAD_LINE: Record<RoadKind, string> = { den: 'a strong foe, a chest', altar: 'a curse, double manna', passage: 'no foes: be swift' };
+const INK = art.INK;
 
-const STOP_COLOR: Record<Stop, string> = { ...ROAD_COLOR, fight: '#c9bfae', guardian: '#e8c27a', rest: '#8fc8f0', boss: '#f6dea0' };
+// A Strand or a Pattern lying on the ground wears the same icon the cards name it by.
+dropArt.draw = (ctx, loot, x, y) => {
+  const c = loot.strand ? art.emblemArt(loot.strand) : loot.pattern ? art.scrollArt(patternEmblem(loot.pattern)) : null;
+  if (!c) return false;
+  ctx.drawImage(c, Math.round(x - c.width / 2), Math.round(y + 3 - c.height));
+  lighting.add(x, y - 6, 40, '#ffe6b0', 0.8, 0.2);
+  return true;
+};
 
-/** A room's sign, 24 by 24: over a door, and on the run card. */
-export function stopSign(c: Ctx, kind: Stop) {
-  const col = STOP_COLOR[kind];
-  c.fillStyle = INK; c.strokeStyle = col; c.lineWidth = 1.5;
-  c.beginPath(); c.arc(12, 12, 11, 0, Math.PI * 2); c.fill(); c.stroke();
-  c.fillStyle = BONE;
-  if (kind === 'den') {
-    // A horned mask.
-    poly(c, [5, 4, 9, 9, 7, 11], BONE); poly(c, [19, 4, 15, 9, 17, 11], BONE);
-    poly(c, [7, 9, 17, 9, 16, 15, 12, 20, 8, 15], BONE);
-    poly(c, [8.5, 11.5, 11, 13.5, 8.8, 14], INK); poly(c, [15.5, 11.5, 13, 13.5, 15.2, 14], INK);
-  } else if (kind === 'altar') {
-    // A table of stone with a flame standing on it.
-    c.fillRect(6, 14, 12, 2); c.fillRect(8, 16, 8, 3); c.fillRect(6, 19, 12, 1.5);
-    poly(c, [12, 3.5, 15.5, 9, 14.5, 13, 9.5, 13, 8.5, 9], col); poly(c, [12, 7.5, 13.6, 10.5, 12, 13, 10.4, 10.5], BONE);
-  } else if (kind === 'passage') {
-    // Three strokes of a stride, each further on, over broken ground.
-    c.strokeStyle = BONE; c.lineWidth = 2; c.lineCap = 'round'; c.lineJoin = 'round';
-    for (const x of [6, 10.5, 15]) { c.beginPath(); c.moveTo(x, 6.5); c.lineTo(x + 3.5, 10.5); c.lineTo(x, 14.5); c.stroke(); }
-    c.fillRect(5, 17.5, 4, 1.8); c.fillRect(12, 17.5, 3, 1.8); c.fillRect(17, 17.5, 2, 1.8);
-  } else if (kind === 'fight') {
-    // Two blades crossed.
-    c.strokeStyle = BONE; c.lineWidth = 2; c.lineCap = 'round';
-    c.beginPath(); c.moveTo(6.5, 6.5); c.lineTo(17, 17); c.moveTo(17.5, 6.5); c.lineTo(7, 17); c.stroke();
-    c.strokeStyle = col; c.beginPath(); c.moveTo(14, 17.5); c.lineTo(17.5, 14); c.moveTo(10, 17.5); c.lineTo(6.5, 14); c.stroke();
-  } else if (kind === 'guardian') {
-    // A great head over two shoulders.
-    poly(c, [8, 5, 16, 5, 16.5, 11, 12, 13, 7.5, 11], BONE); poly(c, [3.5, 19, 6, 13, 18, 13, 20.5, 19], col);
-    c.fillStyle = INK; c.fillRect(9, 8, 2, 1.8); c.fillRect(13, 8, 2, 1.8);
-  } else if (kind === 'rest') {
-    // A drop over the well's rim.
-    poly(c, [12, 4, 15.5, 10, 14.5, 13, 9.5, 13, 8.5, 10], col); c.fillRect(6, 15, 12, 2); c.fillRect(7, 17, 10, 2.5);
-  } else {
-    // A gate with the morning in it.
-    c.fillRect(5, 6, 3, 13); c.fillRect(16, 6, 3, 13); c.fillRect(5, 4.5, 14, 2.5); poly(c, [8, 19, 8, 14, 12, 10, 16, 14, 16, 19], col);
-  }
+/** A texture of the run's own, painted the first time it is asked for and kept. */
+function texture(w: World, key: string, make: () => HTMLCanvasElement) {
+  if (!w.textures.exists(key)) w.textures.addCanvas(key, make());
+  return key;
 }
-
-function texture(w: World, key: string, cw: number, ch: number, paint: (c: Ctx) => void) {
+/** Frames side by side in one texture (`0`, `1`...), and the animation that turns them; the key of both. */
+function strip(w: World, key: string, n: number, fps: number, make: (i: number) => HTMLCanvasElement) {
   if (!w.textures.exists(key)) {
-    const t = w.textures.createCanvas(key, cw, ch)!;
-    paint(t.getContext());
-    t.refresh();
+    const first = make(0), sheet = document.createElement('canvas');
+    sheet.width = first.width * n; sheet.height = first.height;
+    const c = sheet.getContext('2d')!;
+    for (let i = 0; i < n; i++) c.drawImage(i ? make(i) : first, i * first.width, 0);
+    const t = w.textures.addCanvas(key, sheet)!;
+    for (let i = 0; i < n; i++) t.add(i, 0, i * first.width, 0, first.width, first.height);
   }
+  if (!w.anims.exists(key)) w.anims.create({ key, frames: Array.from({ length: n }, (_, frame) => ({ key, frame })), frameRate: fps, repeat: -1 });
   return key;
 }
 
+/** A light of the room's that a prop gives: the dark falls back from it, and it lights what passes. */
+class PropLight extends Entity {
+  constructor(x: number, y: number, public r: number, private c: string, public a: number, private flicker = 0) { super(x, y, 1, 1); this.grav = 0; this.collide = false; this.layer = 0; }
+  update() {}
+  draw() {}
+  lights() { if (this.a > 0) lighting.add(this.x, this.y, this.r, this.c, this.a * (1 - this.flicker * (0.5 + 0.5 * Math.sin(G.time * 9 + this.x))), 0.3); }
+}
+function light(w: World, x: number, y: number, r: number, c: string, a: number, flicker = 0) { const l = new PropLight(x, y, r, c, a, flicker); w.classic.add(l); return l; }
+
 /** World text that follows Settings → Text size, as the menus do (`--fs-k`). */
 const TEXT_K = { normal: 1, large: 1.125, xl: 1.3, xxl: 1.5 } as const;
-function label(w: World, x: number, y: number, text: string) {
-  return w.add.text(x, y, text, { fontFamily: 'Georgia, serif', fontSize: `${9.5 * (TEXT_K[settings.textSize] ?? 1)}px`, color: '#f6dea0', stroke: '#07050a', strokeThickness: 3, wordWrap: { width: 116 } }).setOrigin(0).setResolution(4).setDepth(20);
+function label(w: World, x: number, y: number, text: string, wide = 116) {
+  return w.add.text(x, y, text, { fontFamily: 'Georgia, serif', fontSize: `${9.5 * (TEXT_K[settings.textSize] ?? 1)}px`, color: '#f6dea0', stroke: '#07050a', strokeThickness: 3, wordWrap: { width: wide } }).setOrigin(0).setResolution(4).setDepth(20);
 }
+const still = (w: World, x: number, y: number, key: string, depth = 1.5) => { const i = w.add.image(x, y, key).setOrigin(0.5, 1).setDepth(depth); w.keep(i); return i; };
 
-/** One of a fork's doors: a stone arch at the room's edge standing on `feet`, its sign over it, its label on the wall beside (above a phone's
- * buttons, and never over the hero). */
-export function doorProp(w: World, x: number, feet: number, kind: RoadKind) {
-  const arch = texture(w, 'wild-door', 40, 54, (c) => {
-    c.fillStyle = '#2c2630'; c.beginPath(); c.moveTo(0, 54); c.lineTo(0, 18); c.quadraticCurveTo(20, -12, 40, 18); c.lineTo(40, 54); c.fill();
-    c.fillStyle = '#0a070e'; c.beginPath(); c.moveTo(6, 54); c.lineTo(6, 21); c.quadraticCurveTo(20, 0, 34, 21); c.lineTo(34, 54); c.fill();
-    c.fillStyle = '#4a4250'; for (let i = 0; i < 4; i++) { c.fillRect(0, 22 + i * 8, 5, 1); c.fillRect(35, 22 + i * 8, 5, 1); }
-    c.fillStyle = '#8a7a5a'; c.fillRect(1, 52, 38, 2); poly(c, [16, 4, 24, 4, 22, 11, 18, 11], '#8a7a5a');
-  });
-  const sign = texture(w, `wild-sign-${kind}`, 48, 48, (c) => { c.scale(2, 2); stopSign(c, kind); });
-  const light = w.add.image(x, feet - 20, 'glow').setTint(Phaser.Display.Color.HexStringToColor(ROAD_COLOR[kind]).color).setBlendMode(Phaser.BlendModes.ADD).setScale(1.5).setAlpha(0.4).setDepth(1.4);
-  const a = w.add.image(x, feet, arch).setOrigin(0.5, 1).setDepth(1.5);
-  const s = w.add.image(x, feet - 64, sign).setScale(0.5).setDepth(1.6);
-  const t = label(w, x + 26, feet - 84, `${ROAD_NAME[kind]}\n${ROAD_LINE[kind]}`).setVisible(false);
-  for (const o of [light, a, s, t]) w.keep(o);
+/** One of a fork's doors: a stone arch at the room's edge standing on `feet`, its sign over it, its label on the wall beside, never over the hero.
+ * `drop` lowers the label, so the low door's stands clear of a phone's buttons above and beside it. */
+export function doorProp(w: World, x: number, feet: number, kind: RoadKind, drop = 0) {
+  const stone = art.stoneOf(w.room.biome as Parameters<typeof art.stoneOf>[0]);
+  still(w, x, feet, texture(w, `wild-door-${kind}-${stone}`, () => art.doorArt(kind, stone)));
+  still(w, x, feet - 56, texture(w, `wild-sign-${kind}`, () => art.signArt(kind)), 1.6);
+  light(w, x, feet - 22, 62, art.ROAD_COLOR[kind], 0.55, kind === 'passage' ? 0 : 0.2);
+  light(w, x, feet - 68, 26, '#f6dea0', 0.5);
+  const t = label(w, x + 30, feet - 84 + drop, `${ROAD_NAME[kind]}\n${ROAD_LINE[kind]}`, 88).setVisible(false);
+  w.keep(t);
   return t;
 }
 
-/** The Den's chest: shut until its guards fall, then opened by hand. */
+/** The Den's chest (and the side door's): shut until its guards fall, then opened by hand. */
 export function chestProp(w: World, x: number, feet: number, open: boolean) {
-  const paint = (lid: boolean) => (c: Ctx) => {
-    poly(c, [2, 22, 2, 12, 26, 12, 26, 22], '#5a3a1e', INK, 1);
-    c.fillStyle = '#c9a04a'; c.fillRect(2, 16, 24, 1.6); c.fillRect(12.6, 14, 2.8, 5);
-    if (lid) poly(c, [2, 12, 4, 6, 24, 6, 26, 12], '#6a4424', INK, 1);
-    else { poly(c, [2, 11, 0, 3, 3, 1, 25, 1, 26, 11], '#3a2412', INK, 1); c.fillStyle = '#ffe6a8'; c.fillRect(5, 9, 18, 2); }
-  };
-  const shut = texture(w, 'wild-chest', 28, 24, paint(true)), ajar = texture(w, 'wild-chest-open', 28, 24, paint(false));
-  const i = w.add.image(x, feet, open ? ajar : shut).setOrigin(0.5, 22 / 24).setDepth(1.5);
-  w.keep(i);
-  return { open: () => i.setTexture(ajar) };
+  const shut = texture(w, 'wild-chest', () => art.chestArt(false)), ajar = texture(w, 'wild-chest-open', () => art.chestArt(true));
+  const i = still(w, x, feet, open ? ajar : shut), l = light(w, x, feet - 16, 44, '#ffd27a', open ? 0.6 : 0.3);
+  return { open: () => { i.setTexture(ajar); l.a = 0.6; } };
 }
 
-/** The Cursed Altar: a table of dark stone under a violet flame that goes out once the bargain is made. */
+/** The Cursed Altar: a horned table of dark stone in chains, under a violet flame; split and cold once the bargain is made. */
 export function altarProp(w: World, x: number, feet: number, spent: boolean) {
-  const key = texture(w, 'wild-altar', 40, 30, (c) => {
-    poly(c, [2, 8, 38, 8, 35, 13, 5, 13], '#4a4054', INK, 1);
-    poly(c, [8, 13, 32, 13, 30, 26, 10, 26], '#332c3c', INK, 1);
-    poly(c, [4, 26, 36, 26, 38, 30, 2, 30], '#4a4054', INK, 1);
-    c.fillStyle = '#b98ae8'; c.fillRect(19, 15, 2, 9); c.fillRect(16, 18, 8, 2);
-  });
-  const flame = texture(w, 'wild-altar-flame', 16, 24, (c) => { poly(c, [8, 0, 14, 11, 12, 22, 4, 22, 2, 11], '#8a5ac8'); poly(c, [8, 8, 11, 15, 8, 22, 5, 15], '#efe2ff'); });
-  w.keep(w.add.image(x, feet, key).setOrigin(0.5, 1).setDepth(1.5));
+  const cold = texture(w, 'wild-altar-spent', () => art.altarArt(true)), i = still(w, x, feet, spent ? cold : texture(w, 'wild-altar', () => art.altarArt(false)));
   if (spent) return { spend: () => {} };
-  const f = w.add.image(x, feet - 22, flame).setOrigin(0.5, 1).setDepth(1.6);
-  const g = w.add.image(x, feet - 32, 'glow').setTint(0xb98ae8).setBlendMode(Phaser.BlendModes.ADD).setScale(1.3).setAlpha(0.5).setDepth(1.4);
-  w.tweens.add({ targets: f, scaleY: 0.8, scaleX: 1.08, yoyo: true, repeat: -1, duration: 220, ease: 'Sine.inOut' });
-  w.keep(f); w.keep(g);
-  return { spend: () => { f.setVisible(false); g.setVisible(false); } };
+  const key = strip(w, 'wild-altar-flame', art.FLAME.frames, 9, art.altarFlameArt);
+  const f = w.add.sprite(x, feet - art.ALTAR.h + 10, key, 0).setOrigin(0.5, 1).setDepth(1.6).play(key);
+  w.keep(f);
+  const l = light(w, x, feet - 44, 84, '#b98ae8', 0.85, 0.25);
+  return { spend: () => { f.setVisible(false).stop(); l.a = 0; i.setTexture(cold); } };
 }
 
 /** The accursed chest: black wood under crossed chains with a skull for a clasp, a row of iron thorns along its lid, and
  * a cold red light. Its shape alone tells it from a Den's. */
 export function hoardProp(w: World, x: number, feet: number, open: boolean) {
-  const paint = (lid: boolean) => (c: Ctx) => {
-    poly(c, [3, 30, 3, 18, 31, 18, 31, 30], '#241a22', INK, 1);
-    c.fillStyle = '#6e6470'; c.fillRect(3, 28, 28, 1.6); c.fillRect(3, 18, 1.6, 12); c.fillRect(29.4, 18, 1.6, 12);
-    if (lid) {
-      poly(c, [3, 18, 5, 10, 29, 10, 31, 18], '#33242e', INK, 1);
-      for (let i = 0; i < 5; i++) poly(c, [6 + i * 5, 10, 8 + i * 5, 3, 10 + i * 5, 10], '#8a7a86', INK, 0.8);
-      c.strokeStyle = '#a89aa6'; c.lineWidth = 1.6; c.setLineDash([2.4, 1.2]);
-      c.beginPath(); c.moveTo(5, 12); c.lineTo(29, 29); c.moveTo(29, 12); c.lineTo(5, 29); c.stroke(); c.setLineDash([]);
-      poly(c, [13, 17, 14, 14.5, 20, 14.5, 21, 17, 20, 22, 14, 22], '#efe2d8', INK, 1);
-      c.fillStyle = INK; c.fillRect(14.6, 17, 1.9, 2); c.fillRect(17.5, 17, 1.9, 2); c.fillRect(16.4, 20, 1.2, 2);
-    } else { poly(c, [3, 17, 0, 6, 4, 3, 30, 3, 31, 17], '#1a1218', INK, 1); c.fillStyle = '#ff5a5a'; c.fillRect(6, 15, 22, 2.4); }
-  };
-  const shut = texture(w, 'wild-hoard', 34, 32, paint(true)), ajar = texture(w, 'wild-hoard-open', 34, 32, paint(false));
-  const g = w.add.image(x, feet - 14, 'glow').setTint(0xff4a4a).setBlendMode(Phaser.BlendModes.ADD).setScale(1.2).setAlpha(open ? 0.12 : 0.4).setDepth(1.4);
-  const i = w.add.image(x, feet, open ? ajar : shut).setOrigin(0.5, 30 / 32).setDepth(1.5);
-  w.keep(g); w.keep(i);
-  return { open: () => { i.setTexture(ajar); g.setAlpha(0.12); } };
+  const shut = texture(w, 'wild-hoard', () => art.hoardArt(false)), ajar = texture(w, 'wild-hoard-open', () => art.hoardArt(true));
+  const i = still(w, x, feet, open ? ajar : shut), l = light(w, x, feet - 16, 56, '#ff4a3a', open ? 0.25 : 0.65, 0.35);
+  return { open: () => { i.setTexture(ajar); l.a = 0.25; } };
 }
 
-/** The well itself: a ring of stones with a beam and a rope over it, and light on the water. */
+/** The well, and beside it its keeper: an old water-carrier who turns to whoever comes. */
 export function wellProp(w: World, x: number, feet: number) {
-  const key = texture(w, 'wild-well', 48, 52, (c) => {
-    c.fillStyle = '#4a3626'; c.fillRect(7, 8, 3, 32); c.fillRect(38, 8, 3, 32); c.fillRect(4, 6, 40, 3.5);
-    c.fillStyle = '#7a5c40'; c.fillRect(7, 8, 1, 32); c.fillRect(38, 8, 1, 32); c.fillRect(4, 6, 40, 1);
-    c.fillStyle = '#c9b48a'; c.fillRect(23.4, 9, 1.2, 14); poly(c, [19, 22, 29, 22, 27.5, 29, 20.5, 29], '#6a4a2a', INK, 0.8);
-    ellipse(c, 24, 35, 19, 4, 0, '#6e6670'); ellipse(c, 24, 35, 15, 2.6, 0, '#12283a'); ellipse(c, 21, 34.6, 6, 0.9, 0, '#8fc8f0');
-    for (let row = 0; row < 3; row++) for (let i = 0; i < 5; i++) { c.fillStyle = (row + i) % 2 ? '#5c5560' : '#6a626e'; c.fillRect(5 + i * 7.8 - (row % 2 ? 1.5 : 0), 37.5 + row * 5, 7, 4.3); }
-  });
-  w.keep(w.add.image(x, feet, key).setOrigin(0.5, 1).setDepth(1.5));
+  const stone = art.stoneOf(w.room.biome as Parameters<typeof art.stoneOf>[0]);
+  still(w, x, feet, texture(w, `wild-well-${stone}`, () => art.wellArt(stone)));
+  light(w, x, feet - 22, 50, '#8fd4ea', 0.4);
+  const { frames, fps } = art.KEEPER, right = strip(w, 'wild-keeper-r', frames, fps, (i) => art.keeperArt(i, 1)), left = strip(w, 'wild-keeper-l', frames, fps, (i) => art.keeperArt(i, -1));
+  const k = w.add.sprite(x + 56, feet + 1, left, 0).setOrigin(0.5, 1).setDepth(1.55).play(left);
+  w.keep(k);
+  light(w, x + 56, feet - 30, 46, '#ffe6b0', 0.45);
+  return { face: (px: number) => { const want = px > k.x + 6 ? right : px < k.x - 6 ? left : k.texture.key; if (k.texture.key !== want) k.play(want); } };
 }
 
-/** The side door's sign, over its gate and to the left of it: an hourglass and a line that says until when it stands
- * open and what the run's clock says now. */
-export function sideSign(w: World, x: number, feet: number) {
-  const key = texture(w, 'wild-glass', 48, 48, (c) => {
-    c.scale(2, 2);
-    c.fillStyle = INK; c.strokeStyle = '#f6dea0'; c.lineWidth = 1.5; c.beginPath(); c.arc(12, 12, 11, 0, Math.PI * 2); c.fill(); c.stroke();
-    c.fillStyle = BONE; c.fillRect(6, 4.5, 12, 1.8); c.fillRect(6, 17.7, 12, 1.8);
-    poly(c, [7.5, 6.5, 16.5, 6.5, 12.6, 12, 16.5, 17.5, 7.5, 17.5, 11.4, 12], BONE); poly(c, [9.5, 9, 14.5, 9, 12, 12], '#c98a3a'); poly(c, [9, 17.5, 15, 17.5, 12, 14], '#c98a3a');
-  });
-  w.keep(w.add.image(x, feet - 62, key).setScale(0.5).setDepth(1.6));
-  const t = label(w, x - 122, feet - 84, '');
-  w.keep(t);
-  return t;
+/** The side door's frame about its gate (`x`, the opening's left edge), its four lamps, and its sign: an hourglass and
+ * a line that says until when it stands open and what the run's clock says now. A lamp goes out with each quarter of
+ * the time, the light on the floor draws in with them, and the last burns quick in its last half minute. */
+export function sideProp(w: World, x: number, feet: number) {
+  const stone = art.stoneOf(w.room.biome as Parameters<typeof art.stoneOf>[0]), left = x - 10, top = feet - art.SIDE.h;
+  still(w, left + art.SIDE.w / 2, feet, texture(w, `wild-side-${stone}`, () => art.sideArt(stone)), 1.55);
+  const floor = w.add.image(left + 2, feet, texture(w, 'wild-side-light-4', () => art.sideLightArt(4))).setOrigin(1, 1).setDepth(1.4).setAlpha(0.4).setBlendMode(Phaser.BlendModes.ADD);
+  const glass = w.add.image(left + 17, top - 1, texture(w, 'wild-glass-4', () => art.glassArt(4))).setOrigin(0.5, 1).setDepth(1.6);
+  const burning = strip(w, 'wild-lamp', 3, 8, (i) => art.lampArt(i + 1)), out = texture(w, 'wild-lamp-out', () => art.lampArt(0));
+  const lamps = Array.from({ length: art.SIDE.lamps }, (_, i) => { const s = w.add.sprite(left + 3 + i * 7, top + 8, burning, i % 3).setOrigin(0).setDepth(1.58).play({ key: burning, startFrame: i % 3 }); w.keep(s); return s; });
+  const glow = light(w, left + 17, top + 14, 60, '#ffb35c', 0.7, 0.15), spill = light(w, left + 4, feet - 14, 60, '#ffcf8a', 0.6);
+  light(w, left + 17, top - 13, 28, '#f6dea0', 0.6);
+  const text = label(w, left, top - 26, '').setOrigin(1, 0).setAlign('right');
+  for (const o of [floor, glass, text]) w.keep(o);
+  let stage = 4;
+  return { text, get lit() { return stage; }, tell: (share: number, last: boolean) => {
+    const now = Math.max(0, Math.min(4, Math.ceil(share * 4)));
+    for (let i = 0; i < 4; i++) if (i < now) lamps[i].anims.timeScale = last ? 2.4 : 1;
+    if (now === stage) return;
+    stage = now;
+    // They go out from the far end in, so the last to burn is the one nearest whoever comes up to the door.
+    lamps.forEach((l, i) => { if (i >= now && l.texture.key !== out) l.stop().setTexture(out); });
+    glass.setTexture(texture(w, `wild-glass-${now}`, () => art.glassArt(now)));
+    floor.setVisible(now > 0);
+    if (now) floor.setTexture(texture(w, `wild-side-light-${now}`, () => art.sideLightArt(now)));
+    glow.a = 0.7 * now / 4; glow.r = 34 + now * 7; spill.a = 0.6 * now / 4;
+  } };
 }
 
-/** The guardian's bar over the way out: a lattice of thorn and iron, gone when it falls. */
+/** The guardian's bar over the way out: spears of iron bound with thorn, gone when it falls. */
 export function barProp(w: World, x: number, feet: number) {
-  const key = texture(w, 'wild-bar', 24, 96, (c) => {
-    c.fillStyle = '#2a2420'; for (const bx of [2, 10, 18]) c.fillRect(bx, 0, 4, 96);
-    c.fillStyle = '#6e6458'; for (const bx of [2, 10, 18]) c.fillRect(bx, 0, 1, 96);
-    for (let y = 6; y < 96; y += 14) { poly(c, [0, y, 24, y + 6, 24, y + 9, 0, y + 3], '#4a2a24', INK, 0.8); poly(c, [7, y + 1, 9, y - 4, 11, y + 2], '#8a4a3a'); poly(c, [15, y + 7, 17, y + 12, 19, y + 8], '#8a4a3a'); }
-  });
-  const i = w.add.image(x, feet, key).setOrigin(0.5, 1).setDepth(1.6);
-  w.keep(i);
+  const i = still(w, x, feet, texture(w, 'wild-bar', art.barArt), 1.6);
   return { lift: () => { i.setVisible(false); } };
 }
 
-/** A Passage's line: two posts and a cord of cloths between them, green to begin and gold to end. */
+/** A Passage's line: two posts and a cord of cloths between them, green points to begin and gold squares to end. */
 export function lineProp(w: World, x: number, feet: number, end: boolean) {
-  const key = texture(w, end ? 'wild-line-end' : 'wild-line', 34, 52, (c) => {
-    c.fillStyle = '#4a3a2a'; c.fillRect(1, 4, 3, 48); c.fillRect(30, 4, 3, 48);
-    c.fillStyle = '#7a6246'; c.fillRect(1, 4, 1, 48); c.fillRect(30, 4, 1, 48); c.fillRect(0, 6, 34, 1.5);
-    for (let i = 0; i < 4; i++) {
-      const cx = 7 + i * 7;
-      if (end) { c.fillStyle = i % 2 ? '#f6dea0' : '#5a4420'; c.fillRect(cx - 3, 8, 6, 9); } else poly(c, [cx - 3, 8, cx + 3, 8, cx, 16], '#8fd0a8');
-    }
-  });
-  w.keep(w.add.image(x, feet, key).setOrigin(0.5, 1).setDepth(1.5));
+  still(w, x, feet, texture(w, end ? 'wild-line-end' : 'wild-line', () => art.lineArt(end)));
+  light(w, x, feet - 40, 44, end ? '#f6dea0' : '#8fd0a8', 0.5);
 }
 
 /** A vent of fire in the floor: the fire-priest's own pillar (it warns with a closing ring, then burns), on a clock. */
@@ -248,7 +208,7 @@ export class Wafer extends Entity {
 
 /** What a hollow behind a cracked wall holds: a heap of manna, a jar of Balm or a Strand, taken by whoever reaches it. */
 export class Hidden extends Entity {
-  constructor(x: number, y: number, private kind: 'manna' | 'vial' | 'strand', private color: string, private take: () => void) { super(x, y, 14, 14); this.grav = 0; this.collide = false; this.layer = 9; }
+  constructor(x: number, y: number, private kind: 'manna' | 'vial' | 'zeal' | 'wisdom' | 'endurance', private color: string, private take: () => void) { super(x, y, 14, 14); this.grav = 0; this.collide = false; this.layer = 9; }
   update() {
     const p = G.world.player;
     if (Math.abs(p.x - this.x) < 20 && Math.abs(p.y - this.y) < 30) { this.remove = true; this.take(); }
@@ -260,7 +220,7 @@ export class Hidden extends Entity {
     ctx.globalCompositeOperation = 'source-over';
     if (this.kind === 'manna') for (let i = 0; i < 6; i++) { const a = x - 6 + (i % 3) * 6 + (i > 2 ? 3 : 0) - (i > 2 ? 1 : 0), b = y + (i > 2 ? -2 : 2); ellipse(ctx, a, b, 4, 2.8, 0, '#6a5a3a'); ellipse(ctx, a, b, 3.4, 2.2, 0, '#f4ecc8'); }
     else if (this.kind === 'vial') { poly(ctx, [x - 2, y - 8, x + 2, y - 8, x + 2, y - 4, x + 5, y + 1, x + 4, y + 6, x - 4, y + 6, x - 5, y + 1, x - 2, y - 4], '#8fd0a8', INK, 1); ctx.fillStyle = '#e8fff0'; ctx.fillRect(x - 3, y - 1, 1.4, 4); ctx.fillStyle = '#6a4a2a'; ctx.fillRect(x - 2.4, y - 10, 4.8, 2.4); }
-    else { ctx.strokeStyle = INK; ctx.lineWidth = 4; for (let k = 0; k < 2; k++) { ctx.beginPath(); ctx.moveTo(x - 6, y + 6); ctx.quadraticCurveTo(x + 7, y + 2, x, y - 2); ctx.quadraticCurveTo(x - 6, y - 5, x + 6, y - 8); ctx.stroke(); ctx.strokeStyle = this.color; ctx.lineWidth = 2; } }
+    else { const c = art.emblemArt(this.kind); ctx.drawImage(c, Math.round(x - c.width / 2), Math.round(y - c.height / 2)); }
   }
 }
 

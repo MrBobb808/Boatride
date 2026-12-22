@@ -1306,8 +1306,19 @@ Wilderness every Den's elites carry one, and from the second land an elite in ab
   no gear and in no Codex, stays with whoever can wield it and gives the others one of their own in its place.
 - All of it is the seed's, and a run taken up again is never paid twice. Verified by `scripts/wilderness-depth.mjs`.
 
-**Phase 5 waits only on** art made for the run (the rest's keeper, the wells, Strand and Pattern icons):
-see `art/REQUESTS.md` when they are asked for.
+**Phase 5, the run's own look · BUILT** (`art.ts`, `props.ts`, `icons.ts`; all of it painted in code).
+- *The wells.* A roofed well with its bucket, and its keeper: an old water-carrier, a jar on his shoulder, who holds out
+  a dipper and turns to whoever comes.
+- *The doors.* Each kind has its own arch in the land's stone: horns and eyes in the dark for a Den; chains, candles and
+  iron thorns for an Altar; a road and sky seen through a half-fallen arch for a Passage. A sign hangs over each.
+- *The altar and the chests.* A horned table in chains under a jagged flame, split and cold once its bargain is made; the
+  Den's chest with a horned clasp; the accursed chest in chains and thorns under a skull.
+- *The door that shuts.* Four lamps in its lintel go out one by one with its time, its hourglass runs down and the light
+  on its floor draws in.
+- *Icons.* Zeal a flame, Wisdom a lamp, Endurance a shield, each on a cord of its colour; each gift its own thing; a
+  Pattern on a scroll. The same on the ground and on every card.
+- *A guardian's size.* A heavy shadow under it, and dust from each of its steps.
+- Verified by `scripts/wilderness-look.mjs`, and looked at in seven lands and under the colour vision filters.
 
 **Saves:** every new field is optional (`PhaserSave.wild`); a run in progress is kept (`PhaserSave.wild.run`: its seed,
 room, manna, Strands, Psalms, gift and heat) so a closed app resumes it from the Wilderness card, at the door of that

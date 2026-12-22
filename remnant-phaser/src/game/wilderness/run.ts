@@ -22,7 +22,8 @@ import { trialXpUnit } from '../../../../remnant/src/game/data';
 import { PSALMS, runWorn, wears, psalmIdle, type PsalmId } from '../psalms';
 import { planRun, takeDoor, doorTo, isTrial, depthOf, foesAt, prizeAt, rng, BASE, FORK, FORK_SLOTS, START_X, FINISH, type Plan, type Stop, type RoadKind, type SecretDef } from './gen';
 import { raiseGuardian, isBrood, isGuardian, type Guardian } from './guardian';
-import { doorProp, chestProp, altarProp, lineProp, barProp, hoardProp, sideSign, wellProp, Hidden, Vent, Wafer, px, ROAD_NAME } from './props';
+import { doorProp, chestProp, altarProp, lineProp, barProp, hoardProp, sideProp, wellProp, Hidden, Vent, Wafer, px, ROAD_NAME } from './props';
+import { emblemIcon, iconRow, patternIcon } from './icons';
 import { powerFor, powerOffer, powerActs, type RunPower } from './powers';
 import { LEGENDS, legendary, type Wearer } from '../../../../remnant/src/game/legendary';
 import { rollGear } from '../../../../remnant/src/game/loot';
@@ -325,7 +326,9 @@ interface RoomNow {
   bar: { lift: () => void } | null;
   /** The cracked wall still standing in the room (px), and the side door's sign and state. */
   crack: { x: number; y: number; w: number; h: number } | null;
-  side: { sign: Phaser.GameObjects.Text; at: number; shut: boolean } | null;
+  side: { door: ReturnType<typeof sideProp>; at: number; shut: boolean } | null;
+  /** The well's keeper, who turns to the hero. */
+  keeper: { face: (x: number) => void } | null;
 }
 let room: RoomNow | null = null;
 let guardian: Guardian | null = null;
@@ -429,7 +432,7 @@ function foeMult(i: number) {
 /** What stands in a room besides its foes: the fork's doors, a chest, an altar, a Passage's lines, vents and manna. */
 function furnish(w: World, id: string, stop: Stop, done: boolean) {
   const r = run!, def = r.plan.rooms[r.i], ground = (tx: number) => { let y = 2; while (y < def.h && !'#B'.includes(def.rows[y][tx])) y++; return y * 16; };
-  room = { labels: [], doorX: 0, prize: null, start: 0, finish: 0, par: 0, exit: { x: (def.w - 0.5) * 16, y: stop === 'rest' ? BASE * 16 : ground(def.w - 1) }, bar: null, crack: null, side: null };
+  room = { labels: [], doorX: 0, prize: null, start: 0, finish: 0, par: 0, exit: { x: (def.w - 0.5) * 16, y: stop === 'rest' ? BASE * 16 : ground(def.w - 1) }, bar: null, crack: null, side: null, keeper: null };
   const hides = r.plan.secrets[id];
   if (hides) {
     if (!r.got.has(`niche:${r.i}`)) room.crack = { x: hides.x * 16, y: hides.y * 16, w: 16, h: hides.h * 16 };
@@ -440,7 +443,7 @@ function furnish(w: World, id: string, stop: Stop, done: boolean) {
   if (stop === 'fight') {
     const x = def.w - FORK.wall - 1, feet = BASE * 16, [low, high] = r.plan.forks[r.i + 1];
     room.doorX = px(x);
-    room.labels.push(doorProp(w, px(x) - 6, feet, low.stop), doorProp(w, px(x) - 6, feet - FORK.rise * 32, high.stop));
+    room.labels.push(doorProp(w, px(x) - 6, feet, low.stop, 15), doorProp(w, px(x) - 6, feet - FORK.rise * 32, high.stop));
     room.exit = { x: px(x - 5), y: feet };
   } else if (stop === 'den' || stop === 'altar') {
     const at = prizeAt(def), x = px(at.x), y = at.y * 16, used = r.took.has(id);
@@ -469,7 +472,7 @@ function furnish(w: World, id: string, stop: Stop, done: boolean) {
     }
   } else if (stop === 'rest') {
     // The well's card opens by itself once; whoever comes back to the well with more manna may draw again.
-    wellProp(w, 20 * 16 + 8, BASE * 16);
+    room.keeper = wellProp(w, 20 * 16 + 8, BASE * 16);
     w.addInteract({ x: 20 * 16 + 8, y: BASE * 16, label: 'Draw from the well', use: () => wellCard(w, id) });
     if (r.i === r.plan.side.slot) sideDoor(w, r);
   } else if (stop === 'guardian') {
@@ -496,7 +499,7 @@ function furnish(w: World, id: string, stop: Stop, done: boolean) {
 /** The side door of a well: open while the run is young, then shut, unless the hero is inside it. */
 function sideDoor(w: World, r: Run) {
   const d = r.plan.side, had = r.got.has(`side:${r.i}`), x = px(d.at), y = d.feet * 16, chest = chestProp(w, x, y, had);
-  room!.side = { sign: sideSign(w, px(d.x), y), at: -1, shut: false };
+  room!.side = { door: sideProp(w, d.x * 16, y), at: -1, shut: false };
   if (!had && runSecs(w.save) >= d.shut) shutSide(w, false);
   tellSide(w);
   if (had) return;
@@ -524,8 +527,9 @@ function tellSide(w: World) {
   const side = room!.side!, d = run!.plan.side, secs = Math.floor(runSecs(w.save));
   if (secs === side.at) return;
   side.at = secs;
-  side.sign.setText(side.shut ? `Shut at ${mmss(d.shut)}` : run!.got.has(`side:${d.slot}`) ? 'Reached in time' : `Open until ${mmss(d.shut)}\nnow ${mmss(secs)}`);
-  side.sign.setColor(side.shut ? '#c9bfae' : '#f6dea0');
+  side.door.tell(side.shut ? 0 : Math.max(0.01, 1 - secs / d.shut), d.shut - secs <= 30);
+  side.door.text.setText(side.shut ? `Shut at ${mmss(d.shut)}` : run!.got.has(`side:${d.slot}`) ? 'Reached in time' : `Open until ${mmss(d.shut)}\nnow ${mmss(secs)}`);
+  side.door.text.setColor(side.shut ? '#c9bfae' : '#f6dea0');
 }
 
 /** The accursed chest: a legendary piece, and a curse until eight foes have fallen. */
@@ -587,7 +591,7 @@ export function wildWallFell(w: World) {
   const r = run, i = r.i, kinds = Object.keys(STRANDS) as StrandKind[], strand = kinds[((r.seed >>> 11) + i) % 3];
   // Under Fasting a spare vial would be sealed: manna lies there instead.
   const kind = d.kind === 'vial' && (fasting(r.heat) || r.vials >= 3) ? 'manna' : d.kind;
-  w.classic.add(new Hidden(px(d.at), d.feet * 16, kind, kind === 'strand' ? STRANDS[strand].color : kind === 'vial' ? '#8fd0a8' : '#f4ecc8', () => {
+  w.classic.add(new Hidden(px(d.at), d.feet * 16, kind === 'strand' ? strand : kind, kind === 'strand' ? STRANDS[strand].color : kind === 'vial' ? '#8fd0a8' : '#f4ecc8', () => {
     if (run !== r || r.got.has(`niche:${i}`)) return;
     r.got.add(`niche:${i}`);
     w.playEffect('lootRare', { x: px(d.at) });
@@ -630,6 +634,7 @@ export function wildTick(w: World, dt: number) {
   if (!run || !room || run.over || !isWild(w.room.id)) return;
   const p = w.player, id = run.plan.ids[run.i];
   if (room.labels.length) { const near = Math.abs(p.x - room.doorX) < 250; for (const t of room.labels) if (t.visible !== near) { t.setVisible(near); if (near) firstFork(w); } }
+  room.keeper?.face(p.x);
   if (room.side && !room.side.shut) {
     const d = run.plan.side, gate = px(d.x), inside = p.x > gate - 18 && p.feet <= d.feet * 16 + 4;
     if (!inside && !run.got.has(`side:${run.i}`) && runSecs(w.save) >= d.shut) { shutSide(w, true); room.side.at = -1; }
@@ -804,7 +809,7 @@ function gradeCard(w: World, id: string, grade: number, offer: StrandKind[]) {
       b.disabled = true;
       if (chosen.length >= want) o.close();
       else (o.root.querySelector('button:not(:disabled)') as HTMLElement | null)?.focus();
-    });
+    }, false, emblemIcon(k));
   }
   document.body.appendChild(o.root);
   pushLayer({ el: o.root, onBack: done });
@@ -860,14 +865,21 @@ function overlay(key: string) {
   box.style.cssText = 'max-width:560px;width:100%;margin:auto;display:flex;flex-direction:column;gap:7px';
   root.appendChild(box);
   const say = (t: string, css = 'font-size:calc(14px*var(--fs-k,1));line-height:1.45;color:#b9afc4') => { const e = document.createElement('div'); e.textContent = t; e.style.cssText = css; box.appendChild(e); return e; };
-  const button = (k: string, label: string, fn: () => void, disabled = false) => {
+  // `icon`: the Strand, gift or Pattern the button names, drawn before its words.
+  const button = (k: string, label: string, fn: () => void, disabled = false, icon: HTMLCanvasElement | null = null) => {
     const b = document.createElement('button'); b.className = 'btn'; b.dataset.k = k; b.setAttribute('data-nav', ''); b.textContent = label;
-    b.style.cssText = 'min-height:44px;padding:6px 12px;text-transform:none;letter-spacing:.02em;font-size:calc(13px*var(--fs-k,1));line-height:1.3'; b.disabled = disabled; b.addEventListener('click', fn); box.appendChild(b); return b;
+    b.style.cssText = 'min-height:44px;padding:6px 12px;text-transform:none;letter-spacing:.02em;font-size:calc(13px*var(--fs-k,1));line-height:1.3'; b.disabled = disabled; b.addEventListener('click', fn);
+    if (icon) { const t = document.createElement('span'); t.textContent = label; t.style.flex = '1'; b.replaceChildren(icon, t); b.style.cssText += ';display:flex;align-items:center;gap:10px;padding:4px 12px;text-align:left'; }
+    box.appendChild(b); return b;
   };
+  const row = (items: Parameters<typeof iconRow>[0], k: string) => { const e = iconRow(items, k); box.appendChild(e); return e; };
   const close = () => { open.delete(close); popLayer(root); root.remove(); };
   open.add(close);
-  return { root, box, say, button, close };
+  return { root, box, say, button, row, close };
 }
+
+const strandItems = (n: Record<StrandKind, number>) => (Object.keys(STRANDS) as StrandKind[]).map((k) => [emblemIcon(k, 26), `${STRANDS[k].name} ${n[k]}`] as const);
+const patternItems = (ids: readonly string[]) => ids.map((id) => [patternIcon(id, 34), patternName(id)] as const);
 
 /** The well's card: one Psalm of three for the run, Strands for manna, the Patterns carried to learn, the lasting
  * steps, and the way on. It is drawn again after each choice, so every price and count stays true. */
@@ -881,7 +893,8 @@ function wellCard(w: World, id: string) {
     if (!r) return;
     o.box.replaceChildren();
     o.say('A Well in the Wilderness', 'font-family:Cinzel,Georgia,serif;color:#f6dea0;font-size:calc(20px*var(--fs-k,1))');
-    o.say(`Manna carried: ${r.manna}. Strands: ${(Object.keys(STRANDS) as StrandKind[]).map((k) => `${STRANDS[k].name} ${r.strands[k]}`).join(', ')}.${r.curses.length ? ` Curses: ${r.curses.map((c) => CURSES[c].name).join(', ')}.` : ''}`);
+    o.say(`Manna carried: ${r.manna}.${r.curses.length ? ` Curses: ${r.curses.map((c) => CURSES[c].name).join(', ')}.` : ''}`);
+    o.row(strandItems(r.strands), 'wild_strands_held');
     // The Psalm: three from the pool the Patterns have opened, none that would do nothing for the hero in play.
     const hero = w.save.playableHero ?? 'elior';
     const choices = psalmPool(w.save).filter((p) => !wears(w.save, p.id) && !psalmIdle(hero, p.id));
@@ -928,7 +941,7 @@ function wellCard(w: World, id: string) {
         addStrand(w, k);
         w.persist();
         draw(`wild_strand_${k}`);
-      }, r.manna < strandPrice());
+      }, r.manna < strandPrice(), emblemIcon(k));
     }
     if (r.carried.length) {
       o.say(`Learn a Pattern you carry (${LEARN_PRICE} manna): it stays learned for every run after this one.`, head);
@@ -938,7 +951,7 @@ function wellCard(w: World, id: string) {
           r.manna -= LEARN_PRICE;
           learn(w, pid);
           draw();
-        }, r.manna < LEARN_PRICE);
+        }, r.manna < LEARN_PRICE, patternIcon(pid));
       }
     }
     o.say('Lasting steps, kept for every run:', head);
@@ -975,7 +988,9 @@ export function wildsCard(w: World) {
   const kept = suspendedWild(w.save);
   if (kept) {
     const ranked = kept.ranked && kept.day === dayKey();
-    o.say(`A run waits: ${where(kept)}. Manna ${kept.manna}, Strands ${kept.strands.zeal + kept.strands.wisdom + kept.strands.endurance}${kept.gift && kept.gift in GIFTS ? `, ${GIFTS[kept.gift as GiftId].name}` : ''}${kept.curses?.length ? `. Curses: ${kept.curses.map((c) => CURSES[c as CurseId].name).join(', ')}` : ''}.${kept.daily ? (ranked ? ' Still ranked today.' : ' Begun on another day: it goes on unranked.') : ''}`);
+    o.say(`A run waits: ${where(kept)}. Manna ${kept.manna}${kept.curses?.length ? `. Curses: ${kept.curses.map((c) => CURSES[c as CurseId].name).join(', ')}` : ''}.${kept.daily ? (ranked ? ' Still ranked today.' : ' Begun on another day: it goes on unranked.') : ''}`);
+    o.row([...strandItems(kept.strands), ...(kept.gift && kept.gift in GIFTS ? [[emblemIcon(kept.gift as GiftId, 26), GIFTS[kept.gift as GiftId].name] as const] : [])], 'wild_kept');
+    if (kept.carried.length) o.row(patternItems(kept.carried), 'wild_kept_patterns');
     o.button('wild_resume', `Resume run: ${where(kept)}`, () => { o.close(); resumeWilds(w); });
     o.button('wild_abandon', 'Abandon it: the run ends as a fall would', () => { o.close(); abandonWilds(w); wildsCard(w); });
     o.button('wild_not_now', 'Not now', o.close);
@@ -1022,7 +1037,7 @@ function giftCard(w: World) {
       w.persist();
       o.close();
       w.toast(`${GIFTS[g].name}, for this run`);
-    });
+    }, false, emblemIcon(g));
   }
   o.button('wild_gift_none', 'Go without a gift', o.close);
   document.body.appendChild(o.root);
@@ -1048,7 +1063,7 @@ function endCard(w: World, won: boolean, extra: string) {
     o.say(place ? `Today's Wilderness, ranked: place ${place} on this device's board.` : 'Today\'s Wilderness, ranked: not on the board this time.', 'font-size:calc(14px*var(--fs-k,1));color:#f6dea0');
   } else if (run.daily) o.say('Today\'s Wilderness again: only the day\'s first run is ranked.');
   o.say(won ? 'What the run earned is yours: the silver, the experience and the gear.' : 'The manna and the Strands are lost; the silver and experience earned stay.');
-  if (run.carried.length) o.say(`Lost unlearned: ${run.carried.map(patternName).join(', ')}. A Pattern is kept only once it is learned at a well.`);
+  if (run.carried.length) { o.say('Lost unlearned (a Pattern is kept only once it is learned at a well):'); o.row(patternItems(run.carried), 'wild_lost'); }
   const heat = run.heat;
   o.button('wild_again', heat ? `Again: a new run at heat ${heat}` : 'Again: a new run', () => { o.close(); startWilds(w, undefined, { heat }); });
   o.button('wild_leave', 'Leave the Wilderness', () => { o.close(); leave(w); });
@@ -1110,8 +1125,8 @@ export function runView() {
     i: r.i, land: r.plan.lands[r.i].name, now: stopName(r.plan, r.i), heat: r.heat, daily: r.daily, manna: r.manna, mult: mannaMult(),
     /** Each room in order: its kind (null at a fork not yet chosen), and its grade once won. */
     road: r.plan.stops.map((stop, i) => ({ stop: seen(i) ? stop : null, land: r.plan.lands[i].name, grade: r.found.has(r.plan.ids[i]) ? RANKS[r.grades[g++] ?? 0] : '', here: i === r.i, past: i < r.i })),
-    strands: (Object.keys(STRANDS) as StrandKind[]).map((k) => ({ ...STRANDS[k], n: r.strands[k] })),
-    curses: r.curses.map((c) => CURSES[c]), gift: r.gift ? GIFTS[r.gift] : null, psalms: [...runWorn].map((p) => PSALMS.find((x) => x.id === p)?.name ?? p), carried: r.carried.map(patternName),
+    strands: (Object.keys(STRANDS) as StrandKind[]).map((k) => ({ id: k, ...STRANDS[k], n: r.strands[k] })),
+    curses: r.curses.map((c) => CURSES[c]), gift: r.gift ? { id: r.gift, ...GIFTS[r.gift] } : null, psalms: [...runWorn].map((p) => PSALMS.find((x) => x.id === p)?.name ?? p), carried: r.carried.map((id) => ({ id, name: patternName(id) })),
     hex: r.hex, power: r.power?.by[(G.world.player.hero ?? 'elior') as Wearer] ? LEGENDS[r.power.by[(G.world.player.hero ?? 'elior') as Wearer]!] : null,
     /** The side door: at which well, until when, and the run's clock; null once passed or had. */
     side: r.i <= r.plan.side.slot && !r.got.has(`side:${r.plan.side.slot}`) ? { well: r.plan.side.slot === 3 ? 'first' : 'second', shut: mmss(r.plan.side.shut), now: mmss(runSecs(G.save as PhaserSave)), late: runSecs(G.save as PhaserSave) >= r.plan.side.shut } : null,

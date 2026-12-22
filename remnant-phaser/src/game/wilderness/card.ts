@@ -5,19 +5,19 @@
  */
 import { h } from '../../../../remnant/src/ui/dom';
 import { runView, type RunView } from './run';
-import { stopSign } from './props';
+import { signArt } from './art';
+import { emblemIcon, iconRow, patternIcon } from './icons';
 import type { Stop } from './gen';
 
 const NAMES: Record<Stop, string> = { fight: 'Two ways', den: 'Den', altar: 'Altar', passage: 'Passage', guardian: 'Guardian', rest: 'Well', boss: 'The Gate' };
 
 function chip(r: RunView['road'][number]) {
   const c = document.createElement('canvas');
-  c.width = c.height = 72;
-  c.style.cssText = 'width:36px;height:36px;display:block;margin:0 auto';
+  c.width = c.height = r.stop ? 24 : 72;
+  c.style.cssText = 'width:36px;height:36px;display:block;margin:0 auto;image-rendering:pixelated';
   const g = c.getContext('2d')!;
-  g.scale(3, 3);
-  if (r.stop) stopSign(g, r.stop);
-  else { g.strokeStyle = '#8a7a9a'; g.lineWidth = 1.5; g.beginPath(); g.arc(12, 12, 11, 0, 7); g.moveTo(12, 18); g.lineTo(12, 12); g.lineTo(7, 6); g.moveTo(12, 12); g.lineTo(17, 6); g.stroke(); }
+  if (r.stop) g.drawImage(signArt(r.stop), 0, 0);
+  else { g.scale(3, 3); g.strokeStyle = '#8a7a9a'; g.lineWidth = 1.5; g.beginPath(); g.arc(12, 12, 11, 0, 7); g.moveTo(12, 18); g.lineTo(12, 12); g.lineTo(7, 6); g.moveTo(12, 12); g.lineTo(17, 6); g.stroke(); }
   const name = r.stop ? NAMES[r.stop] : 'A choice';
   return h('div', { 'data-k': r.here ? 'run_here' : 'run_room', style: `flex:0 0 auto;min-width:62px;padding:5px 4px;border-radius:8px;text-align:center;border:1px solid ${r.here ? '#f6dea0' : 'transparent'};${r.past || r.here ? '' : 'opacity:.6;'}font-size:calc(12px*var(--fs-k,1));line-height:1.25`, 'aria-label': `${name}, ${r.land}${r.grade ? `, grade ${r.grade}` : ''}${r.here ? ', you are here' : ''}` },
     c, h('div', null, name), h('div', { style: 'color:#f6dea0;min-height:1.25em' }, r.here ? '▲ here' : r.grade ? `✓ ${r.grade}` : ''));
@@ -41,8 +41,10 @@ export function runPage(): HTMLElement | null {
       v.side ? line('Side door', v.side.late ? `at the ${v.side.well} well, shut at ${v.side.shut}` : `at the ${v.side.well} well, open until ${v.side.shut}; the run's clock says ${v.side.now}`, 'run_side') : null,
       v.power ? line('Lent for this run', `${v.power.name}. ${v.power.desc}`, 'run_power') : null,
       line('Manna', `${v.manna}${v.mult > 1 ? `, and ×${v.mult} from everything ahead` : ''}`),
-      line('Strands', v.strands.map((s) => `${s.name} ${s.n}`).join(', ')),
-      v.gift ? line('Gift', `${v.gift.name}. ${v.gift.line}`) : null,
+      line('Strands', ''),
+      iconRow(v.strands.map((s) => [emblemIcon(s.id), `${s.name} ${s.n}`] as const), 'run_strands'),
+      v.gift ? h('div', { style: 'display:flex;gap:8px;align-items:center' }, emblemIcon(v.gift.id), line('Gift', `${v.gift.name}. ${v.gift.line}`)) : null,
       v.psalms.length ? line('Psalms for this run', v.psalms.join(', ')) : null,
-      v.carried.length ? line('Patterns carried', `${v.carried.join(', ')} (learn them at the next well)`) : null));
+      v.carried.length ? line('Patterns carried', '(learn them at the next well)') : null,
+      v.carried.length ? iconRow(v.carried.map((p) => [patternIcon(p.id), p.name] as const), 'run_patterns') : null));
 }

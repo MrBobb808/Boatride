@@ -16,6 +16,7 @@ import { fx } from '../../../../remnant/src/render/fx';
 import { sfx } from '../../classic/shim/audio';
 import { G } from '../../classic/shim/ctx';
 import type { World } from '../../scenes/World';
+import { once, puffArt, shadowArt, stoneDust, PUFF } from './art';
 
 type Extra = 'tremor' | 'fire' | 'leap' | 'brood';
 interface Def {
@@ -54,6 +55,8 @@ export const isGuardian = (e: object) => guardians.has(e);
 export class Guardian extends Entity {
   woken = false;
   raged = false;
+  /** Its shadow and the dust of its steps. */
+  weight: Weight | null = null;
   /** Its own attack under way (null between), the seconds into it, and how many it has made (for the checks). */
   act: Extra | null = null;
   actT = 0;
@@ -229,6 +232,66 @@ export class Guardian extends Entity {
   }
 }
 
+/** What shows its size: a heavy shadow under it, wider and fainter as it leaves the ground, and dust thrown up on both
+ * sides by each of its steps and by its landing. The billows are eight, painted once and used again. */
+export class Weight extends Entity {
+  /** Steps that have raised dust (for the checks). */
+  steps = 0;
+  private shadow: HTMLCanvasElement;
+  private puffs: HTMLCanvasElement[];
+  private ages = new Float32Array(8).fill(9);
+  private xs = new Float32Array(8);
+  private ys = new Float32Array(8);
+  private vs = new Float32Array(8);
+  private next = 0;
+  private gone = 0;
+  private lastX: number;
+  private floor: number;
+  private up = false;
+  private dust: string;
+  constructor(private e: Enemy, biome: Parameters<typeof stoneDust>[0]) {
+    super(e.x, e.y, 1, 1);
+    this.grav = 0; this.collide = false; this.layer = 1;
+    this.dust = stoneDust(biome);
+    const w = Math.max(48, Math.round((e.body.w * 1.35 + 14) / 4) * 4);
+    this.shadow = once(`shadow:${w}`, () => shadowArt(w));
+    this.puffs = Array.from({ length: PUFF.frames }, (_, i) => once(`puff:${i}:${this.dust}`, () => puffArt(i, this.dust)));
+    this.lastX = e.x; this.floor = e.y;
+  }
+  private puff(x: number, dir: number) {
+    const i = this.next; this.next = (i + 1) % 8;
+    this.ages[i] = 0; this.xs[i] = x; this.ys[i] = this.floor; this.vs[i] = dir * 26;
+  }
+  update(dt: number) {
+    const e = this.e, b = e.body;
+    for (let i = 0; i < 8; i++) if (this.ages[i] < 1) { this.ages[i] += dt * 1.9; this.xs[i] += this.vs[i] * dt; this.vs[i] *= 1 - 2.5 * dt; }
+    if (e.dying || e.remove) { this.gone += dt; if (this.gone > 0.8) this.remove = true; return; }
+    this.x = e.x; this.y = e.y;
+    this.floor = b.onGround ? e.y : floorBelow(e.x, e.y - 4);
+    const near = this.floor - e.y < 6;
+    this.steps += this.tread(near, Math.abs(e.x - this.lastX), Math.max(26, b.w * 0.6));
+    this.up = !near;
+    if (Math.abs(e.x - this.lastX) >= Math.max(26, b.w * 0.6) || !near) this.lastX = e.x;
+  }
+  /** A step this frame: 1 when a stride is done or it has come down, 0 otherwise. */
+  private tread(near: boolean, went: number, stride: number) {
+    if (!near || (!this.up && went < stride)) return 0;
+    const e = this.e, half = e.body.w * 0.4;
+    this.puff(e.x - half, -1); this.puff(e.x + half, 1);
+    fx.dust(e.x, this.floor, 5, 1.6, this.dust);
+    sfx('step', { pan: G.world.pan(e.x), pitch: 0.45, vol: 0.7 });
+    return 1;
+  }
+  draw(ctx: Ctx) {
+    const s = this.shadow, high = Math.max(0, this.floor - this.y);
+    ctx.globalAlpha = (0.62 * Math.max(0.3, 1 - high / 160)) * Math.max(0, 1 - this.gone / 0.8);
+    ctx.drawImage(s, Math.round(this.x - s.width / 2), Math.round(this.floor) - 5);
+    ctx.globalAlpha = 0.9;
+    for (let i = 0; i < 8; i++) if (this.ages[i] < 1) ctx.drawImage(this.puffs[Math.min(PUFF.frames - 1, Math.floor(this.ages[i] * PUFF.frames))], Math.round(this.xs[i] - PUFF.w / 2), Math.round(this.ys[i]) - PUFF.h + 2);
+    ctx.globalAlpha = 1;
+  }
+}
+
 /** Make a foe its land's guardian. `hp` and `dmg` are the run's own multipliers (depth, heat, curses). */
 export function raiseGuardian(w: World, e: Enemy, title: string, o: { hp: number; dmg: number }): Guardian {
   const def = GUARDIANS[e.kind] ?? { size: 1.6, hp: e.stats.hp * 4, dmg: 1.1, tempo: 0.85, extra: 'tremor' as const };
@@ -264,5 +327,6 @@ export function raiseGuardian(w: World, e: Enemy, title: string, o: { hp: number
   e.stagger = () => { g.drop(); stagger(); };
   e.onRecover = () => { recover(); e.execUsed = false; e.superArmor = true; };
   w.classic.add(g);
+  w.classic.add((g.weight = new Weight(e, w.room.biome as Parameters<typeof stoneDust>[0])));
   return g;
 }

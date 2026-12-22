@@ -63,6 +63,7 @@ wilderness.mjs
 wilderness-roads.mjs
 wilderness-ground.mjs
 wilderness-depth.mjs
+wilderness-look.mjs
 style-pays.mjs
 fire.mjs
 watch-tower.mjs

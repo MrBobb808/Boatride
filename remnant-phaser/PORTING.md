@@ -760,6 +760,20 @@ The run mode of the fast roguelite overhaul (POLISH_PLAN §22 phases 2 to 5). It
   Measured before the Marks and the deeper ground went in.
   Verified by `scripts/wilderness-roads.mjs`, `wilderness-ground.mjs` and `wilderness-depth.mjs` (their walker is
   `scripts/wild-bot.mjs`).
+- The look: `game/wilderness/art.ts` paints everything a run sets in its rooms on a `Pix` (whole pixels at one to a
+  world unit, flat tones lit from the right and above, `outline()` last). `stoneOf(biome)` picks one of three stones.
+  `props.ts` keeps each as a `wild-*` texture made the first time it is asked for, or a strip of frames with its
+  animation (`strip`: the keeper, the altar's flame, the lamps); never paint per frame, and never import `art.ts` from
+  the home screen. The keeper is the shared figure painter's (`drawHumanoid` with `setPixelArt` on for the bake alone,
+  since the Phaser build leaves it off), baked facing each way so his light stays on the right.
+- Lights: a prop's `PropLight` adds to the shared light list each drawn frame, so the darkness and the dynamic lights
+  answer it as they do the room's own lamps.
+- The side door's `tell(share, last)` sets its lamps, hourglass and floor light from the share of its time left.
+- A guardian's `Weight` (guardian.ts) draws its shadow and a pool of eight billows, one pair a stride or a landing.
+- Icons: `emblemIcon` (Strands, gifts) and `patternIcon` (a scroll) in `icons.ts`; an overlay's `button(..., icon)` and
+  `row(...)` place them. On the ground the same art is drawn through `dropArt.draw`, a hook of the shared `props.ts`
+  that the original edition leaves null. Verified by `scripts/wilderness-look.mjs`, which renders the same frame with
+  and without each piece.
 
 
 `src/scenes/Title.ts` with `src/game/home.ts`. The canvas keeps the glow, rising embers and Elior idling behind the wordmark (his action atlas, placed on the DOM's `.hm-stage` box); the rest is DOM (`hm-` classes). The journey card shows the chapter, room, level, silver and chapters complete, with Continue and New journey (a second tap when every slot is full), or Begin, plus any live-game slots to bring over. Under it, **Game modes**: a card each for Chapters, the Watch, the Horde, the Trial of the Remnant, Extreme Survival, the Boss Gauntlet, the Boss Rush and the Daily Challenge, with its record, or, when locked, what opens it (the shared checks run against the save through `withSave`). A card for a journey mode starts the world with `{ mode }`; `World.startMode` waits for the room to settle, then enters the Trial, the Gauntlet, Extreme Survival or the Rush, or opens the Chapters page (Chapters, the Daily Challenge). Upright the cards sit two to a row under the journey; sideways the journey takes a left column and the cards four to a row, without their sentences, so all eight fit. `data-k` hooks: `title_first`, `title_second`, `title_live_<i>`, `title_<mode>`. Verified by `scripts/home.mjs`.
