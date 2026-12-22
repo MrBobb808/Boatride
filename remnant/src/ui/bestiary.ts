@@ -2,6 +2,7 @@
 // note and its base numbers, and the great foes they have beaten. Foes not
 // yet met stay hidden as "???", so the list is a collection to fill in.
 
+import { num } from '../core/fmt';
 import { G } from '../game/ctx';
 import { ENEMY_STATS } from '../game/enemies';
 import type { EnemyKind } from '../game/tiles';
@@ -111,7 +112,7 @@ export function bestiaryPanes(sel: string | null, pick: (id: string) => void): [
       huntLine(b[k] ?? 0),
       h('div', { style: 'display:grid;grid-template-columns:repeat(3,1fr);gap:6px 10px;margin-top:6px' },
         stat('Health', st.hp), stat('Strength', st.dmg), stat('Poise', st.poise),
-        stat('Experience', st.xp), stat('Silver', `${st.silver[0]}–${st.silver[1]}`)),
+        stat('Experience', num(st.xp)), stat('Silver', `${num(st.silver[0])}–${num(st.silver[1])}`)),
       h('p', { class: 'muted', style: 'font-size:0.82em;margin-top:8px' }, 'Base numbers. Foes grow stronger in later chapters and in the Trial.'),
     );
   } else if (g && beaten.includes(g.id)) {

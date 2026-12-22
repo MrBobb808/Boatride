@@ -608,6 +608,42 @@ The roadmap's Big swing B, in two steps: the mechanics here, and the hidden room
 
 Verified by `scripts/waymarks.mjs`: the mechanics in a room it adds at run time (`__remnant.waymarkData`), then every hidden room.
 
+## Chapter XIV on a plain jump, and the Bearing Wings
+
+The owner met walls in Chapter XIV no jump cleared. `scripts/ch14-walls.mjs` measures the heroes (a plain jump lifts all
+four 3.76 tiles and carries the slowest, Tirzah, 5.2; the vault makes a wall of four passable; the Plume's second jump
+reaches 6.8, 7.6 with the vault), searches the tiles each room loads with (`scripts/reach.mjs`), and plays the ways it
+finds. What it found, and the step put there (`remnant/src/game/rooms14.ts`; rows count down from the top):
+
+| Room | Spot | What it asked | Now |
+|---|---|---|---|
+| The Siege Lines | column 46, rows 21→13, both ways | a sappers' wall 8 high: **more than two jumps; no hero passed it on them** | scaffold at rows 18 and 15 on both sides |
+| The Siege Lines | columns 90 and 111, rows 25→19; the pits at 24 and 70 | 6 high; boards 4 and 5 over the stakes | blocks of three at 87 and 112; boards at three |
+| The Steep Places | columns 41–47, rows 20→12 (or 31→42, rows 17→12) | 8 up, or 10 across and 5 up: **two jumps and a timed air dash** | hanging slabs between every ledge, and out of the gulf (columns 50–69, 12 deep) |
+| The Fallen Walls | columns 80, 33, 100 | 5, 6 and 9 high | blocks on each side |
+| Under the Cloud | rows 21→17→14→10, and the shaft at 56–61 | 4 up and 8 across, 11 deep | shelves between, and down the shaft |
+| The Rent Valley | columns 60 and 71 (5), 5 (9), fissures of 6 with boards 6 up | the second jump; west, more than two | stones at the scarps' feet; boards at three |
+| The Vineyard Road | the pits at 30 and 84 | boards 4 and 6 over the stakes | boards at three |
+| The Dust Road | the east door, column 131 | hung 4 tiles above the road: jump at the room's edge to leave | on the road |
+| West only: Olive Terraces 5, Watchtower Hill 3, Ein Shalom 8, North Pass 67, the Threshold 57 | | 6, 16, 9, 5 and 5 high | steps |
+
+Chapters I to XIII: no door there asks more than the Plume (`brickworks`' door from the plain, the hidden chambers of
+VII–XII and so on do ask it, as they were drawn to), so they stand as they were.
+
+**The Bearing Wings** (`src/game/wings.ts`, `wingsFx.ts`; Deuteronomy 32:11): key item `bearing_wings`, one more jump in
+the air for every hero. `lendWings` gives it as any room of XIV loads, or anywhere to a journey that has been there
+(`beenToXIV`: this cycle's flags or rooms, or the opening's scripture, which New Game+ keeps). `Player.airJumpCount` adds
+it to the Plume's and the Four Winds'; without the Plume it is the second jump. The wings' leap is the one after the
+Plume's (`Player.airJump`), as strong as the first (the Plume's is 0.9 of it), with `WingBeat` behind him and the sound
+`wingBeat`; a pogo or a hook gives it back. The card shows once (the lore entry `deu3211` remembers), and `LESSONS` gets one
+more lesson. A breach no longer spends the first air jump on the press that made it.
+What it opens on a later cycle: secrets sooner (the Ashen Road's far roof without the dash; hidden rooms without their
+waymark), no door. A story's line across a room (a trigger seven tiles tall or more) now stands to the ceiling, or to the
+ledge above it, since a third jump cleared nine tiles: the Regent, the temple steps' fall and the Threshold were passable.
+
+**Numbers** (`remnant/src/core/fmt.ts`): `num` and `pct` print every stat, bonus, Power and cost: whole, with thousands
+separators, one decimal at most. Verified by `scripts/numbers.mjs`; the wings by `scripts/wings.mjs`.
+
 ## Psalms
 
 POLISH_PLAN §12d. The owner chose: 3 slots growing to 7, Psalms from bosses, and effects for combat, movement, and the Echoes and partner. Data and rules are in `src/game/psalms.ts`; the menu is `src/game/psalmsMenu.ts` (a Psalms section after Tirzah's, through `addMenuSection`).

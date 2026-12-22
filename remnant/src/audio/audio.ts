@@ -444,6 +444,15 @@ export const SFX: Record<string, SfxFn> = {
     a.noiseHit(t, 0.22, d, 'bandpass', 900 * p, 0.9, 0.32 * v, 3800, 0.02);
     a.osc('sine', 600 * p, t, 0.15, d, 0.05 * v, 0.01, 1400);
   },
+  /** A great wing beaten once: the air gathered under it, thrown down, and a feather's edge of light after. */
+  wingBeat(a, t, v, p, pan) {
+    const d = a.out(pan, 0.35);
+    a.noiseHit(t, 0.12, d, 'lowpass', 420 * p, 1.1, 0.3 * v, 900, 0.05);
+    a.noiseHit(t + 0.07, 0.3, d, 'lowpass', 1500 * p, 0.8, 0.5 * v, 170, 0.015);
+    a.osc('sine', 150 * p, t + 0.06, 0.2, d, 0.3 * v, 0.01, 62);
+    a.osc('sine', 880 * p, t + 0.1, 0.4, d, 0.035 * v, 0.03, 1320);
+    a.osc('sine', 1318 * p, t + 0.16, 0.36, d, 0.022 * v, 0.03, 1760);
+  },
   hurt(a, t, v, p, pan) {
     const d = a.out(pan, 0.3);
     a.osc('sawtooth', 220 * p, t, 0.18, d, 0.18 * v, 0.005, 110);

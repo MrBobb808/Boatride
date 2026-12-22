@@ -83,3 +83,6 @@ lens-fx.mjs
 color-vision.mjs
 swift.mjs
 crowds.mjs
+ch14-walls.mjs
+wings.mjs
+numbers.mjs

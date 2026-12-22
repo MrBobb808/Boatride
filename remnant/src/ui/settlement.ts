@@ -1,6 +1,7 @@
 // The notice board at Remnant's Rest: how the settlement stands, and the
 // residents' requests to accept and turn in. Same card as the altar menu.
 
+import { num } from '../core/fmt';
 import { G } from '../game/ctx';
 import { h, btn, pushLayer, popLayer, clear, focusFirst } from './dom';
 import { sfx, audio } from '../audio/audio';
@@ -43,7 +44,7 @@ export function openBoard() {
           const st = questState(q), [have, want] = st ? q.progress(st) : [0, 0];
           const giver = NPC_DEFS[q.giver]?.name ?? q.giver;
           const status = !st ? 'Posted' : st.done ? 'Done' : questReady(q) ? 'Ready to turn in' : `${Math.min(have, want)} / ${want}`;
-          const reward = [q.reward.silver ? `${q.reward.silver} silver` : '', ...Object.entries(q.reward.mats ?? {}).map(([m, n]) => `${n} ${m.replace(/_/g, ' ')}`), q.reward.title ? `title "${q.reward.title}"` : ''].filter(Boolean).join(', ');
+          const reward = [q.reward.silver ? `${num(q.reward.silver)} silver` : '', ...Object.entries(q.reward.mats ?? {}).map(([m, n]) => `${n} ${m.replace(/_/g, ' ')}`), q.reward.title ? `title "${q.reward.title}"` : ''].filter(Boolean).join(', ');
           const label = [h('b', null, q.title), h('span', null, `${giver}: ${q.ask}`), h('span', { style: 'display:block;margin-top:4px' }, `${status} · Reward: ${reward}`)];
           if (st?.done) return btn(label, () => {}, 'btn opt', { disabled: true, 'data-k': 'rq_' + q.id });
           if (!st) return btn(label, () => { if (G.world.story.rest.accept(q.id)) render(); }, 'btn opt', { 'data-k': 'rq_' + q.id });

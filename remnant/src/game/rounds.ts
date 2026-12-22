@@ -9,6 +9,7 @@
 // Extreme Survival is the same Trial made brutal (EXTREME below): deeper foes,
 // more of them, Elites, a Champion every fifth round, and no dropped blessings.
 
+import { num } from '../core/fmt';
 import { G } from './ctx';
 import { Entity } from './entity';
 import { Enemy } from './enemies';
@@ -357,7 +358,7 @@ export class Rounds {
     if (this.daily) { this.dailyWave(n); return; }
     this.lastWaveLoot = grantWaveLoot(s, n);
     sfx('lootRare', { vol: 0.55 });
-    G.ui.toast(`${RARITY_NAMES[this.lastWaveLoot.rarity]} · ${ITEMS[this.lastWaveLoot.id].name} · Power ${this.lastWaveLoot.lootPower} → Equipment`, 'good');
+    G.ui.toast(`${RARITY_NAMES[this.lastWaveLoot.rarity]} · ${ITEMS[this.lastWaveLoot.id].name} · Power ${num(this.lastWaveLoot.lootPower ?? 0)} → Equipment`, 'good');
     if (this.contract && !this.contractComplete && this.contractCleared >= 5) {
       this.contractComplete = true; // Claim once, before autosave or the next UI callback.
       const prize = claimContractReward(s, this.contract);
@@ -388,7 +389,7 @@ export class Rounds {
     const carried = runBlessings.summary();
     const award = this.contractReward && this.completed === this.from + 4 ? `Contract complete! ${this.contractReward} is saved in Equipment. Restrictions are lifted; you can continue the waves or leave through Chapters. ` : '';
     const loot = this.lastWaveLoot;
-    const drop = loot ? `${RARITY_NAMES[loot.rarity]} reward: ${ITEMS[loot.id].name} · Power ${loot.lootPower}. Saved in Equipment; equip it from the pause menu after choosing a blessing. ` : '';
+    const drop = loot ? `${RARITY_NAMES[loot.rarity]} reward: ${ITEMS[loot.id].name} · Power ${num(loot.lootPower ?? 0)}. Saved in Equipment; equip it from the pause menu after choosing a blessing. ` : '';
     void G.ui.choice(`Wave ${this.completed} cleared`,
       `${award}${drop}Choose one blessing for this run. Bonuses stack up to rank 5 and reset when you leave or fall.${carried ? ` Carrying: ${carried}.` : ''}`,
       this.pendingBlessings.map(id => ({ label: BLESSINGS[id].name + (BLESSINGS[id].cap ? ` · Rank ${runBlessings.rank(id) + 1}` : ''), sub: BLESSINGS[id].desc, icon: BLESSINGS[id].icon, risk: id === 'bloodprice' })),

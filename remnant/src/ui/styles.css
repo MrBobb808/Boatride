@@ -257,10 +257,12 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .row-item.new .nm::after { content: " • new"; color: var(--gold); font-size: 0.75em; }
 
 /* stats */
-.stat-row { display: grid; grid-template-columns: 1fr auto 38px; align-items: center; gap: 8px; padding: 6px 4px; border-bottom: 1px solid rgba(226,184,90,0.1); }
+.stat-row { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(38%) minmax(38px, auto); align-items: center; gap: 8px; padding: 6px 4px; border-bottom: 1px solid rgba(226,184,90,0.1); }
 .stat-row .nm { color: var(--bone); font-weight: 600; }
 .stat-row .ds { font-size: 0.8em; color: var(--muted); }
-.stat-row .val { font-family: var(--font-display); font-variant-numeric: tabular-nums; color: var(--gold-hi); }
+.stat-row .val { min-width: 0; text-align: right; overflow-wrap: anywhere; font-family: var(--font-display); font-variant-numeric: tabular-nums; color: var(--gold-hi); }
+/* What gear and training add, under the total: beside it, a great number crushed the text to a strip. */
+.stat-row .val .up { display: block; font-size: 0.7em; }
 .plus { width: 34px; min-height: 34px; padding: 0; font-size: 1.1em; }
 
 /* skills */

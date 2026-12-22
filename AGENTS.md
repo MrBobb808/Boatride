@@ -115,7 +115,9 @@ Never ship files from `art/incoming/` directly.
     the shaking, the brothers' Feud in Hamongog's approach, and the hill-villagers to send to the cave (`s_villagers`).
     After the chapter the sea's east door opens on the Marshes Given to Salt (Ezekiel 47:11), an optional fight with
     the Warden of the Salt (`game/bosses14d.ts`, `salt_warden`; it leaves the quest alone and pays the Salt of the
-    Covenant). Verified by `remnant-phaser/scripts/ch14.mjs`, `ch14-setpieces.mjs` and `ch14-salt.mjs`.
+    Covenant). Verified by `remnant-phaser/scripts/ch14.mjs`, `ch14-setpieces.mjs` and `ch14-salt.mjs`. Every way through
+    its rooms, both directions, is a plain jump's (a one-way ledge three rows up at most, a wall four, a gap four): check a
+    changed room with `remnant-phaser/scripts/ch14-walls.mjs`, which searches the tiles (`reach.mjs`) and plays the way.
   - `game/chapters.ts` lists the chapters for chapter select (`ui/chapters.ts`). In
     the Phaser build a finished chapter can be replayed (`chapterReplay`,
     `PhaserSave.replay`): its bosses and commanders stand again, matched to
@@ -464,6 +466,14 @@ Never ship files from `art/incoming/` directly.
   (`secretNote`; the chapters' own "hidden caches" are another count). `RoomDef.secret` keeps a room off the map until
   entered and out of the explored count always; each is a dead end, so the
   guide never leads to one. Verified by `scripts/waymarks.mjs`.
+- **The Bearing Wings (Phaser build):** the third jump (`remnant-phaser/src/game/wings.ts`, `wingsFx.ts`; key item
+  `bearing_wings`, Deuteronomy 32:11 (KJV)), lent to all four heroes as any room of Chapter XIV loads, and at once to a
+  journey that has been there in any cycle; New Game+ keeps it with the key items. One more jump after the Eagle Plume's
+  (or in its place), the Four Winds' on top (`Player.airJumpCount`, `airJump`). No door of I–XIII opens to it
+  (`ch14-walls.mjs`); tall story triggers reach the ceiling so that it cannot pass over them (`World.spawnEnt`). See
+  PORTING.md. Verified by `scripts/wings.mjs`.
+- **Numbers on screen:** print a stat, bonus, Power, cost or silver through `num` / `pct` (`remnant/src/core/fmt.ts`): whole,
+  thousands separators, one decimal at most. Verified by `remnant-phaser/scripts/numbers.mjs`.
 - **Psalms (Phaser build):** `remnant-phaser/src/game/psalms.ts`: one per boss,
   worn in 3–7 slots (Psalter Pages), changing combat, movement and the
   Echoes; `PhaserSave.psalms`. Every hero wears them: the stat Psalms fold into each hero's numbers (`psalmStats`), the
