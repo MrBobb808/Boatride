@@ -261,14 +261,16 @@ try {
           window.run(200, null, told);
           window.drawn(true); window.run(3); window.drawn(false);
           const q = h.captionText.getBounds();
-          // What it must stand clear of: the thumbs' buttons, his bar and the hero's column.
+          // What it must stand clear of: the thumbs' buttons, the tips, his bar and the hero's column.
           const apart = (x0, y0, x1, y1) => q.right <= x0 || q.x >= x1 || q.bottom <= y0 || q.y >= y1;
           const { column: a, boss: d } = window.__remnant.hud;
           const buttons = h.btns.filter((n) => n.g.visible), under = buttons.filter((n) => !apart(n.x - n.r, n.y - n.r, n.x + n.r, n.y + n.r)).length;
-          return { buttons: buttons.length, under, clear: [a, d].every((o) => apart(o[0], o[1], o[0] + o[2], o[1] + o[3])), text: h.captionText.text, shown: h.captionText.alpha, x: q.x, y: q.y, r: q.right, b: q.bottom, W: w.scale.width, H: w.scale.height };
+          // The tips over the canvas go by the page's own clock, which stands still in here: every one of this fight still shows.
+          const z = w.scale.width / innerWidth, tips = [...document.querySelectorAll('.toast')].map((n) => n.getBoundingClientRect()), crossed = tips.filter((n) => !apart(n.left * z, n.top * z, n.right * z, n.bottom * z)).length;
+          return { buttons: buttons.length, under, tips: tips.length, crossed, clear: [a, d].every((o) => apart(o[0], o[1], o[0] + o[2], o[1] + o[3])), text: h.captionText.text, shown: h.captionText.alpha, x: q.x, y: q.y, r: q.right, b: q.bottom, W: w.scale.width, H: w.scale.height };
         }, [def, textSize]);
         await page.screenshot({ path: `qa/counsel-${key}-${name}.png` });
-        assert.ok(line.shown > 0 && line.buttons > 4 && !line.under && line.clear && line.x >= 0 && line.r <= line.W && line.y >= 0 && line.b <= line.H, `${key} ${name}: his line stands whole on the screen, clear of the buttons and the bars (${JSON.stringify(line)})`);
+        assert.ok(line.shown > 0 && line.buttons > 4 && !line.under && !line.crossed && line.clear && line.x >= 0 && line.r <= line.W && line.y >= 0 && line.b <= line.H, `${key} ${name}: his line stands whole on the screen, clear of the buttons, the tips and the bars (${JSON.stringify(line)})`);
       }
       await ctx.close();
     }

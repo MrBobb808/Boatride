@@ -97,6 +97,12 @@ export class Hud extends Phaser.Scene {
   private bossSubText!: Phaser.GameObjects.Text;
   /** A boss's spoken line, along the bottom, and the letterbox of its entrance. */
   private captionText!: Phaser.GameObjects.Text;
+  /** The caption is a line said mid-fight, under the boss's bar. */
+  private said = false;
+  /** The menus' tips over the canvas (DOM), and the box they filled when their number last changed. */
+  private tipBox: Element | null = null;
+  private tipN = 0;
+  private tipArea = { right: 0, top: 0, bottom: 0 };
   /** How many Echoes are out, under the silver. */
   private echoText!: Phaser.GameObjects.Text;
   private coachAction: string | null = null;
@@ -322,6 +328,17 @@ export class Hud extends Phaser.Scene {
     this.guideChip?.setPosition(hx, guideY);
     const toastY = guideY + (this.guideChip?.visible ? 18 : 0) * k;
     this.toasts.forEach((t, i) => t.setPosition(hx - 20 * k, toastY + i * 30 * k));
+    // A line said mid-fight steps down past a tip it would cross (his first charge brings both), and stays there.
+    if (this.said && this.captionText.alpha > 0) {
+      for (const t of this.toasts) this.stepPast(t.x + t.displayWidth, t.y, t.y + t.displayHeight);
+      const n = this.tipBox?.childElementCount ?? 0, a = this.tipArea;
+      if (n !== this.tipN) {
+        this.tipN = n;
+        const q = this.tipBox!.getBoundingClientRect(), z = this.scale.width / window.innerWidth;
+        a.right = q.right * z; a.top = q.top * z; a.bottom = q.bottom * z;
+      }
+      if (n) this.stepPast(a.right, a.top, a.bottom);
+    }
     this.drawBoss(w, touch, hx + hw);
     this.touchUi.setVisible(touch);
     // Hidden in story scenes, and until an ability is carried.
@@ -513,10 +530,17 @@ export class Hud extends Phaser.Scene {
     box(hudBoxes.boss, bx, by - 15 * k, bw, bh + 21 * k);
   }
 
+  /** Put the spoken line under a tip at the left that it would cross. */
+  private stepPast(right: number, top: number, bottom: number) {
+    const c = this.captionText;
+    if (c.x - c.displayWidth / 2 < right && c.y < bottom && c.y + c.displayHeight > top) c.y = bottom + 6 * this.k;
+  }
+
   /** A boss speaks (null to clear). `secs`: a line said mid-fight, which goes by itself unless another has taken its
-   * place, and stands under his bar, clear of the thumbs (the letterbox's own place is behind the touch buttons). */
+   * place, and stands under his bar, clear of the thumbs and the tips (the letterbox's own place is behind the touch buttons). */
   caption(text: string | null, secs = 0) {
     this.tweens.killTweensOf(this.captionText);
+    if (text) { this.said = secs > 0; this.tipBox = document.querySelector('.toasts'); this.tipN = 0; }
     if (text) this.captionText.setOrigin(0.5, secs ? 0 : 1).setY(secs ? this.hintText.y : this.scale.height - (Math.max(safe.bottom, 6) + 46) * this.k);
     // Settings → Text size reaches the spoken line too.
     if (text) this.captionText.setFontSize((secs ? 13 : 11) * this.k * ({ normal: 1, large: 1.125, xl: 1.3, xxl: 1.5 }[settings.textSize ?? 'normal'] ?? 1)).setText(text).setAlpha(1);

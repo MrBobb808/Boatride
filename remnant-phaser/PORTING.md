@@ -801,7 +801,7 @@ air's next blow on the floor. Verified by `scripts/combat-moves.mjs`.
 asks `answers(this, habit)` (`remnant/src/game/counsel.ts`), and only a host that called `setCounsel` can say yes. The
 World makes the `Counsel`, feeds it (`Player.beginRoll`, `Player.noteStyle`, its own ten samples a second) and clears it
 with the room. A yes spends the cooldown, rings the boss and, the first time in a fight, speaks his line
-(`Hud.caption(text, secs)`: under his bar, clear of the touch buttons, at Settings → Text size).
+(`Hud.caption(text, secs)`: under his bar, clear of the touch buttons and the tips, at Settings → Text size).
 
 | Boss | Habit (Hard) | Answer | The way out |
 |---|---|---|---|
