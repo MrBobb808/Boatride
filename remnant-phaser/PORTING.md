@@ -765,7 +765,8 @@ The run mode of the fast roguelite overhaul (POLISH_PLAN §22 phases 2 to 5). It
   `props.ts` keeps each as a `wild-*` texture made the first time it is asked for, or a strip of frames with its
   animation (`strip`: the keeper, the altar's flame, the lamps); never paint per frame, and never import `art.ts` from
   the home screen. The keeper is the shared figure painter's (`drawHumanoid` with `setPixelArt` on for the bake alone,
-  since the Phaser build leaves it off), baked facing each way so his light stays on the right.
+  since the Phaser build leaves it off; `pixelHero.ts` puts itself into `actors.ts`'s `pixelPainter` when turned on, so
+  the first screen does not carry it), baked facing each way so his light stays on the right.
 - Lights: a prop's `PropLight` adds to the shared light list each drawn frame, so the darkness and the dynamic lights
   answer it as they do the room's own lamps.
 - The side door's `tell(share, last)` sets its lamps, hourglass and floor light from the share of its time left.
