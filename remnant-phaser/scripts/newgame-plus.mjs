@@ -21,6 +21,11 @@ const errors = [];
 const KEY = 'remnant-phaser.save.v2';
 const E = (page, fn, arg) => page.evaluate(fn, arg);
 const world = (page) => page.waitForFunction(() => window.__remnant?.world?.player && !window.__remnant.world.transitioning, null, { timeout: 60000 });
+/** Wait for `fn`; should it never come, say where the game stood and what the page had thrown: a bare timeout hides both. */
+const until = (page, fn, arg = null, timeout = 60000) => page.waitForFunction(fn, arg, { timeout }).catch(async (e) => {
+  const at = await page.evaluate(() => { const w = window.__remnant?.world, G = window.__remnant?.G; return w && { ng: w.save.ng, room: w.room.id, moving: w.transitioning, scene: G.inCutscene, paused: G.paused || w.hud.paused, x: Math.round(w.player.x), state: w.player.state, dayT: w.dayT, frame: w.game.loop.frame, kept: JSON.parse(localStorage.getItem('remnant-phaser.save.v1') ?? '{}').ng, layers: [...document.querySelectorAll('.layer,.menu,.dialogue')].map((x) => x.className + ': ' + x.textContent.slice(0, 60)) }; }).catch((x) => String(x));
+  throw new Error(`${e.message.split('\n')[0]} for ${String(fn).slice(0, 160)}\n${JSON.stringify(at)}\n${errors.join('\n')}`);
+});
 const open = async (q, save) => {
   const page = await (await browser.newContext({ viewport: { width: 1180, height: 545 } })).newPage();
   page.on('pageerror', (e) => errors.push(e.stack ?? e.message));
@@ -148,7 +153,7 @@ try {
   assert.ok(names.length > 170 && ['ch5_hand', 'crypt_bar', 'day_boss_run', 'wild_wins', 'unshorn', 'hint_1', 'bought_1'].every((n) => names.includes(n)), `the reading of the source finds them (${names.length})`);
   console.log(`Marks: ${names.length} written or asked for in both source trees, ${owners.filter((o) => o === 'player').length} the player's and ${owners.filter((o) => o === 'cycle').length} the cycle's`);
 
-  await page.waitForFunction(() => window.__remnant.world.save.day, null, { timeout: 60000 });
+  await until(page, () => window.__remnant.world.save.day, null, 60000);
   // ---- through the button of Save & system
   const { mine, story } = await E(page, fill);
   const OWN = await E(page, () => window.__remnant.cycle.OWNERS);
@@ -197,7 +202,7 @@ try {
   const LIVE = new Set(['updated', 'playtime', 'hp', 'ce', 'room', 'spawn', 'visited', 'hearts', 'rally', 'mantle']);
   const same = async (when) => {
     // Once the Day has been settled in play (World.dayNews, every three seconds of the game).
-    await page.waitForFunction(() => { const t = window.__remnant.world.dayT, was = window.dayWas ?? t; window.dayWas = t; return t < was; }, null, { timeout: 60000 });
+    await until(page, () => { const t = window.__remnant.world.dayT, was = window.dayWas ?? t; window.dayWas = t; return t < was; }, null, 60000);
     const now = JSON.parse(await E(page, () => JSON.stringify(window.__remnant.world.save)));
     for (const [k, whose] of Object.entries(OWN)) if (whose === 'player' && !LIVE.has(k)) assert.deepEqual(now[k], after[k], `${when}: ${k}`);
     assert.equal(new Set(now.inventory.map((i) => i.uid)).size, before.inventory.length, `${when}: each piece once`);
@@ -224,11 +229,11 @@ try {
   for (const hero of ['elior', 'tirzah', 'uri', 'barak']) {
     const p = await open('?debug&coach&autostart&fixedstep', { ...before, wild: { ...before.wild, run: undefined }, playableHero: hero, replay: undefined, partnerOut: false, flags: { ...mine, ch1_done: true, ending_done: true, intro_done: true, hall_arrived: true, expedition: true, uri_orc: hero === 'uri' } });
     await E(p, () => window.__remnant.warp('village_square', 'left'));
-    await p.waitForFunction(() => { const w = window.__remnant.world; return w.room.id === 'village_square' && !w.transitioning && !window.__remnant.G.inCutscene; }, null, { timeout: 60000 });
+    await until(p, () => { const w = window.__remnant.world; return w.room.id === 'village_square' && !w.transitioning && !window.__remnant.G.inCutscene; }, null, 60000);
     void E(p, () => { void window.__remnant.G.ui.openAltar('sanctuary'); });
     await p.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => /Begin New Game\+/.test(b.textContent)));
     await E(p, () => [...document.querySelectorAll('button')].find((b) => /Begin New Game\+/.test(b.textContent)).click());
-    await p.waitForFunction(() => { const w = window.__remnant.world; return w.save.ng === 4 && w.room.id === 'sanctuary' && !w.transitioning; }, null, { timeout: 60000 });
+    await until(p, () => { const w = window.__remnant.world; return w.save.ng === 4 && w.room.id === 'sanctuary' && !w.transitioning; }, null, 60000);
     // The opening talk, read to its end; what else came up on the way is written down.
     await E(p, () => {
       const seen = (window.seen = new Set()), w = window.__remnant.world; window.husks = 0;
@@ -241,15 +246,15 @@ try {
         for (const t of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(t, { code: 'Enter', bubbles: true }));
       }, 60);
     });
-    await p.waitForFunction(() => window.__remnant.world.save.flags.intro_done && !window.__remnant.G.inCutscene && !document.querySelector('.dialogue'), null, { timeout: 120000 });
+    await until(p, () => window.__remnant.world.save.flags.intro_done && !window.__remnant.G.inCutscene && !document.querySelector('.dialogue'), null, 120000);
     const at = await E(p, () => { const w = window.__remnant.world, a = w.player; return { hero: a.hero, quest: w.save.quests.m_expedition?.stage, husks: window.husks, hp: a.hp / a.maxHp, seen: [...window.seen], coached: w.save.coached[a.hero] ?? 0 }; });
     assert.ok(at.hero === hero && at.quest === 0 && at.husks === 0 && at.hp === 1, `${hero}: the talk is had by him, with no first fight (${JSON.stringify(at)})`);
     assert.ok(!at.seen.some((k) => /coach_(tirzah|uri|barak|combo|wings)|gift|CHAINS|UNSHORN/i.test(k)), `${hero}: no lesson and no gift comes twice (${at.seen})`);
     // He fights and walks: a foe before him falls to his Strike, and the hall's door lets him out.
     await E(p, () => { clearInterval(window.reader); const w = window.__remnant.world, f = (window.foe = w.classic.spawnEnemy('husk', w.player.x + 40 * w.player.face, w.player.feet)); f.hp = f.maxHp = 1; });
-    await p.waitForFunction(() => { const c = window.__remnant.world.controls; window.n = (window.n ?? 0) + 1; c.setTouch('attack', window.n % 8 < 3); return window.foe.dying || window.foe.remove; }, null, { timeout: 60000 });
+    await until(p, () => { const c = window.__remnant.world.controls; window.n = (window.n ?? 0) + 1; c.setTouch('attack', window.n % 8 < 3); return window.foe.dying || window.foe.remove; }, null, 60000);
     const x0 = await E(p, () => { const w = window.__remnant.world; w.controls.setTouch('attack', false); w.controls.setTouchAxis(1, 0); return w.player.x; });
-    await p.waitForFunction((x) => Math.abs(window.__remnant.world.player.x - x) > 60, x0, { timeout: 60000 });
+    await until(p, (x) => Math.abs(window.__remnant.world.player.x - x) > 60, x0, 60000);
     await p.context().close();
     console.log(`${hero}: from the altar into the new cycle, the opening to its end, a foe felled and away`);
   }
@@ -257,14 +262,14 @@ try {
   // ---------------------------------------------------------------- 4: from the middle of a run, and of the Trial
   const mid = await open('?debug&nostory&autostart', { ...before, wild: { ...before.wild, run: undefined }, replay: undefined });
   await E(mid, () => window.__remnant.wilds.start(11));
-  await mid.waitForFunction(() => { const w = window.__remnant.world; return w.room.id.startsWith('wild_') && !w.transitioning; }, null, { timeout: 60000 });
+  await until(mid, () => { const w = window.__remnant.world; return w.room.id.startsWith('wild_') && !w.transitioning; }, null, 60000);
   const run = await E(mid, () => { const w = window.__remnant.world; w.persist(); return !!w.save.wild.run; });
   await press(mid);
   await begun(mid, 4);
   const past = await E(mid, () => { const w = window.__remnant.world; w.persist(); return { state: window.__remnant.wilds.state()?.over ?? null, run: w.save.wild.run ?? null, saved: JSON.parse(localStorage.getItem('remnant-phaser.save.v2')).wild, rooms: Object.keys(window.__remnant.rooms).filter((r) => r.startsWith('wild_')).length }; });
   assert.ok(run && past.run === null && !past.saved.run && past.rooms === 0 && past.saved.heat === 4 && past.saved.learned.length === 2, `the run is over, its Patterns stay (${JSON.stringify(past)})`);
   await E(mid, () => { window.__remnant.world.save.flags.ch1_done = true; window.__remnant.warp('trial_arena', 'start'); });
-  await mid.waitForFunction(() => { const w = window.__remnant.world; return w.room.id === 'trial_arena' && !w.transitioning; }, null, { timeout: 60000 });
+  await until(mid, () => { const w = window.__remnant.world; return w.room.id === 'trial_arena' && !w.transitioning; }, null, 60000);
   await press(mid);
   await begun(mid, 5);
   assert.deepEqual(await E(mid, () => { const s = window.__remnant.world.save; return [s.flags.trial_mode ?? null, s.flags.trial_return ?? null, s.flags.trial_best]; }), [null, null, 57], 'nor does the Trial follow him');
@@ -276,7 +281,7 @@ try {
   for (const k of ['psalms', 'kits', 'archer', 'wild', 'horde', 'watch', 'day', 'fire', 'replay', 'shades', 'secretsFound', 'uri']) delete bare[k];
   Object.assign(bare, { ng: 3, room: 'village_square', spawn: 'left', defeated: [], keyItems: ['eagle_wings', 'ram_horn'], playableHero: undefined, flags: { relic_taken: true, chamber_done: true, has_echo: true, trial_best: 57 } });
   const old = await open('?debug&nostory&autostart', bare);
-  await old.waitForFunction(() => window.__remnant.world.save.flags.unshorn, null, { timeout: 30000 });
+  await until(old, () => window.__remnant.world.save.flags.unshorn, null, 30000);
   await E(old, () => window.__remnant.warp('ashen_road', 'left')); await old.waitForFunction(() => window.__remnant.world.room.id === 'ashen_road' && !window.__remnant.world.transitioning);
   const back = await E(old, () => { const s = window.__remnant.world.save; return { flags: [s.flags.sundered_chains, s.flags.chains_kindled, s.flags.unshorn], psalms: s.psalms.owned.length }; });
   assert.deepEqual([back.flags, back.psalms], [[true, true, true], 3], `the chains, their fire, the Unshorn and the Psalms of the bosses in his trophies are his again (${JSON.stringify(back)})`);

@@ -24,7 +24,11 @@ const open = async (q) => {
   await page.waitForFunction(() => window.__remnant?.world?.player && !window.__remnant.world.transitioning, null, { timeout: 60000 });
   return page;
 };
-const until = (page, fn, arg, timeout = 30000) => page.waitForFunction(fn, arg, { timeout });
+/** Wait for `fn`; should it never come, say where the fight stood and what the page had thrown: a bare timeout hides both. */
+const until = (page, fn, arg, timeout = 30000) => page.waitForFunction(fn, arg, { timeout }).catch(async (e) => {
+  const at = await page.evaluate(() => { const w = window.__remnant?.world, b = w?.cboss, G = window.__remnant?.G; return w && { room: w.room.id, hp: Math.round(w.player.hp), state: w.player.state, scene: G.inCutscene, paused: G.paused || w.hud.paused, frame: w.game.loop.frame, boss: b && { state: b.state, phase: b.phase, hp: Math.round(b.hp), max: b.maxHp, act: b.partner?.act, leap: !!b.partner?.leap, stun: b.partner?.stunT } }; }).catch((x) => String(x));
+  throw new Error(`${e.message.split('\n')[0]} for ${String(fn).slice(0, 160)}\n${JSON.stringify(at)}\n${errors.join('\n')}`);
+});
 const E = (page, fn, arg) => page.evaluate(fn, arg);
 const SHOTS = process.env.CH14_SHOTS === '1';
 /** Strike the boss (as Elior would) with one blow of `dmg`. */
