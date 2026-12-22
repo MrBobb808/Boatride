@@ -1,5 +1,6 @@
 // The daily challenge's entry in the Chapters tab, its board, and its result card.
 
+import { num } from '../core/fmt';
 import { G } from '../game/ctx';
 import { h, btn, pushLayer, popLayer } from './dom';
 import { holdUI } from './ui';
@@ -15,7 +16,7 @@ import { startDaily, trainingOpen } from '../game/chapters';
 import { shareButton } from './share';
 
 const root = () => document.getElementById('ui')!;
-const rewardText = `${DAILY_REWARD.silver} silver, ${DAILY_REWARD.covenant_fragment} ${ITEMS.covenant_fragment.name}s and a ${ITEMS.radiant_core.name}`;
+const rewardText = `${num(DAILY_REWARD.silver)} silver, ${DAILY_REWARD.covenant_fragment} ${ITEMS.covenant_fragment.name}s and a ${ITEMS.radiant_core.name}`;
 
 function rules(def: DailyDef) {
   return h('div', { class: 'daily-rules' }, def.mods.map((m) => h('div', { class: 'daily-rule', 'data-mod': m },
@@ -29,7 +30,7 @@ function rows(list: (DailyEntry & { mine?: boolean })[], empty: string) {
     h('div', { class: 'b-row b-head' }, h('span', null, '#'), h('span', null, 'Name'), h('span', null, 'Score'), h('span', null, 'Waves'), h('span', null, 'Time')),
     list.map((e, i) => h('div', { class: 'b-row' + (e.mine ? ' mine' : '') },
       h('span', null, `${i + 1}`), h('span', { class: 'b-name' }, e.name || 'Elior'),
-      h('b', null, `${e.score}`), h('span', null, `${e.waves}/${DAILY_WAVES}`), h('span', null, formatTime(e.time)))));
+      h('b', null, num(e.score)), h('span', null, `${e.waves}/${DAILY_WAVES}`), h('span', null, formatTime(e.time)))));
 }
 
 /** The Chapters tab's daily box. */
@@ -48,7 +49,7 @@ export function dailyBox(close: () => void, busy: boolean): HTMLElement | null {
       btn('Today\'s board', () => openDailyBoard(), 'btn small', { 'data-k': 'daily_board' }),
     ),
     h('small', { class: 'muted', 'data-k': 'daily_status' },
-      `${top ? `Best today: ${top.score} (${top.waves}/${DAILY_WAVES} waves). ` : ''}${dailyRewardClaimed(def.key) ? 'Today\'s reward claimed. A new trial comes at midnight.' : `First full clear today: ${rewardText}.`}`),
+      `${top ? `Best today: ${num(top.score)} (${top.waves}/${DAILY_WAVES} waves). ` : ''}${dailyRewardClaimed(def.key) ? 'Today\'s reward claimed. A new trial comes at midnight.' : `First full clear today: ${rewardText}.`}`),
   );
 }
 
@@ -84,7 +85,7 @@ export function dailyOver(st: DailyStats, entry: DailyEntry | null, place: numbe
         h('div', { class: 'go-left' },
           h('div', { class: 'eyebrow' }, `Daily challenge · ${st.def.key}${st.ranked ? '' : ' · practice'}`),
           h('h2', null, st.done ? 'TRIAL WON' : 'THE TRIAL ENDS'),
-          h('div', { class: 'go-round' }, `${st.score}`),
+          h('div', { class: 'go-round' }, num(st.score)),
           h('div', { class: 'go-sub' }, 'SCORE'),
           best ? h('div', { class: 'go-best' }, 'BEST TODAY') : null,
           h('div', { class: 'go-stats' }, stat('Waves', `${st.waves}/${DAILY_WAVES}`), stat('Time', formatTime(st.time)), stat('Kills', `${st.kills}`)),
@@ -100,7 +101,7 @@ export function dailyOver(st: DailyStats, entry: DailyEntry | null, place: numbe
       h('p', { class: 'muted go-verse' }, '“This is the day which the LORD hath made; we will rejoice and be glad in it.” Psalm 118:24 (KJV)'),
       h('div', { class: 'row', style: 'justify-content:center;gap:10px;margin-top:8px' },
         btn('Practise again', () => done('again'), 'btn primary', { 'data-autofocus': '', 'data-k': 'go_again' }),
-        st.ranked ? shareButton({ mode: `The Daily Challenge · ${st.def.key}`, big: `${st.score}`, unit: 'SCORE', lines: [['Waves', `${st.waves}/${DAILY_WAVES}`], ['Time', formatTime(st.time)], ['Kills', `${st.kills}`]], rules: st.def.mods.map((m) => DAILY_MODS[m].name).join(' · ') }) : null,
+        st.ranked ? shareButton({ mode: `The Daily Challenge · ${st.def.key}`, big: num(st.score), unit: 'SCORE', lines: [['Waves', `${st.waves}/${DAILY_WAVES}`], ['Time', formatTime(st.time)], ['Kills', `${st.kills}`]], rules: st.def.mods.map((m) => DAILY_MODS[m].name).join(' · ') }) : null,
         btn('Leave the arena', () => done('leave'), 'btn', { 'data-k': 'go_leave' })),
     );
     const layer = h('div', { class: 'layer death' }, card);

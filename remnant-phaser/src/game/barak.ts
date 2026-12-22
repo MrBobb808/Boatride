@@ -96,7 +96,11 @@ export function discharge(w: WorldApi, p: Player, o: { range: number; power: num
     const damage = Math.max(1, Math.round(power * e.mult)), dir = Math.sign(bx - x) || p.face;
     if (o.chain && !further && w.reactions?.wetFoe(next)) further = 1;
     const before = next.hp;
-    if (!next.hit(damage, dir, 0.35, crit, { poise: o.poise * e.poise })) break;
+    if (!next.hit(damage, dir, 0.35, crit, { poise: o.poise * e.poise, tag: 'bolt', cracks: o.leaps > 2 })) {
+      // A warded foe turns it aside: the arc still reaches it, and dies there.
+      if (next.mark === 'warded') p.zaps.zap(x, y, bx, by, { width: 1.4, life: 0.2, forks: 0 });
+      break;
+    }
     // The arc leaps from where the last one struck: from his hand, then foe to foe.
     p.zaps.zap(x, y, bx, by, { width: n ? 1.6 : 2.2, life: 0.24 + n * 0.03, forks: 1 });
     w.spark(bx, by, 0x88dfff, settings.reduceFlashes ? 3 : 8);
@@ -131,7 +135,7 @@ function zapArea(w: WorldApi, p: Player, m: BarakMove, range: number, power: num
     const e = psalmEdge(w.save, p, f, true, false, w.d.critDmg), crit = e.crit, spent = e.spent;
     const dir = Math.sign(b.centerX - x) || p.face, damage = Math.max(1, Math.round(power * e.mult)), before = f.hp;
     const lift = m.launch ? { ky: -m.launch, launch: true } : {};
-    if (!f.hit(damage, dir, 1.2, crit, { poise: m.poise * e.poise, ...lift })) continue;
+    if (!f.hit(damage, dir, 1.2, crit, { poise: m.poise * e.poise, cracks: true, ...lift })) continue;
     n++; struck.push(f);
     p.zaps.zap(x, y, b.centerX, b.centerY, { width: 2, life: 0.2, color: 0xa8e6ff });
     w.heroHit(f, before !== undefined && f.hp !== undefined ? Math.max(0, before - f.hp) : damage, true, crit);
@@ -177,7 +181,7 @@ export function stormHit(w: WorldApi, p: Player, move: Impact, hit: Set<FoeLike>
     if (spec.forward && ((bx-x)*p.face < -3 || Math.abs(by-y) > 25)) continue;
     const dir = Math.sign(b.centerX-x) || p.face, damage = Math.max(1, Math.round(p.power()*spec.power));
     const before = f.hp;
-    if (!f.hit(damage, dir, move === 'thunderclap' ? 2 : 0.6, false, { guardBreak: move === 'thunderclap', poise: sustained ? 14 : 38 })) continue;
+    if (!f.hit(damage, dir, move === 'thunderclap' ? 2 : 0.6, false, { guardBreak: move === 'thunderclap', poise: sustained ? 14 : 38, cracks: !sustained, tag: move === 'forked_spear' || move === 'skybreaker' ? 'bolt' : undefined })) continue;
     hit.add(f);
     p.zaps.zap(move === 'skybreaker' ? b.centerX : x, move === 'skybreaker' ? by - 110 : y, b.centerX, b.centerY, { width: move === 'skybreaker' ? 4 : 2, life: 0.26, forks: move === 'skybreaker' ? 2 : 1 });
     w.heroHit(f, before !== undefined && f.hp !== undefined ? Math.max(0, before-f.hp) : damage, !sustained);

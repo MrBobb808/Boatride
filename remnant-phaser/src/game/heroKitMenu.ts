@@ -1,6 +1,7 @@
 // The pause menu's Uri and Barak sections, as Tirzah has hers (game/tirzahMenu.ts): each hero's character sheet
 // (level, stat points), his own equipment in Elior's kinds of slot, and his skill tree. Added to the shared menu
 // through addMenuSection; the original edition's menu has no such sections.
+import { num, pct } from '../../../remnant/src/core/fmt';
 import { addMenuSection, legendLine, perkLine, type MenuPageKit } from '../../../remnant/src/ui/menus';
 import { h, btn } from '../../../remnant/src/ui/dom';
 import { img } from '../../../remnant/src/ui/icons';
@@ -39,19 +40,18 @@ function addKitMenu(host: Host, hero: KitHero, moves: typeof movesPage) {
     const s = host.save, k = kitOf(s, hero), d = his(), n = Math.min(kit.batch(), k.statPoints);
     const rows = STAT_KEYS.map((key: StatKey) => h('div', { class: 'stat-row' },
       h('div', { 'data-tip': STAT_INFO[key].desc }, h('div', { class: 'nm' }, STAT_INFO[key].name), h('div', { class: 'ds' }, STAT_INFO[key].desc)),
-      h('div', { class: 'val' }, String(d.stats[key])),
+      h('div', { class: 'val' }, num(d.stats[key])),
       btn('+' + (n || 1), () => { if (allocateKit(s, hero, key, kit.batch())) { sfx('uiConfirm'); changed(kit); } }, 'btn plus', { disabled: k.statPoints <= 0, 'data-k': `${P}_st_${key}`, 'aria-label': `Raise ${name}'s ${STAT_INFO[key].name}` })));
-    const pct = (v: number) => (v * 100).toFixed(1) + '%';
     const kv = h('div', { class: 'kv' }, ...([
-      ['Health', String(d.maxHp)], ['Attack power', d.atk.toFixed(1)], ['Damage reduction', pct(d.dr)], ['Critical chance', pct(d.crit)],
-      ['Critical damage', '×' + d.critDmg.toFixed(2)], ['Attack speed', '×' + d.aspd.toFixed(2)], ['Move speed', '×' + d.speed.toFixed(2)],
-      ['Ability power', '×' + d.abil.toFixed(2)], ['Covenant Energy', String(d.maxCe)], ['Skill recharge', '×' + d.skillRecharge.toFixed(2)],
+      ['Health', num(d.maxHp)], ['Attack power', num(d.atk)], ['Damage reduction', pct(d.dr)], ['Critical chance', pct(d.crit)],
+      ['Critical damage', pct(d.critDmg)], ['Attack speed', pct(d.aspd)], ['Move speed', pct(d.speed)],
+      ['Ability power', pct(d.abil)], ['Covenant Energy', num(d.maxCe)], ['Skill recharge', pct(d.skillRecharge)],
     ] as [string, string][]).flatMap(([l, v]) => [h('span', DERIVED_TIPS[l] ? { 'data-tip': DERIVED_TIPS[l], class: 'tipped' } : null, l), h('span', null, v)]));
     return h('div', { class: 'col scroll', style: 'flex:1' },
       h('div', { style: 'display:flex;gap:12px;flex-wrap:wrap' },
         h('div', { class: 'box', style: 'flex:1.3;min-width:280px' },
           h('h3', { style: `color:${color}` }, `${name} — Level ${k.level}`),
-          h('div', { class: 'muted', style: 'font-size:0.9em;margin-bottom:6px' }, `Experience ${Math.floor(k.xp)} / ${xpToNext(k.level)} · Points to spend: `, h('b', { style: 'color:var(--gold-hi)', 'data-k': `${P}_points` }, String(k.statPoints))),
+          h('div', { class: 'muted', style: 'font-size:0.9em;margin-bottom:6px' }, `Experience ${num(Math.floor(k.xp))} / ${num(xpToNext(k.level))} · Points to spend: `, h('b', { style: 'color:var(--gold-hi)', 'data-k': `${P}_points` }, num(k.statPoints))),
           h('div', { class: 'bar', style: 'margin-bottom:8px' }, h('i', { style: `width:${(k.xp / xpToNext(k.level)) * 100}%;background:${color}` })),
           h('p', { class: 'muted', style: 'font-size:0.85em' }, LINE[hero]),
           kit.pointBatchPicker(), rows),

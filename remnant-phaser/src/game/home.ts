@@ -2,6 +2,7 @@
 // card that starts it straight away: the chapters, the Watch, the Horde, the Trial's endless waves, Extreme Survival,
 // the Boss Gauntlet, the Boss Rush and the day's challenge. A locked mode says what opens it. Plain DOM over the
 // title's canvas (the glow, the embers and Elior standing behind the wordmark), built once per visit.
+import { num } from '../../../remnant/src/core/fmt';
 import { CHAPTERS, RUSH_MIN, type ChapterDef } from '../../../remnant/src/game/chapters';
 import { rushRoster } from '../../../remnant/src/game/rushKeys';
 import { dailyFor, rankedUsed } from '../../../remnant/src/game/daily';
@@ -227,7 +228,7 @@ export class Home {
       const pct = Math.round((done / CHAPTERS.length) * 100), top = el('div', 'hm-top');
       top.append(el('div', 'hm-kicker', save.room === 'trial_arena' ? 'In the Trial of the Remnant' : ch ? `Chapter ${ch.roman} · ${ch.title}` : 'Your journey'), el('div', 'hm-pct', `${pct}%`));
       const meta = el('div', 'hm-meta');
-      meta.append(el('span', '', `Level ${save.level}`), el('span', '', `${save.silver ?? 0} silver`), el('span', '', `${done} of ${CHAPTERS.length} chapters complete`));
+      meta.append(el('span', '', `Level ${save.level}`), el('span', '', `${num(save.silver ?? 0)} silver`), el('span', '', `${done} of ${CHAPTERS.length} chapters complete`));
       box.append(top, el('div', 'hm-where', ROOMS[save.room]?.name ?? 'The Sanctuary'), meta);
       const prog = el('div', 'hm-prog'), bar = el('b'); bar.style.width = `${pct}%`; prog.appendChild(bar);
       box.appendChild(prog);

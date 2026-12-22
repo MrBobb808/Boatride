@@ -1,3 +1,4 @@
+import { num } from '../core/fmt';
 import { G } from '../game/ctx';
 import { ITEMS, FAMILY_NAMES, SLOT_NAMES, type Slot } from '../game/data';
 import { CONTRACT_IDS, CONTRACTS, GEAR_SETS, WEAPON_FAMILIES, MASTERY_PERKS, MASTERY_XP, masteryRank, masteryXp, contractPrize, contractTier, contractWins } from '../game/progression';
@@ -74,7 +75,7 @@ export function contractBoard(close: () => void) {
         h('p', { class: 'muted' }, c.rule),
         tier ? h('small', { class: 'muted' }, `Tier adds ${tier * 10}% enemy health and ${tier * 5}% enemy damage, multiplied with this contract's rules.`) : null,
         h('p', { class: 'contract-prize' }, `${existing ? 'Improve' : 'Collect'} ${ITEMS[prize.id].name}${prize.plus ? ` to at least +${prize.plus}` : ''}`),
-        h('small', { class: 'muted' }, `${set.name} · ${250 * (prize.plus + 1)} silver · ${2 + prize.plus} covenant fragments${!hasGain ? ' · piece already at this rank' : ''}`),
+        h('small', { class: 'muted' }, `${set.name} · ${num(250 * (prize.plus + 1))} silver · ${2 + prize.plus} covenant fragments${!hasGain ? ' · piece already at this rank' : ''}`),
         btn(`Take ${c.name}`, () => { close(); startTraining(from, false, undefined, id); }, 'btn small', { disabled: busy || R.active, 'data-k': 'contract_' + id }),
       );
     })),

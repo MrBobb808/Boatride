@@ -74,7 +74,8 @@ try {
   // ---- the Long Night ends, held, when its fifth monarch falls; hardships and the Night multiply the embers
   await E(page, () => { const h = window.__remnant.horde; if (h.overlay) h.closeCard(); h.pendingLevels = 0; h.hp = h.maxHp = 1e9; h.kills = 400; h.startStage(5); h.stageT = 1e4; });
   await until(page, () => window.__remnant.horde.boss, null, 30000);
-  await E(page, () => { const h = window.__remnant.horde; h.pendingLevels = 0; if (h.overlay) h.closeCard(); h.boss.hp = 1; h.bossHit(h.boss.x, h.boss.y, 999, 1e9); });
+  // Struck until it falls: no one blow carries a monarch past a phase's turn, so the first leaves it standing.
+  await until(page, () => { const h = window.__remnant.horde; if (!h.boss) return true; h.pendingLevels = 0; if (h.overlay) h.closeCard(); h.bossHit(h.boss.x, h.boss.y, 999, 1e9); return false; });
   await page.waitForFunction(() => document.querySelector('.hz-title')?.textContent === 'THE NIGHT IS HELD' || (window.__remnant.horde.pendingLevels = 0, window.__remnant.horde.overlay && document.querySelector('.hz-title')?.textContent.startsWith('LEVEL') && (window.__remnant.horde.closeCard(), false)), null, { timeout: 60000 });
   const night = await E(page, () => ({ line: document.querySelector('[data-k=hz_embers]').textContent, nights: window.__remnant.horde.save.horde.nights, won: window.__remnant.horde.embersWon, kills: window.__remnant.horde.kills }));
   const want = Math.round((night.kills / 20 + 4 * 12 + 5 * 4) * 1.6 * 1.5);
@@ -138,7 +139,9 @@ try {
   assert.ok(b1.events.shrine === 2 && b1.events.caravan === 1 && !b1.events.brazier && b1.said === '' && b1.won === Math.round(4 * 1.6) + 8 && /8 of them the caravans/.test(b1.line) && /altars 2, caravans 1/.test(b1.stats), `the run's events and the caravan's embers are banked and said, the caravan's not multiplied (${JSON.stringify(b1)})`);
   await camp();
   await page.click('[data-k=hz_begin]');
-  const b2 = await bankWith({ shrine: 1 });
+  await E(page, () => { window.__remnant.horde.save.horde.embers = 12345; });
+  const b2 = await bankWith({ shrine: 1 }, 1050);
+  assert.ok(/ 1,050 of them the caravans' · 13,40\d to spend at the camp$/.test(b2.line), `embers print with separators (${b2.line})`);
   assert.ok(b2.events.shrine === 3 && /Hallowed Ground/.test(b2.said), `the third altar is a deed, and the card says what it opens (${b2.said})`);
   await camp();
   await page.click('[data-k=hz_deed_shrine]');

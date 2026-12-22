@@ -5,6 +5,7 @@
 // left half, attack / jump / dodge on the right, and a context button to talk,
 // rest or open. Everything stays inside the iPhone's safe areas.
 
+import { num } from '../../../remnant/src/core/fmt';
 import { KIT_PAGES } from '../game/heroKitMenu';
 import Phaser from 'phaser';
 import { STYLE_NAMES, STYLE_HELP, RANKS, type PlayableHero } from '../game/style';
@@ -39,7 +40,7 @@ import type { Entity } from '../../../remnant/src/game/entity';
 import { audio } from '../classic/shim/audio';
 import { input } from '../classic/shim/input';
 import { songs } from '../../../remnant/src/audio/songs';
-import { wildVials } from '../game/wilderness/run';
+import { wildVials, wildClock, wildHexed } from '../game/wilderness/run';
 
 const GOLD = '#e2b85a', BONE = '#ddd4c6';
 /** At most this many threat pips at once (Hud.drawThreatPips). */
@@ -68,6 +69,10 @@ export class Hud extends Phaser.Scene {
   private levelText!: Phaser.GameObjects.Text;
   private hpText!: Phaser.GameObjects.Text;
   private silverText!: Phaser.GameObjects.Text;
+  /** What the health and silver lines say, so they are written only when a number moves. */
+  private shownHp = NaN;
+  private shownMax = NaN;
+  private shownSilver = NaN;
   private roomText!: Phaser.GameObjects.Text;
   private hintText!: Phaser.GameObjects.Text;
   private bannerBox?: Phaser.GameObjects.Container;
@@ -163,6 +168,7 @@ export class Hud extends Phaser.Scene {
     this.levelText = this.add.text(0, 0, '', font(12, '#f6dea0', true)).setOrigin(0.5);
     this.hpText = this.add.text(0, 0, '', font(8.5)).setOrigin(1, 0.5);
     this.silverText = this.add.text(0, 0, '', font(8.5)).setOrigin(0, 0.5);
+    this.shownHp = this.shownMax = this.shownSilver = NaN;
     this.roomText = this.add.text(0, 0, '', font(9, GOLD)).setOrigin(1, 0).setAlpha(0);
     this.hintText = this.add.text(0, 0, '', { ...font(10), fontFamily: 'Georgia, serif', fontStyle: 'italic', wordWrap: { width: 260 * k }, align: 'center' }).setOrigin(0.5, 0).setAlpha(0);
     this.menuBtn = this.add.text(0, 0, '❚❚', font(14, BONE)).setOrigin(1, 0).setInteractive({ useHandCursor: true }).setPadding(10 * k, 6 * k, 10 * k, 6 * k);
@@ -260,7 +266,11 @@ export class Hud extends Phaser.Scene {
     const guide = settings.guide && !G.inCutscene && !w.classic.bossActive ? guidePoint() : null;
     const rounds = w.classic.story.ch3.rounds;
     if (rounds.active) this.guideText.setText(`${rounds.daily ? 'WAVE' : 'ROUND'} ${rounds.round || 1} · ${rounds.left} remaining${rounds.breakT > 0 ? ' · ' + Math.ceil(rounds.breakT) + 's' : ''}`).setPosition(12 * k, this.scale.height * 0.36);
-    else this.guideText.setText('');
+    else {
+      // A Passage's clock, or the accursed chest's count: that one larger, red, and lower, clear of the toasts.
+      const t = wildClock() ?? '';
+      if (this.guideText.text !== t) { const hex = wildHexed(); this.guideText.setText(t).setFontSize((hex ? 13 : 10) * k).setColor(hex ? '#ff9a80' : GOLD).setPosition((12 + (hex ? safe.left : 0)) * k, this.scale.height * (hex ? 0.5 : 0.36)); }
+    }
     const story = w.classic.storyEnabled && !rounds.active && !G.inCutscene && !this.paused;
     const chipText = guide ? `${guide.point.x > p.x + 8 ? '→' : guide.point.x < p.x - 8 ? '←' : guide.point.y < p.feet - 40 ? '↑' : '↓'} ${guide.target.label}` : 'What now?';
     this.guideChip!.setText(`${chipText}   ${w.controls.device === 'keyboard' ? '[O]' : 'ⓘ'}`).setVisible(story && settings.guide !== false && !w.classic.bossActive);
@@ -288,7 +298,8 @@ export class Hud extends Phaser.Scene {
     g.fillStyle(0xb02a36, 1).fillRect(hx, hy, hw * f, hh);
     g.fillStyle(0xe05060, 1).fillRect(hx, hy, hw * f, 2 * k);
     g.lineStyle(k, 0xe2b85a, 0.7).strokeRect(hx - k, hy - k, hw + 2 * k, hh + 2 * k);
-    this.hpText.setText(`${Math.ceil(p.hp)} / ${p.maxHp}`).setPosition(hx + hw - 4 * k, hy + hh / 2);
+    const hpNow = Math.ceil(p.hp); if (hpNow !== this.shownHp || p.maxHp !== this.shownMax) { this.shownHp = hpNow; this.shownMax = p.maxHp; this.hpText.setText(`${num(hpNow)} / ${num(p.maxHp)}`); }
+    this.hpText.setPosition(hx + hw - 4 * k, hy + hh / 2);
     // Covenant Energy, then experience.
     let cy = hy + hh + 4 * k;
     const cf = Phaser.Math.Clamp(s.ce / p.maxCe, 0, 1);
@@ -306,8 +317,7 @@ export class Hud extends Phaser.Scene {
       g.fillStyle(i < s.balm ? 0xd04a5a : 0x5a4a5a, i < s.balm ? 1 : 0.5);
       g.fillCircle(vx + 4 * k, cy + 2 * k, 4 * k).fillRect(vx + 2.5 * k, cy - 5 * k, 3 * k, 4 * k);
     }
-    const silver = `${s.silver} silver`;
-    if (this.silverText.text !== silver) this.silverText.setText(silver);
+    if (s.silver !== this.shownSilver) { this.shownSilver = s.silver; this.silverText.setText(`${num(s.silver)} silver`); }
     this.silverText.setPosition(hx + s.balmMax * 12 * k + 8 * k, cy + 1 * k);
     // The Echoes out, of the lineup (and the Switch's cooldown).
     const sq = w.classic.squad, total = s.echoes.length;

@@ -2,6 +2,7 @@
 // tree and his stats each reset on a second press, and the Past the tree panel under every hero's skill trees.
 import { setAltarPage, setSkillPanel, type MenuPageKit } from '../../../remnant/src/ui/menus';
 import { h, btn } from '../../../remnant/src/ui/dom';
+import { num } from '../../../remnant/src/core/fmt';
 import { HONE_IDS, HONE_MAX, honed, type HoneId } from '../../../remnant/src/game/state';
 import { G } from '../classic/shim/ctx';
 import { sfx } from '../classic/shim/audio';
@@ -18,7 +19,7 @@ const LINES: Record<HoneId, { name: string; desc: string }> = {
   ward: { name: 'Ward', desc: '1% less damage taken' },
 };
 let host: Host | null = null;
-const points = (n: number, of: string) => `${n} ${of} point${n === 1 ? '' : 's'}`;
+const points = (n: number, of: string) => `${num(n)} ${of} point${n === 1 ? '' : 's'}`;
 
 /** After either reset, or a step: the numbers, the Echoes out and the look follow, and it is saved. */
 function changed() {
@@ -48,7 +49,7 @@ export function addRespec(on: Host) {
           const sk = skillsBack(p, hero), st = statsBack(p), lost = hero === 'elior' ? treeAbilities(s) : [];
           const act = (what: 'skills' | 'stats', n: number) => {
             const key = `${hero}_${what}`, arm = armed === key, of = what === 'skills' ? 'skill' : 'stat';
-            return btn([h('b', null, arm ? `Yes, take ${n} back` : what === 'skills' ? 'Skill tree' : 'Stats'), h('span', { 'data-k': arm ? 'anew_asks' : undefined }, !n ? 'Nothing spent' : !arm ? `${points(n, of)} back` : what === 'skills' && lost.length ? `Press again. Until learned again he puts away: ${abilityNames(lost)}.` : 'Press again to do it.')], () => {
+            return btn([h('b', null, arm ? `Yes, take ${num(n)} back` : what === 'skills' ? 'Skill tree' : 'Stats'), h('span', { 'data-k': arm ? 'anew_asks' : undefined }, !n ? 'Nothing spent' : !arm ? `${points(n, of)} back` : what === 'skills' && lost.length ? `Press again. Until learned again he puts away: ${abilityNames(lost)}.` : 'Press again to do it.')], () => {
               if (!arm) { armed = key; redraw(); return; }
               armed = null;
               const got = what === 'skills' ? resetSkills(s, hero) : resetStats(s, hero);
@@ -59,7 +60,7 @@ export function addRespec(on: Host) {
             }, 'btn opt' + (arm ? ' primary' : ''), { disabled: !n, 'data-k': `anew_${key}`, 'aria-label': `Reset ${HERO_NAME[hero]}'s ${what}` });
           };
           return h('div', { style: 'margin-top:12px' },
-            h('div', { class: 'eyebrow' }, `${HERO_NAME[hero]} · Level ${p.level}`),
+            h('div', { class: 'eyebrow' }, `${HERO_NAME[hero]} · Level ${num(p.level)}`),
             h('div', { class: 'opts', style: 'margin-top:4px' }, act('skills', sk), act('stats', st)));
         }),
       ];
@@ -75,14 +76,14 @@ export function honePanel(kit: MenuPageKit, hero: PlayableHero) {
   return h('div', { class: 'box', 'data-k': 'hone_' + hero },
     h('h3', null, 'Past the tree'),
     full || spent
-      ? h('p', { class: 'muted', style: 'margin:4px 0' }, `Points left over make ${name} a little stronger: ${spent} of ${all} steps taken.`)
-      : h('p', { class: 'muted', style: 'margin:4px 0' }, `Once the whole tree is mastered (${treeSpent(p, hero)} of ${treeCost(hero)} points), points left over go into four small lines, ${HONE_MAX} steps each: blows, abilities, health and ward.`),
+      ? h('p', { class: 'muted', style: 'margin:4px 0' }, `Points left over make ${name} a little stronger: ${num(spent)} of ${num(all)} steps taken.`)
+      : h('p', { class: 'muted', style: 'margin:4px 0' }, `Once the whole tree is mastered (${num(treeSpent(p, hero))} of ${num(treeCost(hero))} points), points left over go into four small lines, ${HONE_MAX} steps each: blows, abilities, health and ward.`),
     full || spent ? h('div', null, HONE_IDS.map((id) => {
       const at = honed(p.honed, id), n = Math.max(0, Math.min(kit.batch(), HONE_MAX - at, Math.floor(p.skillPoints)));
       return h('div', { class: 'stat-row' },
         h('div', null, h('div', { class: 'nm' }, LINES[id].name), h('div', { class: 'ds' }, `Each step: ${LINES[id].desc}`)),
-        h('div', { class: 'val', style: 'white-space:nowrap' }, `${at}/${HONE_MAX}`),
-        btn(at >= HONE_MAX ? '✓' : `+${n || 1}`, () => {
+        h('div', { class: 'val', style: 'white-space:nowrap' }, `${num(at)}/${num(HONE_MAX)}`),
+        btn(at >= HONE_MAX ? '✓' : `+${num(n || 1)}`, () => {
           if (hone(p, hero, id, kit.batch())) { changed(); sfx('uiConfirm'); kit.rerender(); }
         }, 'btn plus', { style: 'min-width:44px;min-height:44px', disabled: !n || !full, 'data-k': `hone_${hero}_${id}`, 'aria-label': `Raise ${name}'s ${LINES[id].name}` }));
     })) : null,

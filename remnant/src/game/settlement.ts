@@ -4,6 +4,7 @@
 // arrive. Residents, services and the quest board are data here; the room is
 // game/restRoom.ts, its art render/envRest.ts and its menus ui/settlement.ts.
 
+import { num } from '../core/fmt';
 import { G, flag, placeBanner } from './ctx';
 import type { Story, QuestDef } from './story';
 import { Entity } from './entity';
@@ -452,7 +453,7 @@ export class Settlement {
     if (r.title && !rs.titles.includes(r.title)) rs.titles.push(r.title);
     this.st.quest(id, 0, true);
     sfx('lootRare', { vol: 0.7 });
-    const got = [r.silver ? `${r.silver} silver` : '', ...Object.entries(r.mats ?? {}).map(([m, n]) => `${n} ${ITEMS[m].name}`)].filter(Boolean).join(', ');
+    const got = [r.silver ? `${num(r.silver)} silver` : '', ...Object.entries(r.mats ?? {}).map(([m, n]) => `${n} ${ITEMS[m].name}`)].filter(Boolean).join(', ');
     G.ui.toast(`Reward: ${got}`, 'loot');
     if (r.title) setTimeout(() => G.ui.toast(`Title earned: ${r.title}`, 'good'), 900);
     G.d = derive(s);

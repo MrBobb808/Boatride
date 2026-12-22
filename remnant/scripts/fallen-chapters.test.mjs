@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 const cache=new Map();
-function load(name){if(cache.has(name))return cache.get(name);const exports={};cache.set(name,exports);vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../src/game/'+name+'.ts',import.meta.url),'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS}}).outputText,{exports,require:p=>load(p.replace('./',''))});return exports;}
+function load(name){if(cache.has(name))return cache.get(name);const exports={};cache.set(name,exports);vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../src/game/'+name+'.ts',import.meta.url),'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS}}).outputText,{exports,require:p=>load(p.replace(/^\.\//,''))});return exports;}
 const {ROOMS6}=load('rooms6');
 const {FALLEN_CHAPTERS,FALLEN_ROOMS,cleansingBeacon}=load('fallenChapters'),{Grid,isSolid}=load('tiles'),{bodyFits,makeBody}=load('physics'),{ITEMS,LORE}=load('data');
 test('VI–X have valid reciprocal routes, safe spawns and complete reward references',()=>{

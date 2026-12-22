@@ -47,7 +47,7 @@ try {
   const fresh = await E(page, () => [...document.querySelectorAll('.hm-card.new')].map((b) => b.dataset.k.slice(6)));
   assert.ok(['wilds', 'trial', 'gauntlet', 'rush', 'daily', 'extreme'].every((m) => fresh.includes(m)) && !fresh.includes('chapters'), `the modes that just opened are marked new (${fresh})`);
   const journey = await E(page, () => document.querySelector('.hm-journey').textContent);
-  assert.ok(/Level 30/.test(journey) && /1234 silver/.test(journey) && /Continue/.test(journey), `the journey card shows where it stands (${journey})`);
+  assert.ok(/Level 30/.test(journey) && /1,234 silver/.test(journey) && /Continue/.test(journey), `the journey card shows where it stands (${journey})`);
   assert.ok(/2 bosses ready/.test(c.rush.text), 'the Boss Rush counts the bosses ready');
   await page.screenshot({ path: 'qa/home.png' });
 

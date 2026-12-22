@@ -53,7 +53,7 @@ try {
   await click(page, 'tab_store');
   const featured = await E(page, () => [...document.querySelectorAll('[data-offer^="feat_"]')].map((r) => ({ k: r.dataset.offer, name: r.querySelector('.nm').textContent, price: r.querySelector('.price').textContent })));
   assert.equal(featured.length, 3, 'three featured curios today');
-  assert.ok(featured.every((f) => /^\d+ \+ \d+ ◆$/.test(f.price)), `featured cost silver and Relic Shards (${featured.map((f) => f.price)})`);
+  assert.ok(featured.every((f) => /^[\d,]+ \+ \d+ ◆$/.test(f.price)), `featured cost silver and Relic Shards (${featured.map((f) => f.price)})`);
   assert.ok(await disabled(page, 'buy_feat_0'), 'no shards, no featured curio');
   await page.screenshot({ path: 'qa/economy-store.png' });
   console.log(`Store: featured today ${featured.map((f) => f.name).join(' / ')}`);

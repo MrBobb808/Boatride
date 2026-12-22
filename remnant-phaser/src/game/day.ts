@@ -9,6 +9,7 @@
 // Progress is read from what the modes already count (foes felled, Watch stages, Horde foes, the Daily Challenge) and
 // from four small counters kept in the save's flags (bosses felled, Trial rounds, hooks, parries), measured from the
 // day's or week's start. Pure numbers and the save: no scene, no DOM.
+import { num as shown } from '../../../remnant/src/core/fmt';
 import { makeItem, addMaterial, type SaveData } from '../../../remnant/src/game/state';
 import { ITEMS } from '../../../remnant/src/game/data';
 import { CAPES } from '../../../remnant/src/game/valor';
@@ -209,10 +210,10 @@ function payStep(s: PhaserSave, st: Step, month: string, rnd: () => number): str
     case 'legend': { const name = giveLegend(s, rnd); if (st.n === 30) addMaterial(s, 'covenant_fragment', 8); return `${name}, with a power`; }
     case 'chests': {
       if (s.watch?.daily) { s.watch.daily.chests += 2; return '2 Watch chests'; }
-      const v = silverFor(s, 2); s.silver += v; return `${v} silver`;
+      const v = silverFor(s, 2); s.silver += v; return `${shown(v)} silver`;
     }
     case 'material': { if (st.n === 25) { addMaterial(s, 'relic_dust', 6); return '6 Relic Shards'; } addMaterial(s, 'radiant_core', 3); return '3 Radiant Cores'; }
-    default: { const v = silverFor(s); s.silver += v; return `${v} silver`; }
+    default: { const v = silverFor(s); s.silver += v; return `${shown(v)} silver`; }
   }
 }
 

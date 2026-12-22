@@ -39,6 +39,8 @@ import { Dawn, STAB_T } from './dawn';
 import { wears } from './psalms';
 import { SWIFT, Rally, RollChain, CLOSE_CALL } from './swift';
 import { wildVials, useWildVial } from './wilderness/run';
+import { hasWings } from './wings';
+import { WingBeat } from './wingsFx';
 
 export const GRAV = 1500;
 const MAX_FALL = 560;
@@ -51,6 +53,8 @@ const MAX_RUN = 1.35, MAX_ASPD = 1.5;
 /** How long the planted foot of a turn at speed shows. */
 const SKID_T = 0.14;
 const JUMP_V = 430;
+/** The Bearing Wings' leap, as a share of the first (the Plume's is 0.9). */
+const WING_JUMP = 1;
 const COYOTE = 0.1;
 const BUFFER = 0.16;
 const DODGE_V = 300;
@@ -155,9 +159,25 @@ export class Player {
   psalmCrits = 0;
   /** Seconds this hero has lived, for timed marks. */
   clock = 0;
-  /** Air dashes and air jumps a landing restores: the Psalms of the Open Gate and the Four Winds add one each. */
+  /** Air dashes and air jumps a landing restores: the Psalms of the Open Gate and the Four Winds add one each, and the
+   * Bearing Wings (game/wings.ts) a jump of their own after the Eagle Plume's (or in its place, for one without it). */
   private airDashes() { return wears(this.w.save, 'open_gate') ? 2 : 1; }
-  private airJumpCount() { return this.w.save.keyItems.includes('eagle_wings') ? (wears(this.w.save, 'four_winds') ? 2 : 1) : 0; }
+  private airJumpCount() { const s = this.w.save, n = (this.plume ? 1 : 0) + (hasWings(s) ? 1 : 0); return n && wears(s, 'four_winds') ? n + 1 : n; }
+  private get plume() { return this.w.save.keyItems.includes('eagle_wings'); }
+  /** The Bearing Wings' look, and the leaps they have borne (the coach's lesson and the checks read it). */
+  private wingBeat: WingBeat;
+  wingLeaps = 0;
+  /** A jump in the air: the Plume's, then the wings' (a little higher), then the Four Winds'. */
+  private airJump() {
+    const nth = this.airJumpCount() - this.airJumps;
+    this.airJumps--; this.jumpBuf = 0;
+    const borne = hasWings(this.w.save) && nth === (this.plume ? 1 : 0);
+    this.body.setVelocityY(-JUMP_V * (borne ? WING_JUMP : 0.9));
+    if (borne) { this.wingLeaps++; this.wingBeat.beat(this.x, this.feet); this.sqV += 3.2; }
+  }
+  /** After a pogo or a hook the wings may bear him again, though his jumps were spent: back to their place in the order
+   * (`airJump`), after the Plume's and before the Four Winds'. */
+  private wingsAgain() { if (hasWings(this.w.save)) this.airJumps = Math.max(this.airJumps, this.airJumpCount() - (this.plume ? 1 : 0)); }
   sinceHurt = 0;
   private vigilParryCd = 0;
   private airAttacks = 0;
@@ -261,6 +281,7 @@ export class Player {
     this.hp = w.save.hp > 0 ? Math.min(w.save.hp, this.maxHp) : this.maxHp;
     this.face = face;
     this.chainFx = new ChainFx(sc);
+    this.wingBeat = new WingBeat(w);
     this.zaps = new LightningFx(sc);
     this.bow = new Bow(w, this);
     this.flame = new UriKit(w, this);
@@ -376,6 +397,7 @@ export class Player {
 
   destroy() {
     this.chainFx.destroy();
+    this.wingBeat.destroy();
     this.zaps.destroy();
     this.bow.destroy();
     this.dawn.destroy();
@@ -513,7 +535,7 @@ export class Player {
           this.jumpBuf = 0;
           this.coyote = 0;
         } else if (this.jumpBuf > 0 && this.airJumps > 0) {
-          this.airJumps--; this.jumpBuf = 0; b.setVelocityY(-JUMP_V * 0.9);
+          this.airJump();
         }
         if (this.defence()) break;
         if (this.hero === 'barak' && c.pressed('heavy') && !c.down('up')) this.startBarak(this.onGround ? 'chain' : 'drop');
@@ -881,7 +903,7 @@ export class Player {
     const mult = (this.boltKind === 'descent' ? 1.7 : this.boltKind === 'storm' ? 1.45 : this.boltKind === 'rush' ? 1.15 : this.boltKind === 'step' ? 1.25 : 1)
       * (this.boltKind === 'storm' || this.boltKind === 'rush' || this.boltKind === 'descent' ? 1 + 0.1 * this.brank('b_storm') : 1);
     const dir = Math.sign(f.x - this.x) || this.face, dmg = Math.max(1, Math.round(this.power() * this.counterMult * mult * (this.mantleT > 0 ? 1.3 : 1))), before = f.hp;
-    if (f.hit(dmg, dir, 0.9, false, { poise: 34, ...(this.boltKind === 'pursuit' ? { ky: 380 } : {}) })) {
+    if (f.hit(dmg, dir, 0.9, false, { poise: 34, cracks: true, ...(this.boltKind === 'pursuit' ? { ky: 380 } : {}) })) {
       this.boltHits++; this.comboHits++;
       this.w.save.bestCombo = Math.max(this.w.save.bestCombo ?? 0, this.comboHits);
       this.zaps.zap(this.x, this.y - 6, f.box.centerX, f.box.centerY, { width: 2.4, life: 0.2, forks: 1 });
@@ -1195,7 +1217,7 @@ export class Player {
   private pogo() {
     this.toFree();
     this.body.setVelocityY(-JUMP_V * 0.8);
-    this.airAttacks = 0; this.airDash = this.airDashes();
+    this.airAttacks = 0; this.airDash = this.airDashes(); this.wingsAgain();
     this.grantInvuln(0.12);
     this.w.burst(this.x, this.feet + 6, 0);
     this.noteStyle('pogo', true);
@@ -1370,7 +1392,7 @@ export class Player {
       const approach = (n: number, target: number) => n + Phaser.Math.Clamp(target - n, -SWIM_ACCEL * dt, SWIM_ACCEL * dt);
       b.setVelocity(approach(b.velocity.x, mx * speed + w.flowX), approach(b.velocity.y, w.air && vy < 0 ? Math.max(vy, (rest - this.feet) * 4) : vy)); }
     if (my > 0.5) this.dropT = 0.1;
-    if (c.pressed('jump')) { if (w.air && this.feet - (w.surface + FLOAT_DEPTH) < 12) { w.breachT = 0.4; w.swimming = false; this.state = 'free'; b.setVelocityY(-440); b.setGravityY(GRAV); this.airJumps = this.airJumpCount(); this.airDash = this.airDashes(); this.w.playEffect('splash'); }
+    if (c.pressed('jump')) { if (w.air && this.feet - (w.surface + FLOAT_DEPTH) < 12) { w.breachT = 0.4; w.swimming = false; this.state = 'free'; this.jumpBuf = 0; b.setVelocityY(-440); b.setGravityY(GRAV); this.airJumps = this.airJumpCount(); this.airDash = this.airDashes(); this.w.playEffect('splash'); }
       else if (w.strokeCd <= 0) { b.setVelocityY(-210); w.strokeCd = 0.28; this.w.playEffect('swimStroke'); } }
     if (c.pressed('dodge')) this.swimDash();
     else if (c.pressed('parry')) this.startParry();
@@ -1484,7 +1506,7 @@ export class Player {
     if (d < 30 || this.st > 0.6 || (this.st > 0.08 && (b.blocked.left || b.blocked.right || b.blocked.up))) {
       b.setVelocity(this.face * 110, -130);
       h.f = null;
-      this.airDash = this.airDashes();
+      this.airDash = this.airDashes(); this.wingsAgain();
       this.startMove(this.onGround ? CHAINS.arrive : CHAINS.arriveAir);
       return;
     }
@@ -1492,7 +1514,7 @@ export class Player {
   }
   private hookBite(f: FoeLike) {
     const h = this.hook, dmg = Math.round(this.power() * this.counterMult * HOOK_DMG * Phaser.Math.FloatBetween(0.95, 1.05)), before = f.hp;
-    if (!f.hit(dmg, this.face, 0.3, false, { poise: 40, stun: 0.6, noKnock: true, tag: 'chain' })) { this.endHook(false); return; }
+    if (!f.hit(dmg, this.face, 0.3, false, { poise: 40, stun: 0.6, noKnock: true, tag: 'chain', cracks: true })) { this.endHook(false); return; }
     this.kindle(f);
     dayCount(this.w.save, 'chain_hooks');
     haptic('hit');
@@ -1614,7 +1636,7 @@ export class Player {
       const swap = this.swapStrikeT > 0 ? 1.5 : 1;
       const force = this.atk.force * this.atkMult * (counter ? 1.5 : 1) * swap;
       const beforeHp = f.hp;
-      if (f.hit(Math.round(dmg * swap), this.face, force, crit, { poise: this.atk.poise * this.atkMult * this.w.d.heavyPoiseMult * (this.atk.heavy && wears(ps, 'broken_idol') ? 1.4 : 1), kx: this.atk.kx * this.face, ky: this.atk.ky, launch: this.atk.launch, heavy: this.atk.heavy, guardBreak: this.atk.guardBreak, tag: isChainMove(this.atk.id) ? 'chain' : undefined })) {
+      if (f.hit(Math.round(dmg * swap), this.face, force, crit, { poise: this.atk.poise * this.atkMult * this.w.d.heavyPoiseMult * (this.atk.heavy && wears(ps, 'broken_idol') ? 1.4 : 1), kx: this.atk.kx * this.face, ky: this.atk.ky, launch: this.atk.launch, heavy: this.atk.heavy, guardBreak: this.atk.guardBreak, cracks: this.atk.heavy || this.atk.finisher || this.combo === 2, tag: isChainMove(this.atk.id) ? 'chain' : undefined })) {
         haptic('hit');
         landed = true;
         const dealt = beforeHp !== undefined && f.hp !== undefined ? Math.max(0, beforeHp - f.hp) : Math.round(dmg * swap);
@@ -1725,6 +1747,7 @@ export class Player {
       return true;
     }
     dmg = Math.max(1, Math.round(dmg));
+    if (!h.hazard) dmg = this.w.foeBlow?.(dmg) ?? dmg;
     valorTrack.hurt(); haptic('hurt'); input.rumble(0.5, 0.2, 120);
     this.styleMeter.hurt();
     this.bow.cancel(); this.flame.cancel(); this.dropRing();
@@ -1836,6 +1859,7 @@ export class Player {
 
   /** Pick the sheet frame and place the sprite, blade arc and auras on the body. */
   private draw(dt = 0) {
+    this.wingBeat.update(dt, this.x, this.feet);
     const b = this.body;
     const vx = Math.abs(b.velocity.x);
     const ground=this.onGround;

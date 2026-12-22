@@ -10,6 +10,7 @@ import { h, btn, pushLayer, popLayer, clear, focusFirst } from './dom';
 import { img, iconUrl } from './icons';
 import { input, ACTION_LABELS, DEFAULT_KEYS, type Action } from '../core/input';
 import { settings, saveSettings, resetSettings, isTouchDevice } from '../core/settings';
+import { num, pct } from '../core/fmt';
 import { applyTextSize } from './textSize';
 import { applyColorVision } from './colorVision';
 import { sfx, audio } from '../audio/audio';
@@ -148,6 +149,9 @@ export function addMenuTab(section: string, tab: { id: string; label: string; ic
 /** A host build's panel under Elior's skill trees (the Phaser build's points past a full tree). */
 let skillPanel: ((kit: MenuPageKit) => HTMLElement) | null = null;
 export function setSkillPanel(fn: (kit: MenuPageKit) => HTMLElement) { skillPanel = fn; }
+let hostMap: (() => HTMLElement | null) | null = null;
+/** A host build's own Map page while it has one to show (the Phaser build's Wilderness run); the original sets none. */
+export function setHostMap(f: (() => HTMLElement | null) | null) { hostMap = f; }
 const pageKit = (): MenuPageKit => ({ rerender: render, setTab, batch: () => pointBatch, pointBatchPicker, itemIcon, itemName, modLines, rarityStyle, lockButton });
 /** Old page names still open the right sub-tab. */
 const ALIASES: Record<string, string> = { journal: 'quests' };
@@ -262,7 +266,7 @@ function render() {
     case 'progression': bodyEl.appendChild(progressionTab()); break;
     case 'skills': bodyEl.appendChild(skillsTab()); break;
     case 'echoes': bodyEl.appendChild(echoesTab()); break;
-    case 'map': bodyEl.appendChild(mapTab()); break;
+    case 'map': bodyEl.appendChild(hostMap?.() ?? mapTab()); break;
     case 'chapters': bodyEl.appendChild(chaptersTab(closeMenu)); break;
     case 'valor': bodyEl.appendChild(valorTab(render)); break;
     case 'quests': bodyEl.appendChild(journalTab('quests')); break;
@@ -292,37 +296,36 @@ function characterTab() {
   const preview = (k: StatKey, by = amount) => {
     if (!by) return '';
     const next = derive({ ...s, stats: { ...s.stats, [k]: s.stats[k] + by } });
-    const pair = (label: string, a: number, b: number, unit = '') => `${label} ${a.toFixed(1)}${unit} → ${b.toFixed(1)}${unit}`;
+    const pair = (label: string, a: number, b: number, unit = '') => `${label} ${num(a, 1)}${unit} → ${num(b, 1)}${unit}`;
     return k === 'vit' ? pair('HP', d.maxHp, next.maxHp) : k === 'str' ? pair('Attack', d.atk, next.atk) :
-      k === 'agi' ? pair('Attack speed', d.aspd, next.aspd, '×') + ' · ' + pair('Crit', d.crit * 100, next.crit * 100, '%') :
+      k === 'agi' ? pair('Attack speed', d.aspd * 100, next.aspd * 100, '%') + ' · ' + pair('Crit', d.crit * 100, next.crit * 100, '%') :
       k === 'end' ? pair('HP', d.maxHp, next.maxHp) + ' · ' + pair('Reduction', d.dr * 100, next.dr * 100, '%') :
-      k === 'res' ? pair('Echo damage', d.echoDmg, next.echoDmg, '×') + ' · ' + pair('Super charge', d.rallyMult, next.rallyMult, '×') :
-      pair('Ability power', d.abil, next.abil, '×') + ' · ' + pair('Energy', d.maxCe, next.maxCe);
+      k === 'res' ? pair('Echo damage', d.echoDmg * 100, next.echoDmg * 100, '%') + ' · ' + pair('Super charge', d.rallyMult * 100, next.rallyMult * 100, '%') :
+      pair('Ability power', d.abil * 100, next.abil * 100, '%') + ' · ' + pair('Energy', d.maxCe, next.maxCe);
   };
   const rows = STAT_KEYS.map((k) => h('div', { class: 'stat-row' },
     h('div', { 'data-tip': `${STAT_INFO[k].desc} Next ${amount || 1} point${(amount || 1) > 1 ? 's' : ''}: ${preview(k, amount || 1)}.`, 'data-k': 'tip_' + k }, h('div', { class: 'nm' }, STAT_INFO[k].name), h('div', { class: 'ds' }, STAT_INFO[k].desc), amount ? h('div', { class: 'ds up', 'data-k': 'preview_' + k }, preview(k)) : null),
-    h('div', { class: 'val' }, String(d.stats[k]), d.stats[k] !== s.stats[k] ? h('span', { class: 'up', style: 'font-size:0.7em;margin-left:4px' }, `(${s.stats[k]}+${d.stats[k] - s.stats[k]})`) : null),
+    h('div', { class: 'val' }, num(d.stats[k]), Math.round(d.stats[k]) !== s.stats[k] ? h('span', { class: 'up' }, `(${num(s.stats[k])}+${num(Math.round(d.stats[k]) - s.stats[k])})`) : null),
     btn('+' + (amount || 1), () => { spendStat(k); }, 'btn plus', { disabled: s.statPoints <= 0, 'data-k': 'st_' + k, 'aria-label': 'Raise ' + STAT_INFO[k].name + ' by ' + amount, 'data-tip': `${STAT_INFO[k].name}: ${preview(k, amount || 1)}.` }),
   ));
-  rows.push(h('div', { class: 'stat-row' }, h('div', null, h('div', { class: 'nm' }, 'Covenant Energy'), h('div', { class: 'ds' }, flag('relic_taken') ? 'Fuels abilities. Grows with Wisdom.' : 'Dormant. Something in the temple may wake it.')), h('div', { class: 'val' }, flag('relic_taken') ? String(d.maxCe) : '—'), h('span')));
+  rows.push(h('div', { class: 'stat-row' }, h('div', null, h('div', { class: 'nm' }, 'Covenant Energy'), h('div', { class: 'ds' }, flag('relic_taken') ? 'Fuels abilities. Grows with Wisdom.' : 'Dormant. Something in the temple may wake it.')), h('div', { class: 'val' }, flag('relic_taken') ? num(d.maxCe) : '—'), h('span')));
   rows.push(h('div', { class: 'stat-row' }, h('div', null, h('div', { class: 'nm' }, 'Summon Capacity'), h('div', { class: 'ds' }, 'Echoes that can fight beside you at once. Grows with the story and the Commander tree.')), h('div', { class: 'val' }, String(d.echoSlots)), h('span')));
-  const pct = (v: number) => (v * 100).toFixed(1) + '%';
   const derived = h('div', { class: 'kv' },
-    'Health', `${Math.ceil(s.hp)} / ${d.maxHp}`,
-    'Health regeneration', `${(d.hpRegen * 100).toFixed(1)}% / sec · after 4s unharmed`,
-    'Attack power', d.atk.toFixed(1),
+    'Health', `${num(Math.ceil(s.hp))} / ${num(d.maxHp)}`,
+    'Health regeneration', `${pct(d.hpRegen)} / sec · after 4s unharmed`,
+    'Attack power', num(d.atk),
     'Damage reduction', pct(d.dr),
     'Critical chance', pct(d.crit),
-    'Critical damage', '×' + d.critDmg.toFixed(2),
-    'Attack speed', '×' + d.aspd.toFixed(2),
-    'Move speed', '×' + d.speed.toFixed(2),
-    'Ability power', '×' + d.abil.toFixed(2),
-    'Skill recharge', '×' + d.skillRecharge.toFixed(2),
-    'Melee skill bonus', '×' + d.meleeMult.toFixed(2),
-    'Parry window', (d.parryWin * 1000).toFixed(0) + ' ms',
-    'Super charge rate', '×' + d.rallyMult.toFixed(2),
-    'Echo damage', '×' + d.echoDmg.toFixed(2),
-    'Echo health', '×' + d.echoHp.toFixed(2),
+    'Critical damage', pct(d.critDmg),
+    'Attack speed', pct(d.aspd),
+    'Move speed', pct(d.speed),
+    'Ability power', pct(d.abil),
+    'Skill recharge', pct(d.skillRecharge),
+    'Melee skill bonus', pct(d.meleeMult),
+    'Parry window', num(d.parryWin * 1000) + ' ms',
+    'Super charge rate', pct(d.rallyMult),
+    'Echo damage', pct(d.echoDmg),
+    'Echo health', pct(d.echoHp),
     'Weapon', FAMILY_NAMES[d.family],
   );
   for (const [i, el] of Array.from(derived.childNodes).entries()) {
@@ -336,7 +339,7 @@ function characterTab() {
       h('div', { class: 'box', style: 'flex:1.3;min-width:280px' },
         h('h3', null, `Elior — Level ${s.level}`, titleOf(s) ? h('span', { class: 'worn-title', 'data-k': 'worn_title' }, titleOf(s)) : null),
         btn('Character board', () => openCharacterBoard(), 'btn small', { 'data-k': 'elior_board' }),
-        h('div', { class: 'muted', style: 'font-size:0.9em;margin-bottom:6px' }, `Experience ${Math.floor(s.xp)} / ${xpToNext(s.level)} · Points to spend: `, h('b', { style: 'color:var(--gold-hi)' }, String(s.statPoints))),
+        h('div', { class: 'muted', style: 'font-size:0.9em;margin-bottom:6px' }, `Experience ${num(Math.floor(s.xp))} / ${num(xpToNext(s.level))} · Points to spend: `, h('b', { style: 'color:var(--gold-hi)' }, num(s.statPoints))),
         h('div', { class: 'bar', style: 'margin-bottom:8px' }, h('i', { style: `width:${(s.xp / xpToNext(s.level)) * 100}%` })),
         h('p', { class: 'muted', style: 'font-size:0.85em' }, 'Controlled power growth: levels add health and equipment attack, with smaller attack gains after level 100. Offensive attributes soften above 60; every point still helps. Ability and Echo bonuses add together. Life steal restores at most 4% maximum health per second.'),
         pointBatchPicker(), rows,
@@ -344,7 +347,7 @@ function characterTab() {
       h('div', { class: 'col', style: 'flex:1;min-width:220px' },
         h('div', { class: 'box' }, h('h3', null, 'Derived'), derived),
         h('div', { class: 'box' }, h('h3', null, 'Progress'), h('div', { class: 'kv' },
-          h('span', null, 'Silver'), h('span', null, String(s.silver)),
+          h('span', null, 'Silver'), h('span', null, num(s.silver)),
           h('span', null, 'Balm charges'), h('span', null, `${s.balm} / ${s.balmMax}`),
           h('span', null, 'Echoes purified'), h('span', null, String(s.echoes.length)),
           h('span', null, 'Inscriptions'), h('span', null, String(s.lore.length)),
@@ -391,7 +394,7 @@ function rarityStyle(r: number) {
 }
 
 function itemName(it: ItemInst) {
-  return ITEMS[it.id].name + (it.lootPower ? ` · Power ${it.lootPower}` : '') + (it.trialTier ? ` · Ascension ${it.trialTier}` : '') + (it.plus ? ` +${it.plus}` : '') + (it.legend && LEGENDS[it.legend] ? ` ✦ ${rankedName(G.save, it.legend)}` : '') + (perkOf(it) ? ` ◆ ${perkOf(it)!.name}` : '');
+  return ITEMS[it.id].name + (it.lootPower ? ` · Power ${num(it.lootPower)}` : '') + (it.trialTier ? ` · Ascension ${it.trialTier}` : '') + (it.plus ? ` +${it.plus}` : '') + (it.legend && LEGENDS[it.legend] ? ` ✦ ${rankedName(G.save, it.legend)}` : '') + (perkOf(it) ? ` ◆ ${perkOf(it)!.name}` : '');
 }
 
 /** A piece's Legendary Power, as the item cards show it: its rank in the Codex and what that adds, then what breaking
@@ -425,8 +428,8 @@ function modLines(m: Partial<Record<ModKey, number>>, cmp?: Partial<Record<ModKe
     if (!v && !cmp) continue;
     const c = cmp ? (cmp[k] ?? 0) : null;
     const diff = c !== null ? v - c : 0;
-    out.push(h('div', { 'data-tip': MOD_TIPS[k], 'data-k': 'mtip_' + k, class: 'tipped' }, v ? MOD_LABEL[k](Math.round(v * 10) / 10) : h('span', { class: 'muted' }, MOD_LABEL[k](0).replace('+0', '—')),
-      cmp && Math.abs(diff) > 0.05 ? h('span', { class: diff > 0 ? 'up' : 'down', style: 'margin-left:8px;font-size:0.85em' }, (diff > 0 ? '▲ ' : '▼ ') + Math.abs(Math.round(diff * 10) / 10)) : null));
+    out.push(h('div', { 'data-tip': MOD_TIPS[k], 'data-k': 'mtip_' + k, class: 'tipped' }, v ? MOD_LABEL[k](v) : h('span', { class: 'muted' }, MOD_LABEL[k](0).replace('+0', '—')),
+      cmp && Math.abs(diff) > 0.05 ? h('span', { class: diff > 0 ? 'up' : 'down', style: 'margin-left:8px;font-size:0.85em' }, (diff > 0 ? '▲ ' : '▼ ') + num(Math.abs(diff), 1)) : null));
   }
   return out;
 }
@@ -471,7 +474,7 @@ function equipmentTab() {
         h('p', { class: G.d.sets[base.set] >= 3 ? 'up' : 'muted' }, `3 pieces: ${GEAR_SETS[base.set].three}`),
       ) : null,
       sel.trialWave ? h('p', { class: 'muted' }, `Earned at Trial wave ${sel.trialWave}${sel.trialTier ? ` · +${Math.min(100, sel.trialTier) * 15}% base gear power` : ''}.`) : null,
-      sel.lootWave ? h('p', { class: 'up' }, `Wave ${sel.lootWave} reward · Power ${sel.lootPower}. Greater Power increases this item's stats. Equip it to gain the bonus.`) : null,
+      sel.lootWave ? h('p', { class: 'up' }, `Wave ${sel.lootWave} reward · Power ${num(sel.lootPower!)}. Greater Power increases this item's stats. Equip it to gain the bonus.`) : null,
       base.lore ? h('p', { style: 'font-style:italic;margin:6px 0 0;font-size:0.92em' }, base.lore) : null,
       !isEq && eq ? h('div', { class: 'muted', style: 'font-size:0.82em;margin-top:6px' }, `Compared with ${itemName(eq)} (equipped).`) : null,
       h('div', { style: 'display:flex;gap:8px;margin-top:10px;flex-wrap:wrap' },
@@ -487,7 +490,7 @@ function equipmentTab() {
     h('div', { class: 'col', style: 'flex:1.1;min-height:0' }, slotChips, h('div', { class: 'scroll', style: 'flex:1' }, list)),
     h('div', { class: 'col scroll', style: 'flex:1;min-height:0' }, btn('Weapon mastery & armor sets', () => setTab('progression'), 'btn small', { 'data-k': 'view_progression' }), detail,
       h('div', { class: 'box' }, h('h3', null, 'Materials & relics'),
-        h('div', { class: 'mats' }, mats.length ? mats.map(([k, n]) => h('span', null, h('b', null, `${n}× `), ITEMS[k].name)) : h('span', null, 'None yet.')),
+        h('div', { class: 'mats' }, mats.length ? mats.map(([k, n]) => h('span', null, h('b', null, `${num(n)}× `), ITEMS[k].name)) : h('span', null, 'None yet.')),
         s.keyItems.length ? h('div', { class: 'mats', style: 'margin-top:6px' }, s.keyItems.map((k) => h('span', { style: 'color:var(--gold-hi)' }, ITEMS[k]?.name ?? k))) : null,
       ),
     ),
@@ -621,7 +624,7 @@ function itemsTab() {
       ? who.map((r) => btn(`${def.verb} as ${r.name}`, () => use(id, r.id), 'btn small primary', { 'data-k': `use_${id}_${r.id}`, style: 'min-height:44px' }))
       : [btn(def.verb, () => use(id), 'btn small primary', { 'data-k': 'use_' + id, disabled: id === 'balm_vial' && s.balmMax >= BALM_CAP })];
     return h('div', { class: 'ability-card', 'data-pack': id },
-      h('div', { class: 'row', style: 'align-items:center;gap:10px' }, img(def.icon, def.color ?? '#f6dea0'), h('div', null, h('h3', null, def.name), h('div', { class: 'eyebrow' }, `× ${n}`))),
+      h('div', { class: 'row', style: 'align-items:center;gap:10px' }, img(def.icon, def.color ?? '#f6dea0'), h('div', null, h('h3', null, def.name), h('div', { class: 'eyebrow' }, `× ${num(n)}`))),
       h('p', null, def.desc), h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, actions));
   });
   const mats = Object.entries(s.materials).filter(([, n]) => n > 0);
@@ -631,7 +634,7 @@ function itemsTab() {
       ex ? h('p', { class: 'up', 'data-k': 'pack_elixir' }, `${ELIXIRS[ex].name}: ${Math.ceil(elixirLeft(s) / 60)} min left`) : null,
       h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' }, btn('Visit the store', () => setTab('store'), 'btn small', { 'data-k': 'pack_store' }))),
     ids.length ? h('div', { class: 'ability-catalog' }, cards) : h('div', { class: 'box muted' }, 'Nothing to use yet. Elixirs, Balm vials, tomes and satchels from the store land here.'),
-    h('div', { class: 'box' }, h('h3', null, 'Materials'), h('div', { class: 'mats' }, mats.length ? mats.map(([k, n]) => h('span', null, h('b', null, `${n}× `), ITEMS[k]?.name ?? k)) : h('span', null, 'None yet.'))),
+    h('div', { class: 'box' }, h('h3', null, 'Materials'), h('div', { class: 'mats' }, mats.length ? mats.map(([k, n]) => h('span', null, h('b', null, `${num(n)}× `), ITEMS[k]?.name ?? k)) : h('span', null, 'None yet.'))),
     s.keyItems.length ? h('div', { class: 'box' }, h('h3', null, 'Keepsakes'), h('div', { class: 'mats' }, s.keyItems.map((k) => h('span', { style: 'color:var(--gold-hi)' }, ITEMS[k]?.name ?? k)))) : null);
 }
 
@@ -754,8 +757,8 @@ function echoesTab() {
         h('div', { class: 'muted', style: 'font-size:0.85em;margin:4px 0' }, `Original form: ${sp.stages[0].name}`),
         h('div', { class: 'kv', style: 'margin-top:4px' },
           h('span', null, 'Level'), h('span', null, `${sel.level} / ${ECHO_LEVEL_CAP}`),
-          h('span', null, 'Health'), h('span', null, `${Math.ceil(sel.hp > 0 ? Math.min(sel.hp, maxHp) : 0)} / ${maxHp}`),
-          h('span', null, 'Attack'), h('span', null, echoAtk(s, sel, d).toFixed(1)),
+          h('span', null, 'Health'), h('span', null, `${num(Math.ceil(sel.hp > 0 ? Math.min(sel.hp, maxHp) : 0))} / ${num(maxHp)}`),
+          h('span', null, 'Attack'), h('span', null, num(echoAtk(s, sel, d))),
           h('span', { 'data-tip': 'One Echo called alone fights with the whole bond: +80% attack and +50% health. As one of two, half of that.', class: 'tipped' }, 'Bond'), h('span', { 'data-k': 'ec_bond' }, echoBond(s) ? `+${Math.round(echoBond(s) * 80)}% attack · +${Math.round(echoBond(s) * 50)}% health` : 'None (call fewer for more)'),
         ),
         h('div', { class: 'bar', style: 'margin-top:6px' }, h('i', { style: `width:${sel.level >= ECHO_LEVEL_CAP ? 100 : (sel.xp / echoXpToNext(sel.level)) * 100}%` })),
@@ -994,8 +997,10 @@ function journalTab(view: typeof jView) {
   } else if (jView === 'beasts') {
     [left, right] = bestiaryPanes(jSel, (id) => { jSel = id; render(); });
   } else {
-    if (!jSel && s.lore[0]) jSel = s.lore[0];
-    left = h('div', { class: 'list' }, s.lore.length ? s.lore.map((id) => h('button', { class: 'row-item' + (id === jSel ? ' sel' : ''), 'data-nav': '', 'data-k': 'l_' + id, onclick: () => { jSel = id; render(); } },
+    // A save from the other edition may hold an inscription this one does not know.
+    const known = s.lore.filter((id) => LORE[id]);
+    if (!jSel && known[0]) jSel = known[0];
+    left = h('div', { class: 'list' }, known.length ? known.map((id) => h('button', { class: 'row-item' + (id === jSel ? ' sel' : ''), 'data-nav': '', 'data-k': 'l_' + id, onclick: () => { jSel = id; render(); } },
       img('book', '#f6dea0'), h('div', null, h('div', { class: 'nm' }, LORE[id].title), h('div', { class: 'sub' }, LORE[id].ref)), h('span'))) : h('div', { class: 'muted' }, 'Inscriptions you read are kept here.'));
     const L = jSel ? LORE[jSel] : null;
     right = L ? h('div', { class: 'box' }, h('div', { class: 'title-text' }, L.title), h('p', { style: 'font-style:italic;font-size:1.08em;line-height:1.5' }, '“' + L.text + '”'), h('div', { class: 'eyebrow' }, L.ref), h('p', { class: 'muted' }, L.note)) : h('div', { class: 'box muted' }, 'Select an inscription.');
@@ -1045,7 +1050,7 @@ function costView(cost: Record<string, number>) {
   const s = G.save;
   return h('div', { class: 'mats' }, Object.entries(cost).map(([k, v]) => {
     const have = k === 'silver' ? s.silver : s.materials[k] ?? 0;
-    return h('span', { class: have >= v ? '' : 'down' }, h('b', null, `${v}`), ` ${k === 'silver' ? 'silver' : ITEMS[k].name} (${have})`);
+    return h('span', { class: have >= v ? '' : 'down' }, h('b', null, num(v)), ` ${k === 'silver' ? 'silver' : ITEMS[k].name} (${num(have)})`);
   }));
 }
 
@@ -1363,11 +1368,11 @@ let confirmKey: string | null = null;
 /** Silver and Relic Shards, beside the tabs. */
 function purse() {
   const shards = G.save.materials[SHARD] ?? 0;
-  return h('span', { class: 'silver', 'data-k': 'purse' }, `${G.save.silver} silver` + (shards ? ` · ${shards} relic ${shards === 1 ? 'shard' : 'shards'}` : ''));
+  return h('span', { class: 'silver', 'data-k': 'purse' }, `${num(G.save.silver)} silver` + (shards ? ` · ${num(shards)} relic ${shards === 1 ? 'shard' : 'shards'}` : ''));
 }
 
 function matsView(m: Record<string, number>) {
-  return h('div', { class: 'mats' }, Object.entries(m).map(([k, n]) => h('span', null, h('b', null, `${n}× `), ITEMS[k].name)));
+  return h('div', { class: 'mats' }, Object.entries(m).map(([k, n]) => h('span', null, h('b', null, `${num(n)}× `), ITEMS[k].name)));
 }
 
 function lockButton(it: ItemInst) {
@@ -1406,7 +1411,7 @@ function storePane(atStall: boolean) {
         o.item && eq ? h('div', { class: 'muted', style: 'font-size:0.78em' }, `Compared with ${itemName(eq)} (equipped).`) : null,
         o.closed ? h('div', { class: 'muted', style: 'font-size:0.85em' }, o.closed) : null),
       h('div', { style: 'display:flex;gap:8px;align-items:center' },
-        h('span', { class: 'price' }, `${o.silver}` + (o.shards ? ` + ${o.shards} ◆` : '')),
+        h('span', { class: 'price' }, num(o.silver) + (o.shards ? ` + ${num(o.shards)} ◆` : '')),
         btn('Buy', () => {
           const msg = buyOffer(s, o);
           if (!msg) return;
@@ -1440,7 +1445,7 @@ function sellPane(dismantle: boolean) {
     const got = dismantle ? dismantleItem(s, it) : sellItem(s, it)?.mats;
     if (!got) return;
     sfx(dismantle ? 'hitMetal' : 'pickup');
-    G.ui.toast(Object.entries(got).map(([k, n]) => `${ITEMS[k].name} ×${n}`).join(' · '), 'loot');
+    G.ui.toast(Object.entries(got).map(([k, n]) => `${ITEMS[k].name} ×${num(n)}`).join(' · '), 'loot');
     if (rank) { sfx('loot'); G.ui.toast(rank === 1 ? `✦ ${LEGENDS[it.legend!].name} is written in the Codex · Dov can imprint it (Dov → Imprint)` : `✦ ${LEGENDS[it.legend!].name} deepens to rank ${ROMAN[rank]}: ${rankText(it.legend!, rank)}`, 'good'); }
     renderAny();
   };
@@ -1450,7 +1455,7 @@ function sellPane(dismantle: boolean) {
       h('div', null,
         h('div', { class: 'nm', style: rarityStyle(it.rarity) }, itemName(it)),
         h('div', { class: 'sub' }, `${RARITY_NAMES[it.rarity]} ${SLOT_NAMES[ITEMS[it.id].slot as Slot]}` + (reason ? ` · ${reason}` : '')),
-        reason ? null : h('div', { style: 'font-size:0.85em' }, dismantle ? null : h('span', { class: 'price' }, `${sellPrice(it)} silver`), matsView(salvageOf(it, dismantle))),
+        reason ? null : h('div', { style: 'font-size:0.85em' }, dismantle ? null : h('span', { class: 'price' }, `${num(sellPrice(it))} silver`), matsView(salvageOf(it, dismantle))),
         !reason && it.legend && LEGENDS[it.legend] ? h('div', { class: teaches(s, it) ? 'up' : 'muted', style: 'font-size:0.82em', 'data-k': 'teach_' + it.uid }, `✦ ${teachLine(s, it)}`) : null),
       h('div', { style: 'display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end' },
         ITEMS[it.id].unique || isWorn(s, it.uid) ? null : lockButton(it),
@@ -1459,15 +1464,15 @@ function sellPane(dismantle: boolean) {
   const backs = !dismantle && buyback.length ? [h('h3', { style: 'margin:12px 0 4px' }, 'Buy back'), h('div', { class: 'muted', style: 'font-size:0.85em' }, 'Your last ten sales, until you close the game. The salvage goes back with the silver.'),
     h('div', { class: 'list' }, buyback.map((sale, i) => h('div', { class: 'row-item', style: 'cursor:default' }, itemIcon(sale.it),
       h('div', null, h('div', { class: 'nm', style: rarityStyle(sale.it.rarity) }, itemName(sale.it)), matsView(sale.mats)),
-      h('div', { style: 'display:flex;gap:8px;align-items:center' }, h('span', { class: 'price' }, `${sale.silver}`),
+      h('div', { style: 'display:flex;gap:8px;align-items:center' }, h('span', { class: 'price' }, num(sale.silver)),
         btn('Buy back', () => { if (buyBack(s, sale)) { sfx('loot'); renderAny(); } }, 'btn small', { disabled: !canBuyBack(s, sale), 'data-k': 'back_' + i })))))] : [];
   return h('div', { class: 'col', style: 'flex:1' },
     h('div', { class: 'muted', style: 'font-size:0.88em' }, dismantle
       ? 'Dov breaks gear down for twice the salvage of a sale, and no silver. Press twice to confirm.'
       : 'Selling pays silver and salvage. Rare gear and up asks you to confirm. Epic and up also yields Relic Shards.'),
-    trash.length ? btn(`Sell all junk · ${trash.length} ${trash.length === 1 ? 'item' : 'items'} · ${junkSilver} silver`, () => {
+    trash.length ? btn(`Sell all junk · ${trash.length} ${trash.length === 1 ? 'item' : 'items'} · ${num(junkSilver)} silver`, () => {
       const r = sellJunk(s);
-      if (r.n) { sfx('pickup'); G.ui.toast(`Sold ${r.n} for ${r.silver} silver`, 'loot'); renderAny(); }
+      if (r.n) { sfx('pickup'); G.ui.toast(`Sold ${r.n} for ${num(r.silver)} silver`, 'loot'); renderAny(); }
     }, 'btn small', { 'data-k': 'sell_junk', style: 'margin:6px 0', title: `${RARITY_NAMES[junkBelow(s)]} gear and below, untempered, unlocked and without a Legendary Power, where you already wear something at least as rare.` }) : null,
     filter,
     rows.length ? h('div', { class: 'list' }, rows) : h('div', { class: 'muted' }, 'Nothing to part with. Equipped gear and keepsakes stay with you.'),
@@ -1518,7 +1523,7 @@ function reforgePane() {
       const r = lineRange(it, a.key), at = lineAt(it, i), chance = betterChance(it, i), key = `rf_${it.uid}_${i}`;
       return h('div', { style: 'display:flex;align-items:center;gap:8px;margin-top:4px' },
         h('div', { style: 'flex:1;min-width:0' },
-          h('div', { class: 'sub' }, `${MOD_LABEL[a.key](a.v)}${r ? ` · range ${r.lo}–${r.hi}` : ''}`),
+          h('div', { class: 'sub' }, `${MOD_LABEL[a.key](a.v)}${r ? ` · range ${num(r.lo, 1)}–${num(r.hi, 1)}` : ''}`),
           h('div', { style: 'height:4px;border-radius:2px;background:rgba(0,0,0,.5);overflow:hidden' }, h('div', { style: `height:100%;width:${Math.round(at * 100)}%;background:${at >= 1 ? '#9be07a' : '#e2b85a'}` }))),
         btn(chance > 0 ? `Reforge · ${Math.round(chance * 100)}%` : 'At its best', () => {
           const out = reforge(s, it, i);

@@ -123,20 +123,23 @@ try {
   assert.ok(flip.vy < 0 && Math.sign(flip.vx) === -flip.face, `the backflip shot leapt away from the foe (${JSON.stringify(flip)})`);
   await until(page, () => { const p = window.__remnant.world.player; return p.onGround && p.state === 'free'; });
   await E(page, () => window.place(-140));
-  // On a loaded runner the press can arrive after she lands: lift her again and press again, up to three times (what
-  // is checked is the diving arrow, not how long she hangs).
-  for (let tries = 0; ; tries++) {
-    await page.keyboard.down('Space');
-    await until(page, () => !window.__remnant.world.player.onGround);
-    await page.waitForTimeout(120);
-    await page.keyboard.up('Space');
-    if (tries) await E(page, () => window.__remnant.world.player.body.setVelocityY(-260));
-    await page.keyboard.down('KeyS'); await page.keyboard.press('KeyJ'); await page.keyboard.up('KeyS');
-    const dove = await page.waitForFunction(() => window.__remnant.world.player.bow.arrows.some((a) => a.life > 0 && a.move === 'bow_dive' && a.vy > 0), null, { timeout: 4000 }).then(() => true, () => false);
-    if (dove) break;
-    assert.ok(tries < 2, 'Down + Strike in the air looses a diving arrow');
-    await until(page, () => { const p = window.__remnant.world.player; return p.onGround && p.state === 'free'; });
-  }
+  // The keys go on the game's own frames: sent from here, a busy runner delivers them after she has landed. Jump, then
+  // Down + Strike near the top; the arrow is watched for on every frame, for five seconds of play.
+  await E(page, () => {
+    const w = window.__remnant.world, p = w.player, key = (code, down) => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, bubbles: true }));
+    let frame = 0, struck = 0; window.dove = null; key('Space', true);
+    const tick = () => {
+      frame++;
+      if (!struck && !p.onGround && p.body.velocity.y > -140) { struck = frame; key('KeyS', true); key('KeyJ', true); }
+      if (struck && frame === struck + 2) { key('KeyJ', false); key('KeyS', false); key('Space', false); }
+      if (p.bow.arrows.some((a) => a.life > 0 && a.move === 'bow_dive' && a.vy > 0)) window.dove = true;
+      else if (frame > 300) window.dove = false;
+      if (window.dove !== null && frame > struck + 2) w.events.off('postupdate', tick);
+    };
+    w.events.on('postupdate', tick);
+  });
+  await page.waitForFunction(() => window.dove !== null, null, { timeout: 120000 });
+  assert.ok(await E(page, () => window.dove), 'Down + Strike in the air looses a diving arrow');
   console.log('Evasive shots: Dodge then Strike flipped her back with a shot; Down + Strike in the air loosed a diving arrow');
 
   // ---- drawing in the air slows her fall

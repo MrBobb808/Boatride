@@ -200,6 +200,18 @@ const ICONS: Record<string, Draw> = {
     x.fill();
     line(x, [8, 28, 22, 6], 1.2);
   },
+  // An eagle seen from below, wings spread over the nest (the Bearing Wings).
+  eagle: (x) => {
+    for (const d of [-1, 1]) {
+      const X = (n: number) => 16 + d * n;
+      fillPoly(x, [X(0), 9, X(4), 7.5, X(10), 3, X(15), 3, X(14), 8, X(12), 9, X(12.5), 13, X(10), 12.5, X(9.5), 16, X(7), 14.5, X(5.5), 17, X(3), 15, X(0), 18]);
+    }
+    fillPoly(x, [13.6, 6, 16, 3, 18.4, 6, 17.6, 9, 14.4, 9]);
+    fillPoly(x, [14, 16, 18, 16, 19.5, 21, 16, 19.6, 12.5, 21]);
+    x.lineWidth = 1.7;
+    x.beginPath(); x.arc(16, 18.5, 9, 0.35, Math.PI - 0.35); x.stroke();
+    line(x, [9, 26, 14, 24, 19, 27, 24, 24.5], 1.5);
+  },
   book: (x) => {
     fillPoly(x, [6, 6, 15, 8, 15, 27, 6, 25]);
     fillPoly(x, [17, 8, 26, 6, 26, 25, 17, 27]);

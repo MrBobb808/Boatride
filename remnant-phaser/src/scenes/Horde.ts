@@ -2,6 +2,7 @@
 // hero's weapons strike on their own while the player moves, dashes, calls a skill, transforms and switches heroes.
 // Each level-up offers one of three upgrades; each stage ends with a monarch; each stage after is harder. What a
 // run earns (silver, XP, the monarchs' gear) goes back to the journey's save.
+import { num } from '../../../remnant/src/core/fmt';
 import Phaser from 'phaser';
 import { loadSave, newSave, writeSave, gainXp, stats, type PhaserSave } from '../game/save';
 import { settleDay } from '../game/day';
@@ -797,7 +798,7 @@ export class Horde extends Phaser.Scene {
     const at = { level: heroLevelOf(this.save, this.heroId), chapter: Math.min(14, this.stage + 1) }, n = caravanEmbers(this.stage);
     const piece = rollPerk(Math.random() < (this.heroId === 'tirzah' ? 0.6 : 0.35) ? archerDrop(this.save, at.chapter, 'elite') : rollGear(1, at), this.heroId);
     this.eventEmbers += n; this.loot.push(piece);
-    this.ui.toast(`The caravan's chest · ${n} embers · ${this.lootName(piece)}`);
+    this.ui.toast(`The caravan's chest · ${num(n)} embers · ${this.lootName(piece)}`);
     sfx('chest'); sfx('lootRare', { vol: 0.5 }); haptic('kill');
   }
 
@@ -857,7 +858,7 @@ export class Horde extends Phaser.Scene {
       const pair = (Object.keys(EVOLUTIONS) as WeaponId[]).find((w) => EVOLUTIONS[w].with === c.id && this.arsenal.level(w) > 0 && !this.arsenal.evolved.has(w));
       return [p.name, (lv ? `Level ${lv + 1}` : 'New') + (pair && !lv ? ` · evolves ${WEAPONS[pair].name}` : ''), p.desc];
     }
-    return c.id === 'heal' ? ['Rest', 'Boon', 'Recover half your health'] : ['Silver', 'Boon', `+${30 * this.stage} silver`];
+    return c.id === 'heal' ? ['Rest', 'Boon', 'Recover half your health'] : ['Silver', 'Boon', `+${num(30 * this.stage)} silver`];
   }
 
   take(c: Choice) {
@@ -946,12 +947,12 @@ export class Horde extends Phaser.Scene {
     const h = hordeOf(this.save);
     let panel: HTMLElement;
     const draw = () => {
-      const kids: HTMLElement[] = [el('div', 'hz-title', 'THE CAMP'), el('p', 'hz-sub', `${h.embers ?? 0} embers · every run leaves more · best stage ${h.best}${h.nights ? ` · ${h.nights} ${h.nights === 1 ? 'Night' : 'Nights'} held` : ''}`)];
+      const kids: HTMLElement[] = [el('div', 'hz-title', 'THE CAMP'), el('p', 'hz-sub', `${num(h.embers ?? 0)} embers · every run leaves more · best stage ${h.best}${h.nights ? ` · ${h.nights} ${h.nights === 1 ? 'Night' : 'Nights'} held` : ''}`)];
       (kids[1] as HTMLElement).dataset.k = 'hz_camp_embers';
       const board = el('div', 'hz-btns'); board.style.flexDirection = 'column';
       for (const b of BOARD) {
         const r = rank(h, b.id), c = costOf(b.id, r), full = r >= b.max;
-        const btn = el('button', 'hz-btn', `${b.name} ${r}/${b.max} · ${b.per}${full ? '' : ` · ${c} embers`}`, () => { if (buy(h, b.id)) { sfx('chest'); writeSave(this.save); draw(); } }) as HTMLButtonElement;
+        const btn = el('button', 'hz-btn', `${b.name} ${r}/${b.max} · ${b.per}${full ? '' : ` · ${num(c)} embers`}`, () => { if (buy(h, b.id)) { sfx('chest'); writeSave(this.save); draw(); } }) as HTMLButtonElement;
         btn.dataset.k = `hz_board_${b.id}`;
         btn.disabled = full || (h.embers ?? 0) < c;
         board.append(btn);
@@ -1052,9 +1053,9 @@ export class Horde extends Phaser.Scene {
     this.pauseField(true);
     this.overlay = overlay((p) => {
       p.append(el('div', 'hz-title', this.held ? 'THE NIGHT IS HELD' : left ? 'THE REMNANT WITHDRAWS' : 'THE HORDE PREVAILS'), el('p', 'hz-sub', `Stage ${reached} · ${best ? 'a new best' : `best: stage ${this.save.horde?.best ?? reached}`}`), this.statGrid(true));
-      const em = el('p', 'hz-sub', `+${this.embersWon} embers${this.muts.length ? ` (×${mutBonus(this.muts).toFixed(1)} for the hardships)` : ''}${this.held ? ' · the Night held ×1.5' : ''}${this.eventEmbers ? ` · ${this.eventEmbers} of them the caravans'` : ''} · ${hordeOf(this.save).embers ?? 0} to spend at the camp`);
+      const em = el('p', 'hz-sub', `+${num(this.embersWon)} embers${this.muts.length ? ` (×${mutBonus(this.muts).toFixed(1)} for the hardships)` : ''}${this.held ? ' · the Night held ×1.5' : ''}${this.eventEmbers ? ` · ${num(this.eventEmbers)} of them the caravans'` : ''} · ${num(hordeOf(this.save).embers ?? 0)} to spend at the camp`);
       em.dataset.k = 'hz_embers'; p.append(em);
-      if (this.daily) { const dl = el('p', 'hz-sub', this.dayFirst ? `Today's Horde: stage ${reached}, ${this.kills} foes. That is today's ranked run.` : 'Today\'s Horde: practice. Your ranked run for today is already spent.'); dl.dataset.k = 'hz_day_said'; p.append(dl); }
+      if (this.daily) { const dl = el('p', 'hz-sub', this.dayFirst ? `Today's Horde: stage ${reached}, ${num(this.kills)} foes. That is today's ranked run.` : 'Today\'s Horde: practice. Your ranked run for today is already spent.'); dl.dataset.k = 'hz_day_said'; p.append(dl); }
       for (const line of this.deedNews) { const n = el('p', 'hz-sub', line); n.dataset.k = 'hz_deed_done'; p.append(n); }
       for (const line of this.dayNews) { const n = el('p', 'hz-sub', line); n.dataset.k = 'hz_day'; p.append(n); }
       const b = el('div', 'hz-btns');
@@ -1063,7 +1064,7 @@ export class Horde extends Phaser.Scene {
       const back = el('button', 'hz-btn', 'Return to the journey', () => { this.closeCard(); void startScene(this, 'world', { fresh: false }); });
       back.dataset.k = 'hz_return';
       // The run's card for the share sheet (game/shareCard.ts).
-      const share = shareButton({ mode: this.daily ? `Today's Horde · ${dayHorde().key}` : this.night ? 'The Long Night' : 'The Horde', big: `${reached}`, unit: this.held ? 'THE NIGHT HELD' : 'STAGE REACHED', lines: [['Foes', `${this.kills}`], ['Embers', `${this.embersWon}`]], rules: this.muts.length ? MUTATORS.filter((m) => this.muts.includes(m.id)).map((m) => m.name).join(' · ') : undefined });
+      const share = shareButton({ mode: this.daily ? `Today's Horde · ${dayHorde().key}` : this.night ? 'The Long Night' : 'The Horde', big: `${reached}`, unit: this.held ? 'THE NIGHT HELD' : 'STAGE REACHED', lines: [['Foes', num(this.kills)], ['Embers', num(this.embersWon)]], rules: this.muts.length ? MUTATORS.filter((m) => this.muts.includes(m.id)).map((m) => m.name).join(' · ') : undefined });
       if (share) { share.className = 'hz-btn'; b.append(again, share, back); } else b.append(again, back);
       p.append(b);
     });
@@ -1071,10 +1072,10 @@ export class Horde extends Phaser.Scene {
 
   private statGrid(spoils = false) {
     const g = el('div', 'hz-stats'), row = (k: string, v: string) => { const a = el('span', '', k), b = el('b', '', v); g.append(a, b); };
-    row('Foes felled', String(this.kills));
+    row('Foes felled', num(this.kills));
     row('Level', String(this.level));
-    row('Silver', String(this.silver));
-    row('Journey XP', String(this.bankXp()));
+    row('Silver', num(this.silver));
+    row('Journey XP', num(this.bankXp()));
     const ev = this.event.won, held = ([['altars', ev.shrine], ['caravans', ev.caravan], ['braziers', ev.brazier]] as [string, number][]).filter(([, n]) => n > 0);
     if (held.length) row('Events', held.map(([k, n]) => `${k} ${n}`).join(', '));
     if (this.banked) row('Uri', `level ${uriOf(this.save).level}${this.uriLevels ? ` (+${this.uriLevels})` : ''}`);
@@ -1085,7 +1086,7 @@ export class Horde extends Phaser.Scene {
     return g;
   }
 
-  private lootName(l: Loot) { return l.item && ITEMS[l.item] ? ITEMS[l.item].name + (l.legend && LEGENDS[l.legend] ? ` ✦ ${LEGENDS[l.legend].name}` : '') : l.silver ? `${l.silver} silver` : 'a keepsake'; }
+  private lootName(l: Loot) { return l.item && ITEMS[l.item] ? ITEMS[l.item].name + (l.legend && LEGENDS[l.legend] ? ` ✦ ${LEGENDS[l.legend].name}` : '') : l.silver ? `${num(l.silver)} silver` : 'a keepsake'; }
   /** The run's gems are worth more to the journey the deeper it went. */
   private bankXp() { return Math.round(this.gemXp * (2 + this.stage * 0.25)); }
 

@@ -4,6 +4,7 @@
 // for the rest. The numbers are read by the Phaser build's effects (remnant-phaser/src/game/legends.ts); the words are
 // the menus' and the drop banner's. Kept out of legendary.ts so the first screen does not carry the words.
 import { LEGENDS, codexRank, teaches } from './legendary';
+import { pct } from '../core/fmt';
 import type { ItemInst } from './data';
 import type { SaveData } from './state';
 
@@ -36,7 +37,7 @@ export function rankText(id: string, rank: number) {
   if (rank < 2 || rank > 3) return '';
   if (OWN[id]) return OWN[id][rank - 2];
   if (rank === 3 && RANK_III_CHANGE[id]) return RANK_III_CHANGE[id];
-  return `+${Math.round((rank === 2 ? RANK_II - 1 : RANK_III - 1) * 100)}% damage.`;
+  return `+${pct((rank === 2 ? RANK_II : RANK_III) - 1)} damage.`;
 }
 /** Everything the ranks held add (rank III keeps rank II's number where it changes the power). */
 export function rankHeld(id: string, rank: number) {

@@ -81,7 +81,7 @@ export function chaptersTab(close: () => void): HTMLElement {
           h('div', null, h('b', { style: `color:${RARITY_COLORS[item.rarity ?? 0]}` }, item.name),
             h('div', { class: 'sub' }, `${RARITY_NAMES[item.rarity ?? 0]} · ${SLOT_NAMES[item.slot as keyof typeof SLOT_NAMES]} · ${earned ? 'Claimed' : 'Guaranteed reward'}`)));
       })),
-      h('small', { class: 'muted' }, 'Beyond wave 100: Worldbreaker, Eternal Bastion and Heart of Ascendancy repeat with higher Ascension ranks. Each rank adds 15% base gear power, up to +1500%.'),
+      h('small', { class: 'muted' }, 'Beyond wave 100: Worldbreaker, Eternal Bastion and Heart of Ascendancy repeat with higher Ascension ranks. Each rank adds 15% base gear power, up to +1,500%.'),
       best ? h('small', { class: 'muted' }, `Best available: round ${best}. Reach rounds 10, 20, 30… to practise from them.`) : null,
     )
     : null;

@@ -6,6 +6,8 @@ import Phaser from 'phaser';
 import { fx, PK } from '../../../remnant/src/render/fx';
 import { wornLegends, codexRank } from '../../../remnant/src/game/legendary';
 import { rankMult, KINDLED_COOL } from '../../../remnant/src/game/legendRanks';
+import { wildPower } from './wilderness/run';
+import type { PhaserSave } from './save';
 import type { PlayableHero } from './style';
 import type { FoeLike, WorldApi } from './types';
 import type { Entity } from '../../../remnant/src/game/entity';
@@ -27,6 +29,8 @@ const SIDES = [-1, 1] as const;
 /** A classic boss, or one of this build's own (the Crowns). */
 const isBoss = (f: FoeLike) => !!(f as { e?: Entity }).e?.isBoss || 'phaseMarks' in f;
 const hex = (c: string) => parseInt(c.slice(1, 7), 16);
+/** The powers of the gear a hero wears, into `out`: Uri's and Barak's is their own kits' (game/heroKit.ts). */
+export const gearLegends = (s: PhaserSave, h: PlayableHero, out: Set<string>) => wornLegends(s, h, out, h === 'uri' || h === 'barak' ? s.kits?.[h]?.equipment ?? {} : undefined);
 /** How far Barak's field of static reaches from where he landed. */
 const FIELD_R = 64;
 /** The Coals of Juniper's colour, which also marks them among the burning patches. */
@@ -80,13 +84,15 @@ export class Legends {
     this.refresh();
   }
 
-  /** The powers worn now (after gear changes, a switch, a pickup): the gear of the hero in play, Uri's and Barak's
-   * their own kits' (game/heroKit.ts). */
+  /** The powers worn now (after gear changes, a switch, a pickup): the gear of the hero in play, and the one a
+   * Wilderness run lends (game/wilderness/powers.ts). */
   refresh() {
     const p = this.hero(), s = this.w.save;
     if (!p || !s) return;
-    const h = p.hero;
-    wornLegends(s, h, this.on, h === 'uri' || h === 'barak' ? s.kits?.[h]?.equipment ?? {} : undefined);
+    gearLegends(s, p.hero, this.on);
+    // The one a Wilderness run lends is on no gear, but strikes at the rank the Codex has written of it.
+    const lent = wildPower(p.hero, this.on);
+    if (lent) this.on.add(lent);
     // A piece whose power is not in the Codex yet acts at rank I.
     for (const id of this.on) { const r = Math.max(1, codexRank(s, id)); this.ranks[id] = r; this.mults[id] = rankMult(id, r); }
   }

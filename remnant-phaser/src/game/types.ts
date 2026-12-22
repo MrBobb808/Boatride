@@ -22,6 +22,8 @@ export interface Blow {
 export interface FoeLike {
   alive: boolean;
   hp?: number;
+  /** An elite's Mark (the shared game/affixes.ts), if it carries one. */
+  readonly mark?: import('../../../remnant/src/game/affixes').MarkId | null;
   removed: boolean;
   box: Phaser.Geom.Rectangle;
   x: number;
@@ -73,6 +75,10 @@ export interface WorldApi {
   /** A hero's blow landed. `rally` false for a light tick (burning ground): it wins back no Rally, spends no Close Call and sets off no reaction. */
   heroHit(f: FoeLike, damage: number, heavy: boolean, crit?: boolean, rally?: boolean, note?: import('./reactions').BlowNote): void;
   strikeLamps(box: { x: number; y: number; w: number; h: number }): void;
+  /** A shot that broke on stone at `box`: a cracked wall falls to it (Uri's fire; the others' blows go by strikeLamps). */
+  strikeWall?(box: { x: number; y: number; w: number; h: number }): void;
+  /** A foe's blow about to land: what it takes (a Wilderness run's accursed chest deepens it). */
+  foeBlow?(dmg: number): number;
   /** A blow that breaks no lamps (Uri's fire) but chips a cracked wall within `r` of (x, y) (game/waymarks.ts). */
   strikeWalls?(x: number, y: number, r: number): void;
   /** Hook-rings, warm vents and cracked walls (game/waymarks.ts). */
@@ -112,5 +118,5 @@ export interface WorldApi {
   burst(x: number, y: number, kind: number, heavy?: boolean, sheet?: 'vfx-impacts' | 'vfx-unshorn'): void;
   /** The Unshorn's impact frame at the point a fist lands (Visuals.impactFrame). */
   impactFrame(x: number, y: number, big: boolean): void;
-  onFoeDied(xp: number, silver: number, x: number, y: number, eliteId?: string): void;
+  onFoeDied(xp: number, silver: number, x: number, y: number, eliteId?: string, foe?: import('../../../remnant/src/game/enemies').Enemy): void;
 }

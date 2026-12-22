@@ -2,6 +2,7 @@
 // ability catalog, and the rows Elior's Move list gains in this build. Controls show as the device in use has them.
 import { addTechniques, type MenuPageKit } from '../../../remnant/src/ui/menus';
 import { h, btn } from '../../../remnant/src/ui/dom';
+import { num } from '../../../remnant/src/core/fmt';
 import { SUPER_MOVES } from '../../../remnant/src/game/data';
 import { selectedSuper } from '../../../remnant/src/game/supers';
 import { archerLevel, formLevel } from './archer';
@@ -63,7 +64,7 @@ export function movesPage(hero: MovesHero, host: { save: PhaserSave }, kit: Menu
     h('div', { class: 'box' }, h('h3', null, 'Abilities'),
       h('div', { class: 'list' }, skills.map((d, i) => {
         const at = slotOf(d.id, i), learned = level >= (d.level ?? 0);
-        return row(d.name, at >= 0 ? how(`{skill${at + 1}}`, hero) : h('span', { class: 'muted' }, learned ? 'Not in a slot' : `Level ${d.level}`), `${d.desc} ${d.cost} Energy, ${d.cd} s.`, 'mv_skill', learned && at >= 0, learned ? ' (not equipped)' : ' (not yet learned)');
+        return row(d.name, at >= 0 ? how(`{skill${at + 1}}`, hero) : h('span', { class: 'muted' }, learned ? 'Not in a slot' : `Level ${d.level}`), `${d.desc} ${num(d.cost)} Energy, ${num(d.cd, 1)} s.`, 'mv_skill', learned && at >= 0, learned ? ' (not equipped)' : ' (not yet learned)');
       }))),
     h('div', { class: 'box' }, h('h3', null, 'When the gauges are full'),
       h('div', { class: 'list' },
@@ -78,7 +79,7 @@ export function addEliorMoves(host: { save: PhaserSave }) {
   addTechniques(() => [
     ['The Sundered Chains', `${c('{chain}')} ×3${heavyInReach() ? c(', or {down} + {heavy}') : ''}`, 'Two long lashes and a slam through every foe in reach; once more, the cyclone.', hasChains(host.save)],
     ['Hook', c('{chain} at a far foe'), 'A light foe is dragged to him; a heavy one carries him to it, into a strike.', hasChains(host.save)],
-    ['Item Crash', c('{up} + {sub}'), `The sub-weapon made great, for ${CRASH_COST} hearts.`, !!host.save.sub],
+    ['Item Crash', c('{up} + {sub}'), `The sub-weapon made great, for ${num(CRASH_COST)} hearts.`, !!host.save.sub],
     ['Close Call', c('{dodge} through a blow'), 'The next strike within a moment lands half again harder.', true],
   ]);
 }
