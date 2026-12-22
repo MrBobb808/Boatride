@@ -45,7 +45,7 @@ const begun = (page, ng) => page.waitForFunction((ng) => { const w = window.__re
 /** Settings, Save: Begin New Game+, which asks again, a moment after the menu opens (it lets a tap that opened it go by). */
 const press = async (page) => {
   await E(page, () => window.__remnant.G.ui.openMenu('system')); await page.waitForSelector('[data-k=ngp]'); await page.waitForTimeout(500);
-  return JSON.parse(await E(page, () => { const b = document.querySelector('[data-k=ngp]'), ng = window.__remnant.world.save.ng; b.click(); if (window.__remnant.world.save.ng !== ng || !/^Press again: begin Chapter I again$/.test(b.textContent)) throw new Error('one press must only ask: ' + b.textContent); const s = JSON.stringify(window.__remnant.world.save); b.click(); return s; }));
+  return JSON.parse(await E(page, () => { const b = document.querySelector('[data-k=ngp]'), ng = window.__remnant.world.save.ng; b.click(); if (window.__remnant.world.save.ng !== ng || !/^Press again: begin$/.test(b.textContent)) throw new Error('one press must only ask: ' + b.textContent); const s = JSON.stringify(window.__remnant.world.save); b.click(); return s; }));
 };
 
 // ---------------------------------------------------------------- 1: every mark in the source has an owner
@@ -93,7 +93,7 @@ const fill = () => {
   const R = window.__remnant, w = R.world, s = w.save, now = s.day, piece = (id, uid, o = {}) => { const it = R.gear.makeItem(id, undefined, 0, false); Object.assign(it, { uid }, o); return it; };
   const stats = (n) => ({ vit: n, str: n + 1, agi: n + 2, end: n + 3, res: n + 4, wis: n + 5 });
   Object.assign(s, {
-    name: 'Elior', created: 1111, playtime: 222333, level: 211, xp: 12.5, statPoints: 7, skillPoints: 9, stats: stats(31), skills: { w_edge: 3, g_balm: 1 },
+    name: 'Elior', created: 1111, playtime: 222333, level: 700, xp: 12.5, statPoints: 7, skillPoints: 9, stats: { ...stats(31), vit: 131 }, skills: { w_edge: 3, g_balm: 1 },
     abilities: ['sword_word', 'trumpet', 'shield_faith', 'pillar_fire', 'chain_snare', 'mending_light', 'blink_strike', 'frost_ring'], equippedSkills: ['trumpet', null, 'sword_word'], ce: 13, rally: 77, balmMax: 5, balm: 1, silver: 987654,
     inventory: [piece('militia_sword', 'u_sword', { plus: 9, legend: 'pillar', taught: true, lootPower: 321 }), piece('covenant_signet', 'u_ring'), piece('watch_hood', 'u_uri'), piece('leather_wraps', 'u_barak'), piece('hunters_bow', 'u_bow'), piece('padded_tunic', 'u_spare', { rarity: 4 })],
     equipment: { weapon: 'u_sword', ring: 'u_ring' }, materials: { iron_scrap: 41, relic_dust: 42, covenant_fragment: 43, radiant_core: 44 },
@@ -124,7 +124,7 @@ const fill = () => {
   s.wild.run = { seed: 7, i: 2, manna: 9, strands: { zeal: 1, wisdom: 0, endurance: 0 }, psalms: [], gift: null, carried: ['psalm:swarm'], vials: 1, revived: false, took: [], redrawn: [], found: [0], drawn: [], heat: 0, daily: false, ranked: false, day: now.day, kills: 12, t0: 1, elapsed: 60, ret: { room: 'gog_hub', spawn: 'altar' }, boss: 'gog_prince', doors: [0, null, null] };
   const mine = {
     relic_taken: true, chamber_done: true, has_echo: true, plume: true, horn: true, phantom: true, mantle_known: true, mantle_used: true, mantle_ready_seen: true, trial_best: 57, boss_trial_best: 21, extreme_best: 8, trial_rounds: 640,
-    first_sub: true, hint_move: true, bought_ember_brand: true, sundered_chains: true, chains_kindled: true, unshorn: true, shield_given: true, phaser_loadout_v1: true, cold_open: true, lessons_v1: true, wings_seen: true, wild_fork: true, seen_horde: true, seen_watch: true,
+    first_sub: true, hint_move: true, bought_ember_brand: true, sundered_chains: true, chains_kindled: true, unshorn: true, shield_given: true, menu_moved: true, phaser_loadout_v1: true, cold_open: true, lessons_v1: true, wings_seen: true, wild_fork: true, seen_horde: true, seen_watch: true,
     boss_falls: 321, chain_hooks: 99, parries: 456, fire_clears: 14, day_boss_falls: 6, day_boss_medals: 2, day_boss_done: '2026-12-21', day_boss_medal: '2026-12-21', day_boss_run: '2026-12-21', day_horde_runs: 5, wild_runs: 33, wild_best: 13, wild_wins: 4, wild_rooms: 150, wild_day_run: '2026-12-21', wild_day_runs: 9, wild_day_best: 11,
   };
   const story = { ch1_done: true, ending_done: true, intro_done: true, ch9_rescued: true, ch14_gog_done: true, ch12_boundary_open: true, idol_defeated: true, crown_taken: true, tobiah_saved: true, met_mara: true, ledger_given: true, humble: 3, pride: 1, gate_open: true, marshal_raised: true, king_hatched: true, captives_freed: true, vessels_returned: true,
@@ -141,7 +141,7 @@ const fill = () => {
   return { mine, story };
 };
 /** What a new journey begins with. */
-const FRESH = { room: 'sanctuary', spawn: 'start', altar: { room: 'sanctuary', spawn: 'altar' }, altarsLit: ['sanctuary'], visited: [], opened: [], defeated: [], secrets: [], quests: {}, choices: {}, affinity: { mara: 0, azriel: 0, tobiah: 0 }, hp: 9999 };
+const FRESH = { room: 'sanctuary', spawn: 'start', altar: { room: 'sanctuary', spawn: 'altar' }, altarsLit: ['sanctuary'], visited: [], opened: [], defeated: [], secrets: [], quests: {}, choices: {}, affinity: { mara: 0, azriel: 0, tobiah: 0 }, hp: 1e9 };
 
 try {
   const page = await open('?debug&nostory&autostart&fresh');
@@ -209,11 +209,12 @@ try {
     assert.deepEqual([now.day.chron, now.silver], [before.day.chron, before.silver + 1234], `${when}: the Day pays nothing again`);
   };
   await same('in the new cycle');
-  const start = await E(page, () => { const w = window.__remnant.world, p = w.player; return { hp: p.hp / p.maxHp, d: w.d.maxHp, partner: !!w.partner.unit, echoes: w.classic.echoes.length, orc: p.flame.out, dov: window.__remnant.psalms.wears(w.save, 'swarm') }; });
+  const start = await E(page, () => { const w = window.__remnant.world, p = w.player; return { hp: p.hp / p.maxHp, max: p.maxHp, d: w.d.maxHp, partner: !!w.partner.unit, echoes: w.classic.echoes.length, orc: p.flame.out, dov: window.__remnant.psalms.wears(w.save, 'swarm') }; });
+  assert.ok(start.max > 9999, `a hero of level 700 has more health than a new journey's (${start.max})`);
   assert.deepEqual([start.hp, start.partner, start.echoes, start.orc, start.dov], [1, false, 0, false, true], `he begins whole and alone, his Psalms on him (${JSON.stringify(start)})`);
   // A hidden room found again pays its silver as any chest; the keepsake it kept is his already, and is not told as new.
   const mould = await E(page, () => { const w = window.__remnant.world, said = [], banner = w.banner; w.banner = (...a) => said.push(a.join(' · ')); w.secretOpened('hid_names_cache', w.player.x, w.player.feet); w.banner = banner; return { said, n: w.save.keyItems.filter((k) => k === 'keep_mould').length, found: w.save.secretsFound }; });
-  assert.deepEqual(mould, { said: ['A HIDDEN ROOM · Hidden room 1 of 3 in this chapter · What it kept is yours already'], n: 1, found: ['hid_names'] }, 'a keepsake is kept once');
+  assert.deepEqual(mould, { said: ['A HIDDEN ROOM · Hidden room 1 of 3 in this chapter. What it kept is yours already.'], n: 1, found: ['hid_names'] }, 'a keepsake is kept once');
   await E(page, () => window.__remnant.world.persist());
   await page.goto(base + '?debug&nostory&autostart'); await world(page);
   await same('after a reload');
@@ -235,7 +236,7 @@ try {
     // A scripted press within 150 ms of a card's opening is dropped, as a pad's would be (ui/dom.ts ghostClick).
     await p.waitForTimeout(500);
     const asked = await E(p, () => { const b = document.querySelector('[data-k=altar_ngp]'); b.click(); const t = b.textContent, ng = window.__remnant.world.save.ng; b.click(); return [t, ng]; });
-    assert.deepEqual(asked, ['Press again: begin Chapter I again', 3], `${hero}: the first press asks, the second begins`);
+    assert.deepEqual(asked, ['Press again: begin', 3], `${hero}: the first press asks, the second begins`);
     await until(p, () => { const w = window.__remnant.world; return w.save.ng === 4 && w.room.id === 'sanctuary' && !w.transitioning; }, null, 60000);
     // The opening talk, read to its end; what else came up on the way is written down.
     await E(p, () => {

@@ -40,5 +40,5 @@ export function savePage(c: PageCtx) {
       h('p', { class: 'why' }, 'It also saves itself at altars, at story moments and between rooms.')),
     h('h2', null, 'Slots'), listSlots().map(slot),
     W.backupMenu?.(), W.recoveryMenu?.(), code as Node[], W.offlineMenu?.(),
-    flag('ch1_done') ? [h('h2', null, 'New Game+'), setting('Begin Chapter I again', 'All you have won stays yours: levels, gear, skills, Echoes and records. The story, its rooms and its bosses begin again, and foes grow stronger and give more experience.', twice('Begin New Game+', 'begin Chapter I again', () => { c.close(); startNewGamePlus(); }, { k: 'ngp' }), 'ngp')] : null);
+    flag('ch1_done') ? [h('h2', null, 'New Game+'), setting('Begin Chapter I again', 'All you have won stays yours: levels, gear, skills, Echoes and records. The story, its rooms and its bosses begin again, and foes grow stronger and give more experience.', twice('Begin New Game+', 'begin', () => { c.close(); startNewGamePlus(); }, { k: 'ngp' }), 'ngp')] : null);
 }

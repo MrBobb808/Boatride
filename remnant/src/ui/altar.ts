@@ -51,7 +51,7 @@ export function openAltar(id: string) {
       n ? line({ k: 'altar_travel', icon: 'map', name: 'Travel', sub: `${count(n, 'kindled altar')} to walk out at`, off: travelBlocked(), go: () => show('travel') }) : null,
       altarPage ? line({ k: 'altar_' + altarPage.id, icon: 'recall', name: altarPage.label, sub: altarPage.sub(), go: () => show('host') }) : null,
       trainingOpen() ? line({ k: 'altar_modes', icon: 'modes', name: 'Modes', sub: s.flags.trial_best ? `The Trial and the rest. Best round ${int(Number(s.flags.trial_best))}` : 'The Trial of the Remnant and the rest', go: () => { done(); openMenu('modes'); } }) : null,
-      flag('ch1_done') ? h('div', { class: 'slotrow' }, h('div', null, h('span', { class: 'nm' }, 'New Game+'), h('span', { class: 'sub' }, 'Chapter I again with all you have earned. Foes grow stronger.')), twice('Begin', 'begin Chapter I again', () => { done(); startNewGamePlus(); }, { k: 'altar_ngp' })) : null,
+      flag('ch1_done') ? h('div', { class: 'slotrow' }, h('div', null, h('span', { class: 'nm' }, 'New Game+'), h('span', { class: 'sub' }, 'Chapter I again with all you have earned. Foes grow stronger.')), twice('Begin', 'begin', () => { done(); startNewGamePlus(); }, { k: 'altar_ngp' })) : null,
     ];
   };
   const hostPage = (): Kid[] => {

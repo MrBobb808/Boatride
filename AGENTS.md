@@ -399,7 +399,7 @@ Never ship files from `art/incoming/` directly.
     replaced by it on load (`remnant-phaser/src/game/saveGuard.ts`); damaged amounts are repaired, never refused
     (`settle` in `src/game/save.ts`, `migrateWatch`).
   - Phaser build: a player can take everything off the device and bring it back (`src/game/backup.ts`,
-    `backupUi.ts`): Save & system → Back up my journey / Restore from a backup (also on the home screen) / Undo the
+    `backupUi.ts`): Settings → Save → Back up my journey / Restore from a backup (also on the home screen) / Undo the
     last restore. A new storage key that holds progress must be covered by `collect` (its own keys begin
     `remnant-phaser.`; the boards are `remnant.<name>.v1`). Verified by `scripts/backup.mjs`.
 - **Volume sliders** (settings v5): the mixer squares each slider (`applyVolumes` in `audio/audio.ts`) so its travel
@@ -600,7 +600,8 @@ Never ship files from `art/incoming/` directly.
   and hidden rooms, bosses, choices, shades, whose silver comes home, a Wilderness run or a replay under way). A new save
   field must be put in `FIELDS` or its build does not compile; one no table knows is kept. A new mark in `flags` must be
   named in `CYCLE_FLAGS`/`PLAYER_FLAGS` (or this build's `RULES`), else `scripts/newgame-plus.mjs`, which reads both source
-  trees, fails. Never add a once-only reward whose record is the cycle's.
+  trees, fails. Never add a once-only reward whose record is the cycle's. Begun, on a second press, from Settings → Save or an
+  altar's card once Chapter I is done.
 - **AUTO (Phaser build):** `remnant-phaser/src/game/autoBattle.ts`. In the survival modes (the Trial's arena: the
   Trial, Extreme, the Gauntlet, the Rush, the Daily Challenge) the AUTO chip or P lets the hero in play fight alone:
   `AutoPilot` presses buttons through `Controls.bot` (real input still counts first), reaches, turns, strings blows,
@@ -689,7 +690,8 @@ Never ship files from `art/incoming/` directly.
   rows beside the kit's own moves (`moveInfo.ts`: a new move adds its `name`, `how` and `says`). The Horde and the Watch
   open once with three cards (`firstCards.ts`). HEAVY is a touch button in fights (`heavyButtonFor` in `moveInfo.ts`): by
   default for all but Elior, for Tirzah's Recall and Uri's and Barak's Heavy have no other way on a phone; once the player
-  sets it (`settings.heavyButton`, absent until then; both settings files) his choice stands. Seen lessons are
+  sets it (Settings → Controls: Auto, On, Off; `settings.heavyButton`, absent until then; both settings files) his choice
+  stands. Seen lessons are
   `SaveData.coached`. One thing is taught at a time: the first fight, the coach's card, the wings' and a reaction's line
   wait for each other (`World.update`). Verified by
   `scripts/first-session.mjs`, which also measures the time from Begin to the first blow. See PORTING.md.

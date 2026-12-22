@@ -375,7 +375,7 @@ a.btn { text-decoration: none; } .pg.set > .fold:first-child > summary { margin-
 .sr > .nm { padding-left: 10px; } .sr .ask { appearance: none; background: none; border: 0; text-align: left; min-height: 44px; cursor: pointer; padding: 4px 10px; display: flex; align-items: center; gap: 8px; }
 .sr .ask::after { content: ""; width: 6px; height: 6px; border: solid var(--dim); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg) translateY(-2px); flex: none; } .sr .ask[aria-expanded=true]::after { transform: rotate(225deg); }
 .sr .ask:active { background: var(--press); } .sr .ask:focus-visible { outline: 2px solid var(--bone); outline-offset: -2px; }
-.sr .why { grid-column: 1 / 3; margin: 0; padding: 0 10px 8px; font-size: var(--f14); line-height: 1.35; color: var(--dim); max-width: 60em; }
+.sr .why { grid-column: 1 / 3; margin: 0; padding: 0 10px 8px; font-size: var(--f14); line-height: 1.35; color: var(--dim); max-width: 60em; } .sr > .kseg ~ .why { padding-top: 8px; }
 .sr .kseg { width: 420px; max-width: 100%; } .sr > .btn, .sr .also .btn { font-size: var(--f14); } .sr .also { margin: 0; }
 .land:not(.big) .sr .kseg:has(> :last-child:nth-child(-n+3)) { width: 330px; } .land:not(.big) .sr .kseg:has(> :last-child:nth-child(2)) { width: 220px; } :is(.tall, .big) .sr .kseg button { flex: 1 1 auto; }
 .set .note { padding: 8px 10px 0; } .set > .also, .set > div > .also { padding: 0 2px; } .set .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 0 28px; }

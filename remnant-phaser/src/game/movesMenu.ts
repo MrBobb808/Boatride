@@ -58,10 +58,11 @@ export function movesFor(hero: MovesHero, host: { save: PhaserSave }): ReturnTyp
   const sup = SUPER_MOVES[selectedSuper()], form = FORM[hero], open = formLevel({ ...s, playableHero: hero } as PhaserSave) >= 25;
   const air = (m: MoveInfo) => /in the air|falling|jump\}/i.test(m.how), guard = (m: MoveInfo) => !air(m) && /^\{dodge\}|^\{parry\}/.test(m.how);
   const all = kitMoves(hero), row = (m: MoveInfo): MoveRow => ({ name: m.name, how: how(m.how), says: withControls(m.says, hero), ok: heavy || !m.how.includes('{heavy}'), why: 'needs the Heavy button' });
+  const face = calm(controlName('heavy', hero)), name = hero[0].toUpperCase() + hero.slice(1);
   return {
-    lead: !heavy ? h('div', { class: 'stack', style: 'padding-bottom:12px' },
-      h('p', { class: 'note' }, `${withControls('{heavy}', hero)} is a button of its own on a touch screen, and you have it switched off. It shows in fights, beside Parry.`),
-      button('Show the Heavy button', () => { delete settings.heavyButton; saveSettings(); openMenu(menuTab()); }, { k: 'moves_heavy_on' })) : null,
+    lead: !heavy ? h('div', { class: 'moved' },
+      h('span', null, `The Heavy button${face === 'Heavy' ? '' : ` (${face}, for ${name})`} is switched off. On, it shows in fights, beside Parry.`),
+      button('Show it', () => { delete settings.heavyButton; saveSettings(); openMenu(menuTab()); }, { k: 'moves_heavy_on' })) : null,
     groups: [
       { title: 'Strikes', rows: all.filter((m) => !air(m) && !guard(m)).map(row) },
       { title: 'In the air', rows: [...all.filter(air).map(row), ...(hasWings(s) ? [{ ...row(wingJump(s)), k: 'mv_wings' }] : [])] },

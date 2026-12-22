@@ -454,7 +454,7 @@ export class World extends Phaser.Scene implements WorldApi {
     }
     if (s.flags.sundered_chains || !(CHAPTERS[0].done() || s.ng > 0)) return;
     s.flags.sundered_chains = true;
-    this.time.delayedCall(1400, () => { this.banner('THE SUNDERED CHAINS', 'The chains that held the captives, forged into twin blades'); this.toast('Chains: the Chains button, or hold Down and press Heavy. A far foe is hooked.'); });
+    this.time.delayedCall(1400, () => { this.banner('THE SUNDERED CHAINS', 'The chains that held the captives, forged into twin blades'); this.toast('Chains. Press the Chains button, or hold Down and press Heavy. A far foe is hooked.'); });
   }
 
   loadRoom(id: string, spawnName: string) {
@@ -1590,12 +1590,12 @@ export class World extends Phaser.Scene implements WorldApi {
     if (!s || !findSecret(this.save, s.id)) return;
     const n = secretCount(this.save, s.ch), of = secretsOf(s.ch).length, count = `Hidden room ${n} of ${of} in this chapter`;
     const spare = slots(this.save) >= MAX_SLOTS;
-    if (s.item && this.save.keyItems.includes(s.item)) this.banner('A HIDDEN ROOM', `${count} · What it kept is yours already`);
+    if (s.item && this.save.keyItems.includes(s.item)) this.banner('A HIDDEN ROOM', `${count}. What it kept is yours already.`);
     else if (s.item) {
       this.collect({ item: s.item });
       const k = KEEPSAKES.find((q) => q.id === s.item);
-      if (k) this.banner(k.name.toUpperCase(), `${count} · It has a place in Remnant's Rest`);
-      else this.banner('A PSALTER PAGE', spare ? count : `${count} · One more Psalm can be worn`);
+      if (k) this.banner(k.name.toUpperCase(), `${count}. It has a place in Remnant's Rest.`);
+      else this.banner('A PSALTER PAGE', spare ? count : `${count}. One more Psalm can be worn.`);
     }
     if (s.gift === 'legend') { this.banner('A HIDDEN ROOM', count); this.pieceUnder(x, y - 12, 2600); }
     this.persist();

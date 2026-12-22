@@ -85,7 +85,7 @@ const open = async (ctx, quality = 'low') => {
 /** The keepsakes' names and lines (src/game/secrets.ts), and a find's. */
 const KEPT = [...(await readFile(new URL('../src/game/secrets.ts', import.meta.url), 'utf8')).matchAll(/id: 'keep_\w+', name: '((?:\\'|[^'])+)', desc: '((?:\\'|[^'])+)'/g)].map((m) => [m[1], m[2]].map((x) => x.replace(/\\'/g, "'")));
 assert.equal(KEPT.length, 4);
-KEPT.push([KEPT[0][0], "Hidden room 3 of 3 in this chapter · It has a place in Remnant's Rest"]);
+KEPT.push([KEPT[0][0], "Hidden room 3 of 3 in this chapter. It has a place in Remnant's Rest."]);
 const shot = async (page, path) => { await page.evaluate(() => T.show()); await page.screenshot({ path }); };
 
 try {

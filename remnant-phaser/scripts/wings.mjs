@@ -129,6 +129,9 @@ try {
   assert.deepEqual(back, ['eagle_wings', 'bearing_wings'], 'a fourth cycle that was there before has them at once, in Chapter I');
   assert.ok(c1 && c1.text.includes(VERSE) && c1.text.includes('Deuteronomy 32:11 (KJV)') && c1.text.includes('Jump a third time') && c1.in && Math.min(...c1.close) >= 44, `the card (${JSON.stringify(c1)})`);
   await E(() => T.show()); await page.screenshot({ path: 'qa/wings-card.png' });
+  // A banner takes the middle of the screen: the card stands aside for it and comes back after.
+  const aside = await E(() => { const seen = () => getComputedStyle(document.querySelector('[data-k=gift_wings]')).visibility; T.w.banner('THE SUNDERED CHAINS', 'forged'); T.step(); const under = seen(); for (const b of document.querySelectorAll('.banner')) b.remove(); T.step(); return [under, seen()]; });
+  assert.deepEqual(aside, ['hidden', 'visible'], 'the card and a banner are never on screen together');
   await page.click('[data-k=gift_close]');
   await E(() => { T.room('gog_hub'); T.step(200); });
   assert.equal(await card(), null, 'and never again');

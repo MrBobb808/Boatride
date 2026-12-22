@@ -537,7 +537,7 @@ check Pages' actual version after a successful run before calling a release live
 
 POLISH_PLAN §12a.
 
-- **Smart buttons** (`settings.smartButtons`, on by default; Settings → Touch controls). `Hud.updateInteractBtn` decides each frame which touch buttons apply:
+- **Smart buttons** (`settings.smartButtons`, on by default; Settings → Controls). `Hud.updateInteractBtn` decides each frame which touch buttons apply:
   - strike, jump and dodge always;
   - parry, the skills, Switch and Sub during a fight and for 3 s after (`Hud.fighting`: a boss, a foe within three quarters of a screen, or a recent blow);
   - Balm when hurt and carried;
@@ -570,7 +570,7 @@ Measured by `scripts/first-session.mjs`, reading the talk at 200 words a minute:
   the scene's ten-second limit, twice.
 - **A lesson for each hero** (`src/game/lessons.ts`), the first time Tirzah, Uri or Barak is taken: three or four prompts
   on the coaching card, one at a time, each cleared by the move itself (`Lesson.prompts` in the shared `ui/coach.ts`).
-  With the Heavy button switched off none asks for Heavy. The card lets touches through but for Skip, and on a small
+  With the Heavy button switched off none asks for Heavy; his Moves page then offers it back (which returns it to Auto). The card lets touches through but for Skip, and on a small
   screen names only the step under way, so it stands above the buttons it asks for at every text size. Leaving the hero before trying anything keeps it for next time.
 - **Moves pages** (`src/game/movesMenu.ts`) for Tirzah, Uri and Barak, made from rows kept beside each kit's own moves
   (`BOW_MOVES`, `URI_MOVES`, `BARAK_MOVES`; the shape and the names of controls in `moveInfo.ts`) and their ability
@@ -994,7 +994,7 @@ move's own. Verified by `scripts/counsel.mjs`.
 
 ## The Watch
 
-POLISH_PLAN §18. An idle game of its own (`src/scenes/Watch.ts`, scene key `watch`), entered from the title (`title_watch`) and from Settings → Game modes (`addWatchMode` in `src/game/watch/entry.ts`). A fresh Elior at Watch level 1 keeps a ruined wall: foes walk in from the right, he strikes on his own, every kill pays coins, and coins buy upgrades.
+POLISH_PLAN §18. An idle game of its own (`src/scenes/Watch.ts`, scene key `watch`), entered from the title (`title_watch`) and from Journey → Modes (`addWatchMode` in `src/game/watch/entry.ts`). A fresh Elior at Watch level 1 keeps a ruined wall: foes walk in from the right, he strikes on his own, every kill pays coins, and coins buy upgrades.
 
 - **Numbers** (`src/game/watch/defs.ts`, free of the scene so the test and offline pay read the same curves): eight tracks (`TRACKS`, cost `base · rate^level`, ×2 at 25, 50, 100…), foes ×1.10 a stage, ten kills a stage, a gate's boss every tenth stage on a 30 s timer (fail it and he falls back a stage with auto-push off until Challenge). `watchStats` folds the tracks, the Watch level (+3% each) and the Seals (+5% each).
 - **His levels** (`UNLOCKS`): Covenant Strike at 5, the Pillar of Fire at 10, a shadow at 8, 20, 40, 70, 110 and 150 (`SHADOW_LEVELS`), the Shadow Mantle at 25 (a gauge from kills; ×1.7 blows, ×1.2 swings for 15 s). Tirzah (150) and Uri (300) are listed for later phases.
@@ -1135,6 +1135,8 @@ call for the day's boss or the Fire, which need a finished chapter, is exchanged
   there with what it can be. What nothing names is kept.
 - **Not paid twice:** milestones, trophies, seals, deeds, tomes, Ilan's one-time pieces, Ezra's gift and every tutorial go
   by records that are the player's. Bosses, chapter rewards, chests and hidden rooms pay again, for they stand again.
+- **Begun** from Settings → Save (`savePage.ts`) or an altar's card (`altar.ts`) once Chapter I is done, by a button that asks
+  again before it does it (`twice` in `ui/kit.ts`).
 - **Won back:** `grantChains` (any later cycle), and by the trophies of earlier ones (`fellBefore` in psalms.ts) the chains'
   fire, the Unshorn and the Psalms.
 

@@ -38,7 +38,7 @@ export class Awakening {
     const s = this.w.save;
     if (!s.flags.unshorn) {
       s.flags.unshorn = true;
-      this.w.time.delayedCall(2600, () => this.w.toast('The Unshorn is yours: in the Shadow Mantle, press Transform again to ascend.'));
+      this.w.time.delayedCall(2600, () => this.w.toast('The Unshorn is yours. In the Shadow Mantle, press Transform again to ascend.'));
     }
   }
 

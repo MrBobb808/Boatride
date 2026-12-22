@@ -81,7 +81,8 @@ function busy(w: World) {
 /** Every frame of the World: once he has the wings and the moment is quiet, the card says so, once for good. */
 export function tickWingsCard(w: World, dt: number) {
   if (card) {
-    const hush = busy(w);
+    // A banner takes the middle of the screen: the card stands aside for it, and has its time after.
+    const hush = busy(w) || !!document.querySelector('.banner');
     card.classList.toggle('hush', hush);
     if (!hush && (upFor += dt) > 16) shut();
     return;
