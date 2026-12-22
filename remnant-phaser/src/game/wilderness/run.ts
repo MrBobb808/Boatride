@@ -36,7 +36,6 @@ import { canMark, markElite, markFoe, marksFor, rollMark } from '../../../../rem
 import { fx } from '../../../../remnant/src/render/fx';
 import type { GuidePoint } from '../../../../remnant/src/game/guide';
 import { GAME_PACE } from '../pace';
-import { hudBoxes } from '../../scenes/Hud';
 import { HEATS, heatMult, fasting, furnace, openHeat, sealHeat, sealedHeat } from './heat';
 import { recordRun } from '../../../../remnant/src/game/board';
 import { RANKS } from '../style';
@@ -645,7 +644,7 @@ export function wildTick(w: World, dt: number) {
     if (!inside && !run.got.has(`side:${run.i}`) && runSecs(w.save) >= d.shut) { shutSide(w, true); room.side.at = -1; }
     tellSide(w);
   }
-  room.side?.door.place(hudBoxes.column);
+  room.side?.door.place(w.hudColumn);
   // The hero changed: the run's Legendary Power is the same one, or the one that takes its part for him.
   if (run.power && p.hero !== lentTo) {
     const was = lentTo; lentTo = p.hero;

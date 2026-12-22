@@ -1050,6 +1050,9 @@ export class World extends Phaser.Scene implements WorldApi {
   strikeWall(box: { x: number; y: number; w: number; h: number }) { wildStrike(this, box); }
   /** A cracked wall fell (the classic layer's breakWalls). True in the Wilderness, whose rooms leave nothing in the save. */
   wallFell() { if (!isWild(this.room.id)) return false; wildWallFell(this); return true; }
+  /** The HUD's column of health and gauges, [x, y, w, h] in screen px (for modules that must not import the Hud, or it
+   * is no longer a chunk of its own). */
+  get hudColumn(): readonly number[] { return hudBoxes.column; }
   foeSpoils(e: Enemy) { return isWild(this.room.id) ? wildSpoils(e) : 'all' as const; }
   foeBlow(dmg: number) { return wildBlow(dmg, this.player.hp, this.player.maxHp); }
   shockwave(x: number, y: number, r: number, d = 0.6) { this.visuals.shock(x, y, r, d); }
