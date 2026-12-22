@@ -45,6 +45,8 @@ try {
   for(let n=1;n<=10;n++) {
     await p.evaluate(n=>{window.cardResult=null;window.__remnant.G.ui.chapterEnd(n).then(v=>window.cardResult=v);},n);
     await p.waitForSelector('.chapter h2'); const time=await p.evaluate(()=>window.__remnant.G.time);await p.waitForTimeout(100);assert.equal(await p.evaluate(()=>window.__remnant.G.time),time);
+    // It opens by itself, so it answers once the hands have settled (the shared sheet's `sudden`).
+    await until(()=>!document.querySelector('.chapter.settling'));
     await p.keyboard.press('Escape');await until(()=>window.cardResult==='stay');
   }
   console.log('All ten chapter-end screens show their shared chapter text and hold/resume the Phaser world');

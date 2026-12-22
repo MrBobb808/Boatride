@@ -38,7 +38,7 @@ export function dailyOver(st: DailyStats, entry: DailyEntry | null, place: numbe
     document.querySelectorAll('#ui .banner').forEach((b) => b.remove());
     sfx(st.done ? 'lootRare' : 'death', st.done ? { vol: 0.6 } : { vol: 0.5, pitch: 0.7 });
     const nameBox = entry ? h('input', { type: 'text', maxlength: '16', value: entry.name, 'data-nav': '', 'data-k': 'go_name', 'aria-label': 'Name on the board' }) as HTMLInputElement : null;
-    const page = resultPage({ k: 'gameover', over: `The Daily Challenge, ${st.def.key}${st.ranked ? '' : ', practice'}`, title: st.done ? 'The trial is won' : 'The trial ends',
+    const page = resultPage({ k: 'gameover', sudden: true, over: `The Daily Challenge, ${st.def.key}${st.ranked ? '' : ', practice'}`, title: st.done ? 'The trial is won' : 'The trial ends',
       figure: int(st.score), unit: 'score', best: best ? h('span', { class: 'new-best' }, 'Best today') : null,
       takings: [['Waves', `${st.waves} of ${DAILY_WAVES}`], ['Time', formatTime(st.time)], ['Kills', int(st.kills)]],
       more: [st.reward ? h('p', { class: 'bone', 'data-k': 'daily_reward' }, `Today's reward: ${dailyRewardText}.`) : null,
@@ -46,7 +46,7 @@ export function dailyOver(st: DailyStats, entry: DailyEntry | null, place: numbe
         rows(loadDaily(st.def.key).slice(0, 3).map((e) => ({ ...e, mine: e.id === entry?.id })), 'No ranked runs today yet.')],
       verse: '“This is the day which the LORD hath made; we will rejoice and be glad in it.” — Psalm 118:24 (KJV)',
       main: { text: 'Practise again', k: 'go_again', go: () => done('again') },
-      others: [st.ranked ? shareButton({ mode: `The Daily Challenge · ${st.def.key}`, big: `${st.score}`, unit: 'SCORE', lines: [['Waves', `${st.waves}/${DAILY_WAVES}`], ['Time', formatTime(st.time)], ['Kills', `${st.kills}`]], rules: st.def.mods.map((m) => DAILY_MODS[m].name).join(' · ') }) : null,
+      others: [st.ranked ? shareButton({ mode: `The Daily Challenge · ${st.def.key}`, big: int(st.score), unit: 'SCORE', lines: [['Waves', `${st.waves}/${DAILY_WAVES}`], ['Time', formatTime(st.time)], ['Kills', int(st.kills)]], rules: st.def.mods.map((m) => DAILY_MODS[m].name).join(' · ') }) : null,
         btn('Leave', () => done('leave'), 'btn', { 'data-k': 'go_leave' })], back: () => done('leave') });
     page.el.classList.add('gameover', 'daily-over');
     const done = (c: 'again' | 'leave') => {

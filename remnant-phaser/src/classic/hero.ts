@@ -85,7 +85,7 @@ export class HeroPowers {
     const p = this.p, w = this.L.host, c = w.controls, s = w.save;
     this.clipTime+=dt*this.clipSpeed;
     this.subCd = Math.max(0, this.subCd - dt); const recharge = dt * runBlessings.recharge * w.d.pursuitRecharge; this.throwCd = Math.max(0, this.throwCd - recharge); this.pursuitCd = Math.max(0, this.pursuitCd - recharge);
-    if (formLevel(s) >= 25 && !s.flags.mantle_known) { s.flags.mantle_known = true; s.mantle = 100; w.toast(`${FORM_NAME[p.hero]} awakened · G / the MANTLE button`); }
+    if (formLevel(s) >= 25 && !s.flags.mantle_known) { s.flags.mantle_known = true; s.mantle = 100; w.toast(`${FORM_NAME[p.hero]} awakened · G / the Mantle button`); }
     if (p.mantleT > 0 && p.state !== 'transform' && !G.inCutscene) {
       p.mantleT = Math.max(0, p.mantleT - dt);
       this.shadeT -= dt;

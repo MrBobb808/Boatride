@@ -54,6 +54,7 @@ export function initUI() {
   fadeEl = document.getElementById('fade')!;
   toastBox = h('div', { class: 'toasts' });
   uiRoot.appendChild(toastBox);
+  new MutationObserver(settleNews).observe(uiRoot, { childList: true, attributes: true, attributeFilter: ['class'] });
   G.ui = hooks;
 }
 
@@ -80,17 +81,33 @@ function waitAdvance(el: HTMLElement, onAdvance: () => void): { off: () => void;
 
 /** What stands over the game and the news of it. */
 const COVERS = ':scope > .menu, :scope > .layer.dim';
+/** What is up now: a page or card, the wheel (the root itself, marked), or nothing. */
+const cover = () => uiRoot.querySelector(COVERS) ?? (uiRoot.classList.contains('at-wheel') ? uiRoot : null);
+/** The news said over a card, each with the card it was about. When that card goes its news is ordinary news again: it
+ * waits behind the next card, and counts among the two that may stand (having been seen, it makes way first). */
+const overs = new Map<Element, Element>();
+function settleNews() {
+  if (!overs.size) return;
+  const freed: Element[] = [];
+  for (const [t, c] of overs) if (!t.isConnected) overs.delete(t); else if (c === uiRoot ? !uiRoot.classList.contains('at-wheel') : !c.isConnected) { overs.delete(t); t.classList.remove('over'); freed.push(t); }
+  if (!freed.length) return;
+  for (let many = toastBox.querySelectorAll('.toast:not(.over)').length; many > 2 && freed.length; many--) freed.shift()!.remove();
+  twoAtMost(':not(.over)');
+}
+/** Two at most: a third pushes the oldest out, and so does a second that would run off the foot of a small screen. */
+const twoAtMost = (kind: string) => [...toastBox.querySelectorAll('.toast' + kind)].forEach((x, i) => { if (i > 1 || (i && x.getBoundingClientRect().bottom > innerHeight - 8)) x.remove(); });
 
 const hooks: UIHooks = {
   voiceOrders: openVoiceOrders,
   toast(text, kind = 'info', color) {
-    // Two at most: a third pushes the oldest out.
     // What a card, a page or the wheel brings about is said over it; older news waits behind, and is read when it is gone.
-    const over = uiRoot.querySelector(COVERS) || uiRoot.classList.contains('at-wheel') ? ' over' : '';
-    const [head, rest] = headline(text), t = h('div', { class: 'toast ' + kind + over }, h('b', color ? { style: `color:${color}` } : null, head), rest ? h('span', null, ' ' + rest) : null);
+    settleNews();
+    const over = cover();
+    const [head, rest] = headline(text), t = h('div', { class: 'toast ' + kind + (over ? ' over' : '') }, h('b', color ? { style: `color:${color}` } : null, head), rest ? h('span', null, ' ' + rest) : null);
     toastBox.prepend(t);
-    [...toastBox.querySelectorAll(over ? '.toast.over' : '.toast:not(.over)')].slice(2).forEach((x) => x.remove());
-    const unseen = () => !!uiRoot.querySelector(':scope > .layer.full') || (!over && (!!uiRoot.querySelector(COVERS) || uiRoot.classList.contains('at-wheel')));
+    if (over) overs.set(t, over);
+    twoAtMost(over ? '.over' : ':not(.over)');
+    const unseen = () => !!uiRoot.querySelector(':scope > .layer.full') || (!overs.has(t) && !!cover());
     let waited = false;
     const end = () => {
       if (unseen()) { waited = true; setTimeout(end, 300); return; }
@@ -351,7 +368,7 @@ const hooks: UIHooks = {
         resolve(r);
       };
       const found = C.secrets.filter((x) => s.secrets.includes(x)).length, stay = btn(C.stay, () => close('stay'), 'btn', { 'data-k': 'ch_stay' });
-      const page = resultPage({ k: 'chapter_end', over: `${C.n} complete`, title: calm(C.title), figure: int(s.level), unit: 'level reached', best: formatTime(s.playtime),
+      const page = resultPage({ k: 'chapter_end', sudden: true, over: `${C.n} complete`, title: calm(C.title), figure: int(s.level), unit: 'level reached', best: formatTime(s.playtime),
         takings: [['Echoes purified', int(s.echoes.length)], [C.sl, `${found} of ${C.secrets.length}`], ['Foes overcome', int(s.kills)], chapter > 1 ? ['Best combo', int(s.bestCombo ?? 0)] : ['Times fallen', int(s.deaths)]],
         more: [h('p', { class: 'dim' }, C.next)], main: C.go ? { text: C.go, k: 'ch_next', go: () => close('next') } : { text: C.stay, k: 'ch_stay', go: () => close('stay') },
         others: [C.go ? stay : null, btn('Credits', () => hooks.showCredits(), 'btn', { 'data-k': 'ch_credits' })], back: () => close('stay') });
@@ -370,6 +387,11 @@ const hooks: UIHooks = {
     if (text) {
       captionEl = h('div', { class: 'caption' }, text, ref ? h('span', { class: 'ref' }, ref) : null);
       uiRoot.appendChild(captionEl);
+      // The plate as wide as its widest line: lines set even are far shorter than the width they were given.
+      const words = document.createRange(); words.selectNodeContents(captionEl);
+      let l = Infinity, r = 0; for (const q of words.getClientRects()) { l = Math.min(l, q.left); r = Math.max(r, q.right); }
+      const pad = getComputedStyle(captionEl);
+      if (r > l) captionEl.style.width = `${Math.ceil(r - l + parseFloat(pad.paddingLeft) + parseFloat(pad.paddingRight)) + 1}px`;
     }
   },
 
@@ -399,7 +421,7 @@ const hooks: UIHooks = {
       // Each choice a card of its own, with what it asks in return in red.
       const ways = options.map((o, i) => h('button', { type: 'button', class: 'way opt' + (o.risk ? ' risk' : ''), 'data-nav': '', 'data-k': 'choice_' + i, 'data-autofocus': i === 0 ? '' : undefined, onclick: () => done(i) },
         h('span', { class: 'hd' }, o.icon ? h('span', { class: 'tile dark' }, ic(o.icon)) : null, h('b', null, o.label)), o.sub ? h('span', { class: 'does' }, o.sub) : null));
-      const page = sheet(false, { k: blessing ? 'blessing' : 'choice', title, body: [h('p', null, body), h('div', { class: 'three' }, ways)], foot: blessing ? [btn('Continue without a blessing', () => done(-1), 'btn', { 'data-k': 'blessing_skip' })] : [] }, blessing ? () => done(-1) : undefined, 'choice-card' + (blessing ? ' blessing-choice' : ''));
+      const page = sheet(false, { k: blessing ? 'blessing' : 'choice', title, body: [h('p', null, body), h('div', { class: 'three' }, ways)], sudden: blessing, foot: blessing ? [btn('Continue without a blessing', () => done(-1), 'btn', { 'data-k': 'blessing_skip' })] : [] }, blessing ? () => done(-1) : undefined, 'choice-card' + (blessing ? ' blessing-choice' : ''));
       signal?.addEventListener('abort', abort, { once: true });
     });
   },

@@ -22,7 +22,7 @@ interface Card { icon: keyof typeof ICON; head: string; title: string; text: () 
 const touch = () => input.lastDevice === 'touch';
 const CARDS: Record<CardMode, { name: string; cards: Card[] }> = {
   horde: { name: 'The Horde', cards: [
-    { icon: 'step', head: 'What you do', title: 'Keep moving', text: () => `Your weapons strike by themselves. You steer ${touch() ? 'with your left thumb' : 'with the arrows or the stick'}, and dash (${touch() ? 'DASH' : input.label('dodge')}) out of a closing ring.` },
+    { icon: 'step', head: 'What you do', title: 'Keep moving', text: () => `Your weapons strike by themselves. You steer ${touch() ? 'with your left thumb' : 'with the arrows or the stick'}, and press ${touch() ? 'Dash' : input.label('dodge')} to slip out of a closing ring.` },
     { icon: 'shard', head: 'What grows', title: 'Gather what falls', text: () => 'Every foe leaves a shard of light. Enough of them is a level, and each level is a choice of three: a weapon, a gift, or a stronger one.' },
     { icon: 'crown', head: 'What ends it', title: 'Until you fall', text: () => 'A monarch closes each stage, and the next is harder. The run ends when your health does. The silver, experience and gear you found go home with you.' },
   ] },

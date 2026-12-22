@@ -97,8 +97,12 @@ export function tickWingsCard(w: World, dt: number) {
     h('div', { class: 'coach-key' }, ic('eagle')), h('div', { class: 'eyebrow' }, ITEMS[WINGS].name),
     btn('Close', shut, 'btn small coach-skip', { 'data-k': 'gift_close' }), says, words);
   host.appendChild(card);
-  // Large text on a small phone: the lesson alone, clear of the hero and the buttons. The verse is kept in the Inscriptions.
-  if (card.offsetHeight > host.clientHeight * 0.44) { says.textContent = how + '.'; words.remove(); }
+  // Large text on a phone: clear of the hero and of the buttons that stand highest beside it, without the verse (it is kept in the
+  // Inscriptions), and on a small one with the lesson alone.
+  const cam = w.cameras.main, z = host.clientWidth / w.scale.width, touch = w.controls.device === 'touch', low = (w.player.feet - 48 - cam.worldView.y) * cam.zoom * z;
+  const end = Math.min(low, ...w.hud.btns.filter((b) => touch && (b.a === 'transform' || (b.a === 'heavy' && settings.heavyButton))).map((b) => (b.y - b.r) * z - 4)), over = () => card!.getBoundingClientRect().bottom > end;
+  if (over()) words.remove();
+  if (over()) says.textContent = how + '.';
   w.events.once('shutdown', shut);
   w.playEffect('wingBeat');
   w.persist();

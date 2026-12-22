@@ -634,7 +634,7 @@ export class ClassicLayer {
   get gateClosed() { return this.host.gateClosed; }
   solid = (t: T) => (t === T.Gate ? this.host.gateClosed : isSolid(t));
   solidAt(x: number, y: number) { return this.solid(this.grid.get(Math.floor(x / TILE), Math.floor(y / TILE))); }
-  keyLabel(a: string) { return ({ attack: 'J / STRIKE', sub: 'U / SUB', transform: 'G / MANTLE', ultimate: 'T / SUPER' } as Record<string, string>)[a] ?? a; }
+  keyLabel(a: string) { return ({ attack: 'J / Strike', sub: 'U / Sub', transform: 'G / Mantle', ultimate: 'T / Super' } as Record<string, string>)[a] ?? a; }
 
   add<E extends Entity>(e: E) {
     this.ents.push(e);

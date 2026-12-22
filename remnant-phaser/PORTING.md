@@ -872,7 +872,9 @@ The run mode of the fast roguelite overhaul (POLISH_PLAN §22 phases 2 to 5). It
 - The cards are the shared `sheet` and `resultPage` (`remnant/src/ui/runPage.ts`), opened through `show` in `run.ts` so
   that the run's end closes them; the altar and the accursed chest are a `bargain` each. One that opens by itself is
   `sudden`: it lets confirm, back and taps by until the hands at play have rested (`SETTLE`), since jump is confirm and
-  dodge is back. A check that presses one waits 700 ms first (a scripted `.click()`, 160: `ghostClick` in `ui/dom.ts`).
+  dodge is back. The journey's and the Horde's own such cards are `sudden` too (`scripts/sudden.mjs`). Until then the
+  layer is `.settling` and its controls take no touch, so a check that presses a key waits for the class to go (a
+  Playwright click does by itself; a scripted `.click()` waits 160 ms: `ghostClick` in `ui/dom.ts`).
 - The words by the doors stand before them (`doorProp`), never on the wall behind, where a phone's buttons are; they and
   the side door's stand lower while they would lie under the HUD's column, pause button or objective chip (`clearHud`, `World.hudTop`).
   A Passage's clock and the accursed chest's count are `wildClock`, in the HUD's line of rounds (`Hud.roundText`). The run card's lines are `data-nav`: a page of the
@@ -969,7 +971,7 @@ asks `answers(this, habit)` (`remnant/src/game/counsel.ts`), and only a host tha
 World makes the `Counsel`, feeds it (`Player.beginRoll`, `Player.noteStyle`, its own ten samples a second) and clears it
 with the room. A yes spends the cooldown, rings the boss and, the first time in a fight, speaks his line
 (`Hud.caption(text, secs)`: the shared caption, on its plate over the floor, clear of the touch buttons and the tips, at
-Settings → Text size; it goes by itself after `secs`).
+Settings → Text size; it goes by itself after `secs`, through a turn of the phone, and with the World).
 
 | Boss | Habit (Hard) | Answer | The way out |
 |---|---|---|---|
@@ -1196,7 +1198,7 @@ press must not do by accident and what must never cover what), `menu-pad.mjs`, `
 
 `src/scenes/Hud.ts` draws the status, the row of who else can fight, the boss's lane and the buttons on the canvas; toasts,
 banners, hints and captions are the shared DOM ones, and `tellLanes` gives the page its lanes (`--lane-t`, `--lane-l`,
-`--hint-t`, `--say-r`, `--deck`) only when one moves.
+`--hint-t`, `--say-r`, `--act-w`, `--deck`) only when one moves.
 
 - **Reading order:** health with the Rally band, energy under it, the figures; then a boss's lane (beside it, or under it
   upright), in bone so it is never taken for the hero's life; then the row (next hero, Echoes, style, AUTO), the objective

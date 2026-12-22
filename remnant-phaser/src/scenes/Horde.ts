@@ -895,7 +895,7 @@ export class Horde extends Phaser.Scene {
     const reroll = () => { if (this.rerolls <= 0) return; this.rerolls--; banishing = false; opts = this.choices(); sfx('uiConfirm'); draw(); };
     const banish = () => { if (this.banishes <= 0 && !banishing) return; banishing = !banishing; draw(); };
     const left = (word: string, n: number) => [word, h('small', null, `${n} left`)];
-    const parts = () => ({ k: 'hz_level', title, sub: banishing ? 'Choose one to banish from this run' : 'Choose one', body: [h('div', { class: 'three' }, opts.map((c, i) => {
+    const parts = () => ({ k: 'hz_level', sudden: true, title, sub: banishing ? 'Choose one to banish from this run' : 'Choose one', body: [h('div', { class: 'three' }, opts.map((c, i) => {
       const d = this.describe(c);
       return h('button', { type: 'button', class: 'way hz-card' + (banishing ? ' hz-banish' : ''), 'data-nav': '', 'data-k': `hz_card_${i}`, 'data-autofocus': i === 0 ? '' : undefined, onclick: () => pick(c) },
         h('span', { class: 'hd' }, h('span', { class: 'tile dark' }, ic(d.icon)), h('span', null, h('b', null, d.name), d.tag)), d.max ? cells(d.max, d.have) : null, h('span', { class: 'does' }, d.does), d.last ? h('span', { class: 'last' }, d.last) : null);
@@ -913,7 +913,8 @@ export class Horde extends Phaser.Scene {
     const keys = (e: KeyboardEvent) => {
       const i = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code);
       if (i >= 0 && opts[i]) { e.preventDefault(); pick(opts[i]); }
-      else if (e.code === 'KeyR') reroll();
+      // R is the transformation's key too: a press of the fight's spends nothing here.
+      else if (e.code === 'KeyR') { if (!card.stray()) reroll(); }
       else if (e.code === 'KeyB') banish();
     };
     window.addEventListener('keydown', keys);
@@ -992,7 +993,7 @@ export class Horde extends Phaser.Scene {
     if (this.overlay) return;
     this.pauseField(true);
     const resume = () => this.closeCard();
-    this.overlay = sheet(false, { k: 'hz_paused', title: 'Paused', sub: `Stage ${this.stage}, ${this.biome.name}`, body: [this.statRows()], foot: [button('Leave with the spoils', () => { this.closeCard(); this.openResults(true); }, { k: 'hz_leave' }), primary('Resume', resume, { k: 'hz_resume', auto: true })] }, resume).close;
+    this.overlay = sheet(false, { k: 'hz_paused', toggles: true, title: 'Paused', sub: `Stage ${this.stage}, ${this.biome.name}`, body: [this.statRows()], foot: [button('Leave with the spoils', () => { this.closeCard(); this.openResults(true); }, { k: 'hz_leave' }), primary('Resume', resume, { k: 'hz_resume', auto: true })] }, resume).close;
   }
 
   private openCleared(spoil: Loot) {
@@ -1001,7 +1002,7 @@ export class Horde extends Phaser.Scene {
     // The Long Night ends here: its last monarch has fallen.
     if (this.night && this.stage >= NIGHT_STAGES) { this.held = true; this.openResults(true); return; }
     this.pauseField(true);
-    this.overlay = sheet(false, { k: 'hz_cleared', title: `Stage ${this.stage} cleared`, sub: `Spoils: ${this.lootName(spoil)}`, body: [this.statRows()], foot: [button('Leave with the spoils', () => { this.closeCard(); this.openResults(true); }, { k: 'hz_leave' }),
+    this.overlay = sheet(false, { k: 'hz_cleared', sudden: true, title: `Stage ${this.stage} cleared`, sub: `Spoils: ${this.lootName(spoil)}`, body: [this.statRows()], foot: [button('Leave with the spoils', () => { this.closeCard(); this.openResults(true); }, { k: 'hz_leave' }),
       primary(`Onward to stage ${this.stage + 1}`, () => { this.closeCard(); this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.3); this.startStage(this.stage + 1); }, { k: 'hz_next', auto: true })] }).close;
     // AUTO goes on to the next stage once the spoils have been seen.
     if (this.auto) { const card = this.overlay; window.setTimeout(() => { if (this.overlay === card && this.auto && this.scene.isActive()) (document.querySelector('[data-k=hz_next]') as HTMLButtonElement | null)?.click(); }, 2600); }
@@ -1013,7 +1014,7 @@ export class Horde extends Phaser.Scene {
     this.pauseField(true);
     const mode = this.daily ? 'Today\'s Horde' : this.night ? 'The Long Night' : 'The Horde', name = KIT[this.heroId].name, bonus = [this.muts.length ? `+${pct(mutBonus(this.muts) - 1)} for the hardships` : '', this.held ? '+50% for the Night held' : '', this.eventEmbers ? `${int(this.eventEmbers)} of them the caravans'` : ''].filter(Boolean);
     const said = (k: string, line: string) => h('p', { class: 'dim', 'data-k': k }, line);
-    const page = resultPage({ k: 'hz_results', over: `${mode}, as ${name}`, title: this.held ? 'The Night is held' : left ? 'The Remnant withdraws' : 'The Horde prevails', figure: int(reached), unit: reached === 1 ? 'stage reached' : 'stages reached', best: best ? h('span', { class: 'new-best' }, 'A new best') : `Your best is ${this.save.horde?.best ?? reached}.`,
+    const page = resultPage({ k: 'hz_results', sudden: !left || this.held, over: `${mode}, as ${name}`, title: this.held ? 'The Night is held' : left ? 'The Remnant withdraws' : 'The Horde prevails', figure: int(reached), unit: reached === 1 ? 'stage reached' : 'stages reached', best: best ? h('span', { class: 'new-best' }, 'A new best') : `Your best is ${this.save.horde?.best ?? reached}.`,
       takings: this.stats(true), more: [h('div', { class: 'kv2', 'data-k': 'hz_embers' }, h('span', null, 'Embers'), h('b', { class: 'gold' }, `+${int(this.embersWon)}`, h('small', null, `${int(hordeOf(this.save).embers ?? 0)} to spend`))), bonus.length ? said('hz_bonus', bonus.join(', ')) : null,
         this.daily ? said('hz_day_said', this.dayFirst ? `Today's Horde: stage ${reached}, ${int(this.kills)} foes. That is today's ranked run.` : 'Today\'s Horde: practice. Your ranked run for today is already spent.') : null, ...this.deedNews.map((l) => said('hz_deed_done', l)), ...this.dayNews.map((l) => said('hz_day', l))],
       verse: left && !this.held ? undefined : this.held ? '“weeping may endure for a night, but joy cometh in the morning.” — Psalm 30:5 (KJV)' : '“Rejoice not against me, O mine enemy: when I fall, I shall arise” — Micah 7:8 (KJV)',

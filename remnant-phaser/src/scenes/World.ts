@@ -323,6 +323,8 @@ export class World extends Phaser.Scene implements WorldApi {
     // A Wilderness run outlives no World: kept in the save (persist ran on the way out), let go from memory, so the
     // next World's first room does not end it and its card offers to take it up again.
     this.events.once('shutdown', () => { stashWild(this.save); forgetWild(); });
+    // What was being said goes with the world that said it: on the page it would stand over the home screen.
+    this.events.once('shutdown', () => G.ui?.caption(null));
     this.events.once('shutdown', () => { this.feedback.destroy(); this.visuals.destroy(); this.art.destroy(); this.classic.destroy(); this.partner.destroy(); this.legends.destroy(); this.reactions.destroy(); this.counsel.destroy(); this.waymarks.destroy(); });
     // The HUD scene starts on the next step; the first room waits for it.
     this.ready = false;
@@ -450,7 +452,7 @@ export class World extends Phaser.Scene implements WorldApi {
     }
     if (s.flags.sundered_chains || !CHAPTERS[0].done()) return;
     s.flags.sundered_chains = true;
-    this.time.delayedCall(1400, () => { this.banner('THE SUNDERED CHAINS', 'The chains that held the captives, forged into twin blades'); this.toast('Chains: the CHAINS button, or hold Down and press Heavy. A far foe is hooked.'); });
+    this.time.delayedCall(1400, () => { this.banner('THE SUNDERED CHAINS', 'The chains that held the captives, forged into twin blades'); this.toast('Chains: the Chains button, or hold Down and press Heavy. A far foe is hooked.'); });
   }
 
   loadRoom(id: string, spawnName: string) {
@@ -1330,7 +1332,7 @@ export class World extends Phaser.Scene implements WorldApi {
     if (this.save.flags[`heart_${key}`] !== undefined || document.querySelector('[data-k=heart]')) return;
     const done = (v: 'yes' | 'no') => { this.save.flags[`heart_${key}`] = v; this.persist(); if (v === 'yes') this.toast('Take heart: it is lighter from your next rising.'); };
     ask('heart', 'Take heart', [`Three falls to the same foe. If you wish, it will strike ${Math.round((1 - HEART.dmg) * 100)}% lighter and have ${Math.round((1 - HEART.hp) * 100)}% less health until it falls.`, h('p', { class: 'dim' }, 'Only this boss. Nothing else changes, and no reward is lessened.')],
-      [{ text: 'No, as it is', k: 'heart_no', go: () => done('no') }, { text: 'Take heart', k: 'heart_yes', gold: true, go: () => done('yes') }], () => done('no'));
+      [{ text: 'No, as it is', k: 'heart_no', go: () => done('no') }, { text: 'Take heart', k: 'heart_yes', gold: true, go: () => done('yes') }], () => done('no'), true);
   }
 
   /** Balm is sealed while a replay burns under Fasting. */
@@ -1536,7 +1538,7 @@ export class World extends Phaser.Scene implements WorldApi {
       islandRipple('#a6efdc');
     } else this.toast(`Tirzah reached level ${a.level} · her points wait in Menu → Tirzah`);
     for (const id of ARCHER_IDS) if (ARCHER[id].level > before && ARCHER[id].level <= a.level) this.classic.after(2.4, () => G.ui.toast(`Tirzah learned ${ARCHER[id].name}`, 'good'));
-    if (before < MANTLE_LV && a.level >= MANTLE_LV) this.classic.after(3.2, () => G.ui.toast('Tirzah can take the Wings of the Morning (G / the MANTLE button).', 'good'));
+    if (before < MANTLE_LV && a.level >= MANTLE_LV) this.classic.after(3.2, () => G.ui.toast('Tirzah can take the Wings of the Morning (G / the Mantle button).', 'good'));
   }
 
   /** Where a drop is found: the hero in play's level, and the room's chapter. The Trial's arena counts by its round

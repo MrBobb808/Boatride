@@ -64,7 +64,7 @@ export class Awakening {
           if (p.mantleT > 0) { this.stage = 'beaten'; break; }
           s.mantle = 100;
           sfx('mantleReady');
-          w.banner('HE IS TOO STRONG', 'Take up the Shadow Mantle · G / the MANTLE button');
+          w.banner('HE IS TOO STRONG', 'Take up the Shadow Mantle · G / the Mantle button');
         }
         break;
       case 'prompt':

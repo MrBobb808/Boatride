@@ -151,7 +151,10 @@ export class HordeUI {
     this.edge.l = Math.max(safe.left * k, 0) + 40 * k; this.edge.r = W - Math.max(safe.right * k, 0) - 40 * k;
     this.edge.t = this.top + (portrait ? 124 : 104) * k; this.edge.b = H - Math.max(safe.bottom * k, 0) - 40 * k;
     this.edge.bx = bx - big * 3.4; this.edge.by = by - big * 2.8 - 30 * k;
-    const by0 = H * (portrait ? 0.32 : 0.37);
+    // Upright well above him; sideways straight under the stage's lines, in the event's place (its line comes after), so
+    // its second line ends over his head.
+    const by0 = portrait ? H * 0.32 : row + (38 * this.T + 2 + 17 * this.T) * k;
+    this.midX = portrait ? 0 : W / 2;
     this.banner.setPosition(W / 2, by0);
     this.bannerSub.setPosition(W / 2, by0 + 21 * this.T * k).setWordWrapWidth(Math.min(W - 32 * k, 560 * k));
     this.toastText.setPosition(W / 2, H * (portrait ? 0.62 : 0.72));
@@ -169,6 +172,8 @@ export class HordeUI {
     this.banner.setText(calm(title)).setScale(1); this.bannerSub.setText(sub); this.bannerT = dur;
     const room = this.W - 32 * this.k; if (this.banner.width > room) this.banner.setScale(room / this.banner.width);
   }
+  /** Sideways, the middle of the stage's lines: moved right, never back, where a long health figure reaches them. */
+  private midX = 0;
   private left = 0; private right = 0; private row = 0; private lane = { x: 0, w: 0, y: 0 };
   toast(text: string) { this.toastText.setText(text); this.toastT = 2.6; }
 
@@ -240,12 +245,17 @@ export class HordeUI {
     const T = this.texts, put = (t: Phaser.GameObjects.Text, v: string) => { if (t.text !== v) t.setText(v); };
     T.boss.setVisible(!!s.boss); T.pct.setVisible(!!s.boss);
     if (s.boss) { put(T.boss, calm(s.boss.name)); T.boss.setPosition(L.x, L.y - 3 * k); put(T.pct, `${Math.ceil((s.boss.hp / s.boss.max) * 100)}%`); T.pct.setPosition(L.x + L.w, L.y - 3 * k); }
-    T.event.setVisible(!s.boss && !!s.event); put(T.event, s.event);
+    T.event.setVisible(!s.boss && !!s.event && !(this.midX && this.bannerT > 0)); put(T.event, s.event);
     const mm = Math.floor(s.time / 60), ss = Math.floor(s.time % 60);
     put(T.level, String(s.level)); T.level.setScale(Math.min(1, (26 * k) / Math.max(1, T.level.width)));
     T.stage.setVisible(!s.boss); put(T.stage, `Stage ${s.stage}, ${mm}:${String(ss).padStart(2, '0')}`);
     T.kills.setVisible(!s.boss); put(T.kills, `${int(s.kills)} felled, ${num(s.silver, true)} silver`);
     put(T.hp, `${int(Math.ceil(s.hp))} of ${int(s.maxHp)}`);
+    if (this.midX) {
+      const x = Math.max(hx + hw, T.hp.x + T.hp.width) + 14 * k + Math.max(T.stage.width, T.kills.width, s.event ? T.event.width : 0) / 2;
+      if (x > this.midX) this.midX = x;
+      if (T.stage.x !== this.midX) for (const t of [T.stage, T.kills, T.event]) t.setX(this.midX);
+    }
 
     const [skillIcon, skillName, formIcon, formName] = FACES[s.heroId], full = s.gauge >= 1 || s.trinity;
     let rk = '';

@@ -312,7 +312,7 @@ export class StageEvents {
     this.fill = Phaser.Math.Clamp(this.fill + (this.inside ? dt / BRAZIER.light : -dt / BRAZIER.light), 0, 1);
     if (this.fill >= 1) {
       this.state = 'lit'; this.burn = BRAZIER.burn; this.sent = 0;
-      h.ui.banners('THE BRAZIER BURNS', 'Every gem is worth double · elites come', 2.4);
+      h.ui.banners('THE BRAZIER BURNS', 'Every gem is worth double, and elites come', 2.4);
       sfx('fireBurst'); sfx('roar', { vol: 0.5 }); haptic('heavy'); h.shake(0.008, 300);
     } else if (this.t > BRAZIER.wait && !this.inside) { this.end('lost'); h.ui.toast('The brazier sinks into the ground'); }
   }

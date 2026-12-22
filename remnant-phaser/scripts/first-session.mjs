@@ -125,7 +125,7 @@ try {
     const after = await meter(page);
     assert.equal(after.room, 'sanctuary');
     assert.equal(after.felled, 3, 'the three husks fell before the talk');
-    assert.match(after.hint, /Strike with J/, `the fight names the control in use (${after.hint})`);
+    assert.match(after.hint, /Cut them down with J/, `the fight names the control in use (${after.hint})`);
     // Said once each: written again every frame, the words never faded in.
     // (The first may have come before the meter was in.)
     assert.ok(after.hints.length <= 2 && new Set(after.hints).size === after.hints.length && /Again as each blow lands/.test(after.hints.at(-1)), `the fight's hints, once each (${after.hints.length}: ${[...new Set(after.hints)]})`);
@@ -360,7 +360,7 @@ try {
     await phone.waitForSelector('[data-k=coach_barak]');
     const steps = await E(phone, () => [...document.querySelectorAll('.coach-steps li')].map((l) => l.textContent));
     assert.ok(steps.length === 4 && !steps.some((s) => /Chain Lightning/.test(s)) && steps.some((s) => /Thunder Drop/.test(s)), `no Heavy on this screen, no Heavy in the lesson (${steps})`);
-    assert.match(await E(phone, () => document.querySelector('.coach p').textContent), /Press JAB three times/);
+    assert.match(await E(phone, () => document.querySelector('.coach p').textContent), /Press Jab three times/);
     const fit = await E(phone, () => { const c = document.querySelector('.coach').getBoundingClientRect(), s = document.querySelector('[data-k=coach_skip]').getBoundingClientRect(), k = devicePixelRatio, h = window.__remnant.world.hud; return { on: c.left >= 0 && c.right <= innerWidth && c.top >= 0, skip: Math.min(s.width, s.height), over: h.btns.filter((b) => ['attack', 'jump', 'dodge'].includes(b.a) && b.x / k + b.r / k > c.left && b.x / k - b.r / k < c.right && b.y / k - b.r / k < c.bottom).map((b) => b.a) }; });
     assert.ok(fit.on && fit.skip >= 44 && !fit.over.length, `the card fits, its Skip is a thumb's size, and the buttons it names are clear of it (${JSON.stringify(fit)})`);
     await phone.screenshot({ path: 'qa/lesson-touch.png' });

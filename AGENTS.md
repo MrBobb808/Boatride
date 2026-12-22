@@ -256,7 +256,7 @@ Never ship files from `art/incoming/` directly.
   - Elixirs are timed buffs on the playtime clock (`game/elixirs.ts`, `SaveData.elixir`, folded in by `derive`).
   - Elixirs, Balm vials, tomes and the Sealed Satchel go into the pack when bought or brewed (`SaveData.pack`, `PACK`, `stow` and `usePack` in `game/economy.ts`). They are used from the pause menu's Pack → Items; a tome can be read by any of the four heroes for that hero's own points (`readers`, `readerHooks` in `state.ts`). Pack → Gear lists each hero's gear with Equip, opening on the hero in play.
   - The curios add four mods: `barter`, `salvage`, `mantleGain` and `parryHeal`.
-  - The screens: `ui/trade.ts` (Buy, Sell, Buy back and Dov's Dismantle: pieces are ticked and go together, a Legendary or better or one with a power asks twice), `ui/forge.ts` (Temper, Imprint, Reforge), `ui/crafting.ts`, `ui/pack.ts`. Pack → Store is closed during fights; locks are set in Pack → Gear or on Equipment.
+  - The screens: `ui/trade.ts` (Buy, Sell, Buy back and Dov's Dismantle: pieces are ticked and go together; a sale with a Rare piece or better, or of more than buy back holds, asks twice, and dismantling always does), `ui/forge.ts` (Temper, Imprint, Reforge), `ui/crafting.ts`, `ui/pack.ts`. Pack → Store is closed during fights; locks are set in Pack → Gear or on Equipment.
   - Capes show on Elior in the Phaser build: `fighterRig.ts` dyes the cape when it bakes the sprite sheet.
   - Tirzah's gear (bows, quivers, daggers, hoods, garbs, amulets, charms) lives in the same `ITEMS` table with her own `ArcherSlot`s; Elior's `SLOTS` never take it. Her level, points, tree and gear are the optional `SaveData.archer`, used only by the Phaser build (`remnant-phaser/src/game/archer.ts`); `isWorn` covers both heroes.
   - Dov's Reforge tab (`game/reforge.ts`): re-rolls one rolled line of a piece within its own range for silver and Relic Shards, shows where the line sits and the chance of a better roll, and never makes a line worse. Verified by `remnant-phaser/scripts/reforge.mjs`.
@@ -334,8 +334,10 @@ Never ship files from `art/incoming/` directly.
 - **Outside the menus:** `ui/runPage.ts` with `cards.css` builds what stands over the game on the menus' own parts: a full
   page or a card with a head and foot that stay (`sheet`), a thing at a price (`offer`), a tick (`tickRow`), a question
   (`ask`) and the end of a run (`resultPage`). The well, the camp, level-ups, blessings, the fall, chapter ends and every
-  result use them; a new one should too. Toasts, banners, hints and captions are `ui/ui.ts`'s for both editions; news
+  result use them; a new one should too. One that opens by itself (a level, a blessing, Take heart, the end of a run) is
+  `sudden`: it lets the fight's own presses by until the hands settle, since jump is confirm and dodge is back. Toasts, banners, hints and captions are `ui/ui.ts`'s for both editions; news
   never covers what a page asks, and what goes for good is pressed twice (`twice`; PORTING.md, "The menus").
+  Verified by `remnant-phaser/scripts/sudden.mjs`.
 - **The HUD (Phaser build):** `remnant-phaser/src/scenes/Hud.ts` with `src/game/hud/` (`kit.ts` plates, colours, faces;
   `touchPlan.ts` the buttons' places and the upright control deck; `wheel.ts` the command wheel). Show only what matters
   now; redraw only when a value changes. A button's look is decided in one place (`drawButtons`). `settings.touchPlan`:

@@ -85,7 +85,8 @@ function contracts(c: PageCtx) {
     body.replaceChildren(
       h('div', { class: 'choice', style: 'margin-bottom:12px' }, CONTRACT_IDS.map((id) => button(CONTRACTS[id].name, () => { on = id; draw(); }, { k: 'contract_pick_' + id, cls: id === on ? 'primary' : '' }))),
       h('p', { 'data-contract': on }, k.rule), tier ? p(`Tier ${tier + 1}: foes have ${tier * 10}% more health and strike ${tier * 5}% harder.`) : p(''),
-      kv(had ? 'Betters' : 'Gives', `${ITEMS[prize.id].name}${prize.plus ? ` +${prize.plus}` : ''}`), kv('And', `${int(250 * (prize.plus + 1))} silver, ${count(2 + prize.plus, 'covenant fragment')}`), kv('Set', GEAR_SETS[on].name), kv('Kept so far', int(contractWins(G.save, on))),
+      // The piece itself gains only while it stands below the prize (claimContractReward).
+      had && had.plus >= prize.plus ? kv('The piece', `${ITEMS[prize.id].name}, already at this rank`) : kv(had ? 'Betters' : 'Gives', `${ITEMS[prize.id].name}${prize.plus ? ` +${prize.plus}` : ''}`), kv('And', `${int(250 * (prize.plus + 1))} silver, ${count(2 + prize.plus, 'covenant fragment')}`), kv('Set', GEAR_SETS[on].name), kv('Kept so far', int(contractWins(G.save, on))),
       ...(trainingStarts().length > 1 ? [h('h3', null, 'Starting wave'), h('div', { class: 'choice' }, trainingStarts().map((w) => { const b = button(int(w), () => { from = w; draw(); }, { k: 'contract_from_' + w, cls: w === from ? 'primary' : '', label: `From wave ${w}` }); b.setAttribute('aria-pressed', String(w === from)); return b; }))] : []),
       p('Fall or leave early and the attempt ends. Every three kept raises the tier and the next piece, up to tier 11 and +10. Unranked, with no time limit.'));
     go.dataset.k = 'contract_' + on; go.textContent = `Take ${k.name}`;

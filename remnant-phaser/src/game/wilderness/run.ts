@@ -820,7 +820,7 @@ function gradeCard(w: World, id: string, grade: number, offered: StrandKind[]) {
       addStrand(w, k);
       w.persist();
       if (chosen.length >= want) shut(card); else card.draw(parts());
-    } })))], foot: [] });
+    } }))), words(CORD)], foot: [] });
   const card = show({ ...parts(), sudden: true }, done, false, 'small');
 }
 
@@ -876,6 +876,9 @@ const patternItems = (ids: readonly string[]) => ids.map((id) => [patternIcon(id
 /** The altars' curses, by name. */
 const cursesLine = (ids: readonly string[]) => (ids.length ? `Curses: ${ids.map((c) => CURSES[c as CurseId].name).join(', ')}.` : '');
 
+/** What the three Strands are named from. */
+const CORD = '"A threefold cord is not quickly broken" (Ecclesiastes 4:12, KJV)';
+
 /** The well: one Psalm of three for the run (and at the second one Legendary Power of three, lent until it ends), Strands
  * for manna, the lasting steps and the Patterns carried to learn, and the way on. It is drawn again after each choice, so every price and count stays true. */
 function wellCard(w: World, id: string, sudden = false) {
@@ -910,7 +913,7 @@ function wellCard(w: World, id: string, sudden = false) {
       addStrand(w, k);
       w.persist();
       draw(`wild_strand_${k}`);
-    } }))];
+    } })), words(CORD)];
     const steps = [r.carried.length ? head('Learn a Pattern', 'every run') : null, ...r.carried.map((pid) => offer({ k: `wild_learn_${pid.replace(':', '_')}`, name: patternName(pid), says: patternLine(pid), pic: patternIcon(pid, 32), price: mannaPrice(LEARN_PRICE), off: short(r.manna, LEARN_PRICE), go: () => {
       if (r.manna < LEARN_PRICE) return;
       r.manna -= LEARN_PRICE;

@@ -123,8 +123,8 @@ export class Hud extends Phaser.Scene {
   private islandImg?: Phaser.GameObjects.Image;
   /** The round of a survival mode and what is left of it, or the Wilderness's own count. */
   roundText!: Phaser.GameObjects.Text;
-  /** Takes a line said mid-fight away again. */
-  private sayT?: Phaser.Time.TimerEvent;
+  /** Seconds a line said mid-fight still stands. A turn of the phone makes this scene again; the line goes on. */
+  private sayT = 0; private sayAt = 0;
   /** The objective as a chip under the row: tap it (or O) for the guide's card. */
   private guideChip?: Phaser.GameObjects.Text;
   /** The arrow at the screen's edge when the objective is out of view. */
@@ -267,6 +267,8 @@ export class Hud extends Phaser.Scene {
     // The device in the hand, or a setting that changes sizes: put everything in its place again.
     if (settings.textSize !== this.textSize || (settings.touchPlan ?? 'new') !== this.plan) { this.scene.restart(); return; }
     if (this.device !== w.controls.device) { this.device = w.controls.device; this.layout(); }
+    // (Under a card the line is hidden, and waits.)
+    if (this.sayT > 0) { const now = this.time.now; if (!topLayer() && (this.sayT -= Phaser.Math.Clamp(now - this.sayAt, 0, 250) / 1000) <= 0) this.caption(null); this.sayAt = now; }
     const touch = this.device === 'touch', keys = this.device === 'keyboard', inScene = this.barsAmt > 0.02 || G.inCutscene || talking();
     this.drawBars();
     if (inScene !== this.scene0) { this.scene0 = inScene; document.getElementById('ui')?.classList.toggle('in-scene', inScene); }
@@ -298,6 +300,7 @@ export class Hud extends Phaser.Scene {
     // ---- the boss's lane, and the lanes under it
     const bossOn = this.drawBoss(w, touch, bx + bw, up ? y0 + 46 * k + this.hpText.height : y0, inScene);
     const deck = hudBoxes.deck, rowOn = this.placeRow(w, keys, inScene, bossOn);
+    // (While a lesson is up there it has the objective's place, so it ends above the hero.)
     // Upright the lanes go down the page: the status, the boss's (or the row, without a deck), what to do, then the news.
     let y = up ? (bossOn ? hudBoxes.boss[1] + hudBoxes.boss[3] + 12 * k : colBottom + 10 * k) : safe.top * px + (rowOn ? 150 : 96) * k;
     if (up && !deck && rowOn && !bossOn) y = Math.max(y, hudBoxes.row[1] + hudBoxes.row[3] + 10 * k);
@@ -311,10 +314,16 @@ export class Hud extends Phaser.Scene {
       this.roundText.setPosition(lx, y); y += this.roundText.height + 8 * k;
     }
     const goal = this.guideChip!;
-    goal.setText(guide ? `${guide.point.x > p.x + 8 ? '→' : guide.point.x < p.x - 8 ? '←' : guide.point.y < p.feet - 40 ? '↑' : '↓'}  ${guide.target.label}` : 'What now?').setVisible(story && settings.guide !== false && !w.classic.bossActive);
+    goal.setText(guide ? `${guide.point.x > p.x + 8 ? '→' : guide.point.x < p.x - 8 ? '←' : guide.point.y < p.feet - 40 ? '↑' : '↓'}  ${guide.target.label}` : 'What now?').setVisible(story && settings.guide !== false && !w.classic.bossActive && !(up && this.coachAction));
     if (goal.visible) { goal.setPosition(lx, y); box(hudBoxes.chip, lx, y, goal.width, goal.height); y += goal.height + 8 * k; } else box(hudBoxes.chip, 0, 0, 0, 0);
     this.tellLanes(y / px, lx / px, bossOn, up, touch);
-    if (this.roomText.alpha > 0) { this.roomText.setPosition(W - Math.max(safe.right, 12) * px - 60 * k, up ? H - deck - this.roomText.height - 12 * k : (safe.top + 14) * px); if (bossOn || inScene) this.roomText.setAlpha(0); }
+    if (this.roomText.alpha > 0) {
+      // Sideways between the status and the pause button; upright at the foot of the world, over the row of keys if there is one.
+      const right = up ? W - Math.max(safe.right, 12) * px : this.menuBtn.x - 36 * k, lane = right - (up ? Math.max(safe.left, 12) * px : bx + bw + 14 * k);
+      this.roomText.setScale(Math.min(1, lane / Math.max(1, this.roomText.width)));
+      this.roomText.setPosition(right, up ? H - deck - this.roomText.displayHeight - (deck || touch ? 12 * k : (safe.bottom + 14) * px + 154 * k) : (safe.top + 14) * px);
+      if (bossOn || inScene) this.roomText.setAlpha(0);
+    }
 
     // ---- how well it is going: the rank, for two seconds after it rises
     const r = p.styleMeter.score > 1 ? p.styleMeter.rank : 0;
@@ -416,6 +425,9 @@ export class Hud extends Phaser.Scene {
     set('--say-r', touch && !up ? W - safe.right - (894 - 496) * planUnit(W, H) : W);
     // A banner stands between the news and the buttons.
     set('--ban-r', touch ? W - safe.right - (894 - 672) * planUnit(W, H) : W - left - (W >= 1200 ? 330 : Math.min(256, W * 0.31)) - 10);
+    // Sideways a lesson stops short of the Super (and the pause button over it).
+    const top0 = this.btns.find((b) => b.a === 'ultimate')!;
+    set('--act-w', touch ? Phaser.Math.Clamp((settings.leftHanded ? (top0.x + top0.r) / px - safe.left : W - safe.right - (top0.x - top0.r) / px) + 8, 62, 160) : 62);
     ui.classList.toggle('up', up); ui.classList.toggle('lh', settings.leftHanded && touch && !up); ui.classList.toggle('laned', true);
   }
 
@@ -490,7 +502,9 @@ export class Hud extends Phaser.Scene {
     this.bossTitle.setVisible(show); this.bossPct.setVisible(show);
     this.bossSubT = show ? Math.max(0, this.bossSubT - this.game.loop.delta / 1000) : this.bossSubT;
     this.bossSubText.setVisible(show && !touch && !!this.bossSub && this.bossSubT > 0);
-    if (!show || !b) { if (this.bossKey) { g.clear(); this.bossKey = ''; } box(hudBoxes.boss, 0, 0, 0, 0); return false; }
+    // Hidden, not only left undrawn: its key is put back by whoever wants it drawn afresh.
+    g.setVisible(show);
+    if (!show || !b) { box(hudBoxes.boss, 0, 0, 0, 0); return false; }
     const edge = Math.max(safe.right, 12) * px, x0 = up ? 16 * px : colRight + 36 * k, x1 = up ? W - 16 * px : W - edge - 64 * k, bw = Math.min(x1 - x0, 560 * k), bx = up ? x0 : x1 - bw, by = top + this.bossTitle.height + (up ? 2 : 0) * k;
     const f = Phaser.Math.Clamp(b.hp / b.maxHp, 0, 1);
     this.bossGhost = Phaser.Math.Linear(this.bossGhost, f, 0.05);
@@ -525,9 +539,10 @@ export class Hud extends Phaser.Scene {
   /** A boss speaks (null to clear). `secs`: a line said mid-fight, which goes by itself unless another has taken its place. */
   caption(text: string | null, secs = 0) {
     const m = text ? /^([^]*?)[\n·]\s*([1-3]? ?[A-Z][a-z]+ [\d:,-]+ \(KJV\))$/.exec(text.trim()) : null;
-    this.sayT?.remove(); this.sayT = undefined;
+    // Upright the two would stand on the same ground: the room's name makes way.
+    if (text && this.scale.height > this.scale.width) { this.tweens.killTweensOf(this.roomText); this.roomText.setAlpha(0); }
+    this.sayT = text ? secs : 0; this.sayAt = this.time.now;
     G.ui?.caption(m ? m[1].trim() : text, m?.[2]);
-    if (text && secs) this.sayT = this.time.delayedCall(secs * 1000, () => G.ui?.caption(null));
   }
 
   /** The letterbox bars of a boss's entrance. */
@@ -566,13 +581,13 @@ export class Hud extends Phaser.Scene {
   /** Hints name actions as {attack}; show the button or key for the device in use. */
   private keyNames(text: string) {
     const dev = this.world.controls.device;
-    const namesOfSkills = skillSlots(this.world.save).map((id) => id ? SKILLS[id].short : 'EMPTY');
+    const namesOfSkills = skillSlots(this.world.save).map((id) => id ? calm(SKILLS[id].short) : 'an empty skill'), face = (a: Action) => buttonFace(a, this.world.player.hero);
     const names: Record<string, [string, string, string]> = {
       move: ['the left stick', 'A / D or the arrows', 'the left stick'],
-      attack: ['STRIKE', 'J', '□ / X'], jump: ['JUMP', 'Space', '✕ / A'], dodge: ['DODGE', 'L', '○ / B'], interact: ['the context button', 'F', 'D-pad ↑'],
-      heavy: [settings.heavyButton ? 'HEAVY' : 'a held STRIKE', 'K', '△ / Y'], parry: ['PARRY', 'I', 'L1'], heal: ['BALM', 'H', 'D-pad ↓'],
+      attack: [face('attack'), 'J', '□ / X'], jump: [face('jump'), 'Space', '✕ / A'], dodge: [face('dodge'), 'L', '○ / B'], interact: ['the context button', 'F', 'D-pad ↑'],
+      heavy: [settings.heavyButton ? face('heavy') : `a held ${face('attack')}`, 'K', '△ / Y'], parry: [face('parry'), 'I', 'L1'], heal: [face('heal'), 'H', 'D-pad ↓'],
       skill1: [namesOfSkills[0], 'Q', 'R1'], skill2: [namesOfSkills[1], 'E', 'L2'], skill3: [namesOfSkills[2], 'R', 'R2'],
-      left: ['the stick', 'A / ←', 'the stick'], right: ['the stick', 'D / →', 'the stick'], chain: ['HOOK', 'Y', '↓ + △ / Y'], down: ['the stick down', 'S / ↓', 'down'], up: ['the stick up', 'W / ↑', 'up'],
+      left: ['the stick', 'A / ←', 'the stick'], right: ['the stick', 'D / →', 'the stick'], chain: ['Hook', 'Y', '↓ + △ / Y'], down: ['the stick down', 'S / ↓', 'down'], up: ['the stick up', 'W / ↑', 'up'],
     };
     const i = dev === 'touch' ? 0 : dev === 'keyboard' ? 1 : 2;
     return text.replace(/\{(\w+)\}/g, (_m, a: string) => names[a]?.[i] ?? a);
@@ -623,13 +638,15 @@ export class Hud extends Phaser.Scene {
       if (touch) {
         const p = controlSpot(b.a === 'ultimate' ? 'rally' : b.a === 'transform' ? 'mantle' : b.a, W, H, settings.touchScale, settings.touchLayout ?? {}, settings.leftHanded);
         b.x = p.cx * px; b.y = p.cy * px; b.r = p.r * px;
-      } else if (b.a === 'interact') { b.x = (W * px) / 2; b.y = H * px - (safe.bottom + 14) * px - 44 * k; b.r = 22 * k; }
+      } else if (b.a === 'interact') { b.x = (W * px) / 2; b.y = H * px - (safe.bottom + 14) * px - (H > W ? 122 : 44) * k; b.r = 22 * k; }
       b.icon = '';
     }
-    // The keys and a pad need no buttons to press, only what is ready and on what key: one row at the corner.
-    if (!touch) for (const [a] of BAR) { const b = this.btns.find((q) => q.a === a)!; b.r = 23 * k; b.x = x; b.y = H * px - (safe.bottom + 14) * px - 44 * k; x -= 56 * k; }
+    // The keys and a pad need no buttons to press, only what is ready and on what key: one row at the corner, closer set
+    // where the screen is narrow (upright, what can be done here stands over it).
+    const step = Math.min(56 * k, (x - Math.max(safe.left, 16) * px - 23 * k) / (BAR.length - 1));
+    if (!touch) for (const [a] of BAR) { const b = this.btns.find((q) => q.a === a)!; b.r = 23 * k; b.x = x; b.y = H * px - (safe.bottom + 14) * px - 44 * k; x -= step; }
     this.stickHome();
-    this.gaugeKey = '';
+    this.gaugeKey = this.lanes = '';
   }
   /** On the deck the stick rests in view; elsewhere it comes up under the thumb. */
   private stickHome() {
@@ -737,9 +754,9 @@ export class Hud extends Phaser.Scene {
       let word = '';
       if (b.a === 'interact') { const l = this.interactLabel ?? b.t.text; word = touch ? l : `${pad ? 'D-pad ↑' : 'F'}  ${this.interactLabel ?? ''}`; }
       else if (!touch) { const row = BAR.find((q) => q[0] === b.a); word = row?.[1] ? row[pad ? 2 : 1] : input.label(b.a); if (slot >= 0 && slots[slot]) word += ` · ${SKILLS[slots[slot]!].cost}`; }
-      else if (b.a === 'chain') word = w.waymarks.ready ? 'HOOK' : 'CHAINS';
-      else if (slot >= 0) word = slots[slot] ? SKILLS[slots[slot]!].short : 'EMPTY';
-      else word = b.a === 'echo' && p.hero === 'uri' && p.flame.out ? 'ORC OUT' : b.a === 'sub' && p.mantleT > 0 ? 'THROW' : buttonFace(b.a, p.hero);
+      else if (b.a === 'chain') word = w.waymarks.ready ? 'Hook' : 'Chains';
+      else if (slot >= 0) word = slots[slot] ? SKILLS[slots[slot]!].short : 'Empty';
+      else word = b.a === 'echo' && p.hero === 'uri' && p.flame.out ? 'Orc out' : b.a === 'sub' && p.mantleT > 0 ? 'Throw' : buttonFace(b.a, p.hero);
       if (word !== b.word) { b.word = word; b.t.setText(calm(word)); }
       b.t.setVisible(b.a === 'interact' ? b.live : (!touch || settings.buttonLabels) && b.fade > 0.6).setAlpha(b.fade * dim);
     }

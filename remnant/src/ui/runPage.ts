@@ -9,11 +9,12 @@ import type { Action } from '../core/input';
 import type { Kid } from './page';
 
 /** A card that opens by itself meets hands still at play, and jump is confirm, dodge is back: presses are let by until
- * none has come for this long (ms), from its opening and then after each. */
+ * none has come for this long (ms), from its opening and then after each. While it settles its controls take no touch
+ * (`.settling`, cards.css). */
 const SETTLE = { open: 600, again: 400 };
 
-interface Parts { k: string; title: Kid | Kid[]; sub?: Kid | Kid[]; /** At the head's right: what can be spent. */ purse?: Kid | Kid[]; body: Kid[]; /** Beside the buttons: what else is so. */ note?: Kid | Kid[]; foot: Kid[]; /** It opens by itself, not at a press (SETTLE). */ sudden?: boolean }
-export interface Sheet { el: HTMLElement; /** Drawn again with new parts, on the same control and at the same place (or on `focus`). */ draw(p: Parts, focus?: string): void; close(): void }
+interface Parts { k: string; title: Kid | Kid[]; sub?: Kid | Kid[]; /** At the head's right: what can be spent. */ purse?: Kid | Kid[]; body: Kid[]; /** Beside the buttons: what else is so. */ note?: Kid | Kid[]; foot: Kid[]; /** It opens by itself, not at a press (SETTLE). */ sudden?: boolean; /** The menu button that opened it closes it again, as Back does. */ toggles?: boolean }
+export interface Sheet { el: HTMLElement; /** Drawn again with new parts, on the same control and at the same place (or on `focus`). */ draw(p: Parts, focus?: string): void; close(): void; /** Is this press one from the game before it (a `sudden` sheet's own keys ask)? */ stray(): boolean }
 
 /** A page (`full`, solid: nothing is drawn behind it) or a card over the scene. `host` is where it is put. */
 export function sheet(full: boolean, first: Parts, back?: () => void, cls = '', host = document.getElementById('ui')!): Sheet {
@@ -32,11 +33,18 @@ export function sheet(full: boolean, first: Parts, back?: () => void, cls = '', 
   };
   draw(first);
   host.appendChild(layer);
-  const s: Sheet = { el: layer, draw, close: () => { if (shut) return; shut = true; popLayer(layer); } };
   let calm = first.sudden ? performance.now() + SETTLE.open : 0;
   const stray = () => { const now = performance.now(); if (now >= calm) return false; calm = now + SETTLE.again; return true; };
-  if (first.sudden) layer.addEventListener('click', (e) => { if (e.isTrusted && stray()) { e.stopPropagation(); e.preventDefault(); } }, true);
-  pushLayer({ el: layer, onBack: back, onAction: first.sudden ? (a: Action) => (a === 'confirm' || a === 'back') && stray() : undefined });
+  const s: Sheet = { el: layer, draw, stray, close: () => { if (shut) return; shut = true; popLayer(layer); } };
+  if (first.sudden) {
+    layer.addEventListener('click', (e) => { if (e.isTrusted && stray()) { e.stopPropagation(); e.preventDefault(); } }, true);
+    const settle = () => { const left = calm - performance.now(); layer.classList.toggle('settling', left > 0); if (left > 0 && !shut) setTimeout(settle, left + 1); };
+    settle();
+  }
+  pushLayer({ el: layer, onBack: back, onAction: (a: Action) => {
+    if (a === 'menu' && first.toggles && back) { back(); return true; }
+    return (a === 'confirm' || a === 'back') && stray();
+  } });
   return s;
 }
 
@@ -75,8 +83,8 @@ export function resultPage(r: Result): Sheet {
   return s;
 }
 
-/** A small question over the scene with its answers as buttons. */
-export function ask(k: string, title: string, says: Kid[], answers: { text: string; k: string; gold?: boolean; go: () => void }[], back?: () => void): Sheet {
-  const s = sheet(false, { k, title, body: says.map((t) => (typeof t === 'string' ? h('p', null, t) : t)), foot: answers.map((a) => (a.gold ? primary : button)(a.text, () => { s.close(); sfx('uiConfirm'); a.go(); }, { k: a.k, auto: a.gold })) }, back && (() => { s.close(); back(); }), 'small');
+/** A small question over the scene with its answers as buttons (`sudden`: as a sheet's). */
+export function ask(k: string, title: string, says: Kid[], answers: { text: string; k: string; gold?: boolean; go: () => void }[], back?: () => void, sudden = false): Sheet {
+  const s = sheet(false, { k, title, sudden, body: says.map((t) => (typeof t === 'string' ? h('p', null, t) : t)), foot: answers.map((a) => (a.gold ? primary : button)(a.text, () => { s.close(); sfx('uiConfirm'); a.go(); }, { k: a.k, auto: a.gold })) }, back && (() => { s.close(); back(); }), 'small');
   return s;
 }
