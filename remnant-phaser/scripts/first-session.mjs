@@ -467,15 +467,22 @@ try {
       await foe();
       await until(page, () => window.__remnant.world.hud.btns.find((b) => b.a === 'parry').fade === 1);
       assert.equal((await btn('heavy')).live, false, `${name}: Elior has no Heavy button until it is asked for`);
-      // Uri and Barak have no other way to theirs: it is there in their fights by default, clear of every other control,
+      // Tirzah's Recall and Uri's and Barak's Heavy have no other way: it is there in their fights by default, clear of every other control,
       // and gone again with them; a player who has switched it off keeps it off.
       const live = (h) => E(page, (h) => new Promise((done) => { const w = window.__remnant.world, p = w.player; p.switchCd = 0; if (p.hero !== h) p.switchHero(h); let n = 0; const t = () => { if (++n < 40) return; w.events.off('postupdate', t); const hud = w.hud, b = hud.btns.find((x) => x.a === 'heavy'), up = hud.btns.filter((x) => x.live); done({ hero: w.player.hero, live: b.live, face: b.t.text, over: b.live ? up.filter((x) => x !== b && Math.hypot(x.x - b.x, x.y - b.y) < x.r + b.r).map((x) => x.a) : [], size: (b.r * 2 * 1.25) / devicePixelRatio }); }; w.events.on('postupdate', t); }), h);
       const by = {}; for (const h of ['tirzah', 'uri', 'barak', 'elior']) by[h] = await live(h);
-      assert.deepEqual(['tirzah', 'uri', 'barak', 'elior'].map((h) => [by[h].hero, by[h].live]), [['tirzah', false], ['uri', true], ['barak', true], ['elior', false]], `${name}: Heavy is Uri's and Barak's by default (${JSON.stringify(by)})`);
-      assert.ok(!by.uri.over.length && !by.barak.over.length && by.uri.size >= 44, `${name}: it covers nothing (${JSON.stringify(by)})`);
+      assert.deepEqual(['tirzah', 'uri', 'barak', 'elior'].map((h) => [by[h].hero, by[h].live]), [['tirzah', true], ['uri', true], ['barak', true], ['elior', false]], `${name}: Heavy is there for all but Elior by default (${JSON.stringify(by)})`);
+      assert.ok(!by.tirzah.over.length && !by.uri.over.length && !by.barak.over.length && by.uri.size >= 44, `${name}: it covers nothing (${JSON.stringify(by)})`);
       await E(page, () => { window.__remnant.settings.heavyButton = false; });
-      assert.ok(!(await live('uri')).live && !(await live('barak')).live, `${name}: switched off, it stays off`);
+      assert.ok(!(await live('tirzah')).live && !(await live('uri')).live && !(await live('barak')).live, `${name}: switched off, it stays off`);
       await page.screenshot({ path: `qa/heavy-off-${w}.png` });
+      // Off, her Moves page says what Recall needs and gives it back.
+      const recall = () => E(page, () => { window.__remnant.G.ui.openMenu('tz_moves'); const r = [...document.querySelectorAll('[data-k=mv_row]')].find((x) => x.textContent.startsWith('Recall')); return { needs: /needs the Heavy button/.test(r.textContent), offer: !!document.querySelector('[data-k=moves_heavy_on]') }; });
+      assert.deepEqual(await recall(), { needs: true, offer: true }, `${name}: without the button Recall cannot be made, and the page offers it`);
+      // (A menu lets the tap that opened it go by.)
+      await page.waitForTimeout(500); await E(page, () => document.querySelector('[data-k=moves_heavy_on]').click());
+      assert.deepEqual(await recall(), { needs: false, offer: false }, `${name}: and there it is`);
+      await E(page, () => document.querySelector('[data-k=menu_resume]').click());
       await E(page, () => { delete window.__remnant.settings.heavyButton; }); assert.ok((await live('barak')).live, `${name}: and Auto brings it back`); await page.screenshot({ path: `qa/heavy-barak-${w}.png` }); await live('elior');
       await E(page, () => window.__remnant.G.ui.openMenu('settings')); await page.waitForSelector('[data-k=heavy_btnon]');
       await E(page, () => { document.querySelector('[data-k=heavy_btnon]').click(); document.querySelector('[data-k=menu_resume]').click(); });
@@ -521,7 +528,7 @@ try {
       const moved = await btn('heavy');
       assert.ok(Math.abs(moved.x - (at.x - 120)) < 2 && Math.abs(moved.y - (at.y - 60)) < 2, `${name}: it goes where it was dragged (${JSON.stringify([at, moved])})`);
       await page.close();
-      console.log(`HEAVY on an ${name}: Uri's and Barak's by default, the others' when asked for, off when switched off, only in fights, clear of every control at each size and hand, Uri's by a thumb, placed in the editor`);
+      console.log(`HEAVY on an ${name}: by default for all but Elior, his when asked for, off when switched off, only in fights, clear of every control at each size and hand, Uri's by a thumb, placed in the editor`);
     }
   }
 

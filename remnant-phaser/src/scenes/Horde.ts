@@ -149,7 +149,7 @@ export class Horde extends Phaser.Scene {
   /** Foe speed scale (a frost relic or a monarch's death can hold them). */
   foeSpeed = 1;
   private heroD!: Record<HeroId, Derived>;
-  /** Run-start strength, which the stages' foes are measured against. */
+  /** Run-start strength (the strongest of the four, as the run's health is), which the stages' foes are measured against. */
   private runPower = 1;
   private nums: { t: Phaser.GameObjects.Text; life: number; vy: number }[] = [];
   private numT = 0;
@@ -193,7 +193,7 @@ export class Horde extends Phaser.Scene {
     setLegendWearer(() => this.hero?.hero ?? 'elior');
     const eliorD = stats(this.save);
     this.heroD = { elior: eliorD, tirzah: archerStats(this.save, eliorD), uri: uriStats(this.save, eliorD), barak: kitStats(this.save, 'barak', eliorD) };
-    this.runPower = Math.max(this.power('elior'), this.power('tirzah'));
+    this.runPower = Math.max(...HEROES.map((h) => this.power(h)));
     const hs = hordeOf(this.save);
     this.bb = boardBonus(hs); this.muts = activeMuts(hs); this.night = hs.mode === 'night'; this.daily = false; this.held = false; this.embersWon = 0;
     this.reset();

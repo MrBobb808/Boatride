@@ -660,8 +660,8 @@ Never ship files from `art/incoming/` directly.
   `game/sceneSkip.ts`, so a skipped scene still gives everything); the first time Tirzah, Uri or Barak is taken a short
   hands-on lesson comes on the coaching card (`lessons.ts`), and each has a Moves page (`movesMenu.ts`) made from the
   rows beside the kit's own moves (`moveInfo.ts`: a new move adds its `name`, `how` and `says`). The Horde and the Watch
-  open once with three cards (`firstCards.ts`). HEAVY is a touch button in fights (`heavyButtonFor` in `moveInfo.ts`): Uri's
-  and Barak's by default, who have no other way to their Heavy on a phone, the others' when asked for; once the player
+  open once with three cards (`firstCards.ts`). HEAVY is a touch button in fights (`heavyButtonFor` in `moveInfo.ts`): by
+  default for all but Elior, for Tirzah's Recall and Uri's and Barak's Heavy have no other way on a phone; once the player
   sets it (`settings.heavyButton`, absent until then; both settings files) his choice stands. Seen lessons are
   `SaveData.coached`. One thing is taught at a time: the first fight, the coach's card, the wings' and a reaction's line
   wait for each other (`World.update`). Verified by

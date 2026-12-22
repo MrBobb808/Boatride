@@ -27,7 +27,7 @@ import { hasChains } from '../game/chains';
 import { heavyButtonFor } from '../game/moveInfo';
 // The CHAINS button is this build's own: along the bottom row past the first skill, and movable like the rest.
 addHostControl({ id: 'chain', icon: 'chains', size: 50, dx: 228, dy: -26, label: 'Chains' });
-// Heavy (game/moveInfo.ts: Uri's and Barak's in fights unless it is switched off, the others' when asked for): in the
+// Heavy (game/moveInfo.ts: in fights, for all but Elior unless it is switched off, for him when asked for): in the
 // ring's one free place, between Parry, Dodge and Balm. The layout editor has it unless it is switched off.
 addHostControl({ id: 'heavy', icon: 'greatsword', size: 46, dx: 97, dy: 109, label: 'Heavy', when: () => settings.heavyButton !== false });
 import { drawIsland, islandSide } from '../../../remnant/src/ui/island';

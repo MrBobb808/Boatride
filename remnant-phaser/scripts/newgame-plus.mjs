@@ -128,6 +128,8 @@ const fill = () => {
   // The day has been counting all along: nothing of it is due.
   const f = s.flags, base = { foes: s.kills - s.horde.kills, bosses: f.boss_falls, trialRounds: f.trial_rounds, dailyRuns: s.daily.cleared, hordeKills: s.horde.kills, hordeRuns: s.horde.runs, watchStages: 900, hooks: f.chain_hooks, parries: f.parries, dayBoss: f.day_boss_falls, refined: f.fire_clears, dayHorde: f.day_horde_runs, wildRooms: f.wild_rooms, wildDay: f.wild_day_runs, wildGates: f.wild_wins };
   s.day.base = { ...base }; s.day.weekBase = { ...base }; for (const c of [...s.day.calls, ...s.day.weekly]) delete c.paid;
+  // The Watch's own day is drawn as the Day is settled: once now, so what play draws later is no difference.
+  w.dayNews();
   // A field another edition wrote.
   s.fieldNobodyNamed = { kept: true };
   w.refreshStats();
@@ -166,12 +168,36 @@ try {
   assert.deepEqual(Object.keys(story).filter((f) => f in after.flags), [], 'none of the story\'s marks');
   console.log(`Save & system → Begin New Game+: ${kept.length} fields the player's, each as it was; ${reset.length} the cycle's, each as on the first morning (${reset.join(', ')})`);
 
+  // ---- the Day asks for nothing the new cycle has locked: the day's boss and the Fire need a finished chapter
+  const day = await E(page, () => {
+    const { world: w, cycle } = window.__remnant, s = structuredClone(w.save), call = (tally, mode, text) => ({ id: 'x:' + tally, tally, goal: 1, text, mins: 10, mode });
+    Object.assign(s.flags, { ending_done: true, relic_taken: true });
+    s.day.calls = [call('dayBoss', 'dayboss', 'Fell the day\'s boss'), ...s.day.calls.filter((c) => c.tally !== 'dayBoss').slice(0, 4)];
+    s.day.weekly = [...s.day.weekly.filter((c) => c.tally !== 'refined').slice(0, 2), call('refined', 'chapters', 'Finish a chapter')];
+    const n = cycle.nextCycle(s), again = cycle.nextCycle(s).day, paid = structuredClone(s), done = structuredClone(s);
+    paid.day.calls[0].paid = true; done.day.base.dayBoss = s.flags.day_boss_falls - 1;
+    return { was: s.day, now: n.day, again, paid: cycle.nextCycle(paid).day.calls[0], done: cycle.nextCycle(done).day.calls[0] };
+  });
+  assert.ok(![...day.now.calls, ...day.now.weekly].some((c) => c.mode === 'dayboss' || c.mode === 'chapters'), `no call for a mode that is locked (${JSON.stringify(day.now.calls.map((c) => c.text))})`);
+  assert.deepEqual([day.now.calls.length, new Set(day.now.calls.map((c) => c.tally)).size, day.now.weekly.length, new Set(day.now.weekly.map((c) => c.tally)).size], [day.was.calls.length, day.was.calls.length, 3, 3], 'another stands in its place, none twice');
+  assert.deepEqual([day.now.calls.slice(1), day.now.weekly.slice(0, 2), day.now.base], [day.was.calls.slice(1), day.was.weekly.slice(0, 2), day.was.base], 'the others are as they were');
+  assert.deepEqual(day.again, day.now, 'the same day gives the same calls');
+  assert.deepEqual([day.paid.tally, day.paid.paid, day.done.tally], ['dayBoss', true, 'dayBoss'], 'an answered call stays, paid or about to be');
+  console.log(`The Day: "${day.was.calls[0].text}" gives its place to "${day.now.calls[0].text}", and the week's Fire to "${day.now.weekly[2].text}"`);
+  // Ilan's tomes are one a chapter for good: the closed line promises only a copy that will come.
+  const tomes = await E(page, () => {
+    const { world: w, gear } = window.__remnant, s = structuredClone(w.save); s.room = 'sanctuary'; for (let n = 1; n <= 14; n++) delete s.flags[`ch${n}_done`];
+    return [[], [1], [1, 2, 3], Array.from({ length: 14 }, (_v, i) => i + 1)].map((had) => { s.store = { tomes: had.map((n) => 'insight_' + n) }; return gear.storeOffers(s).find((o) => o.key === 'tome_insight').closed ?? null; });
+  });
+  assert.deepEqual(tomes, [null, 'You have had this chapter\'s copy. Another turns up next chapter.', 'You have had this chapter\'s copy. Another turns up in a later chapter.', 'You have had this chapter\'s copy. Ilan has no more of them.'], 'a tome bought in an earlier cycle');
+
   // ---- in the world, and after a reload: the same, nothing doubled, nothing paid
   await begun(page, 4);
   /** What play itself moves on, second by second. */
   const LIVE = new Set(['updated', 'playtime', 'hp', 'ce', 'room', 'spawn', 'visited', 'hearts', 'rally', 'mantle']);
   const same = async (when) => {
-    await page.waitForTimeout(3600);
+    // Once the Day has been settled in play (World.dayNews, every three seconds of the game).
+    await page.waitForFunction(() => { const t = window.__remnant.world.dayT, was = window.dayWas ?? t; window.dayWas = t; return t < was; }, null, { timeout: 60000 });
     const now = JSON.parse(await E(page, () => JSON.stringify(window.__remnant.world.save)));
     for (const [k, whose] of Object.entries(OWN)) if (whose === 'player' && !LIVE.has(k)) assert.deepEqual(now[k], after[k], `${when}: ${k}`);
     assert.equal(new Set(now.inventory.map((i) => i.uid)).size, before.inventory.length, `${when}: each piece once`);

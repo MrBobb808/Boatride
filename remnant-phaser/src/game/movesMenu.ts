@@ -62,7 +62,7 @@ export function movesPage(hero: MovesHero, host: { save: PhaserSave }, kit: Menu
   const level = hero === 'tirzah' ? archerLevel(s) : hero === 'uri' ? s.uri?.level ?? 1 : 99;
   const sup = SUPER_MOVES[selectedSuper()], form = FORM[hero], open = formLevel({ ...s, playableHero: hero } as PhaserSave) >= 25;
   return h('div', { class: 'col scroll', style: 'flex:1', 'data-k': `moves_${hero}` },
-    !heavy && hero !== 'tirzah' ? h('div', { class: 'box' },
+    !heavy ? h('div', { class: 'box' },
       h('p', { style: 'margin:0 0 8px' }, `${withControls('{heavy}', hero)} is a button of its own on a touch screen, and you have it switched off. It shows in fights, beside Parry.`),
       btn('Show the Heavy button', () => { delete settings.heavyButton; saveSettings(); kit.rerender(); }, 'btn primary', { 'data-k': 'moves_heavy_on' })) : null,
     h('div', { class: 'box' }, h('h3', null, `${NAME[hero]}'s moves`),

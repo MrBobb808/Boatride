@@ -556,7 +556,7 @@ POLISH_PLAN §12a.
 
   Buttons fade in and out where they stand (`Btn.fade`); only `live` ones take touches, and a held button stays until let go. A button with a foe or the hero behind it drops to 40% (`Btn.behind`). With the setting off, every button shows as before.
 - **Look-ahead** (`settings.lookAhead`, on by default; Settings → Display). `World.leadCamera` sets the follow offset to lead the way the hero faces, by up to 72 world px (16% of the view), easing at 2.4/s. It switches sides only after the facing has held for 0.22 s, and it is off in story shots and boss framing. A new room starts already leading.
-- **HEAVY** (`heavyButtonFor(hero)` in `moveInfo.ts`; Settings → Touch controls → Heavy button: Auto, On, Off). `settings.heavyButton` is absent until the player chooses: Auto shows it for Uri and Barak alone, and a choice of On or Off holds for all four. A held Strike is Heavy only for Elior and Tirzah, so on a phone it is the one way to Uri's Flame Wave, Great Fireball, Supernova and Geyser and to Barak's Chain Lightning and Thunderhead. It follows the rules for Parry (fights only, with Smart buttons on) and sits between Parry, Dodge and Balm, clear of every control at every size on an iPhone SE and an 18 Pro. It is a host control with a `when` (`addHostControl`): the layout editor shows it unless it is off.
+- **HEAVY** (`heavyButtonFor(hero)` in `moveInfo.ts`; Settings → Touch controls → Heavy button: Auto, On, Off). `settings.heavyButton` is absent until the player chooses: Auto shows it for all but Elior, and a choice of On or Off holds for all four. Elior's Heavy moves can be made with a held Strike and CHAINS, and Tirzah's draw with a held Strike, but on a phone the button is the one way to her Recall, to Uri's Flame Wave, Great Fireball, Supernova and Geyser, and to Barak's Chain Lightning and Thunderhead. It follows the rules for Parry (fights only, with Smart buttons on) and sits between Parry, Dodge and Balm, clear of every control at every size on an iPhone SE and an 18 Pro. It is a host control with a `when` (`addHostControl`): the layout editor shows it unless it is off.
 - **Zoom:** on touch, the normal camera distance shows 270 world px of height instead of 300.
 
 Verified by `scripts/phone-controls.mjs`, and the Heavy button by `scripts/first-session.mjs`.
@@ -737,7 +737,7 @@ POLISH_PLAN §13a. A scene of its own (`src/scenes/Horde.ts`), entered from the 
   - Foes left far behind reappear ahead.
   - Surges ring the hero every 30 s; an elite with a chest comes every 34 s.
 - **Stages** (`defs.ts` `BIOMES`): six places in turn (the Ashen Fields, Shinar, the Valley of Bones, the Frozen Wood, the Blighted Marsh, the Foundry Waste), each with its foes, music and monarch.
-  - Foe health and harm rise by stage (`stageHp`, `stageDmg`), measured against the run's starting strength, so a strong journey is strong but never untouchable.
+  - Foe health and harm rise by stage (`stageHp`, `stageDmg`), measured against the run's starting strength (the strongest of the four heroes, `runPower`), so a strong journey is strong but never untouchable.
   - The monarch arrives when the stage's time runs out: the Fallen Crowns' atlases, each with a fight of its own (below).
   - A fallen monarch takes the field with it, leaves gear, and opens the stage-clear card: onward or leave.
 - **The monarchs** (POLISH_PLAN §13e). `boss.ts` is what they share: a walk (faster when left behind, never as fast as a hero), a weighted choice of move by phase and distance (never the same twice running), phases at 50% and 20% of health that no blow carries it past (it holds there until the turn is made in `update`, however many land in one step), and after every move an opening (kneeling in a closing gold ring: it takes ×1.25 and its touch is harmless). `monarchs.ts` is what each does: `begin` lays a move's marks, `act` steps it.
@@ -1117,7 +1117,8 @@ Barak’s chapter ability art uses C19–C23. Both combat atlases contain four f
 `remnant/src/game/newGamePlus.ts` makes the save a new cycle begins with (`newGamePlus(old, host?)`), from a copy of the old
 one: the cycle's fields go back to a new journey's, its marks are struck from `flags`, everything else stays. This build's
 `src/game/newGamePlus.ts` adds its own fields and marks (`RULES`) and `nextCycle`: a Wilderness run under way is dropped
-(`endWilds` first ranks a ranked one, as a fall would) and the silver in his shades goes back to his purse.
+(`endWilds` first ranks a ranked one, as a fall would), the silver in his shades goes back to his purse, and an unanswered
+call for the day's boss or the Fire, which need a finished chapter, is exchanged for one still open (`redrawLocked` in day.ts).
 
 - **The cycle's fields:** `room`, `spawn`, `altar`, `altarsLit`, `visited`, `opened`, `defeated`, `secrets`, `quests`,
   `choices`, `affinity`, `hp`, `balm` (he begins rested); `replay`, `restAt`, `partnerOut`, `shades`, `secretsFound`,

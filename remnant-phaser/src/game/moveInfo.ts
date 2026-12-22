@@ -22,8 +22,8 @@ const STICK: Partial<Record<Action, string>> = { up: 'stick up', down: 'stick do
 export const controlName = (a: Action, hero: PlayableHero = 'elior') => (input.lastDevice === 'touch' ? buttonFace(a, hero) || STICK[a] : input.label(a)) || a;
 /** `text` with its {action} marks as controls. */
 export const withControls = (text: string, hero: PlayableHero = 'elior') => text.replace(/\{(\w+)\}/g, (_m, a: string) => controlName(a as Action, hero));
-/** Does this hero have the HEAVY touch button? As the player has set it; until he does, Uri and Barak, who have no other
- * way to their Heavy moves by touch (Elior's and Tirzah's are a held Strike). */
-export const heavyButtonFor = (hero: PlayableHero) => settings.heavyButton ?? (hero === 'uri' || hero === 'barak');
+/** Does this hero have the HEAVY touch button? As the player has set it; until he does, all but Elior, whose Heavy
+ * moves a held Strike and the Chains button make too. Tirzah's Recall (Down + Heavy), Uri's and Barak's have no other way. */
+export const heavyButtonFor = (hero: PlayableHero) => settings.heavyButton ?? hero !== 'elior';
 /** Can the player press Heavy as this hero? Always, but for a touch screen without its button. */
 export const heavyInReach = (hero: PlayableHero) => input.lastDevice !== 'touch' || heavyButtonFor(hero);

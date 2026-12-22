@@ -1386,7 +1386,7 @@ Wilderness every Den's elites carry one, and from the second land an elite in ab
 - Verified by `scripts/wilderness-look.mjs`, and looked at in seven lands and under the colour vision filters.
 
 **The first minute (steady upgrades, 21 December 2026) · BUILT.** Three husks before the opening talk, hold to skip a
-scene, a lesson and a Moves page for each hero, a HEAVY touch button (Uri's and Barak's by default), and first cards for the Horde and the
+scene, a lesson and a Moves page for each hero, a HEAVY touch button (by default for all but Elior), and first cards for the Horde and the
 Watch. From Begin to the first landed blow: 55.9 s before, about 1.5 s now. PORTING.md, "The first session";
 `scripts/first-session.mjs`.
 

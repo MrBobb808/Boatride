@@ -161,6 +161,22 @@ try {
   assert.equal(await E(page, () => window.__remnant.horde.arsenal.relics().length), 0, 'chosen again it is put back, and the run begins without it');
   console.log(`Deeds: ${b2.said}; chosen, the run began with it, and put back, without`);
 
+  // ---- the strongest of the four heroes sets the foes' health as it does the run's, whoever is in play
+  const kitted = async (str) => {
+    await E(page, (str) => {
+      const s = JSON.parse(localStorage.getItem('remnant-phaser.save.v2')), stats = { vit: 5, str, agi: 5, end: 5, res: 5, wis: 5 };
+      s.playableHero = 'uri'; s.kits = { uri: { level: s.level, xp: 0, statPoints: 0, skillPoints: 0, stats, skills: {}, equipment: {} } };
+      localStorage.setItem('remnant-phaser.save.v2', JSON.stringify(s));
+    }, str);
+    await page.goto(base + '?debug&horde&nocamp'); await ready(page);
+    return E(page, () => { const h = window.__remnant.horde, of = Object.fromEntries(['elior', 'tirzah', 'uri', 'barak'].map((id) => [id, h.power(id)])); return { of, run: h.runPower, foe: h.foeHp, hero: h.heroId }; });
+  };
+  const plain = await kitted(5), strong = await kitted(200);
+  assert.ok(strong.hero === 'uri' && strong.of.uri > 1.5 * Math.max(strong.of.elior, strong.of.tirzah), `Uri is the strongest by far (${JSON.stringify(strong)})`);
+  assert.equal(strong.run, strong.of.uri, 'the run is measured by him');
+  assert.ok(Math.abs(strong.foe / plain.foe - Math.pow(strong.run / plain.run, 0.6)) < 1e-6 && strong.foe > plain.foe * 1.2, `and its foes stand up to him (${plain.foe.toFixed(1)} to ${strong.foe.toFixed(1)})`);
+  console.log(`Strength: a strong Uri's run meets foes of ×${(strong.foe / plain.foe).toFixed(2)} the health`);
+
   // ---- a damaged record is repaired
   const fixed = await E(page, () => {
     const s = JSON.parse(localStorage.getItem('remnant-phaser.save.v2'));
