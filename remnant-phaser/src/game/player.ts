@@ -990,7 +990,8 @@ export class Player {
     if (linked && this.barakMove === 'palm' && (c.pressed('heavy') || (c.pressed('attack') && c.down('down')))) this.barakQueued = 'drop';
     else if (linked && c.pressed('attack')) { if (!this.barakQueued) this.barakQueued = 'next'; else this.barakMore = Math.min(1, this.barakMore + 1); }
     if (linked && this.barakQueued && this.arcReleased && this.st >= now.impact + 0.04) {
-      if (this.barakQueued === 'drop' || (this.barakMove === 'palm' && this.onGround)) { if (!this.onGround) this.startBarak('drop'); else this.toFree(); return; }
+      // A palm's press that comes due on the ground opens the ground string (chooseBarak), as Elior's air strikes do.
+      if (this.barakQueued === 'drop') { if (!this.onGround) this.startBarak('drop'); else this.toFree(); return; }
       // The burst goes on into the Chain Rush and the volt into the Sky Pursuit; with nothing to reach, the press is spent.
       if (this.barakMove === 'burst') { if (this.gatherBolt(3, 200, 150)) this.startBolt('rush'); else this.barakQueued = ''; return; }
       if (this.barakMove === 'volt') { if (this.voltFoe?.alive && this.gatherBolt(1, 260, 0, false, this.voltFoe)) this.startBolt('pursuit'); else this.barakQueued = ''; return; }
@@ -1074,12 +1075,14 @@ export class Player {
       // The chains answer out of any swing: sword into chains, and chains into each other.
       if (this.chainQueued) { this.chainQueued = false; if (this.chooseChain(a.id)) return; }
       if (this.heavyQueued && this.onGround && [m.combo[2].id, m.extra.id].includes(a.id)) { this.startMove(m.storm); return; }
+      if (this.heavyQueued && a.air && this.onGround) { this.startCharge('heavy'); return; }
       if (this.heavyQueued && a.air && a.id === m.air[2].id) { this.startMove(m.rend); return; }
       if (a.id === m.combo[2].id && c.down('attack') && !this.queued && this.onGround) { this.startMove(m.storm); return; }
       if (this.queued) {
         if (a.id === 'pstrike' && this.phantomN >= 3 && this.ce >= 10) { this.startCross(); return; }
         if (a.id === m.dash.id) { this.startMove(m.comet); return; }
-        if (a.air) {
+        // Landed before it came out, the press opens the ground string: an air strike is for the air.
+        if (a.air && !this.onGround) {
           if (this.airAttacks < 3) { this.startMove(m.air[this.airAttacks++]); return; }
           if (a.id === m.air[2].id) { this.startMove(m.rend); return; }
         } else if (this.onGround) {
@@ -1479,7 +1482,7 @@ export class Player {
     this.kindle(f);
     dayCount(this.w.save, 'chain_hooks');
     haptic('hit');
-    this.w.heroHit(f, before !== undefined && f.hp !== undefined ? Math.max(0, before - f.hp) : dmg, true, false);
+    this.w.heroHit(f, before !== undefined && f.hp !== undefined ? Math.max(0, before - f.hp) : dmg, true, false, true, { el: 'fire' });
     this.w.hitstop(STOP.heavy);
     this.w.burst(h.cx, h.cy, 2);
     this.w.flashLight?.(h.cx, h.cy, 120, '#ff9a3c', 0.35);
@@ -1601,7 +1604,9 @@ export class Player {
         haptic('hit');
         landed = true;
         const dealt = beforeHp !== undefined && f.hp !== undefined ? Math.max(0, beforeHp - f.hp) : Math.round(dmg * swap);
-        this.w.heroHit(f, dealt, this.atk.heavy, crit);
+        // A combo's last blow, a plunge and its slam weigh as a heavy one on a chilled foe; the chains' fire on a wet one.
+        const id = this.atk.id, ender = this.atk.finisher || this.combo === 2 || id === 'storm' || id === 'comet';
+        this.w.heroHit(f, dealt, !!this.atk.heavy, crit, true, { breaks: ender || !!this.atk.heavy || this.state === 'plunge' || id === 'cross', el: isChainMove(id) ? 'fire' : undefined });
         if (this.armorLight > 0) this.w.spark(f.x, f.box.centerY, 0xffe6a8, 6);
         this.counterT = 0;
         this.swapStrikeT = 0;
@@ -1622,7 +1627,6 @@ export class Player {
         this.w.hitstop(crit ? STOP.crit : this.atk.heavy ? STOP.heavy : this.combo === 2 ? STOP.ender : STOP.light);
         // The chain's last blow lands with weight: Judgment Cross and the third Phantom strike always,
         // a combo finisher when it fells its foe. Ordinary hits stay steady.
-        const id = this.atk.id, ender = this.atk.finisher || this.combo === 2 || id === 'storm' || id === 'comet';
         if (id === 'cross' || (id === 'pstrike' && this.phantomN >= 3) || (ender && !f.alive)) this.w.finale(f.x, f.box.centerY, id === 'cross' ? 1.4 : id === 'pstrike' ? 0.8 : 1);
         this.w.legends?.onHit(f, { crit, heavy: !!this.atk.heavy, ender });
         if (this.formT > 0) this.punchImpact(f, crit, ender || !!this.atk.heavy);

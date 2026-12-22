@@ -82,6 +82,8 @@ import { smoothShake, frameFreeFollow } from '../game/feel';
 import { GAME_PACE } from '../game/pace';
 import { GuideTrail } from '../game/guideTrail';
 import { Legends } from '../game/legends';
+import { Reactions, REACTIONS, type BlowNote } from '../game/reactions';
+import { weaponElement } from '../../../remnant/src/game/power';
 import { Awakening } from '../game/awakening';
 import { setMightLevel, setFire } from '../../../remnant/src/game/might';
 import { foeTokens, clearTokens } from '../../../remnant/src/game/foeTokens';
@@ -161,6 +163,8 @@ export class World extends Phaser.Scene implements WorldApi {
   guideTrail!: GuideTrail;
   /** The Legendary Powers on the fighting hero's gear (game/legends.ts). */
   legends!: Legends;
+  /** What a wet or chilled foe does under the next blow (game/reactions.ts). */
+  reactions!: Reactions;
   /** The Unshorn's awakening in the King of the North's fight (game/awakening.ts). */
   awakening!: Awakening;
   feedback!: Feedback;
@@ -239,6 +243,7 @@ export class World extends Phaser.Scene implements WorldApi {
     this.visuals = new Visuals(this);
     this.guideTrail = new GuideTrail(this);
     this.legends = new Legends(this, () => this.player);
+    this.reactions = new Reactions(this, this.classic, () => this.player);
     // A legendary drop of Elior's kinds of gear carries Uri's or Barak's powers while he fights.
     setLegendWearer(() => this.player?.hero ?? 'elior');
     this.awakening = new Awakening(this);
@@ -277,7 +282,7 @@ export class World extends Phaser.Scene implements WorldApi {
     // A Wilderness run outlives no World: kept in the save (persist ran on the way out), let go from memory, so the
     // next World's first room does not end it and its card offers to take it up again.
     this.events.once('shutdown', () => { stashWild(this.save); forgetWild(); });
-    this.events.once('shutdown', () => { this.feedback.destroy(); this.visuals.destroy(); this.art.destroy(); this.classic.destroy(); this.partner.destroy(); this.legends.destroy(); this.waymarks.destroy(); });
+    this.events.once('shutdown', () => { this.feedback.destroy(); this.visuals.destroy(); this.art.destroy(); this.classic.destroy(); this.partner.destroy(); this.legends.destroy(); this.reactions.destroy(); this.waymarks.destroy(); });
     // The HUD scene starts on the next step; the first room waits for it.
     this.ready = false;
     this.scene.launch('hud');
@@ -314,7 +319,7 @@ export class World extends Phaser.Scene implements WorldApi {
         hud: hudBoxes, audio, music, songs, settings, offlineReady, Proj,
         archer: { archerStats, archerDrop, archerGainXp, learnArcher, allocateArcher, trank, newArcher, keepReason },
         psalms: { grantForBoss, syncPsalms, wears, ...psalmApi },
-        normalsFrom, phys, foeTokens, waymarkData: { WAYMARKS, addWaymarks }, secrets: SECRETS,
+        normalsFrom, phys, foeTokens, REACTIONS, waymarkData: { WAYMARKS, addWaymarks }, secrets: SECRETS,
         wilds: { start: (seed?: number, o?: { heat?: number; daily?: boolean }) => startWilds(this, seed, o), card: () => wildsCard(this), state: wildState, resume: () => resumeWilds(this), abandon: () => abandonWilds(this), saved: () => this.save.wild?.run ?? null, plan: planRun, patterns: wildPatterns },
         gear: { ITEMS, rollGear, gearPower, gearRarityCap, reachedChapter, trialChapter, rollPerk, perkCount, recountPerks, PERKS, itemMods, makeItem, barakStrike, storeChapter, priceScale, storeOffers },
       };
@@ -359,6 +364,7 @@ export class World extends Phaser.Scene implements WorldApi {
     this.player?.flame.clearRoom();
     this.waymarks.clear();
     this.legends.clear();
+    this.reactions.clear();
     this.feedback.clear();
     for (const c of this.colliders) c.destroy();
     this.colliders = [];
@@ -738,6 +744,7 @@ export class World extends Phaser.Scene implements WorldApi {
     this.player.update(dt);
     this.waymarks.update(dt);
     this.legends.update(dt);
+    this.reactions.update(dt);
     this.awakening.update(rawDt);
     this.leadCamera(rawDt);
     for (const f of this.foeList) if (!f.removed) f.update(dt * this.classic.nativeScale(f));
@@ -1023,7 +1030,19 @@ export class World extends Phaser.Scene implements WorldApi {
     this.classic.add(new Proj('lightwave', p.x + p.face * 14, p.feet - 14, 'player', p.skillPower() * 0.8, { vx: p.face * 380, life: 0.55, w: 18, h: 30, poise: 10 }));
   }
   playEffect(name: string, o: { x?: number; vol?: number; pitch?: number } = {}) { sfx(name, { pan: o.x === undefined ? 0 : this.classic.pan(o.x), vol: o.vol, pitch: o.pitch }); }
-  heroHit(f: FoeLike, damage: number, heavy: boolean, crit = false, rally = true) { if (rally) this.player?.rallyHit(damage); const e = this.classic.entityFor(f); if (e) this.classic.hero?.onHit(e, damage, heavy, crit); this.visuals.impact(f.x, f.box.centerY, heavy, crit); if (crit || heavy) this.flashLight(f.x, f.box.centerY, crit ? 120 : 80, '#ffe6a8', 0.2); }
+  heroHit(f: FoeLike, damage: number, heavy: boolean, crit = false, rally = true, note?: BlowNote) {
+    if (rally) this.player?.rallyHit(damage);
+    const e = this.classic.entityFor(f);
+    if (e) {
+      // The foe as the blow found it answers first (Shatter, Steam, Shock); then the weapon's own element is laid on.
+      const went = rally ? this.reactions.land(f, e, note?.breaks ?? heavy, note?.el ?? this.blowElement()) : null;
+      this.classic.hero?.onHit(e, damage, heavy, crit);
+      this.reactions.settle(e, went);
+    }
+    this.visuals.impact(f.x, f.box.centerY, heavy, crit); if (crit || heavy) this.flashLight(f.x, f.box.centerY, crit ? 120 : 80, '#ffe6a8', 0.2);
+  }
+  /** What the hero in play strikes with: Uri fire, Barak lightning, the others what they carry. */
+  private blowElement() { const p = this.player; return p.hero === 'uri' ? 'fire' as const : p.hero === 'barak' ? 'storm' as const : p.hero === 'tirzah' ? p.bow.element() : weaponElement(); }
 
   // ---------------------------------------------------------------- light (POLISH_PLAN §11b)
 

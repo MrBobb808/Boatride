@@ -764,7 +764,7 @@ export class ClassicLayer {
       if (!e.isFoe || e.dying || e.remove || set.has(e.id) || !overlaps(box, e.hurtbox())) continue;
       set.add(e.id);
       const before = e.hp;
-      if (e.takeHit(h)) { n++; onHit?.(e, Math.max(0, before - e.hp)); }
+      if (e.takeHit(h)) { n++; if (h.tag === 'water') this.host.reactions?.soak(e, true); onHit?.(e, Math.max(0, before - e.hp)); }
     }
     return n;
   }

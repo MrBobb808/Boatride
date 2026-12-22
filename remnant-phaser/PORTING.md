@@ -768,6 +768,33 @@ the Holy Flood (seven flasks from the top of the view across its width), the Gra
 crosses out both ways at three heights) and the Five Smooth Stones (1 Samuel 17:40, KJV: one aimed at each of the five
 nearest foes). Verified by `scripts/item-crash.mjs`.
 
+## Reactions between elements
+
+`src/game/reactions.ts` (roadmap "Reactions between elements"), Phaser only; the shared code gained one word, the
+`tag: 'water'` on holy water's hits. `World.heroHit` is the one door: `Reactions.land` reads the foe as the blow found it
+(before `HeroPowers.onHit` lays the weapon's element on, so a frost blade's own last blow can Shatter), then `settle`
+clears a spent chill. The blow's element is the hero's (`World.blowElement`: Uri fire, Barak lightning, Tirzah her
+arrow's, Elior his weapon's); a kit that knows better passes a `BlowNote` (`breaks`: a combo's last blow, a plunge, her
+piercing arrow; `el`: the chains' fire). Light ticks (`rally` false) set nothing off.
+
+| | Set off by | Does | Again after |
+|---|---|---|---|
+| Wet | water at the feet, rain under open sky (read five times a second), holy water (`ClassicLayer.hitEnemies`) | 6 s; a drop beside the health bar; Chain Lightning +1 leap a cast (`discharge`), frost held 4.4 s | 5 s dry after Steam |
+| Shatter | a breaking blow on a chilled foe | 0.6 of a blow and 4 poise, 0.2 to three within 64 px, no push, the chill spent | 5 s |
+| Steam | fire on a Wet foe | 40 poise, a 0.55 s reel, dry | 8 s |
+| Shock | lightning on a Wet foe | 10 poise, held 0.6 s | 6 s |
+
+Cooldowns are per foe, one reaction a blow. A boss (native or classic) loses at most a twentieth of its poise and never
+the last point of it, takes no damage and no hold, and waits longer. An armoured foe that did not flinch is not held; an
+elite is held half as long. Words, marks and drops are fixed pools (a blow through a crowd says the word once and marks
+the rest), particles are the shared `fx` pool, Shock's arcs are `Player.zaps`. The one-time lines are
+`SaveData.coached['rx_*']`, so Replay tutorials brings them back. `reactions.on` exists for weighing a fight with and
+without them. Verified by `scripts/reactions.mjs`.
+
+**Landed with a strike waiting** (`updateAttack`, `updateBarak`): a press queued in an air strike that comes due on the
+ground opens the ground string (a heavy, the charged blow; Barak's palm, the Spark String), where it used to play the
+air's next blow on the floor. Verified by `scripts/combat-moves.mjs`.
+
 ## The Watch
 
 POLISH_PLAN §18. An idle game of its own (`src/scenes/Watch.ts`, scene key `watch`), entered from the title (`title_watch`) and from Settings → Game modes (`addWatchMode` in `src/game/watch/entry.ts`). A fresh Elior at Watch level 1 keeps a ruined wall: foes walk in from the right, he strikes on his own, every kill pays coins, and coins buy upgrades.

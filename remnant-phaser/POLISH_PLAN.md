@@ -1298,6 +1298,19 @@ the next and pays a cape. A seeded daily run with its own board (`game/board.ts`
   end card lists the grades. A best grade per boss in Valor waits (it needs its own page in Valor).
 - Verified by `scripts/style-pays.mjs`.
 
+**Reactions between elements · BUILT** (roadmap "Steady upgrades"; `src/game/reactions.ts`, table and rules in
+PORTING.md). A chilled foe Shatters under a heavy blow, a plunge or a combo's last blow. A Wet one (water, rain, holy
+water) goes off in Steam under fire, is held a moment by lightning, lets Chain Lightning leap once more and keeps frost
+twice as long. Every hero can set one off alone, in every mode that runs on the journey's World.
+- *Kept small.* Thirty-second fights at 60 fps, the same seeds with the reactions on and off, foes that cannot fall:
+  Shatter is 4 to 5% of what a frost spear deals (two foes caught by each burst counted), and with the poise it takes
+  the whole comes to +9% on three foes that stand their ground; Uri's fire on Wet foes 0.99 to 1.00 of before, Barak
+  in the rain 0.99 to 1.03, a storm greatsword 0.99. Against foes that move, the frost fight averaged +13% over 17
+  pairs, but it falls into two shapes (Elior backed to a wall, or the foes) that differ by far more than the reaction;
+  like against like it is +4%. The share is held under a tenth by `scripts/reactions.mjs`.
+- *Not yet.* The Horde's version waits until these have been played (roadmap §4).
+- Verified by `scripts/reactions.mjs`.
+
 **Phase 5, depth.** More chunks per biome, branching exits (two doors to two different biomes), secret walls, the
 genre's timed and cursed chests, and art made for the run (the rest's keeper, the wells, Strand and Pattern icons):
 see `art/REQUESTS.md` when they are asked for.

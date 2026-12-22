@@ -60,14 +60,16 @@ export interface WorldApi {
   foes(): FoeLike[];
   /** The Legendary Powers on the fighting hero's gear (game/legends.ts). */
   legends?: import('./legends').Legends;
+  /** What a wet or chilled foe does under the next blow (game/reactions.ts). */
+  reactions?: import('./reactions').Reactions;
   /** Hostile projectiles in flight (classic `Proj`s): centre x/y, size, and `remove` to destroy one. */
   enemyShots(): readonly { x: number; y: number; w: number; h: number; remove: boolean }[];
   castCovenant(id: SkillId): void;
   lightWave(): void;
   /** A generated sound; `x` pans it by where it is on screen. */
   playEffect(name: string, o?: { x?: number; vol?: number; pitch?: number }): void;
-  /** A hero's blow landed. `rally` false for a light tick (burning ground): it wins back no Rally and spends no Close Call. */
-  heroHit(f: FoeLike, damage: number, heavy: boolean, crit?: boolean, rally?: boolean): void;
+  /** A hero's blow landed. `rally` false for a light tick (burning ground): it wins back no Rally, spends no Close Call and sets off no reaction. */
+  heroHit(f: FoeLike, damage: number, heavy: boolean, crit?: boolean, rally?: boolean, note?: import('./reactions').BlowNote): void;
   strikeLamps(box: { x: number; y: number; w: number; h: number }): void;
   /** A blow that breaks no lamps (Uri's fire) but chips a cracked wall within `r` of (x, y) (game/waymarks.ts). */
   strikeWalls?(x: number, y: number, r: number): void;

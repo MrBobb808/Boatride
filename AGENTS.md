@@ -614,6 +614,14 @@ Never ship files from `art/incoming/` directly.
   `SubProj`s: Dagger Storm, Axe Wheel, Holy Flood (flasks from the top of the view), Grand Cross (a pillar, crosses out
   at three heights) and the Five Smooth Stones (1 Samuel 17:40, KJV; one stone a foe). Too few hearts: the ordinary
   throw. Verified by `scripts/item-crash.mjs`.
+- **Reactions between elements (Phaser build):** `remnant-phaser/src/game/reactions.ts`, one table (`REACTIONS`) that
+  `World.heroHit` asks on every blow (`land` before the weapon's element is laid on, `settle` after); each one a hero
+  sets off alone. Wet: in water, under falling rain (not under a roof) or struck by holy water, for 6 s. Shatter: a
+  chilled foe under a heavy blow, a plunge or a chain's last blow; the chill is spent and its neighbours are caught.
+  Steam: fire on a Wet foe makes it reel and dries it. Shock: lightning on a Wet foe holds it a moment; Chain
+  Lightning leaps once more from one (`barak.ts`), and frost holds it twice as long. A cooldown each on each foe, one a
+  blow, and on a boss only a little poise, never his last. A kit that knows more of its blow than heavy or light passes a
+  `BlowNote`. Verified by `scripts/reactions.mjs`.
 - **The Refiner's Fire (Phaser build):** `remnant-phaser/src/game/fire.ts` (NEXT_PLAN C1), `PhaserSave.fire`. Replay on
   the Chapters page first offers conditions worth heat (tougher, fiercer, no Balm); with none it is the ordinary
   replay. They reach foes and bosses through `setFire` in the shared `game/might.ts` (1 and 1 unless a replay burns).

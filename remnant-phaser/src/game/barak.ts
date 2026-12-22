@@ -65,7 +65,9 @@ export function discharge(w: WorldApi, p: Player, o: { range: number; power: num
   const targets = w.foes().slice();
   const hit = new Set<FoeLike>();
   let x = p.x, y = p.feet - 25, power = o.power;
-  for (let n = 0; n < o.leaps; n++) {
+  // Chain Lightning goes one foe further when it has struck a Wet one (reactions.ts), once a cast.
+  let further = 0;
+  for (let n = 0; n < o.leaps + further; n++) {
     let next: FoeLike | undefined, distance = n ? o.hop ?? 84 : o.range;
     for (const f of targets) {
       const phase = f as FoeLike & { fighting?: boolean; ward?: boolean };
@@ -82,6 +84,7 @@ export function discharge(w: WorldApi, p: Player, o: { range: number; power: num
     // The Psalms ride each leap: the Hunt's mark, the Refiner's readied crits, the Broken Idol on the big chains.
     const e = psalmEdge(w.save, p, next, o.leaps > 2, false, w.d.critDmg), crit = e.crit, spent = e.spent;
     const damage = Math.max(1, Math.round(power * e.mult)), dir = Math.sign(bx - x) || p.face;
+    if (o.chain && !further && w.reactions?.wetFoe(next)) further = 1;
     const before = next.hp;
     if (!next.hit(damage, dir, 0.35, crit, { poise: o.poise * e.poise })) break;
     // The arc leaps from where the last one struck: from his hand, then foe to foe.
@@ -90,6 +93,7 @@ export function discharge(w: WorldApi, p: Player, o: { range: number; power: num
     w.flashLight?.(bx, by, 70, '#8fdcff', 0.18);
     hit.add(next); struck.push(next);
     const dealt = before !== undefined && next.hp !== undefined ? Math.max(0, before - next.hp) : damage;
+    if (n >= o.leaps) { w.reactions!.tally.leaps++; w.reactions!.tally.dealt += dealt; }
     w.heroHit(next, dealt, o.leaps > 2, crit);
     psalmLanded(w.save, p, next, crit, spent, damage, dir, false);
     w.legends?.onHit(next, { heavy: o.leaps > 2, crit, ender: false });

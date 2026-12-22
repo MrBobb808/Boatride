@@ -100,7 +100,7 @@ export class SubProj extends Entity {
     const def = SUBS[this.kind];
     const n = G.world.hitEnemies(box, {
       dmg: this.dmg(mult), poise, kx: sign(this.vx || this.dir) * (this.kind === 'sling' ? 220 : 90), ky: -80,
-      dir: sign(this.vx || this.dir) || this.dir, kind: 'ability', src: G.world.player, color: def.color, stop: this.kind === 'sling' ? 0.06 : 0.03,
+      dir: sign(this.vx || this.dir) || this.dir, kind: 'ability', src: G.world.player, color: def.color, stop: this.kind === 'sling' ? 0.06 : 0.03, tag: this.kind === 'holy_water' ? 'water' : undefined,
     }, this.hitSet, (e) => {
       fx.hitSparks(e.cx, e.cy, this.dir, def.color, 6, 0.8);
       if (this.kind === 'holy_water') fx.holyBurst(e.cx, e.cy, 4, 0.5);

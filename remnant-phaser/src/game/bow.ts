@@ -247,7 +247,7 @@ export class Bow {
         let damage=a.damage*(rolled&&!a.back?this.w.d.critDmg:1)*pe.mult*(trueAim?sw[2]:1)*this.kit.damageFor(nearest)*tree;
         if(a.finisher&&hp!==undefined&&body&&!body.isBoss&&body.maxHp&&hp<body.maxHp*0.4)damage=Math.max(damage,hp+1);
         if(nearest.hit(Math.round(damage),Math.sign(a.vx),a.back?3:a.pierce>1?2.5:0.8,crit,{kind:'proj',kx:Math.sign(a.vx)*(a.back||a.knock?140:55),ky:a.spike?260:a.knock?-220:a.back?-60:0,poise:((a.back||a.knock?60:a.pierce>1?24:8)+(precise?(this.r('t_heads')?32:16):0))*poiseK,guardBreak:a.back||a.guard,launch:a.knock})) {
-          this.w.heroHit(nearest,hp!==undefined&&nearest.hp!==undefined?Math.max(0,hp-nearest.hp):damage,false,crit);
+          this.w.heroHit(nearest,hp!==undefined&&nearest.hp!==undefined?Math.max(0,hp-nearest.hp):damage,false,crit,true,{breaks:a.back||a.knock||a.pierce>1});
           psalmLanded(this.w.save,this.p,nearest,crit,spent,damage,Math.sign(a.vx)||1,false);
           if(a.back&&!nearest.alive)this.w.finale(nearest.x,nearest.box.centerY,a.finisher?1.2:0.9);
           else if(crit&&!a.back)this.dawn?.critStep(nearest);
