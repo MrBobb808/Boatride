@@ -19,7 +19,8 @@ import { patternEmblem } from './icons';
 import type { RoadKind } from './gen';
 
 export const ROAD_NAME: Record<RoadKind, string> = { den: 'Elite Den', altar: 'Cursed Altar', passage: 'Passage' };
-export const ROAD_LINE: Record<RoadKind, string> = { den: 'a strong foe, a chest', altar: 'a curse, double manna', passage: 'no foes: be swift' };
+/** Short: at the largest text each must stay one line, clear of the HUD's column on the smallest phone. */
+export const ROAD_LINE: Record<RoadKind, string> = { den: 'a guarded chest', altar: 'double manna', passage: 'no foes: run' };
 const INK = art.INK;
 
 // A Strand or a Pattern lying on the ground wears the same icon the cards name it by.
@@ -66,15 +67,15 @@ function label(w: World, x: number, y: number, text: string, wide = 116) {
 }
 const still = (w: World, x: number, y: number, key: string, depth = 1.5) => { const i = w.add.image(x, y, key).setOrigin(0.5, 1).setDepth(depth); w.keep(i); return i; };
 
-/** One of a fork's doors: a stone arch at the room's edge standing on `feet`, its sign over it, its label on the wall beside, never over the hero.
- * `drop` lowers the label, so the low door's stands clear of a phone's buttons above and beside it. */
-export function doorProp(w: World, x: number, feet: number, kind: RoadKind, drop = 0) {
+/** One of a fork's doors: a stone arch at the room's edge standing on `feet`, its sign over it, its label before it at the height of the
+ * sign: over the head of whoever comes up, and never on the wall behind, where a phone's buttons are. */
+export function doorProp(w: World, x: number, feet: number, kind: RoadKind) {
   const stone = art.stoneOf(w.room.biome as Parameters<typeof art.stoneOf>[0]);
   still(w, x, feet, texture(w, `wild-door-${kind}-${stone}`, () => art.doorArt(kind, stone)));
   still(w, x, feet - 56, texture(w, `wild-sign-${kind}`, () => art.signArt(kind)), 1.6);
   light(w, x, feet - 22, 62, art.ROAD_COLOR[kind], 0.55, kind === 'passage' ? 0 : 0.2);
   light(w, x, feet - 68, 26, '#f6dea0', 0.5);
-  const t = label(w, x + 30, feet - 84 + drop, `${ROAD_NAME[kind]}\n${ROAD_LINE[kind]}`, 88).setVisible(false);
+  const t = label(w, x - 19, feet - 85, `${ROAD_NAME[kind]}\n${ROAD_LINE[kind]}`, 150).setOrigin(1, 0).setAlign('right').setVisible(false);
   w.keep(t);
   return t;
 }
@@ -132,7 +133,14 @@ export function sideProp(w: World, x: number, feet: number) {
   const text = label(w, left, top - 26, '').setOrigin(1, 0).setAlign('right');
   for (const o of [floor, glass, text]) w.keep(o);
   let stage = 4;
-  return { text, get lit() { return stage; }, tell: (share: number, last: boolean) => {
+  return { text, get lit() { return stage; },
+    /** Its words on the open side of the glass, or on the rock behind it while they would lie under the HUD's column. */
+    place: (column: readonly number[]) => {
+      const cam = w.cameras.main, v = cam.worldView, x = left, y = top - 26, z = cam.zoom;
+      const under = (x - text.width - v.x) * z < column[0] + column[2] && (y - v.y) * z < column[1] + column[3];
+      text.setOrigin(under ? 0 : 1, 0).setX(under ? x + 33 : x);
+    },
+    tell: (share: number, last: boolean) => {
     const now = Math.max(0, Math.min(4, Math.ceil(share * 4)));
     for (let i = 0; i < 4; i++) if (i < now) lamps[i].anims.timeScale = last ? 2.4 : 1;
     if (now === stage) return;

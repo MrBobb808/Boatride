@@ -102,7 +102,7 @@ export function settleRun(w: WildSave) {
   if (r.doors !== undefined) { const d = r.doors as unknown; if (Array.isArray(d)) r.doors = [0, 1, 2].map((k) => (d[k] === 0 || d[k] === 1 ? d[k] : null)); else delete r.doors; }
   if (r.curses !== undefined) r.curses = Array.isArray(r.curses) ? [...new Set(r.curses.filter((c) => (CURSE_IDS as readonly string[]).includes(c)))].slice(0, MAX_CURSES) : [];
   if (r.clock !== undefined) { const c = Number(r.clock); if (Number.isFinite(c) && c > 0) r.clock = Math.min(c, 1e5); else delete r.clock; }
-  if (r.got !== undefined) r.got = Array.isArray(r.got) ? [...new Set(r.got.filter((g) => word(g, /^(niche|side|hoard):\d{1,2}$/)))].slice(0, 24) : [];
+  if (r.got !== undefined) r.got = Array.isArray(r.got) ? [...new Set(r.got.filter((g) => word(g, /^((niche|side|hoard):\d{1,2}|elite:\d{1,2}:\d)$/)))].slice(0, 24) : [];
   if (r.hex !== undefined) { r.hex = int(r.hex, 0, 99); if (!r.hex) delete r.hex; }
   if (r.power !== undefined) {
     const p = r.power as Partial<NonNullable<WildRunSave['power']>> | null, by: Record<string, string> = {};

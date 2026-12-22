@@ -3,8 +3,8 @@
 // until a heavy one, or a chain's last, cracks it; the Kindled's swing leaves a line of fire a jump or a roll clears;
 // Rallying quickens the foes near it and its fall unsteadies them. A Mark is refused by a foe that leaves an Echo or
 // carries a story name; the roll is one draw of the function given; each is named once; the pips are shapes. Then the
-// places they come from: Extreme Survival's elites (AUTO gets through them with every hero) and the Refiner's Fire's
-// Elites Marked. Stepped by hand at 60 fps, through the buttons a player presses. Run after `npm run build`.
+// places they come from: Extreme Survival's elites (AUTO fells them with every hero, its health kept full: that it can
+// strike each down is shown, not that it would live) and the Refiner's Fire's Elites Marked. Stepped by hand at 60 fps, through the buttons a player presses. Run after `npm run build`.
 import { chromium } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
@@ -316,18 +316,21 @@ try {
     assert.equal(times[hero].hero, hero);
     for (const id of ['warded', 'stone', 'kindled', 'rallying']) assert.ok(times[hero][id] !== null, `AUTO with ${hero} fells a ${id} elite (${say(times)})`);
   }
-  // A whole marked round of Extreme, AUTO alone: it ends, and the next begins.
+  // A whole marked round of Extreme, AUTO alone, its health kept full: it ends, and the next begins. The draws are
+  // seeded, so the round holds marked elites every time.
   const round = await S(() => {
     const { world: w } = window.__remnant, r = w.classic.story.ch3.rounds;
     for (const e of w.classic.ents) if (e.isFoe) e.remove = true;
     r.foes.length = 0; r.round = r.completed = 5; r.breakT = 0.01; w.auto.on = true;
-    const marked = new Set(); let t = 0;
+    const marked = new Set(), random = Math.random; let t = 0, a = 6;
+    Math.random = () => { a = (a + 0x6d2b79f5) | 0; let x = Math.imul(a ^ (a >>> 15), 1 | a); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
     while (r.round < 7 && t < 60 * 420) { window.step(1); t++; if (r.round === 6) for (const f of r.foes) if (f.mark) marked.add(f); }
+    Math.random = random;
     const out = { round: r.round, marked: marked.size, sec: Math.round(t / 60), left: r.left, kills: r.kills };
     w.auto.on = false; r.stop(false);
     return out;
   });
-  assert.equal(round.round, 7, `AUTO gets through a marked round of Extreme (${say(round)})`);
+  assert.ok(round.round === 7 && round.marked > 0, `AUTO, its health kept full, clears a round of Extreme with marked elites in it (${say(round)})`);
 
   // ================================================================ the Refiner's Fire: Elites Marked
   const fire = await browser.newPage({ viewport: { width: 956, height: 440 } });

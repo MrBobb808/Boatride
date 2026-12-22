@@ -672,7 +672,7 @@ The run mode of the fast roguelite overhaul (POLISH_PLAN §22 phases 2 to 5). It
   holds. A fight room is 72–96 tiles
   wide (24 more with a fork), 22 high, its ground a column array built from chunks (`CHUNKS`, below). The left wall closes the
   way back; the right edge is the exit (a fork's two doors stand against a wall `FORK.wall`
-  tiles in from it). A well is 40 wide and level. The gate is the Trial arena's shape (floor at row
+  tiles in from it). A well is 40 wide and level, the one with the side door 56, with a chamber up in the rock over its way out. The gate is the Trial arena's shape (floor at row
   18, 56 wide), because `spawnBoss` raises the boss at tile 36 on row 18.
 - `game/wilderness/run.ts`: the run's state lives in the module, not the save. `World.loadRoom` calls `leftWilds` first
   (any other room ends the run) and `enteredWild` last (foes scaled by depth and paid by `trialXpUnit`, the well, the
@@ -719,12 +719,14 @@ The run mode of the fast roguelite overhaul (POLISH_PLAN §22 phases 2 to 5). It
   `=== 'fight'` or a count. `cleared()` is the one place a room is won (counted, graded, paid), by the last foe or by a
   Passage's far line. Manna is `mannaRoll(seed, room, nth)`, never `Math.random`; everything a run pays is times
   `mannaMult()`.
-- `game/wilderness/props.ts` draws the doors, signs (`stopSign`, also on the run card), chest, altar and lines, and
+- `game/wilderness/props.ts` draws the doors, signs (`signArt` in `art.ts`, also on the run card), chest, altar and lines, and
   holds a Passage's `Vent` (one shared `FirePillar` on a clock) and `Wafer`; `World.keep/addInteract/dropInteract` put
   them in the room. They never touch `save.opened`: a chest opened or an altar used is in the run's `took`.
 - `game/wilderness/guardian.ts`: `raiseGuardian` makes a shared foe huge by wrapping its own instance (`strike`, `draw`,
   `think`, `flinch`), so the foes' modules are untouched; `Guardian` runs beside it (the bar through `classic.boss`, the
-  second wind, the extra attack and its marks). `GUARDIANS` holds each one's size, health, tempo and attack.
+  second wind, the extra attack and its marks). `GUARDIANS` holds each one's size, health, tempo and attack. A hero over
+  it by more than `PERCH.rise` for `PERCH.wait` is leapt at whatever its own attack is, and it drops back through a ledge
+  after him; `BRACED` keeps blows alone from holding it down (Uri's fire did, from any distance).
 - Marks: `rollEliteMarks` in `run.ts` puts one on every elite of a Den (`markFoe(e, id, true)`: the elite's name is the
   mode's own) and, from the second land, makes one marked elite in about half the fights (`markElite`).
 - The ground: `CHUNKS` is each piece's most columns and whether it digs (`low`: only from row 18); `stitch` deals them
@@ -744,9 +746,16 @@ The run mode of the fast roguelite overhaul (POLISH_PLAN §22 phases 2 to 5). It
   `Player.hurt` asks `WorldApi.foeBlow` once a blow is about to land. `run.hex` counts down in `wildFoeDied`.
 - The lent power: `game/wilderness/powers.ts`. `Legends.refresh` adds `wildPower(hero, worn)` to the gear's own.
   `powerFor` keeps the power for a hero it acts for, else gives the one in the same place of what the seed offers him.
-- `WildRunSave.got` (`niche:<i>`, `side:<i>`, `hoard:<i>`), `hex` and `power`, all optional, are what keeps any of it
+- `WildRunSave.got` (`niche:<i>`, `side:<i>`, `hoard:<i>`, `elite:<i>:<n>`), `hex` and `power`, all optional, are what keeps any of it
   from being paid twice. What is gained in a room not yet won and is not to be lost on resume must also go into
-  `run.entry` (the hidden manna, the curse's count).
+  `run.entry` (the hidden manna, the curse's count). What a foe drops into the lasting save (silver, materials, gear) asks
+  `host.foeSpoils` first (`wildSpoils`): a Den elite's once a run, a guardian's brood's never.
+- Cards that open by themselves (`overlay(key, true)`) let confirm, back and taps by until the hands at play have rested
+  (`SETTLE`), since jump is confirm and dodge is back; pass their layer `onAction: o.steady`. A check that presses one
+  waits 700 ms first.
+- The words by the doors stand before them (`doorProp`), never on the wall behind, where a phone's buttons are; the side
+  door's change sides while they would lie under the HUD (`place`). The run card's lines are `data-nav`: a page of the
+  menu with nothing to focus cannot be scrolled by a controller.
 - Saves: `WildRunSave.doors`, `curses` and `clock` (a Passage's seconds), all optional. `planOf(r)` rebuilds the road; a
   run without `doors` (kept before forks) at a fork's place goes back to the two doors, or stays if it had cleared it.
 - The guide: `setHostGuide(wildGuide)` (shared `guide.ts`) gives the marker, trail, arrow and chip a goal in a run;

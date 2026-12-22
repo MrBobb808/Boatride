@@ -1,7 +1,7 @@
 // The Wilderness's ground (POLISH_PLAN §22 phase 5): three hundred runs' rooms, both doors of every fork, each searched
 // for a way across by walking and one plain jump alone (the hero's own size, speed, jump and gravity; no second jump, no
 // dash, no vault). Every exit is reached standing, no spike touched; nowhere he can fall leaves him stuck; every foe,
-// chest, altar and cracked wall stands on footing with open air about it, and can be come to; no room repeats the order
+// chest, altar and cracked wall stands on footing with open air about it, and can be come to (a flier has only the air); no room repeats the order
 // of ground of the one walked before it; and what is hidden comes as often as it should. The search runs here, on the
 // rows the game makes. Run after `npm run build`.
 import { chromium } from '@playwright/test';
@@ -31,7 +31,7 @@ try {
   assert.deepEqual([leaves(shaft), leaves({ ...shaft, rows: shaft.rows.map((r) => r.replaceAll('=', '.')) })], [true, false], 'a shaft without its ledge is found out');
 
   const kinds = new Map(), secrets = { rooms: 0, niches: 0, kinds: {} }, sides = {}, hoards = {}, seenRows = new Map();
-  const t = { rooms: 0, searched: 0, foes: 0, high: 0, same: 0 }, wrong = [];
+  const t = { rooms: 0, searched: 0, foes: 0, met: 0, high: 0, same: 0 }, wrong = [];
   const bad = (id, why) => { if (wrong.length < 12) wrong.push(`${id}: ${why}`); };
   for (let from = 1; from <= SEEDS; from += 25) {
     const plans = await page.evaluate(([a, b]) => { const out = []; for (let s = a; s < b; s++) out.push(window.__remnant.wilds.plan(s, 'g_')); return out; }, [from, from + 25]);
@@ -51,11 +51,12 @@ try {
         const solid = (x, y) => '#BC'.includes(room.rows[y]?.[x] ?? '#'), foot = (x, y) => '#B='.includes(room.rows[y]?.[x] ?? '.');
         const clear = (x, y, n) => { for (let k = 1; k <= n; k++) if (solid(x, y - k) || room.rows[y - k][x] === '^') return false; return true; };
         for (const e of room.ents) if (e.t === 'enemy') { t.foes++; const air = !foot(e.x, e.y); if (!clear(e.x, e.y, 3) || solid(e.x - 1, e.y - 1) || solid(e.x + 1, e.y - 1)) bad(room.id, `a ${e.k} in stone at ${e.x},${e.y}`); if (air && !['wisp', 'drone', 'gale'].includes(e.k)) bad(room.id, `a ${e.k} with nothing under it at ${e.x},${e.y}`); if (!air && e.y < 14) t.high++; }
-        const text = room.rows.join('') + JSON.stringify(room.exits.map((e) => [e.x, e.y]));
+        const text = room.rows.join('') + JSON.stringify([room.exits.map((e) => [e.x, e.y]), room.ents.filter((e) => e.t === 'enemy').map((e) => [e.x, e.y])]);
         if (seenRows.has(text)) continue;
         seenRows.set(text, 1); t.searched++;
         if (stop === 'boss') continue;
         const { seen } = explore(room), all = [...seen], near = (x, row) => all.some(([, s]) => s.feet === row * T && Math.abs(s.x - (x * T + 8)) <= 14);
+        for (const e of room.ents) if (e.t === 'enemy' && foot(e.x, e.y)) { t.met++; if (!near(e.x, e.y)) bad(room.id, `a ${e.k} out of reach at ${e.x},${e.y}`); }
         for (const [n, e] of room.exits.entries()) {
           // Reached with his feet on the ground (at a fork, the high door from its shelf and the low one from the floor).
           const goals = all.filter(([, s]) => over(s, e)).map(([k]) => k);
@@ -86,8 +87,8 @@ try {
   assert.ok(sides[3] > 90 && sides[7] > 90 && hoards[4] > 90 && hoards[8] > 90, `the side door and the accursed chest each stand at either of their places (${JSON.stringify({ sides, hoards })})`);
   const every = ['step', 'pit', 'ledges', 'pillar', 'causeway', 'shaft', 'sunken', 'mound', 'ruin', 'stones', 'gallery'];
   assert.ok(every.every((k) => kinds.get(k) > 60) && kinds.get('ruin') + kinds.get('stones') + kinds.get('gallery') === secrets.rooms, `every piece of ground is used, and each land's own in every fight (${JSON.stringify([...kinds])})`);
-  assert.ok(t.high > 50, 'and foes stand on the galleries');
-  console.log(`Ground: ${t.rooms} rooms of ${SEEDS} runs, ${t.searched} different, all crossed by one plain jump at a time and none a trap; ${t.foes} foes on footing; hidden in ${(share * 100).toFixed(0)}% of fights`);
+  assert.ok(t.high > 50 && t.met > 1000, 'and foes stand on the galleries, every one on foot come to by a plain jump');
+  console.log(`Ground: ${t.rooms} rooms of ${SEEDS} runs, ${t.searched} different, all crossed by one plain jump at a time and none a trap; ${t.foes} foes placed, ${t.met} on foot and all within reach; hidden in ${(share * 100).toFixed(0)}% of fights`);
   console.log(`Pieces: ${[...kinds].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')}`);
 } finally {
   await browser.close();

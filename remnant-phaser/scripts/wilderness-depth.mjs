@@ -172,6 +172,52 @@ try {
   assert.equal(same[0], same[1], 'the same seed gives the same piece');
   console.log(`Accursed chest: ${chest.piece.id} with ${chest.piece.legend}; a blow of ${chest.plain} took ${chest.bitten} of ${chest.max}, one of ${Math.round(chest.max * 5)} left 1; eight foes lifted it`);
 
+  // A Passage has no foes to lift the curse by, and its fire is not a foe's blow: the vents take what they always took.
+  const vent = await E(() => {
+    const w = window.__remnant.world, W = window.__remnant.wilds, s = () => W.state(), p = () => w.player, seed = window.seed((q) => q.hoard.slot === 4 && q.forks[5].some((d) => d.stop === 'passage' && q.passages[d.id].vents.length));
+    const burn = (cursed) => {
+      const st = window.begin(seed); window.enter(st.ids[4]); window.alone();
+      if (cursed) { w.interactables.find((i) => i.label === 'Look on the chest').use(); window.click('wild_hoard_open'); }
+      window.enter(st.forks[5].find((d) => d.stop === 'passage').id);
+      const v = w.classic.ents.find((e) => e.fire && !e.isFoe), hex = s().hex; p().hp = p().maxHp;
+      let lost = 0; for (let k = 0; k < 600 && !lost; k++) { if (Math.abs(p().x - v.x) > 2 || p().feet !== v.y) p().placeAt(v.x, v.y, 1); const h = p().hp; window.step(1); lost = h - p().hp; }
+      return { lost, hex, after: s().hex, share: lost / p().maxHp };
+    };
+    return [burn(false), burn(true)];
+  });
+  assert.ok(vent[0].lost > 0 && vent[1].hex === 8 && vent[1].after === 8 && Math.abs(vent[1].lost - vent[0].lost) <= 1 && vent[1].share < 0.2, `a Passage's fire is no deeper under the curse (${JSON.stringify(vent)})`);
+  console.log(`Passage under the curse: a vent takes ${vent[1].lost}, as it does without it`);
+
+  // ---- what outlasts the run is not paid twice, nor by a guardian's brood. One draw for every chance: 0.5 leaves only
+  // what is certain (an elite's), 0.1 brings an ordinary foe's materials.
+  const kill = (which, draw) => E(([which, draw]) => {
+    const w = window.__remnant.world, s = w.save, e = window.foes().find(new Function('e', `return ${which}`)), was = new Set(w.classic.ents), silver = s.silver, seen = s.bestiary?.[e.kind] ?? 0, random = Math.random, story = w.classic.storyEnabled;
+    // The story's rules are what drop gear and materials.
+    w.classic.storyEnabled = true; Math.random = () => draw;
+    for (let k = 0; k < 2 && !e.dying; k++) { e.invuln = 0; e.takeHit({ dmg: 1e9, poise: 0, kx: 0, ky: 0, dir: 0, kind: 'ability', tag: 'under', noKnock: true }); }
+    Math.random = random; w.classic.storyEnabled = story;
+    const loot = w.classic.ents.filter((x) => x.loot && !was.has(x)).map((x) => x.loot);
+    return { kind: e.kind, silver: s.silver - silver, tally: (s.bestiary?.[e.kind] ?? 0) - seen, mats: loot.filter((l) => l.mat).map((l) => l.mat), gear: loot.filter((l) => l.item).length };
+  }, [which, draw]);
+  await E(() => { const st = window.begin(window.seed((p) => p.forks[1].some((d) => d.stop === 'den'))); window.enter(st.forks[1].find((d) => d.stop === 'den').id); });
+  const e1 = await kill('e.elite', 0.5);
+  const e2State = await again();
+  const e2 = await kill('e.elite', 0.5);
+  assert.ok(e1.gear === 1 && e1.mats.join() === 'covenant_fragment' && !e2State.cleared && e2State.stop === 'den', `a Den's elite leaves its piece and fragment (${JSON.stringify(e1)})`);
+  assert.ok(e2.kind === e1.kind && e2.gear === 0 && e2.mats.length === 0 && e2.silver > 0 && e2.silver < e1.silver, `standing again after a resume, it leaves only what an ordinary foe does (${JSON.stringify(e2)})`);
+  const called = await E(() => {
+    const w = window.__remnant.world, st = window.begin(window.seed((p) => p.lands[2].id === 'shur')); window.enter(st.ids[2]);
+    const lord = window.foes()[0]; w.player.placeAt(lord.x - 150, 18 * 16, 1); lord.maxHp = lord.hp = 1e6;
+    for (let k = 0; k < 60 * 60 && window.foes().length < 2; k++) { w.player.hp = w.player.maxHp; window.step(1); }
+    window.lord = lord; return window.foes().length - 1;
+  });
+  const b1 = await kill('e !== window.lord', 0.1);
+  await E(() => { const st = window.begin(window.seed((p) => p.lands[0].id === 'shur')); window.enter(st.ids[0]); });
+  const b2 = await kill('!e.mark', 0.1);
+  assert.ok(called >= 1 && b1.silver === 0 && b1.tally === 0 && b1.mats.length === 0 && b1.gear === 0, `a guardian's brood leaves nothing and counts for nothing (${JSON.stringify({ called, b1 })})`);
+  assert.ok(b2.silver > 0 && b2.tally === 1 && b2.mats.length === 2, `where an ordinary foe under the same draw does (${JSON.stringify(b2)})`);
+  console.log(`Spoils: an elite's ${e1.silver} silver, piece and fragment once, then ${e2.silver} silver; a brood nothing`);
+
   // ---- the second well lends a Legendary Power: three that act for the hero, and it follows a switch
   const lent = await E(() => {
     const w = window.__remnant.world, W = window.__remnant.wilds, s = () => W.state(), out = { offers: {} }, buttons = () => [...document.querySelectorAll('[data-k^=wild_power_]')].map((b) => b.dataset.k.slice(11));

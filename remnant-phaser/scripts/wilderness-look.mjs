@@ -4,8 +4,10 @@
 // door and its lamps, the lines and the guardian's bar. Each is proved drawn: the same frame rendered with and without
 // it differs where it stands. None is made before a run, none twice, and nothing is painted while a room is played. A
 // guardian has its shadow and raises dust as it walks; a Strand or a Pattern wears one icon on the ground and on every
-// card that names it, each told apart by its shape. Run after `npm run build`.
-import { chromium } from '@playwright/test';
+// card that names it, each told apart by its shape. On an iPhone SE at the largest text every card fits, the run card's
+// last line is come to by the keys alone, and there and on a larger phone the words by the doors keep clear of the touch
+// buttons, the HUD's column and the hero. Run after `npm run build`.
+import { chromium, devices } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { serve } from './serve.mjs';
@@ -23,7 +25,8 @@ try {
   const E = (fn, arg) => page.evaluate(fn, arg);
   await page.goto(base + '?debug&nostory&autostart&fixedstep&fresh');
   await page.waitForFunction(() => window.__remnant?.world?.player?.onGround && !window.__remnant.world.transitioning, null, { timeout: 60000 });
-  await E(() => {
+  /** Put into a page: the game stepped by hand, and what these checks read of it. */
+  const tools = () => {
     const r = window.__remnant, w = r.world, game = w.game, W = r.wilds;
     game.loop.stop();
     let now = game.loop.time, frame = 0;
@@ -58,7 +61,8 @@ try {
       const a = shot(), own = Object.hasOwn(e, 'draw') ? e.draw : null; e.draw = () => {}; const b = shot(); if (own) e.draw = own; else delete e.draw;
       return differ(a, b);
     };
-  });
+  };
+  await E(tools);
   const seen = {};
   /** Everything of a kind in the room is drawn, whole-pixelled and at one to a world unit. */
   const drawn = async (key, least) => {
@@ -144,9 +148,10 @@ try {
     const g = window.foes()[0], weight = w.classic.ents.find((e) => 'steps' in e && 'shadow' in e), out = { found: !!weight, still: weight.steps, dust: 0 };
     w.player.grantInvuln(1e6); w.player.placeAt(g.x - 150, 18 * 16, 1); window.step(10);
     out.shadow = window.inked(weight);
+    // He stands off, now on one side and now, three half seconds later, on the other: far enough each time for whole strides.
     const make = document.createElement.bind(document); const made = []; document.createElement = (t, ...a) => { const c = make(t, ...a); if (t === 'canvas') made.push(c); return c; };
     const keys = window.wildKeys().length;
-    for (let k = 0; k < 40 && weight.steps < 6; k++) { w.player.placeAt(g.x + (k % 2 ? 190 : -190), 18 * 16, k % 2 ? -1 : 1); for (let n = 0, was = weight.steps; n < 6; n++) { window.step(5); if (weight.steps > was) { was = weight.steps; out.dust = Math.max(out.dust, window.inked(weight)); } } }
+    for (let k = 0; k < 40 && weight.steps < 6; k++) { const right = Math.floor(k / 3) % 2 === 1; w.player.placeAt(g.x + (right ? 190 : -190), 18 * 16, right ? -1 : 1); for (let n = 0, was = weight.steps; n < 6; n++) { window.step(5); if (weight.steps > was) { was = weight.steps; out.dust = Math.max(out.dust, window.inked(weight)); } } }
     document.createElement = make;
     // The shared painter's glow sprites (square, 128 or 256, one a colour, kept) may be met for the first time here.
     out.steps = weight.steps; out.made = made.map((c) => `${c.width}x${c.height}`).filter((m) => !/^(128x128|256x256)$/.test(m)); out.keys = window.wildKeys().length - keys;
@@ -204,6 +209,94 @@ try {
   const waits = await E(() => [...document.querySelectorAll('[data-k=wild_start] [data-icon]')].map((c) => c.dataset.icon));
   assert.ok(strands.every((k) => waits.includes(k)) && waits.includes('scroll-psalm') && waits.some((k) => cards.gift.includes(k)), `a run that waits shows what it holds (${JSON.stringify(waits)})`);
   console.log(`Icons: on the ground, and on the gift, grade, well, run and resume cards; Strand outlines differ by ${Math.round(Math.min(...cards.far) * 100)}% or more`);
+
+  // ---- the words by the doors, on the smallest phone and a larger one, at the ordinary text and the largest
+  const phones = { 'iPhone SE': devices['iPhone SE landscape'], 'iPhone Pro': { viewport: { width: 874, height: 402 }, hasTouch: true, isMobile: true } };
+  let se = null;
+  for (const [phone, device] of Object.entries(phones)) for (const textSize of ['normal', 'xxl']) {
+    const p = await (await browser.newContext({ ...device })).newPage();
+    p.on('pageerror', (e) => errors.push(e.message));
+    // Every touch button shown, whether or not it applies.
+    await p.addInitScript((textSize) => localStorage.setItem('remnant-phaser.settings.v1', JSON.stringify({ quality: 'low', coach: false, smartButtons: false, textSize, v: 5 })), textSize);
+    await p.goto(base + '?debug&nostory&autostart&fixedstep&fresh');
+    await p.waitForFunction(() => window.__remnant?.world?.player?.onGround && !window.__remnant.world.transitioning, null, { timeout: 60000 });
+    await p.evaluate(tools);
+    const out = await p.evaluate(() => {
+      const w = window.__remnant.world, game = w.game, hud = game.scene.getScene('hud'), bad = [], cam = w.cameras.main, col = window.__remnant.hud.column;
+      w.controls.setTouch('jump', true); window.step(1); w.controls.setTouch('jump', false);
+      let read = 0, buttons = 0, s = null;
+      /** The words in sight, against each button, the HUD's column (health, energy, chips) and the hero under them. */
+      const look = (from, words) => {
+        const z = cam.zoom, v = cam.worldView, b = w.player.body, shown = hud.btns.filter((x) => x.g.visible); buttons = Math.max(buttons, shown.length);
+        for (const t of w.children.list.filter((o) => o.type === 'Text' && o.visible && words.test(o.text))) {
+          const r = t.getBounds(), x0 = (r.x - v.x) * z, y0 = (r.y - v.y) * z, x1 = x0 + r.width * z, y1 = y0 + r.height * z, name = `${t.text.split('\n')[0]} from ${from}`;
+          if (x0 < 0 || y0 < 0 || x1 > game.scale.width || y1 > game.scale.height) continue;
+          read++;
+          for (const c of shown) { const dx = c.x - Math.max(x0, Math.min(c.x, x1)), dy = c.y - Math.max(y0, Math.min(c.y, y1)); if (Math.hypot(dx, dy) < c.r) bad.push(`${name}: under ${c.a}`); }
+          if (x0 < col[0] + col[2] && y0 < col[1] + col[3]) bad.push(`${name}: under the HUD's column`);
+          if (r.x < b.right && r.right > b.x && r.y < b.bottom && r.bottom > b.y + 6) bad.push(`${name}: over the hero`);
+        }
+      };
+      const go = (x, row) => { window.stand(x * 16, row * 16); window.step(400); };
+      // Each kind of room behind the high door in turn, whose words come nearest the HUD.
+      for (const high of ['den', 'passage', 'altar']) {
+        s = window.begin(`p.side.slot === 3 && p.forks[1][1].stop === '${high}'`);
+        for (const e of window.foes()) e.remove = true;
+        for (const back of [20, 16, 14, 13]) { go(w.room.w - back, 18); look(`the ground, ${back} from the end`, /Altar|Den|Passage/); }
+        for (const back of [18, 15, 13]) { go(w.room.w - back, 12); look(`the shelf, ${back} from the end`, /Altar|Den|Passage/); }
+      }
+      const doors = read; window.enter(s.ids[3]);
+      for (const [x, row] of [[30, 18], [34, 18], [37, 18], [41, 18], [32, 15], [38, 12]]) { go(x, row); look(`the side door, ${x},${row}`, /Open until/); }
+      return { bad, doors, side: read - doors, buttons, zoom: cam.zoom };
+    });
+    assert.deepEqual(out.bad, [], `${phone}, text ${textSize}: the words by the doors stand clear (${JSON.stringify(out)})`);
+    assert.ok(out.doors >= 21 && out.side >= 3 && out.buttons >= 6, `${phone}, text ${textSize}: and were there to be read (${JSON.stringify(out)})`);
+    if (phone === 'iPhone SE' && textSize === 'xxl') se = p; else await p.context().close();
+  }
+  console.log('Labels: the fork\'s and the side door\'s words clear of every button, the HUD and the hero on both phones at both sizes');
+
+  // ---- every card on the iPhone SE at the largest text: nothing past its sides, and all of it to be come to
+  const small = await se.evaluate(() => {
+    const w = window.__remnant.world, W = window.__remnant.wilds, out = {}, fs = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--fs-k'));
+    /** Nothing off the sides, no button's words cut, each at least 44 px, and the first and last lines both scrolled to. */
+    const fits = (k) => {
+      const r = document.querySelector(`[data-k=${k}]`); if (!r) return 'not open';
+      const kids = [...r.firstElementChild.children], seen = (e) => { const b = e.getBoundingClientRect(); return b.top >= -1 && b.bottom <= innerHeight + 1; };
+      for (const e of r.querySelectorAll('*')) { const b = e.getBoundingClientRect(); if (b.width && (b.left < -1 || b.right > innerWidth + 1)) return `${e.dataset.k ?? e.tagName} past the side`; }
+      for (const b of r.querySelectorAll('button')) if (b.scrollWidth > b.clientWidth + 1 || b.getBoundingClientRect().height < 44) return `${b.dataset.k} cut or small`;
+      r.scrollTop = 0; const top = seen(kids[0]); r.scrollTop = 1e5; const end = seen(kids.at(-1)); r.scrollTop = 0;
+      return top && end ? 'fits' : `top ${top}, end ${end}`;
+    };
+    const open = (k, n = 150) => { for (let i = 0; i < n && !document.querySelector(`[data-k=${k}]`); i++) window.step(1); };
+    const fell = () => { for (const e of window.foes()) for (let k = 0; k < 3 && !e.dying; k++) { e.invuln = 0; w.player.styleMeter.peak = 6; e.takeHit({ dmg: 1e9, poise: 0, kx: 0, ky: 0, dir: 0, kind: 'ability', noKnock: true }); } };
+    const go = (id) => { w.goTo(id, 'left'); window.step(70); w.player.hp = w.player.maxHp; };
+    w.save.wild = { learned: ['gift:rock', 'gift:quail', 'gift:serpent', 'gift:rod', 'gift:cloud'], vial: 0, strand: 0, reroll: 1 };
+    const s = window.begin("p.hoard.slot === 4 && p.forks[1].some((d) => d.stop === 'altar') && p.forks[5].some((d) => d.stop === 'altar')");
+    open('wild_gift'); out.gift = fits('wild_gift'); document.querySelector('[data-k^=wild_gift_]').click();
+    const altar = (slot) => { go(s.forks[slot].find((d) => d.stop === 'altar').id); fell(); open('wild_grade'); if (slot === 1) out.grade = fits('wild_grade'); window.shut(); w.interactables.find((i) => i.label === 'Look on the altar').use(); if (slot === 5 || slot === 1) out[`altar${slot}`] = fits('wild_altar'); document.querySelector('[data-k=wild_curse_take]').click(); window.step(3); };
+    altar(1);
+    w.collect({ pattern: 'psalm:hunt' }); w.collect({ pattern: 'gift:quail' });
+    go(s.ids[4]); w.interactables.find((i) => i.label === 'Look on the chest').use(); out.hoard = fits('wild_hoard'); document.querySelector('[data-k=wild_hoard_open]').click(); window.step(3);
+    altar(5);
+    go(s.ids[7]); open('wild_well'); out.well = fits('wild_well'); document.querySelector('[data-k^=wild_power_]').click(); window.shut();
+    return { fs, out };
+  });
+  assert.ok(small.fs === 1.5 && Object.keys(small.out).length === 6 && Object.values(small.out).every((v) => v === 'fits'), `the gift, grade, altar, accursed chest and well cards on an iPhone SE at the largest text (${JSON.stringify(small)})`);
+  // The run card by the keys alone, as a controller does: the focus walks down it and brings its last line into view.
+  await se.evaluate(() => window.__remnant.G.ui.openMenu('map'));
+  await se.waitForTimeout(200);
+  const onLast = () => se.evaluate(() => document.activeElement === document.querySelector('[data-k=run_card]').lastElementChild.lastElementChild);
+  for (let k = 0; k < 40 && !(await onLast()); k++) await se.keyboard.press('ArrowDown');
+  const walked = await se.evaluate(() => { const c = document.querySelector('[data-k=run_card]'), v = c.getBoundingClientRect(), last = c.lastElementChild.lastElementChild.getBoundingClientRect(), curse = c.querySelector('[data-k=run_curses]'); return { tall: c.scrollHeight, view: c.clientHeight, top: c.scrollTop, last: last.bottom <= v.bottom + 2 && last.top >= v.top - 2, wide: c.scrollWidth <= c.clientWidth + 1, held: c.contains(document.activeElement), curses: curse.childElementCount }; });
+  assert.ok(walked.tall > walked.view * 2 && walked.held && walked.last && walked.wide && walked.curses === 2, `the keys come to the end of the run card (${JSON.stringify(walked)})`);
+  await se.screenshot({ path: 'qa/wilderness-look-se-card.png' });
+  for (let k = 0; k < 40; k++) await se.keyboard.press('ArrowUp');
+  assert.ok(await se.evaluate(() => { const c = document.querySelector('[data-k=run_card]'); return c.scrollTop < 60; }), 'and back to its beginning');
+  await se.keyboard.press('Escape');
+  const end = await se.evaluate(() => { window.step(30); const p = window.__remnant.world.player; for (let k = 0; k < 2 && !p.dead; k++) { p.invuln = 0; p.hurt({ dmg: 1e7, dir: 1 }); } for (let i = 0; i < 200 && !document.querySelector('[data-k=wild_end]'); i++) window.step(1); const r = document.querySelector('[data-k=wild_end]'), b = [...r.querySelectorAll('button')]; r.scrollTop = 1e5; const e = b.at(-1).getBoundingClientRect(); return { last: e.bottom <= innerHeight + 1 && e.top >= 0, wide: r.scrollWidth <= r.clientWidth + 1, cut: b.some((x) => x.scrollWidth > x.clientWidth + 1 || x.getBoundingClientRect().height < 44), curses: /Borne to the end/.test(r.textContent) }; });
+  assert.ok(end.last && end.wide && !end.cut && end.curses, `and the end card fits (${JSON.stringify(end)})`);
+  await se.context().close();
+  console.log(`Smallest phone, largest text: seven cards fit; the keys walk the run card's ${walked.tall} px in a window of ${walked.view}`);
 
   assert.deepEqual(errors, []);
   console.log(`Wilderness look: ${Object.keys(seen).length} textures, every one drawn in whole pixels where it stands`);

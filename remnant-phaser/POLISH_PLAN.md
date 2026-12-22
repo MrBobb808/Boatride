@@ -1223,7 +1223,7 @@ touches the story (no story flags, no quests, no visited rooms on the map).
 yet in the run's pool. A Pattern is learned at a rest for manna and stays learned for every later run
 (`PhaserSave.wild`, optional). Permanent steps bought the same way: a second Balm vial for runs, a Strand to start
 with, a reroll at the rests.
-- As built (`game/wilderness/patterns.ts`): the Wilderness has no elites, so a land's guardian leaves the scroll
+- As built (`game/wilderness/patterns.ts`): elites are only in some rooms of a run, so a land's guardian leaves the scroll
   and the gate's fall teaches one at once. Sixteen Patterns: the eleven Psalms the wells do not offer at first and
   five gifts, one chosen at a run's start (Water from the Rock, 15% health a room; Quails at Even, a manna more a foe;
   the Serpent of Brass, the first fall turned back; the Rod That Budded, Strands a third cheaper; the Pillar of a Cloud,
@@ -1276,7 +1276,8 @@ the next and pays a cape. A seeded daily run with its own board (`game/board.ts`
   double manna (three times with a second; two at most). *Passage:* no foes; pits, stones, planks, climbs and vents of
   fire, manna on the way, graded by its time (A within 1.75 of a plain run's).
 - *The guardian:* one huge foe of the land with a boss's bar, a slower, heavier rhythm, its own attack (a tremor, fire, a
-  leap or its brood) and a second wind at half health. It bars the way out until it falls, and leaves the land's Pattern.
+  leap or its brood) and a second wind at half health. Whoever stays up on a ledge it leaps at there, and for 3.5 s
+  after it has knelt only a parry breaks its stance, so shots from a safe place do not decide the fight. It bars the way out until it falls, and leaves the land's Pattern.
 - *Fair:* rooms, offers, curses and manna all come from the seed and the doors taken.
 - Verified by `scripts/wilderness-roads.mjs`: four heroes walk to both doors and across the Passages by one plain jump.
 

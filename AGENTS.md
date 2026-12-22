@@ -588,7 +588,8 @@ Never ship files from `art/incoming/` directly.
   seeds); about one fight room in four hides something behind a cracked wall (`plan.secrets`), one well has a side door
   that shuts by the run's clock (`plan.side`), one fight an accursed chest (`plan.hoard`, `HOARD`), and the second well
   lends a Legendary Power for the run (`powers.ts`, `wildPower`). What a run has had is in `WildRunSave.got`, `hex` and
-  `power` (optional), so a resume never pays twice. Its look is painted once in code by `art.ts` (`Pix`: whole pixels,
+  `power` (optional), so a resume never pays twice (what a foe drops into the lasting save asks `wildSpoils`). A card
+  that opens by itself lets the taps of play by (`overlay(key, true)`). Its look is painted once in code by `art.ts` (`Pix`: whole pixels,
   one a world unit, three stones by land) and set in the rooms by `props.ts` as `wild-*` textures; `icons.ts` puts the
   same Strand, gift and Pattern icons on the cards, and a card that names one shows it. Verified by
   `scripts/wilderness.mjs`, `wilderness-roads.mjs`, `wilderness-ground.mjs`, `wilderness-depth.mjs` and

@@ -23,6 +23,8 @@ try {
   await page.goto(base + '?debug&nostory&autostart&fresh');
   await page.waitForFunction(() => window.__remnant?.world?.player?.onGround, null, { timeout: 60000 });
   const E = (fn, arg) => page.evaluate(fn, arg);
+  /** A card that opens by itself lets presses by until the hands at play have rested (run.ts SETTLE): then it is pressed. */
+  const card = async (k) => { await page.waitForFunction((k) => document.querySelector(`[data-k=${k}]`), k, { timeout: 20000 }); await page.waitForTimeout(700); };
   const settled = (id) => page.waitForFunction((id) => { const w = window.__remnant.world; return !w.transitioning && w.room.id === (id ?? w.room.id) && w.player?.onGround; }, id, { timeout: 30000 });
   await E(() => { const w = window.__remnant.world; w.save.flags.relic_taken = true; w.save.level = 20; w.refreshStats(); });
 
@@ -92,7 +94,7 @@ try {
 
   // ---- the well: a Psalm for the run, a Strand for manna; manna kept past it is lost
   await E(() => { const w = window.__remnant.world, ids = window.__remnant.wilds.state().ids; w.collect({ manna: 30 }); w.goTo(ids[3], 'left'); });
-  await page.waitForFunction(() => document.querySelector('[data-k=wild_well]'), null, { timeout: 20000 });
+  await card('wild_well');
   await page.screenshot({ path: 'qa/wilderness-well.png' });
   const psalm = await E(() => document.querySelector('[data-k^=wild_psalm_]').dataset.k.slice(11));
   const atk0 = await E(() => window.__remnant.world.d.atk);
@@ -114,7 +116,7 @@ try {
   const boss = await E(() => ({ key: window.__remnant.wilds.state().bossKey, hp: window.__remnant.world.classic.boss.maxHp }));
   assert.ok(boss.hp >= 1800, `a boss stands at the gate (${JSON.stringify(boss)})`);
   await E(() => { const c = window.__remnant.world.classic; c.onBossDefeated(c.boss); });
-  await page.waitForFunction(() => document.querySelector('[data-k=wild_end]'), null, { timeout: 20000 });
+  await card('wild_end');
   const won = await E(() => ({ text: document.querySelector('[data-k=wild_end]').textContent, silver: window.__remnant.world.save.silver, wins: window.__remnant.world.save.flags.wild_wins, defeated: window.__remnant.world.save.defeated.includes(window.__remnant.wilds.state().bossKey) }));
   assert.ok(/Morning Gate is passed/.test(won.text) && won.silver > silver0 && won.wins === 1, `the gate passed pays silver (${JSON.stringify(won)})`);
   assert.equal(await E(() => window.__remnant.world.save.wild?.learned.length), 1, 'the gate teaches its own Pattern');
@@ -131,7 +133,7 @@ try {
   await settled();
   const shades0 = await E(() => (window.__remnant.world.save.shades ?? []).length);
   await E(() => { const p = window.__remnant.world.player; p.invuln = 0; p.hurt({ dmg: 1e6, dir: 1 }); });
-  await page.waitForFunction(() => document.querySelector('[data-k=wild_end]'), null, { timeout: 20000 });
+  await card('wild_end');
   assert.match(await E(() => document.querySelector('[data-k=wild_end]').textContent), /The run ends/);
   assert.equal(await E(() => (window.__remnant.world.save.shades ?? []).length), shades0, 'no shade is left in a room that will be gone');
   await page.click('[data-k=wild_leave]');
@@ -155,7 +157,7 @@ try {
   assert.ok(found.scrolls === 1 && found.carried.length === 1, `the land's guardian leaves a Pattern (${JSON.stringify(found)})`);
   const pid = found.carried[0];
   await E(() => { const w = window.__remnant.world; w.collect({ manna: 60 }); w.goTo(window.__remnant.wilds.state().ids[3], 'left'); });
-  await page.waitForFunction(() => document.querySelector('[data-k=wild_well]'), null, { timeout: 20000 });
+  await card('wild_well');
   await page.screenshot({ path: 'qa/wilderness-patterns.png' });
   const manna0 = await E(() => window.__remnant.wilds.state().manna);
   await page.click(`[data-k=wild_learn_${pid.replace(':', '_')}]`);
@@ -171,14 +173,14 @@ try {
   await E(() => window.__remnant.world.goTo('sanctuary', 'start'));
   await settled('sanctuary');
   await E(() => window.__remnant.wilds.start(2718));
-  await page.waitForFunction(() => document.querySelector('[data-k=wild_gift_serpent]'), null, { timeout: 20000 });
+  await card('wild_gift_serpent');
   await page.click('[data-k=wild_gift_serpent]');
   const begun = await E(() => window.__remnant.wilds.state());
   assert.ok(begun.gift === 'serpent' && begun.vials === 1 && begun.strands.zeal + begun.strands.wisdom + begun.strands.endurance === 2, `the lasting steps and the gift carry into the run (${JSON.stringify(begun)})`);
   const turned = await E(() => { const p = window.__remnant.world.player; p.invuln = 0; p.hurt({ dmg: 1e6, dir: 1 }); return { dead: p.dead, hp: p.hp, max: p.maxHp, revived: window.__remnant.wilds.state().revived }; });
   assert.ok(!turned.dead && turned.revived && Math.abs(turned.hp - turned.max / 2) <= 1, `the Serpent of Brass turns back the first fall (${JSON.stringify(turned)})`);
   await E(() => { const p = window.__remnant.world.player; p.invuln = 0; p.hurt({ dmg: 1e6, dir: 1 }); });
-  await page.waitForFunction(() => document.querySelector('[data-k=wild_end]'), null, { timeout: 20000 });
+  await card('wild_end');
   await page.click('[data-k=wild_leave]');
   await settled(start.room);
   console.log(`Patterns: ${pid} found at a land's end and learned at the well; A Second Jar bought and drunk; two Strands and the Serpent at a new run's start, which turned back one fall`);
@@ -189,8 +191,8 @@ try {
   await settled('sanctuary');
   await E(() => window.__remnant.wilds.card());
   await page.waitForFunction(() => document.querySelector('[data-k=wild_start]'), null, { timeout: 10000 });
-  const card = await E(() => ({ h1: !!document.querySelector('[data-k=wild_run_1]'), h2: !!document.querySelector('[data-k=wild_run_2]'), daily: document.querySelector('[data-k=wild_daily]')?.textContent ?? '' }));
-  assert.ok(card.h1 && !card.h2 && /ranked/.test(card.daily), `the card offers heat 1 alone and Today's Wilderness (${JSON.stringify(card)})`);
+  const heats = await E(() => ({ h1: !!document.querySelector('[data-k=wild_run_1]'), h2: !!document.querySelector('[data-k=wild_run_2]'), daily: document.querySelector('[data-k=wild_daily]')?.textContent ?? '' }));
+  assert.ok(heats.h1 && !heats.h2 && /ranked/.test(heats.daily), `the card offers heat 1 alone and Today's Wilderness (${JSON.stringify(heats)})`);
   await page.screenshot({ path: 'qa/wilderness-heat-card.png' });
   await page.click('[data-k=wild_not_now]');
   const foeHp = async (heat) => {
@@ -208,7 +210,7 @@ try {
   await E(() => window.__remnant.world.goTo(window.__remnant.wilds.state().ids[12], 'left'));
   await page.waitForFunction(() => window.__remnant.world.classic.boss, null, { timeout: 20000 });
   await E(() => { const c = window.__remnant.world.classic; c.onBossDefeated(c.boss); });
-  await page.waitForFunction(() => document.querySelector('[data-k=wild_end]'), null, { timeout: 20000 });
+  await card('wild_end');
   const sealed = await E(() => ({ text: document.querySelector('[data-k=wild_end]').textContent, heat: window.__remnant.world.save.wild.heat, capes: window.__remnant.world.save.store?.capes ?? [], again: document.querySelector('[data-k=wild_again]').textContent }));
   assert.ok(sealed.heat === 1 && sealed.capes.includes('wild_sand') && /first time/.test(sealed.text) && /heat 1/.test(sealed.again), `heat 1 passed is kept and pays its cape (${JSON.stringify(sealed)})`);
   await page.click('[data-k=wild_leave]');
@@ -225,7 +227,7 @@ try {
   const fast = await E(() => window.__remnant.wilds.state());
   assert.ok(fast.heat === 3 && fast.vials === 0, `the spare vial is sealed under Fasting (${JSON.stringify(fast)})`);
   await E(() => { const w = window.__remnant.world; w.save.balm = 0; w.goTo(window.__remnant.wilds.state().ids[3], 'left'); });
-  await page.waitForFunction(() => document.querySelector('[data-k=wild_well]'), null, { timeout: 20000 });
+  await card('wild_well');
   assert.equal(await E(() => window.__remnant.world.save.balm), 0, 'the well restores no Balm under Fasting');
   await page.click('[data-k=wild_go_on]');
   await E(() => window.__remnant.world.goTo('sanctuary', 'start'));
@@ -238,7 +240,7 @@ try {
   const day1 = await E(() => window.__remnant.wilds.state());
   assert.ok(day1.daily && day1.ranked && day1.heat === 0 && day1.seed !== 1, `today's run takes the date's seed and is ranked (${JSON.stringify(day1)})`);
   await E(() => { const p = window.__remnant.world.player; p.invuln = 0; p.hurt({ dmg: 1e6, dir: 1 }); });
-  await page.waitForFunction(() => document.querySelector('[data-k=wild_end]'), null, { timeout: 20000 });
+  await card('wild_end');
   const ranked = await E(() => ({ text: document.querySelector('[data-k=wild_end]').textContent, board: JSON.parse(localStorage.getItem('remnant.wilds-board.v1') ?? 'null'), runs: window.__remnant.world.save.flags.wild_day_runs }));
   assert.ok(/ranked: place 1/.test(ranked.text) && ranked.board?.length === 1 && ranked.runs === 1, `the ranked run is on the board (${JSON.stringify(ranked)})`);
   await page.click('[data-k=wild_leave]');
@@ -271,7 +273,7 @@ try {
     w.collect({ manna: 40 });
     w.goTo(window.__remnant.wilds.state().ids[3], 'left');
   });
-  await page.waitForFunction(() => document.querySelector('[data-k=wild_well]'), null, { timeout: 20000 });
+  await card('wild_well');
   const kept = await E(() => document.querySelector('[data-k^=wild_psalm_]').dataset.k.slice(11));
   await page.click(`[data-k=wild_psalm_${kept}]`);
   await page.click('[data-k=wild_strand_endurance]');
@@ -292,7 +294,7 @@ try {
   await page.screenshot({ path: 'qa/wilderness-resume.png' });
   await page.click('[data-k=wild_resume]');
   await page.waitForFunction((id) => window.__remnant.world.room.id === id && !window.__remnant.world.transitioning, was.s.ids[3], { timeout: 20000 });
-  await page.waitForFunction(() => document.querySelector('[data-k=wild_well]'), null, { timeout: 20000 });
+  await card('wild_well');
   const back2 = await E((p) => ({ s: window.__remnant.wilds.state(), wears: window.__remnant.psalms.wears(window.__remnant.world.save, p), taken: !document.querySelector('[data-k^=wild_psalm_]'), save: window.__remnant.world.save.room, x: window.__remnant.world.player.x }), kept);
   for (const k of ['seed', 'i', 'manna', 'heat', 'gift', 'kills']) assert.deepEqual(back2.s[k], was.s[k], `resumed with the same ${k} (${JSON.stringify({ was: was.s, now: back2.s })})`);
   assert.deepEqual(back2.s.strands, was.s.strands, 'and the same Strands');

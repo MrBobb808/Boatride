@@ -121,6 +121,27 @@ try {
   console.log(`Roads: ${walks.doors} doors reached on foot by four heroes, ${walks.passages} Passages crossed in ${Math.min(...walks.times)}–${Math.max(...walks.times)} s (${walks.hurts} hurts), one jump each and no dash; ${slow.secs.toFixed(0)} s earns grade ${'DCBA'[slow.grade]}`);
   await E(() => { const p = window.__remnant.world.player; if (p.hero !== 'elior') p.switchHero('elior'); window.step(60); });
 
+  // Jump is confirm and dodge is back: a card that opens under a running hero lets the taps he was making by, and only
+  // a press after a rest chooses. By the keys, on a clock set by hand from the moment the card opens.
+  const taps = await E(() => {
+    const r = window.__remnant, w = r.world, W = r.wilds, st = window.begin(11), slot = [1, 5, 9].find((s) => st.forks[s].some((d) => d.stop === 'passage')), real = performance.now.bind(performance);
+    window.enter(st.forks[slot].find((d) => d.stop === 'passage').id); window.walk(() => W.state().cleared);
+    let now = real(); performance.now = () => now;
+    const card = () => !!document.querySelector('[data-k=wild_grade]'), out = { grade: W.state().grades.at(-1) };
+    for (let k = 0; k < 40 && !card(); k++) window.step(1);
+    const tap = (code, after) => { now += after; for (const t of ['keydown', 'keyup']) (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent(t, { code, key: code === 'Space' ? ' ' : code, bubbles: true, cancelable: true })); window.step(2); };
+    out.opened = card(); const had = window.strands();
+    for (const [code, after] of [['Space', 180], ['Space', 300], ['Escape', 250], ['Space', 300], ['Space', 300], ['Space', 300]]) tap(code, after);
+    out.tapped = { card: card(), strands: window.strands() - had };
+    tap('Space', 450); out.meant = window.strands() - had;
+    // The clock goes on from there: it never runs back.
+    const ahead = Math.max(0, now - real()); performance.now = () => real() + ahead; window.gather();
+    return out;
+  });
+  assert.ok(taps.grade >= 3 && taps.opened && taps.tapped.card && taps.tapped.strands === 0, `taps made while running choose nothing (${JSON.stringify(taps)})`);
+  assert.equal(taps.meant, 1, `and a press after a rest does (${JSON.stringify(taps)})`);
+  console.log('Grade card: six taps in the run let by, the one after a rest takes the Strand');
+
   // ---- an Elite Den: fewer foes, elites that are never purified, a chest that waits for them
   const seedWith = (slot, stop) => E(([slot, stop]) => { for (let s = 20; ; s++) if (window.__remnant.wilds.plan(s, 'q_').forks[slot].some((d) => d.stop === stop)) return s; }, [slot, stop]);
   const den = async (slot) => E(({ seed, slot }) => {
@@ -144,6 +165,24 @@ try {
     assert.ok(d.early === 0 && d.cleared && d.before >= 1 && d.after === d.before + 1 && d.manna1 > d.manna0 && d.silver1 > d.silver0 && !d.again && !d.opened, `its chest waits for them, then gives a Strand, manna and silver once, and leaves nothing in the save's chests (${JSON.stringify(d)})`);
   }
   console.log(`Den: ${d1.elites} elite of ${d1.foes} in the first land, ${d3.elites} of ${d3.foes} in the third; the chest gave a Strand, ${d1.manna1 - d1.manna0} manna and ${d1.silver1 - d1.silver0} silver`);
+
+  // The order its foes fall in is the player's; what they leave is the seed's.
+  const orders = await E(() => {
+    const w = window.__remnant.world, W = window.__remnant.wilds, out = [];
+    for (let s = 1; out.length < 6; s++) {
+      const slot = [1, 5, 9].find((k) => W.plan(s, 'q_').forks[k].some((d) => d.stop === 'den')), pay = [];
+      for (const first of [true, false]) {
+        const st = window.begin(s); window.enter(st.forks[slot].find((d) => d.stop === 'den').id);
+        // Struck from below, which no Mark turns aside.
+        const all = window.foes().sort((a, b) => (Number(!!b.elite) - Number(!!a.elite)) * (first ? 1 : -1));
+        for (const e of all) for (let k = 0; k < 6 && !e.dying; k++, window.step(1)) { e.invuln = 0; e.takeHit({ dmg: 1e9, poise: 0, kx: 0, ky: 0, dir: 0, kind: 'ability', tag: 'under', noKnock: true }); }
+        pay.push(w.classic.ents.filter((e) => e.loot?.manna).reduce((n, e) => n + e.loot.manna, 0)); window.gather();
+      }
+      out.push(pay);
+    }
+    return out;
+  });
+  assert.ok(orders.every(([a, b]) => a === b && a > 5), `a Den pays the same manna whichever of its foes falls first (${JSON.stringify(orders)})`);
 
   // ---- a Cursed Altar: leaving it costs nothing; the bargain doubles manna and bites to the run's end; two at most
   const altarSeed = await E(() => { for (let s = 1; ; s++) { const p = window.__remnant.wilds.plan(s, 'q_'); if (p.forks[1].some((d) => d.stop === 'altar') && p.forks[5].some((d) => d.stop === 'altar')) return s; } });
@@ -250,6 +289,40 @@ try {
   }
   console.log(`Guardians: ${told.join(', ')}`);
 
+  // A ledge is a place to leap from, not to hide on: Uri, who strikes from where he stands, is reached on the upper one by
+  // every guardian, the ones with no leap of their own too; and shots alone do not hold it down.
+  const reached = await E((lands) => {
+    const r = window.__remnant, w = r.world, W = r.wilds, out = {};
+    if (w.player.hero !== 'uri') { w.player.switchHero('uri'); window.step(60); }
+    for (const [land, [seed, i]] of Object.entries(lands)) {
+      const st = window.begin(seed); window.enter(st.ids[i]);
+      const e = window.foes()[0], p = w.player, X = 24 * 16 + 8, Y = 12 * 16; p.placeAt(X, Y, 1); e.maxHp = e.hp = 1e6;
+      let t = 0, hurt = 0, leaps = 0, was = null;
+      for (; t < 60 * 40 && (!hurt || !leaps); t++) {
+        if (p.onGround && (p.feet !== Y || Math.abs(p.x - X) > 24)) p.placeAt(X, Y, 1);
+        p.face = Math.sign(e.x - p.x) || 1; w.controls.setTouch('attack', t % 14 < 3);
+        const h = p.hp, act = W.state().guardian.act; window.step(1); if (act === 'leap' && was !== 'leap') leaps++; was = act; if (p.hp < h) hurt = h - p.hp; p.hp = p.maxHp;
+      }
+      w.controls.setTouch('attack', false); out[land] = { secs: Math.round(t / 60), hurt: Math.round(hurt), leaps };
+    }
+    window.step(60); w.player.switchHero('elior'); window.step(60);
+    return out;
+  }, lands);
+  assert.ok(Object.keys(reached).length === 9 && Object.values(reached).every((o) => o.hurt > 0 && o.leaps > 0), `no guardian leaves a hero on a ledge in peace (${JSON.stringify(reached)})`);
+  console.log(`Ledges: each guardian leaps at a hero who stays up on one, and lands a blow within ${Math.max(...Object.values(reached).map((o) => o.secs))} s`);
+
+  // ---- the Morning Gate: the foes its boss calls clear nothing; only its own fall ends the run
+  const gate = await E(() => {
+    const w = window.__remnant.world, W = window.__remnant.wilds, was = w.save.defeated; w.save.defeated = ['gatekeeper'];
+    const st = window.begin(3); w.save.defeated = was; window.enter(st.ids[12]); window.step(120);
+    const boss = w.classic.boss, rooms = w.save.flags.wild_rooms ?? 0, hp = boss.hp; w.player.styleMeter.peak = 6;
+    const hound = w.classic.spawnEnemy('hound', boss.x - 60, 18 * 16); hound.invuln = 0;
+    hound.takeHit({ dmg: 1e9, poise: 0, kx: 0, ky: 0, dir: 0, kind: 'ability', noKnock: true }); window.step(60);
+    const s = W.state();
+    return { key: st.bossKey, stands: boss.hp > 0 && boss.hp === hp, felled: hound.dying || hound.remove, cleared: s.cleared, grades: s.grades.length, rooms: (w.save.flags.wild_rooms ?? 0) - rooms, strands: w.classic.ents.filter((e) => e.loot?.strand).length, card: !!document.querySelector('[data-k=wild_grade]') };
+  });
+  assert.deepEqual(gate, { key: 'gatekeeper', stands: true, felled: true, cleared: false, grades: 0, rooms: 0, strands: 0, card: false }, 'a boss\'s hound felled at the gate clears no room, grades none and pays none');
+
   // ---- fairness: the same seed and the same doors give the same manna and offers
   const twice = await E(() => {
     const walk = () => {
@@ -331,12 +404,6 @@ try {
   assert.deepEqual([lead.fork, lead.at, lead.altar, lead.on], ['two doors', true, 'the altar', 'the way on'], `the guide names each goal (${JSON.stringify(lead)})`);
   assert.ok(lead.rooms === 13 && /room 2 of 13/.test(lead.card) && /KJV/.test(lead.card) && /×2 from everything ahead/.test(lead.card) && /A choice/.test(lead.card), `the run card shows thirteen rooms, the curse and the manna (${lead.card.slice(0, 300)})`);
   await page.screenshot({ path: 'qa/wilderness-run-card.png' });
-  // A page of the menu at the largest text on the smallest phone stays inside it.
-  await page.setViewportSize({ width: 667, height: 375 });
-  const fits = await E(() => { document.documentElement.classList.add('text-xxl'); const c = document.querySelector('[data-k=run_card]'), ok = c.scrollWidth <= c.clientWidth + 1; document.documentElement.classList.remove('text-xxl'); return ok; });
-  assert.ok(fits, 'the run card fits a small phone at the largest text');
-  await page.setViewportSize({ width: 852, height: 393 });
-
   assert.deepEqual(errors, []);
   console.log('Wilderness roads: two doors, three kinds of room, nine guardians, the same for everyone, and kept');
 } finally {

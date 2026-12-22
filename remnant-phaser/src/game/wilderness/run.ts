@@ -15,6 +15,7 @@ import type { Loot } from '../../../../remnant/src/game/tiles';
 import { ROOMS } from '../../shared';
 import { G } from '../../classic/shim/ctx';
 import { pushLayer, popLayer } from '../../../../remnant/src/ui/dom';
+import type { Action } from '../../../../remnant/src/core/input';
 import { rushBoss } from '../../../../remnant/src/game/gauntlet';
 import { rushRoster, rushName } from '../../../../remnant/src/game/rushKeys';
 import { bossScale } from '../../../../remnant/src/game/difficulty';
@@ -35,6 +36,7 @@ import { canMark, markElite, markFoe, marksFor, rollMark } from '../../../../rem
 import { fx } from '../../../../remnant/src/render/fx';
 import type { GuidePoint } from '../../../../remnant/src/game/guide';
 import { GAME_PACE } from '../pace';
+import { hudBoxes } from '../../scenes/Hud';
 import { HEATS, heatMult, fasting, furnace, openHeat, sealHeat, sealedHeat } from './heat';
 import { recordRun } from '../../../../remnant/src/game/board';
 import { RANKS } from '../style';
@@ -85,9 +87,10 @@ interface Run {
    * the floor): a run taken up again in that room is given it. */
   owed: { strand: boolean; pattern: string | null } | null;
   /** Phase 5: the door taken at each land's fork (0 the low, 1 the high), the altars' curses carried, the seconds spent
-   * in a Passage not yet crossed (counting from its first line), and the foes slain in this room (which seeds manna). */
+   * in a Passage not yet crossed (counting from its first line), and the ordinary foes slain in this room (which seeds manna). */
   doors: (number | null)[]; curses: CurseId[]; clock: number; slain: number;
-  /** What the run hides and offers once, already had: `niche:`, `side:` or `hoard:` and the room's place. */
+  /** What the run hides and offers once, already had: `niche:`, `side:` or `hoard:` and the room's place, or a Den
+   * elite's spoils (`elite:`, the room's place and its own number). */
   got: Set<string>;
   /** Foes still to fall before the accursed chest's curse lifts, and the Legendary Power taken at the second well. */
   hex: number; power: RunPower | null;
@@ -155,7 +158,8 @@ const offerGift = (w: World) => { if (giftsKnown(w.save).length) w.time.delayedC
 /** The run as the save keeps it: its rooms by index, since `planRun(seed)` makes them again. */
 function snapshot(r: Run, playtime: number): WildRunSave {
   const at = (ids: Set<string>) => [...ids].map((id) => r.plan.ids.indexOf(id)).filter((i) => i >= 0);
-  // In a room not yet won, what was won in it is not kept: taken up again, every foe of the room stands again.
+  // In a room not yet won, what was won in it is not kept: taken up again, every foe of the room stands again. (An
+  // elite's spoils go to the lasting save, so `got` keeps that they were had: `wildSpoils`.)
   const fresh = isTrial(r.plan.stops[r.i]) && !r.found.has(r.plan.ids[r.i]);
   return { seed: r.seed, i: r.i, manna: fresh ? r.entry.manna : r.manna, strands: { ...r.strands }, psalms: [...runWorn], gift: r.gift, carried: [...r.carried], vials: r.vials,
     revived: r.revived, took: at(r.took), redrawn: at(r.redrawn), found: at(r.found), drawn: at(r.drawn), heat: r.heat, daily: r.daily, ranked: r.ranked,
@@ -411,7 +415,7 @@ export function enteredWild(w: World, id: string) {
     if (furnace(run.heat)) p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * 0.5)); else p.heal();
     if (!dry) w.save.balm = w.save.balmMax;
     w.toast(`A well in the wilderness · ${furnace(run.heat) ? 'half your health' : 'health'}${dry ? ` restored; no Balm ${dry}` : ' and Balm restored'}`);
-    w.time.delayedCall(700, () => { if (run && run.plan.ids[run.i] === id && !run.drawn.has(id)) wellCard(w, id); });
+    w.time.delayedCall(700, () => { if (run && run.plan.ids[run.i] === id && !run.drawn.has(id)) wellCard(w, id, true); });
   } else if (stop === 'boss') {
     w.time.delayedCall(1100, () => {
       if (!run || run.plan.ids[run.i] !== id || w.player.dead) return;
@@ -443,7 +447,7 @@ function furnish(w: World, id: string, stop: Stop, done: boolean) {
   if (stop === 'fight') {
     const x = def.w - FORK.wall - 1, feet = BASE * 16, [low, high] = r.plan.forks[r.i + 1];
     room.doorX = px(x);
-    room.labels.push(doorProp(w, px(x) - 6, feet, low.stop, 15), doorProp(w, px(x) - 6, feet - FORK.rise * 32, high.stop));
+    room.labels.push(doorProp(w, px(x) - 6, feet, low.stop), doorProp(w, px(x) - 6, feet - FORK.rise * 32, high.stop));
     room.exit = { x: px(x - 5), y: feet };
   } else if (stop === 'den' || stop === 'altar') {
     const at = prizeAt(def), x = px(at.x), y = at.y * 16, used = r.took.has(id);
@@ -484,7 +488,7 @@ function furnish(w: World, id: string, stop: Stop, done: boolean) {
   } else if (stop === 'passage') {
     const p = r.plan.passages[id];
     room.start = px(START_X); room.finish = px(def.w - FINISH);
-    // A base run's time from line to line; grade A allows it half as long again (PASS).
+    // A base run's time from line to line; grade A allows three quarters as long again (PASS).
     room.par = (room.finish - room.start) / (142 * GAME_PACE);
     lineProp(w, room.start, ground(START_X), false); lineProp(w, room.finish, ground(def.w - FINISH), true);
     room.exit = { x: room.finish, y: ground(def.w - FINISH) };
@@ -566,7 +570,8 @@ function hoard(w: World, id: string, x: number, y: number) {
 }
 /** A foe's blow about to land (Player.hurt): the accursed chest's bite over it, never the last of a full health. */
 export function wildBlow(dmg: number, hp: number, maxHp: number) {
-  if (!run || run.over || run.hex <= 0) return dmg;
+  // A Passage holds no foes: its fire strikes as a foe's would, but the curse is not on it.
+  if (!run || run.over || run.hex <= 0 || run.plan.stops[run.i] === 'passage') return dmg;
   const bitten = dmg + Math.round(maxHp * HOARD.bite);
   return hp >= maxHp - 0.5 ? Math.min(bitten, Math.ceil(hp) - 1) : bitten;
 }
@@ -640,6 +645,7 @@ export function wildTick(w: World, dt: number) {
     if (!inside && !run.got.has(`side:${run.i}`) && runSecs(w.save) >= d.shut) { shutSide(w, true); room.side.at = -1; }
     tellSide(w);
   }
+  room.side?.door.place(hudBoxes.column);
   // The hero changed: the run's Legendary Power is the same one, or the one that takes its part for him.
   if (run.power && p.hero !== lentTo) {
     const was = lentTo; lentTo = p.hero;
@@ -683,6 +689,19 @@ function best(w: World, i: number) {
   if (i > Number(f.wild_best ?? 0)) f.wild_best = i;
 }
 
+/** What a foe about to fall leaves of what outlasts the run (ClassicLayer.onEnemyKilled): a guardian's brood nothing, a
+ * Den's elite its silver, fragment and piece once a run (it stands again if the run is taken up before the room is
+ * won), anything else its own. */
+export function wildSpoils(e: Enemy): 'all' | 'plain' | 'none' {
+  if (!run) return 'all';
+  if (isBrood(e)) return 'none';
+  if (!e.elite) return 'all';
+  const key = `elite:${run.i}:${e.elite.slice(-1)}`;
+  if (run.got.has(key)) return 'plain';
+  run.got.add(key);
+  return 'all';
+}
+
 /** A foe of the run fell: manna, and the room's Strand once it is clear. */
 export function wildFoeDied(w: World, x: number, y: number, elite: boolean, foe?: Enemy) {
   if (!run || !isWild(w.room.id) || (foe && isBrood(foe))) return;
@@ -695,11 +714,12 @@ export function wildFoeDied(w: World, x: number, y: number, elite: boolean, foe?
   // The guardian leaves what the crowd it stands for would have.
   let manna = 0;
   if (lord) for (let n = 0; n <= foesAt(depthOf(i)); n++) manna += mannaRoll(run.seed, i, n) + quail;
-  else manna = (elite || foe?.mark ? 5 : mannaRoll(run.seed, i, run.slain)) + quail;
-  run.slain++;
+  // An elite takes no roll, so the room pays the same in whatever order its foes fall.
+  else manna = (elite || foe?.mark ? 5 : mannaRoll(run.seed, i, run.slain++)) + quail;
   w.classic.spawnLoot(x, y, [{ manna: manna * mannaMult() }]);
   const id = w.room.id;
-  if (run.found.has(id)) return;
+  // Not at the Morning Gate: its boss is no `Enemy`, and the foes it calls clear nothing.
+  if (run.found.has(id) || !isTrial(run.plan.stops[i])) return;
   if (lord) for (const e of w.classic.ents) if (isBrood(e) && !e.remove) { e.remove = true; fx.veilBurst(e.cx, e.cy, 8, 0.8); }
   // Foes only: a swarm loosed by a Carrier is struck like one, but the room does not wait for it.
   if (w.classic.ents.some((e) => e instanceof Enemy && !e.remove && e.hp > 0)) return;
@@ -794,7 +814,7 @@ function gradeCard(w: World, id: string, grade: number, offer: StrandKind[]) {
     return;
   }
   const want = grade >= GRADE_TWO ? 2 : 1, chosen: StrandKind[] = [];
-  const o = overlay('wild_grade');
+  const o = overlay('wild_grade', true);
   // Each Strand chosen is kept at once, as a pickup is (a closed app takes the run up again with it).
   const done = () => { if (!chosen.length) { addStrand(w, offer[0]); w.persist(); } o.close(); };
   o.say(`Room cleared · grade ${RANKS[grade]}`, 'font-family:Cinzel,Georgia,serif;color:#f6dea0;font-size:calc(20px*var(--fs-k,1))');
@@ -812,7 +832,7 @@ function gradeCard(w: World, id: string, grade: number, offer: StrandKind[]) {
     }, false, emblemIcon(k));
   }
   document.body.appendChild(o.root);
-  pushLayer({ el: o.root, onBack: done });
+  pushLayer({ el: o.root, onBack: done, onAction: o.steady });
   (o.root.querySelector('button') as HTMLElement | null)?.focus();
 }
 
@@ -856,7 +876,11 @@ export const strandPrice = () => (run ? Math.round((6 + 4 * (run.strands.zeal + 
 const open = new Set<() => void>();
 const closeCards = () => { for (const c of [...open]) c(); };
 
-function overlay(key: string) {
+/** A card that opens by itself meets hands still at play, and jump is confirm, dodge is back: presses are let by until
+ * none has come for this long (ms), from its opening and then after each. */
+const SETTLE = { open: 600, again: 400 };
+/** `sudden`: the card opens by itself, not at a press. Its layer's `onAction` must then be `steady`. */
+function overlay(key: string, sudden = false) {
   const root = document.createElement('div');
   root.dataset.k = key;
   // Centred with auto margins, not flex centring, so a card taller than a sideways phone scrolls from its top.
@@ -873,9 +897,13 @@ function overlay(key: string) {
     box.appendChild(b); return b;
   };
   const row = (items: Parameters<typeof iconRow>[0], k: string) => { const e = iconRow(items, k); box.appendChild(e); return e; };
+  let calm = sudden ? performance.now() + SETTLE.open : 0;
+  const stray = () => { const now = performance.now(); if (now >= calm) return false; calm = now + SETTLE.again; return true; };
+  root.addEventListener('click', (e) => { if (e.isTrusted && stray()) { e.stopPropagation(); e.preventDefault(); } }, true);
+  const steady = (a: Action) => (a === 'confirm' || a === 'back') && stray();
   const close = () => { open.delete(close); popLayer(root); root.remove(); };
   open.add(close);
-  return { root, box, say, button, row, close };
+  return { root, box, say, button, row, close, steady };
 }
 
 const strandItems = (n: Record<StrandKind, number>) => (Object.keys(STRANDS) as StrandKind[]).map((k) => [emblemIcon(k, 26), `${STRANDS[k].name} ${n[k]}`] as const);
@@ -883,10 +911,10 @@ const patternItems = (ids: readonly string[]) => ids.map((id) => [patternIcon(id
 
 /** The well's card: one Psalm of three for the run, Strands for manna, the Patterns carried to learn, the lasting
  * steps, and the way on. It is drawn again after each choice, so every price and count stays true. */
-function wellCard(w: World, id: string) {
+function wellCard(w: World, id: string, sudden = false) {
   if (!run || document.querySelector('[data-k=wild_well]')) return;
   run.drawn.add(id);
-  const o = overlay('wild_well');
+  const o = overlay('wild_well', sudden);
   const head = 'font-size:calc(14px*var(--fs-k,1));color:#f6dea0';
   const draw = (focus?: string) => {
     const r = run;
@@ -974,7 +1002,7 @@ function wellCard(w: World, id: string) {
     (f as HTMLElement | null)?.focus();
   };
   document.body.appendChild(o.root);
-  pushLayer({ el: o.root, onBack: o.close });
+  pushLayer({ el: o.root, onBack: o.close, onAction: o.steady });
   draw();
 }
 
@@ -1027,7 +1055,7 @@ function learn(w: World, pid: string) {
 function giftCard(w: World) {
   if (!run || document.querySelector('[data-k=wild_gift]')) return;
   const known = giftsKnown(w.save);
-  const o = overlay('wild_gift');
+  const o = overlay('wild_gift', true);
   o.say('A gift for the way', 'font-family:Cinzel,Georgia,serif;color:#f6dea0;font-size:calc(20px*var(--fs-k,1))');
   o.say('Choose one to carry through this run.');
   const picks = known.length <= 3 ? known : [0, 1, 2].map((n) => known[(run!.seed + n * 2) % known.length]).filter((g, i, a) => a.indexOf(g) === i);
@@ -1041,7 +1069,7 @@ function giftCard(w: World) {
   }
   o.button('wild_gift_none', 'Go without a gift', o.close);
   document.body.appendChild(o.root);
-  pushLayer({ el: o.root, onBack: o.close });
+  pushLayer({ el: o.root, onBack: o.close, onAction: o.steady });
   (o.root.querySelector('button') as HTMLElement | null)?.focus();
 }
 
@@ -1051,7 +1079,7 @@ function endCard(w: World, won: boolean, extra: string) {
   run.over = true;
   dropSaved(w.save);
   closeCards();
-  const o = overlay('wild_end');
+  const o = overlay('wild_end', true);
   const cleared = run.found.size;
   const minutes = Math.max(1, Math.round(((w.save.playtime ?? 0) - run.t0) / 60));
   o.say(won ? 'The Morning Gate is passed' : 'The run ends', 'font-family:Cinzel,Georgia,serif;color:#f6dea0;font-size:calc(22px*var(--fs-k,1))');
@@ -1068,7 +1096,7 @@ function endCard(w: World, won: boolean, extra: string) {
   o.button('wild_again', heat ? `Again: a new run at heat ${heat}` : 'Again: a new run', () => { o.close(); startWilds(w, undefined, { heat }); });
   o.button('wild_leave', 'Leave the Wilderness', () => { o.close(); leave(w); });
   document.body.appendChild(o.root);
-  pushLayer({ el: o.root, onBack: () => { o.close(); leave(w); } });
+  pushLayer({ el: o.root, onBack: () => { o.close(); leave(w); }, onAction: o.steady });
   (o.root.querySelector('[data-k=wild_again]') as HTMLElement | null)?.focus();
 }
 

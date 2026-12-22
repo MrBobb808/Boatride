@@ -3,14 +3,15 @@
  * foe's body, moves and art (remnant/src/game) made half again to twice its size, slower and heavier, with a boss's
  * bar, no flinching at every blow, and one attack no other of its kind has: a tremor (waves along the ground both
  * ways: jump them), fire (three marked places: leave them), a leap (a ring where it lands), or its brood. At half its
- * health it quickens and the attack comes oftener. It is never purified, and an execution never ends it at once.
+ * health it quickens and the attack comes oftener. Whoever stays up on a ledge, out of its reach, it leaps at there,
+ * whatever its own attack. It is never purified, and an execution never ends it at once.
  */
 import { Entity, type HitInfo } from '../../../../remnant/src/game/entity';
 import { Enemy } from '../../../../remnant/src/game/enemies';
 import { FirePillar } from '../../../../remnant/src/game/babylon';
 import { Proj } from '../../../../remnant/src/game/projectiles';
 import { floorBelow } from '../../../../remnant/src/game/princes';
-import type { EnemyKind } from '../../../../remnant/src/game/tiles';
+import { T, type EnemyKind } from '../../../../remnant/src/game/tiles';
 import { glow, rgba, type Ctx } from '../../../../remnant/src/render/draw';
 import { fx } from '../../../../remnant/src/render/fx';
 import { sfx } from '../../classic/shim/audio';
@@ -42,6 +43,12 @@ const RESTING = new Set(['idle', 'move', 'chase', 'run', 'walk', 'prowl', 'stalk
 const TELL = '#ff4a3a', PALE = '#fff1d0';
 /** Seconds each warns before it lands. */
 const WARN: Record<Extra, number> = { tremor: 0.95, fire: 0.5, leap: 0.75, brood: 0.9 };
+/** A footing this far above or below its own (px) is out of its reach; how long it lets a hero keep one above (s); and
+ * how far it leaps (px). */
+const PERCH = { rise: 24, wait: 1.1, reach: 330 };
+/** Seconds, from its waking and from each time it has knelt, that blows alone cannot break its stance again: shots from
+ * a safe place would hold it down from first to last. A parry always does. */
+const BRACED = 3.5;
 /** The most of its brood it calls in a fight. */
 const BROOD_MAX = 6;
 
@@ -68,6 +75,11 @@ export class Guardian extends Entity {
   private leapt = false;
   private called = 0;
   private rest = 'move';
+  /** Until when its stance holds (game time). */
+  braced = 0;
+  /** How long the hero has kept to a ledge over it, and what is under his feet or under where he hangs. */
+  private perch = 0;
+  private foot = 0;
   constructor(private w: World, readonly e: Enemy, readonly def: Def, readonly title: string) {
     super(e.x, e.y, 1, 1);
     this.grav = 0; this.collide = false; this.layer = 4;
@@ -86,6 +98,7 @@ export class Guardian extends Entity {
   private wake() {
     const W = this.w.classic;
     this.woken = true;
+    this.braced = G.time + BRACED;
     W.boss = this.e as unknown as typeof W.boss;
     W.bossActive = true;
     this.w.bossBar(this.title, 'The guardian of this land');
@@ -118,8 +131,14 @@ export class Guardian extends Entity {
     own(dt);
     if (!this.woken || !e.target) return;
     this.cd -= dt;
-    if (this.cd > 0 || !e.body.onGround || !RESTING.has(e.state) || (this.def.extra === 'brood' && this.called >= BROOD_MAX)) return;
-    this.act = this.def.extra;
+    this.foot = floorBelow(e.target.x, e.target.y - 4);
+    this.perch = e.y - this.foot > PERCH.rise ? this.perch + dt : Math.max(0, this.perch - 2 * dt);
+    if (!e.body.onGround || !RESTING.has(e.state)) return;
+    // Up on a ledge with the hero below: it comes down through it.
+    if (this.foot - e.y > PERCH.rise && e.body.groundTile === T.OneWay) { e.body.dropT = 0.25; return; }
+    const up = this.perch > PERCH.wait && Math.abs(e.target.x - e.x) < PERCH.reach;
+    if (!up && (this.cd > 0 || (this.def.extra === 'brood' && this.called >= BROOD_MAX))) return;
+    this.act = up ? 'leap' : this.def.extra;
     this.actT = 0;
     this.leapt = false;
     this.rest = e.state;
@@ -133,8 +152,9 @@ export class Guardian extends Entity {
   /** Its blow turned aside or its poise broken: the attack is lost. */
   drop() { if (this.act) this.done(); }
   private done() {
-    this.act = null;
-    this.cd = this.raged ? 4.2 : 7;
+    // A leap at a ledge does not put off its own attack.
+    if (this.act === this.def.extra) this.cd = this.raged ? 4.2 : 7;
+    this.act = null; this.perch = 0;
     if (this.e.state === 'chant' || this.e.state === 'leap') this.e.setState(this.rest, this.e.anim ? 'idle' : undefined, 0.15);
     this.e.attackCd = Math.max(this.e.attackCd, 0.7);
   }
@@ -148,7 +168,8 @@ export class Guardian extends Entity {
       // The ring follows the hero for the first half of the warning, then holds.
       if (this.actT < warn * 0.55 && e.target) { this.markX = e.target.x; this.markY = floorBelow(this.markX, e.target.y - 30); e.faceTarget(); }
       if (now(warn)) {
-        const vy = 470, air = 2 * vy / 1500;
+        // Always over the footing it leaps to, and so as high as that is.
+        const up = Math.max(74, e.y - this.markY + 30), vy = Math.sqrt(3000 * up), air = (vy + Math.sqrt(3000 * (up - Math.max(0, e.y - this.markY)))) / 1500;
         b.vy = -vy; b.vx = Math.max(-430, Math.min(430, (this.markX - e.x) / air));
         e.airborne = true; this.leapt = true;
         e.state = 'leap'; e.st = 0;
@@ -318,14 +339,18 @@ export function raiseGuardian(w: World, e: Enemy, title: string, o: { hp: number
     e.draw = (ctx: Ctx) => { ctx.save(); ctx.translate(e.x, e.y); ctx.scale(k, k); ctx.translate(-e.x, -e.y); draw(ctx); ctx.restore(); };
   }
   // Awake, it follows the hero the length of its ground.
-  const pick = e.pickTarget.bind(e), think = e.think.bind(e), flinch = e.flinch.bind(e), stagger = e.stagger.bind(e), recover = e.onRecover.bind(e);
+  const pick = e.pickTarget.bind(e), think = e.think.bind(e), flinch = e.flinch.bind(e), stagger = e.stagger.bind(e), recover = e.onRecover.bind(e), parried = e.parried.bind(e);
   e.pickTarget = (r: number) => pick(e.aggro ? 1600 : r);
   e.think = (dt: number) => g.think(dt, think);
   let last = -9;
   // A heavy blow makes it flinch now and then, never blow after blow, and never out of its own attack.
   e.flinch = (h: HitInfo) => { if (g.act || G.time - last < 2.4) return; last = G.time; flinch(h); };
-  e.stagger = () => { g.drop(); stagger(); };
-  e.onRecover = () => { recover(); e.execUsed = false; e.superArmor = true; };
+  e.parried = (by) => { g.braced = 0; parried(by); };
+  e.stagger = () => {
+    if (e.poise <= 0 && G.time < g.braced) { e.poise = e.maxPoise * 0.5; return; }
+    g.drop(); stagger();
+  };
+  e.onRecover = () => { recover(); g.braced = G.time + BRACED; e.execUsed = false; e.superArmor = true; };
   w.classic.add(g);
   w.classic.add((g.weight = new Weight(e, w.room.biome as Parameters<typeof stoneDust>[0])));
   return g;
