@@ -119,7 +119,7 @@ function light(on: boolean) {
 function renderSteps() {
   if (!cur) return;
   const steps = prompts ? prompts.map((q) => q.step) : cur.steps;
-  stepsEl.replaceChildren(...steps.map((t, i) => h('li', { class: i < shown ? 'ok' : prompts && i === shown ? 'on' : '' }, (i < shown ? '✓ ' : prompts && i === shown ? '◆ ' : '◇ ') + t)));
+  stepsEl.replaceChildren(...steps.map((t, i) => h('li', { class: i < shown ? 'ok' : prompts && i === shown ? 'on' : '' }, i < shown ? '✓ ' : prompts && i === shown ? '◆ ' : '◇ ', h('span', null, t))));
 }
 
 /** Beside someone to talk to, Interact is theirs: the card names its key only when it would skip. */

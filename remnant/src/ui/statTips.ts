@@ -5,16 +5,16 @@
 
 import type { ModKey } from '../game/data';
 import type { Derived } from '../game/state';
-import { num, pct, mult, ms } from './fmt';
+import { num, pct, dec, ms } from '../core/fmt';
 import type { Change } from './kit';
 
 export const MOD_TIPS: Record<ModKey, string> = {
   hp: 'Added straight to maximum health.',
   ce: 'More Covenant Energy to spend on abilities, Phantom Step and Judgment Cross.',
-  atk: 'Base power of every weapon strike, multiplied by your level and Strength. Abilities and Echoes scale from it too.',
+  atk: 'Base power of every weapon strike, pctiplied by your level and Strength. Abilities and Echoes scale from it too.',
   def: 'Reduces the damage of every blow you take, together with Endurance.',
   crit: 'Chance that a blow lands as a critical hit.',
-  critDmg: 'How much harder a critical hit lands (×1.5 to start).',
+  critDmg: 'How much harder a critical hit lands (150% to start).',
   aspd: 'Swings, combos and recoveries play faster.',
   speed: 'Run and dash faster.',
   abil: 'Damage and healing of abilities and supers.',
@@ -67,10 +67,10 @@ export type Figure = [label: string, value: number, show: (v: number) => string,
 /** Every figure a hero's sheet has, in reading order. */
 export function derivedRows(d: Derived): Figure[] {
   return [
-    ['Attack power', d.atk, num], ['Health', d.maxHp, num], ['Damage reduction', d.dr, pct, 0.9],
-    ['Critical chance', d.crit, pct, 0.75], ['Critical damage', d.critDmg, mult], ['Attack speed', d.aspd, mult, 3],
-    ['Move speed', d.speed, mult], ['Ability power', d.abil, mult], ['Echo damage', d.echoDmg, mult], ['Echo health', d.echoHp, mult],
-    ['Covenant Energy', d.maxCe, num], ['Energy regeneration', d.ceRegen, mult], ['Skill recharge', d.skillRecharge, mult], ['Melee skill bonus', d.meleeMult, mult], ['Super charge rate', d.rallyMult, mult],
+    ['Attack power', d.atk, num], ['Health', d.maxHp, num], ['Damage reduction', d.dr, pct, 1 - 0.1 * d.ward],
+    ['Critical chance', d.crit, pct, 0.75], ['Critical damage', d.critDmg, pct], ['Attack speed', d.aspd, pct, 3],
+    ['Move speed', d.speed, pct], ['Ability power', d.abil, pct], ['Echo damage', d.echoDmg, pct], ['Echo health', d.echoHp, pct],
+    ['Covenant Energy', d.maxCe, num], ['Energy regeneration', d.ceRegen, pct], ['Skill recharge', d.skillRecharge, pct], ['Melee skill bonus', d.meleeMult, pct], ['Super charge rate', d.rallyMult, pct],
     ['Health regeneration', d.hpRegen, (v) => pct(v) + ' a second'], ['Parry window', d.parryWin * 1000, ms, 600], ['Poise', d.poise, num], ['Life steal', d.lifesteal, pct],
   ];
 }
@@ -80,7 +80,10 @@ export const atCap = (f: Figure) => f[3] !== undefined && f[1] >= f[3] - 1e-6;
 export function changes(now: Derived, then: Derived): Change[] {
   const b = derivedRows(then);
   return derivedRows(now).flatMap(([label, a, show], i) => {
-    const v = b[i][1], was = show(a), is = show(v);
+    const v = b[i][1];
+    let was = show(a), is = show(v);
+    // Half a point is still a gain: where both would be written alike and a decimal tells them apart, it is written.
+    if (was === is && show === num && Math.abs(v - a) >= 0.05) { was = dec(a); is = dec(v); }
     return was === is ? [] : [{ label, now: was, then: is, better: v > a, size: Math.abs(Math.log(Math.max(1e-6, v) / Math.max(1e-6, a))) }];
   });
 }

@@ -183,6 +183,7 @@ try {
   }, score);
   const a = await clearRoom(80);
   await page.waitForSelector('[data-k=wild_grade]', { timeout: 5000 });
+  await page.waitForTimeout(700); // the card lets presses by until the hands at play have rested (run.ts SETTLE)
   const offered = await E(() => [...document.querySelectorAll('[data-k=wild_grade] button')].map((b) => b.dataset.k.replace('wild_grade_', '')));
   assert.deepEqual(offered, offerOf(SEED, 0), `an A room offers its three seeded Strands (${JSON.stringify({ offered, state: a })})`);
   assert.deepEqual(a.offer, offered, 'the run reports the same offer');
@@ -194,11 +195,12 @@ try {
   assert.ok(s1[offered[1]] === 1 && s1.zeal + s1.wisdom + s1.endurance === 1, `one Strand, the one chosen (${JSON.stringify(s1)})`);
 
   // The next room at SSS: two kept, the first by keys (the card's focused button).
-  const ids = await E(() => window.__remnant.wilds.state().ids);
+  const ids = await E(() => { const s = window.__remnant.wilds.state(); s.ids[1] = s.forks[1].find((d) => d.stop !== 'passage').id; return s.ids; });
   await E((id) => window.__remnant.world.goTo(id, 'left'), ids[1]);
   await settled(ids[1]);
   const b = await clearRoom(260);
   await page.waitForSelector('[data-k=wild_grade]', { timeout: 5000 });
+  await page.waitForTimeout(700); // the card lets presses by until the hands at play have rested (run.ts SETTLE)
   const offered2 = await E(() => [...document.querySelectorAll('[data-k=wild_grade] button')].map((b) => b.dataset.k.replace('wild_grade_', '')));
   assert.deepEqual(offered2, offerOf(SEED, 1), `the second room's offer follows the seed (${JSON.stringify(offered2)})`);
   const focused = await E(() => document.activeElement?.dataset?.k);

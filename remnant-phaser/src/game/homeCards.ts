@@ -2,7 +2,7 @@
 // the Chronicle (the month's thirty steps, and what an earlier month still owes).
 import { CAPES } from '../../../remnant/src/game/valor';
 import { popLayer, pushLayer } from '../../../remnant/src/ui/dom';
-import { int, count } from '../../../remnant/src/ui/fmt';
+import { int, count } from '../../../remnant/src/core/fmt';
 import { dayBoss, progress, stepProgress, stepOf, stepText, monthName, buyOwed, MARKS, STEPS, STEP_MARKS, OWED_COST, type DayCall, type DayMode } from './day';
 import { el, pressable, callText } from './home';
 import { writeSave, type PhaserSave } from './save';

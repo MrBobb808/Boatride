@@ -11,7 +11,7 @@ import { ITEMS } from '../game/data';
 import { dailyFor, loadDaily, renameDaily, DAILY_MODS, DAILY_WAVES, DAILY_REWARD, type DailyEntry, type DailyDef } from '../game/daily';
 import { shareButton } from './share';
 import { details } from './kit';
-import { int } from './fmt';
+import { int } from '../core/fmt';
 import { resultPage } from './runPage';
 
 export const dailyRewardText = `${DAILY_REWARD.silver} silver, ${DAILY_REWARD.covenant_fragment} ${ITEMS.covenant_fragment.name}s and a ${ITEMS.radiant_core.name}`;

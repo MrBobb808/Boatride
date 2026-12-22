@@ -2,7 +2,7 @@ import { G } from '../game/ctx';
 import { ITEMS, FAMILY_NAMES, SLOT_NAMES, type Slot } from '../game/data';
 import { CONTRACT_IDS, CONTRACTS, GEAR_SETS, WEAPON_FAMILIES, MASTERY_PERKS, MASTERY_XP, masteryRank, masteryXp } from '../game/progression';
 import { h } from './dom';
-import { int } from './fmt';
+import { int } from '../core/fmt';
 import { ic, loz, cells } from './kit';
 
 /** Collection, Mastery: what each weapon family has learned, and the armor sets. Weapon practice stays with the hero. */

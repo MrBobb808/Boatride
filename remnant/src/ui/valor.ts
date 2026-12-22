@@ -3,7 +3,7 @@
 
 import { G } from '../game/ctx';
 import { h } from './dom';
-import { int } from './fmt';
+import { int } from '../core/fmt';
 import { ic, row, kv, gauge, button, primary, details } from './kit';
 import { listPage, dock, filters, type PageCtx } from './page';
 import { iconUrl } from './icons';

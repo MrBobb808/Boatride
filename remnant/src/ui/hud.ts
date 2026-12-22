@@ -3,6 +3,7 @@
 // Top-right: location, objective, silver, minimap. Bottom-centre: skills,
 // Echo stance and the Rally gauge (hidden on touch, where buttons show it).
 
+import { num } from '../core/fmt';
 import { tickCoach } from './coach';
 import { G, flag } from '../game/ctx';
 import { input } from '../core/input';
@@ -123,7 +124,7 @@ export function drawHud(ctx: Ctx, dt: number) {
   hpGhost = frac > hpGhost ? frac : lerp(hpGhost, frac, Math.min(1, dt * 2.5));
   bar(ctx, hx, hy, hw, hh, frac, hpGhost, HP_COLS);
   let colRight = hx + hw;
-  text(ctx, `${Math.ceil(s.hp)} / ${d.maxHp}`, hx + hw - 4, hy + hh / 2 + 0.5, `600 ${8.5 * u}px ${FONT_DISPLAY}`, '#f4e8e0', 'right');
+  text(ctx, `${num(Math.ceil(s.hp))} / ${num(d.maxHp)}`, hx + hw - 4, hy + hh / 2 + 0.5, `600 ${8.5 * u}px ${FONT_DISPLAY}`, '#f4e8e0', 'right');
   // ----- covenant energy
   let cy = hy + hh + 4 * u;
   if (flag('relic_taken')) {
@@ -269,7 +270,7 @@ export function drawHud(ctx: Ctx, dt: number) {
   if (silverA > 0) {
     ctx.globalAlpha = base * silverA;
     ctx.drawImage(icon('ring', '#e8e2d0', 32), rx - 60 * u, my + mh + 4 * u, 10 * u, 10 * u);
-    text(ctx, `${s.silver} silver`, rx, my + mh + 9 * u, `600 ${8.5 * u}px ${FONT_DISPLAY}`, '#ece4d4', 'right');
+    text(ctx, `${num(s.silver)} silver`, rx, my + mh + 9 * u, `600 ${8.5 * u}px ${FONT_DISPLAY}`, '#ece4d4', 'right');
     ctx.globalAlpha = base;
   }
   // The phone's fight lane: from Elior's column to the minimap, centred in the gap.

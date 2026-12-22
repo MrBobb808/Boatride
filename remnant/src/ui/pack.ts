@@ -7,7 +7,7 @@ import { PACK, packCount, usePack, readers, BALM_CAP } from '../game/economy';
 import { ELIXIRS, elixirOn, elixirLeft } from '../game/elixirs';
 import { sfx } from '../audio/audio';
 import { h } from './dom';
-import { int, count } from './fmt';
+import { int, count } from '../core/fmt';
 import { ic, loz, primary, button, row, strip, details } from './kit';
 import { gearDock, worth, change, SLOT_ICON, type HeroDef } from './heroPages';
 import { HEROES, heroInPlay } from './heroes';

@@ -12,7 +12,7 @@ import { loadBoard, renameRun, rushClock, type RunEntry, type BoardId } from '..
 import { pullBoard, cloudActive } from '../game/cloud';
 import { shareButton } from './share';
 import { details, strip } from './kit';
-import { int, count } from './fmt';
+import { int, count } from '../core/fmt';
 import { resultPage } from './runPage';
 
 export interface RunStats { rounds: number; kills: number; time: number; level: number; levels: number; from: number; bossOnly?: boolean; extreme?: boolean; rematch?: boolean; contract?: string;

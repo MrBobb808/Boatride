@@ -9,7 +9,7 @@ import { MANTLE_LV, mantlePerks } from '../game/mantle';
 import { titleOf } from '../game/valor';
 import { input, type Action } from '../core/input';
 import { h, btn, pushLayer, popLayer } from './dom';
-import { int, span } from './fmt';
+import { int, span } from '../core/fmt';
 import { ic } from './kit';
 import type { HeroDef, TreeNode, MoveRow } from './heroPages';
 
@@ -65,7 +65,7 @@ function moves() {
     ['Throw + Blink', '{sub} while transformed', 'Throw your weapon; a confirmed hit teleports you to the foe and starts the next combo strike. No hearts. 2.4 second cooldown. A miss returns the weapon.', cloak, 'form'],
     ...hostTechniques(),
   ];
-  const WHY: Record<string, string> = { 'Sub-weapon': 'carry one first', 'Item Crash': 'carry a sub-weapon first', 'Phantom Step': 'after the covenant relic', 'Judgment Cross': 'after the covenant relic', 'The Sundered Chains': 'after Chapter I', Hook: 'after Chapter I' };
+  const WHY: Record<string, string> = { 'Sub-weapon': 'carry one first', 'Item Crash': 'carry a sub-weapon first', 'Phantom Step': 'after the covenant relic', 'Judgment Cross': 'after the covenant relic', 'The Sundered Chains': 'after Chapter I', Hook: 'after Chapter I', 'Bearing Wings': 'lent in Chapter XIV' };
   const row = ([name, how, says, ok, group]: Technique): MoveRow => ({ name, how: caps(how, controlOf), says, ok, why: WHY[name] ?? (group === 'form' ? `level ${MANTLE_LV}` : 'not yet learned') });
   const of = (g: MoveGroupId) => rows.filter((r) => (r[4] ?? 'strikes') === g).map(row);
   const fin = FINISHERS.map((f): MoveRow => ({ name: f.name, how: f.level > 1 ? (s.level >= f.level ? `level ${f.level}${f.id === 'element' ? ', elemental weapon' : ''}` : null) : 'from the start', says: f.desc, ok: s.level >= f.level, why: `level ${f.level}${f.id === 'element' ? ', elemental weapon' : ''}` }));

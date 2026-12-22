@@ -4,7 +4,7 @@ import { setAltarPage } from '../../../remnant/src/ui/menus';
 import type Phaser from 'phaser';
 import { h } from '../../../remnant/src/ui/dom';
 import { button } from '../../../remnant/src/ui/kit';
-import { int, count } from '../../../remnant/src/ui/fmt';
+import { int, count } from '../../../remnant/src/core/fmt';
 import { heroFace } from './heroFace';
 import { G } from '../classic/shim/ctx';
 import { sfx } from '../classic/shim/audio';
@@ -57,7 +57,7 @@ export function addRespec(on: Host) {
             }, { k: `anew_${key}`, cls: arm ? 'warn' : '', label: arm ? undefined : `Take ${HERO_NAME[hero]}'s ${of} points back, ${n}`, off: n ? null : what === 'skills' ? 'No skills spent' : 'No stats spent' });
           };
           const asks = armed === `${hero}_skills` && lost.length ? h('p', { class: 'said', 'data-k': 'anew_asks' }, `Until learned again he puts away: ${abilityNames(lost)}.`) : null;
-          return h('div', { class: 'anew' }, heroFace(host!.sc, hero) ?? h('span'), h('div', { class: 'who2' }, h('span', { class: 'nm' }, HERO_NAME[hero]), h('span', { class: 'sub' }, `Level ${p.level}`)), act('skills', sk), act('stats', st), asks);
+          return h('div', { class: 'anew' }, heroFace(host!.sc, hero) ?? h('span'), h('div', { class: 'who2' }, h('span', { class: 'nm' }, HERO_NAME[hero]), h('span', { class: 'sub' }, `Level ${int(p.level)}`)), act('skills', sk), act('stats', st), asks);
         }),
       ];
     },

@@ -1,3 +1,4 @@
+import { int } from '../core/fmt';
 import { rollGear } from './loot';
 import { CinderMonarch } from './cinderBoss';
 import { syncRest } from './settlement';
@@ -883,7 +884,7 @@ export class World {
     // Story XP catches a player up to the chapter's arrival level; the Trial pays by its own rules.
     if (this.room.id !== 'trial_arena') xp = Math.round(xp * catchUpXp(s.level, chapterOf(this.room.id)));
     const levels = gainXp(s, xp);
-    fx.number(this.player.x, this.player.y - 56, `+${xp} XP`, false, '#cfe6ff');
+    fx.number(this.player.x, this.player.y - 56, `+${int(xp)} XP`, false, '#cfe6ff');
     if (levels > 0) {
       const slotsBefore = G.d.echoSlots;
       G.d = derive(s);

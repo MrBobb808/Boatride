@@ -7,7 +7,7 @@ import { ELIXIRS, type ElixirId } from '../game/elixirs';
 import { restRecipes } from '../game/settlement';
 import { sfx } from '../audio/audio';
 import { h } from './dom';
-import { int, count } from './fmt';
+import { int, count } from '../core/fmt';
 import { ic, primary, row, strip } from './kit';
 import { listPage, dock, type PageCtx } from './page';
 

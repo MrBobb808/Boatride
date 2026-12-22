@@ -29,11 +29,12 @@ export const honeSpent = (p: Points) => HONE_IDS.reduce((t, id) => t + honed(p.h
 export const skillsBack = (p: Points, hero: PlayableHero) => treeSpent(p, hero) + honeSpent(p);
 export const statsBack = (p: Points) => STAT_KEYS.reduce((t, k) => t + Math.max(0, Math.floor(Number(p.stats[k]) || 0) - STAT_BASE), 0);
 
-/** The first Phaser saves began with these three, so that Shield of Faith was never the tree's to take. */
+/** The first Phaser saves were given these three (save.ts earlyLoadout), so that Shield of Faith was never the tree's to
+ * take. They stand together, though not always first: what the relic teaches is added before them. */
 const EARLY = 'sword_word,trumpet,shield_faith';
 /** The abilities his tree taught him: they go with it until they are learned again. */
 export function treeAbilities(s: PhaserSave): AbilityId[] {
-  const early = s.abilities.slice(0, 3).join() === EARLY;
+  const early = !!s.flags.shield_given || s.abilities.join().includes(EARLY);
   return SKILLS.filter((n) => n.grants && (s.skills[n.id] ?? 0) > 0 && s.abilities.includes(n.grants) && !(early && n.grants === 'shield_faith')).map((n) => n.grants!);
 }
 

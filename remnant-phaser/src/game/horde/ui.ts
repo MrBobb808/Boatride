@@ -8,7 +8,7 @@ import { bakeActionIcons } from '../actionIcons';
 import { bakeAbilityIcons } from '../abilityIcons';
 import { input, type Action } from '../../../../remnant/src/core/input';
 import { settings } from '../../classic/shim/settings';
-import { calm, int, num } from '../../../../remnant/src/ui/fmt';
+import { calm, int, num } from '../../../../remnant/src/core/fmt';
 import { heroFace } from '../heroFace';
 import { BLACK, BONE, DIM, GOLD, GROUND, INK, LIFE, READ, SOFT, TITLE, css, dropHudTextures, glyph, pausePlate, plate } from '../hud/kit';
 import type { Horde } from '../../scenes/Horde';

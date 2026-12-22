@@ -5,7 +5,7 @@ import { FALLEN_CHAPTERS } from '../game/fallenChapters';
 
 import { G, type DialogueLine, type UIHooks } from '../game/ctx';
 import { h, btn, pushLayer, popLayer, clear } from './dom';
-import { calm, headline, int, count } from './fmt';
+import { calm, headline, int, count } from '../core/fmt';
 import { ic, verse } from './kit';
 import { sheet, resultPage } from './runPage';
 import { img } from './icons';

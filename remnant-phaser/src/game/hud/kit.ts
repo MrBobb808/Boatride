@@ -4,7 +4,7 @@
 import type Phaser from 'phaser';
 import { icon } from '../../../../remnant/src/ui/icons';
 
-export const GROUND = 0x100f16, PRESS = 0x2a2735, EDGE = 0x7a7389, BONE = 0xf2ecdf, SOFT = 0xc4bdcb, DIM = 0x9f98ac, GOLD = 0xe8bf66, LIFE = 0xd9525b, RALLY = 0xf0b27a, ENERGY = 0x6fa8dc;
+export const GROUND = 0x100f16, PRESS = 0x2a2735, EDGE = 0x7a7389, BONE = 0xf2ecdf, SOFT = 0xc4bdcb, DIM = 0x9f98ac, GOLD = 0xe8bf66, LIFE = 0xd9525b, RALLY = 0xf0b27a, ENERGY = 0x6fa8dc, WORSE = 0xf29089;
 export const css = (c: number) => '#' + c.toString(16).padStart(6, '0');
 export const INK = '#1a1408', BLACK = '#07060a';
 /** Names, everything read or pressed, and Scripture (the same three voices as the menus). */

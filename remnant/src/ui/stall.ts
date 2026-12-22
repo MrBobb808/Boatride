@@ -7,7 +7,7 @@ import { sfx } from '../audio/audio';
 import { input } from '../core/input';
 import { h, btn, pushLayer, popLayer, clear } from './dom';
 import { ic } from './kit';
-import { int } from './fmt';
+import { int } from '../core/fmt';
 import { installTips, hideTip } from './statTips';
 import { shape, pause, pageShown, keepPlace, takePlace } from './shell';
 import { buyPage, partPage, storeOpened } from './trade';

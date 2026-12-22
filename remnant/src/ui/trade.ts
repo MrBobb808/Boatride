@@ -10,7 +10,7 @@ import { LEGENDS, teaches } from '../game/legendary';
 import { ROMAN, rankText, teachLine } from '../game/legendRanks';
 import { sfx } from '../audio/audio';
 import { h } from './dom';
-import { int, count, span } from './fmt';
+import { int, count, span } from '../core/fmt';
 import { ic, pips, primary, button, row, strip, compare, twice } from './kit';
 import { itemSub, legendLine, modLines, perkLine, rarityStyle, tile } from './itemView';
 import { changes } from './statTips';

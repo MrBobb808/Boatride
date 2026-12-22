@@ -9,9 +9,11 @@
 // Extreme Survival is the same Trial made brutal (EXTREME below): deeper foes,
 // more of them, Elites, a Champion every fifth round, and no dropped blessings.
 
+import { int } from '../core/fmt';
 import { G } from './ctx';
 import { Entity } from './entity';
 import { Enemy } from './enemies';
+import { markFoe, rollMark, marksHost } from './affixes';
 import { TILE, type EnemyKind } from './tiles';
 import { xpToNext, trialXpUnit, ECHO_SPECIES, ITEMS, RARITY_NAMES, type ItemInst } from './data';
 import { claimTrialMilestone, claimContractReward, derive, grantWaveLoot } from './state';
@@ -55,6 +57,10 @@ export const EXTREME = {
   incoming: 1.35,
   /** Share of ordinary foes that come as Elites (from round 3). */
   elite: 0.2,
+  /** From this round its Elites carry Marks (game/affixes.ts), no more than `marked` standing at once; a host turns
+   * them on (`marksHost`). */
+  marks: 6,
+  marked: 2,
   /** More of them per round, more at once, arriving faster. */
   count: 1.5,
   crowd: 4,
@@ -357,7 +363,7 @@ export class Rounds {
     if (this.daily) { this.dailyWave(n); return; }
     this.lastWaveLoot = grantWaveLoot(s, n);
     sfx('lootRare', { vol: 0.55 });
-    G.ui.toast(`${RARITY_NAMES[this.lastWaveLoot.rarity]} · ${ITEMS[this.lastWaveLoot.id].name} · Power ${this.lastWaveLoot.lootPower} → Equipment`, 'good');
+    G.ui.toast(`${RARITY_NAMES[this.lastWaveLoot.rarity]} · ${ITEMS[this.lastWaveLoot.id].name} · Power ${int(this.lastWaveLoot.lootPower ?? 0)} → Equipment`, 'good');
     if (this.contract && !this.contractComplete && this.contractCleared >= 5) {
       this.contractComplete = true; // Claim once, before autosave or the next UI callback.
       const prize = claimContractReward(s, this.contract);
@@ -388,7 +394,7 @@ export class Rounds {
     const carried = runBlessings.summary();
     const award = this.contractReward && this.completed === this.from + 4 ? `Contract complete! ${this.contractReward} is saved in Equipment. Restrictions are lifted; you can continue the waves or leave through Chapters. ` : '';
     const loot = this.lastWaveLoot;
-    const drop = loot ? `${RARITY_NAMES[loot.rarity]} reward: ${ITEMS[loot.id].name} · Power ${loot.lootPower}. Saved in Equipment; equip it from the pause menu after choosing a blessing. ` : '';
+    const drop = loot ? `${RARITY_NAMES[loot.rarity]} reward: ${ITEMS[loot.id].name} · Power ${int(loot.lootPower ?? 0)}. Saved in Equipment; equip it from the pause menu after choosing a blessing. ` : '';
     void G.ui.choice(`Wave ${this.completed} cleared`,
       `${award}${drop}Choose one blessing for this run. Bonuses stack up to rank 5 and reset when you leave or fall.${carried ? ` Carrying: ${carried}.` : ''}`,
       this.pendingBlessings.map(id => ({ label: BLESSINGS[id].name + (BLESSINGS[id].cap ? ` · Rank ${runBlessings.rank(id) + 1}` : ''), sub: BLESSINGS[id].desc, icon: BLESSINGS[id].icon, risk: id === 'bloodprice' })),
@@ -604,6 +610,7 @@ export class Rounds {
     } else if (elite) {
       e.purifiable = false;
       e.name = `Elite ${e.name}`;
+      if (marksHost.extreme && n >= EXTREME.marks && this.foes.filter((f) => f.mark && !f.dying).length < EXTREME.marked) markFoe(e, rollMark(Math.random, k));
     }
     this.foes.push(e);
     fx.column(e.x, e.y, 20, 120, elite ? '#ff3b3b' : this.pack ? '#ff6a5a' : '#ffe6a8', elite ? 0.9 : 0.6);

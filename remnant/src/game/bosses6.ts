@@ -35,6 +35,7 @@ import { shakeScale } from '../core/settings';
 import { bossScale } from './difficulty';
 import { TILE } from './tiles';
 import { SENT_BASE } from './enemies';
+import { answers } from './counsel';
 import { NPC_DEFS } from './props';
 import { Undying, Gale, BOLT, HOST, jag, drawBolt } from './princes';
 
@@ -429,6 +430,9 @@ interface Streak { x: number; y: number; len: number; life: number }
 /** Height of a strike column above the floor (it falls from the clouds). */
 const SKY = 330;
 
+/** The answer to a hero who hangs in the air: the tell, how far it reaches to each side, and from how high to how low. */
+const DOWNBEAT = { tell: 0.72, r: 118, top: 215, low: 50 };
+
 export class StormPrince extends Prince {
   pixelBox = [-315, -205, 315, 158] as const;
   atk: SAtk | null = null;
@@ -455,6 +459,8 @@ export class StormPrince extends Prince {
   tx = 0;
   ty = 0;
   told = false;
+  /** This buffet answers a hero who hangs in the air: it beats the sky above the stones (game/counsel.ts). */
+  high = false;
   crackJ = new Float32Array(7);
   crackT = 0;
   crackX = 0;
@@ -803,6 +809,11 @@ export class StormPrince extends Prince {
   private choose(dist: number, playerHigh: boolean) {
     if (this.phase >= 3 && this.eyeCd <= 0) return this.start('eye');
     if (this.aloftCd <= 0) return this.start('aloft');
+    if (answers(this, 'air')) {
+      this.start('sweep');
+      this.high = true;
+      return;
+    }
     let pool: SAtk[];
     if (playerHigh) pool = ['row', 'dive', 'row'];
     else if (dist < 120) pool = this.phase >= 2 ? ['sweep', 'sweep', 'dive', 'row'] : ['sweep', 'sweep', 'row', 'dive'];
@@ -819,6 +830,7 @@ export class StormPrince extends Prince {
     this.st = 0;
     this.step = 0;
     this.struck = false;
+    this.high = false;
     this.hitSet.clear();
     if (k === 'sweep') sfx('wingbeat', { pan: G.world.pan(this.x), vol: 0.7, pitch: 0.8 });
     if (k === 'row') sfx('galeCharge', { pan: G.world.pan(this.x), vol: 0.8, pitch: 0.7 });
@@ -858,6 +870,7 @@ export class StormPrince extends Prince {
     switch (this.atk) {
       case 'sweep': {
         // Wings drawn back (the tell), then a buffet that hurls Elior away. Twice in the later phases.
+        if (this.high) { this.downbeat(t, p, W); break; }
         const twice = this.phase >= 2;
         const w1 = 0.5;
         if (t < w1) {
@@ -956,6 +969,31 @@ export class StormPrince extends Prince {
         break;
       }
     }
+  }
+
+  /** Both wings beaten down out of the sky: whatever is off the stones in reach is thrown to them. Feet on the ground,
+   * it passes over; a roll or dash goes through it. */
+  private downbeat(t: number, p: typeof G.world.player, W: typeof G.world) {
+    if (t < DOWNBEAT.tell) {
+      this.setPose(SP.windup, 8);
+      this.wingT = 1;
+      this.beatAmp = 0.05;
+    } else if (this.step === 0) {
+      this.step = 1;
+      this.hitSet.clear();
+      sfx('bossSweep', { pan: W.pan(this.x), vol: 0.9, pitch: 0.8 });
+      sfx('stormGust', { pan: W.pan(this.x), vol: 0.9 });
+      for (const s of [-1, 1]) {
+        fx.slash(this.x + s * 50, this.floorY - DOWNBEAT.low - 40, 62, -2.2, 0.6, 10, s, '#d6e6ff', '#6a8ad0', 0.24);
+        fx.dust(this.x + s * 70, this.floorY, 8, 1.4);
+      }
+    }
+    if (this.step === 1 && t < DOWNBEAT.tell + 0.16) {
+      this.setPose(SP.sweep, 16);
+      this.wingT = 0;
+      if (!p.body.onGround && this.strike(this.x - DOWNBEAT.r, this.floorY - DOWNBEAT.top, DOWNBEAT.r * 2, DOWNBEAT.top - DOWNBEAT.low, 0.85, { kx: this.face * 120, ky: 0, poise: 60 })) p.body.vy = 420;
+    }
+    if (t > DOWNBEAT.tell + 0.95) this.end(0.75);
   }
 
   /** Rise, lock on, dive. from: height already gained (a dive out of the clouds). */
@@ -1345,7 +1383,8 @@ export class StormPrince extends Prince {
   private drawTells(ctx: Ctx) {
     if (this.state !== 'attack') return;
     const t = this.st;
-    if (this.atk === 'sweep' && ((this.step === 0 && t < 0.4) || (this.step === 2))) {
+    if (this.atk === 'sweep' && this.high) { if (this.step === 0) this.drawDownbeat(ctx, t); }
+    else if (this.atk === 'sweep' && ((this.step === 0 && t < 0.4) || (this.step === 2))) {
       const tp = wingTip(this.rootX(), this.rootY(), this.face, this.wing, this.flapNow(), this.wingL);
       this.glint(ctx, tp.x, tp.y, BOLT.c, 1.1);
     }
@@ -1375,6 +1414,25 @@ export class StormPrince extends Prince {
       const h = this.hand();
       this.glint(ctx, h.x, h.y, BOLT.c, 0.9);
     }
+  }
+
+  /** The tell: a line drawn over the stones and wide arrows falling to it. Below the line is safe. */
+  private drawDownbeat(ctx: Ctx, t: number) {
+    const u = clamp(t / DOWNBEAT.tell, 0, 1), y = Math.round(this.floorY - DOWNBEAT.low), x = Math.round(this.x), r = DOWNBEAT.r;
+    const tp = wingTip(this.rootX(), this.rootY(), this.face, this.wing, this.flapNow(), this.wingL);
+    this.glint(ctx, tp.x, tp.y, BOLT.c, 1.2);
+    ctx.globalAlpha = 0.35 + u * 0.6;
+    ctx.strokeStyle = BOLT.hot;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x - r * u, y); ctx.lineTo(x + r * u, y);
+    for (let i = -2; i <= 2; i++) {
+      const cx = x + i * 44, cy = y - 78 + u * 56;
+      ctx.moveTo(cx - 9, cy); ctx.lineTo(cx, cy + 8); ctx.lineTo(cx + 9, cy);
+      ctx.moveTo(cx - 9, cy - 12); ctx.lineTo(cx, cy - 4); ctx.lineTo(cx + 9, cy - 12);
+    }
+    ctx.stroke();
+    ctx.globalAlpha = 1;
   }
 
   private drawEye(ctx: Ctx) {

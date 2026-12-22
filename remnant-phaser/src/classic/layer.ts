@@ -8,7 +8,7 @@
 
 import Phaser from 'phaser';
 import { GAME_PACE } from '../game/pace';
-import { activeSlot, selectSlot } from '../game/save';
+import { activeSlot, selectSlot, settle } from '../game/save';
 import { offlineStatusText } from '../game/update';
 import { G, flag } from './shim/ctx';
 import { settings, shakeScale } from './shim/settings';
@@ -49,7 +49,7 @@ import { ITEMS, RARITY_COLORS } from '../../../remnant/src/game/data';
 import type { HumanStyle } from '../../../remnant/src/render/actors';
 import { WeaponPractice } from '../../../remnant/src/game/progression';
 import { sfx } from './shim/audio';
-import { migrateSave, getItem, makeItem, absorbEcho } from '../../../remnant/src/game/state';
+import { getItem, makeItem, absorbEcho } from '../../../remnant/src/game/state';
 import { SecretChest } from './secretChest';
 import { Chest, LoreStone, Shrine, Altar, Drop, Pickup, Npc, RelicVisual } from '../../../remnant/src/game/props';
 import { syncRest } from '../../../remnant/src/game/settlement';
@@ -84,6 +84,10 @@ export interface ClassicHost extends WorldApi {
   secretOpened?(chest: string, x: number, y: number): void;
   /** The Wilderness's last boss fell (game/wilderness/run.ts); true when the room is the run's. */
   wildBossFell?(): boolean;
+  /** What a fallen foe leaves: all of its own, an ordinary foe's (`plain`), or nothing (the Wilderness's rules). */
+  foeSpoils?(e: Enemy): 'all' | 'plain' | 'none';
+  /** A cracked wall fell; true when the room is the run's, whose broken walls the save does not keep. */
+  wallFell?(): boolean;
   /** A legendary piece falls: its pillar of light, chime and name card. */
   legendDropped(x: number, y: number, l: Loot): void;
   /** Lights beyond the room's and Elior's: heroes, forms, arrows, partner, Echoes, flashes. */
@@ -338,6 +342,7 @@ class FoeView implements FoeLike {
   constructor(private L: ClassicLayer, readonly e: Entity) {}
   get removed() { return this.e.remove; }
   get kind() { return (this.e as Enemy).kind; }
+  get mark() { return (this.e as Enemy).mark?.id ?? null; }
   get hp() { return this.e.hp; }
   get alive() {
     const e = this.e;
@@ -432,7 +437,7 @@ export class ClassicLayer {
             if (choice !== 1) return;
             this.host.persist(); const key = slot === 0 ? 'remnant-phaser.save.v2' : `remnant-phaser.save.slot${slot}`;
             try { const old = localStorage.getItem(key); if (old) localStorage.setItem(`remnant-phaser.before-preview-restore.slot${slot}`, old); localStorage.setItem(key, raw); } catch { G.ui.toast('Storage is unavailable. Your current journey is kept.'); return; }
-            closeMenu(); selectSlot(slot); G.slot = slot; migrateSave(save); this.host.save = save; G.save = save; this.host.refreshStats(); this.host.loadRoom(save.room, save.spawn);
+            closeMenu(); selectSlot(slot); G.slot = slot; settle(save); this.host.save = save; G.save = save; this.host.refreshStats(); this.host.loadRoom(save.room, save.spawn);
           });
         }, 'btn', { 'data-k': `recover_preview_${slot}` }));
       } catch {}
@@ -695,9 +700,13 @@ export class ClassicLayer {
         }
       }
     if (!tiles.length) return false;
-    const key = 'broken:' + this.room.id;
-    const prev = String(G.save.flags[key] ?? '');
-    G.save.flags[key] = (prev ? prev + ';' : '') + tiles.map(([a, b]) => a + ',' + b).join(';');
+    const wild = !!this.host.wallFell?.();
+    // The room's art was painted with the wall standing: paint it again.
+    if (wild) this.cache.invalidate();
+    if (!wild) {
+      const key = 'broken:' + this.room.id, prev = String(G.save.flags[key] ?? '');
+      G.save.flags[key] = (prev ? prev + ';' : '') + tiles.map(([a, b]) => a + ',' + b).join(';');
+    }
     sfx('wallBreak');
     G.camera.addTrauma(0.6 * shakeScale());
     for (const [a, b] of tiles) {
@@ -705,6 +714,7 @@ export class ClassicLayer {
       fx.dust(a * TILE + 8, b * TILE + 14, 3, 1.2);
     }
     fx.flash('#ffe6a8', 0.2);
+    if (wild) return true;
     // The painted room shows the opening too (it kept the wall's picture until the next visit).
     const xs = tiles.map(([a]) => a), ys = tiles.map(([, b]) => b);
     (this.host as unknown as { art?: { repaint(x0: number, y0: number, x1: number, y1: number): void } }).art?.repaint(Math.min(...xs) - 1, Math.min(...ys) - 1, Math.max(...xs) + 1, Math.max(...ys) + 1);
@@ -768,23 +778,24 @@ export class ClassicLayer {
       if (!e.isFoe || e.dying || e.remove || set.has(e.id) || !overlaps(box, e.hurtbox())) continue;
       set.add(e.id);
       const before = e.hp;
-      if (e.takeHit(h)) { n++; onHit?.(e, Math.max(0, before - e.hp)); }
+      if (e.takeHit(h)) { n++; if (h.tag === 'water') this.host.reactions?.soak(e, true); onHit?.(e, Math.max(0, before - e.hp)); }
     }
     return n;
   }
   onEnemyKilled(e: Enemy) {
     if (this.rushing) return;
-    (G.save.bestiary ??= {})[e.kind] = (G.save.bestiary[e.kind] ?? 0) + 1;
+    const spoils = this.host.foeSpoils?.(e) ?? 'all';
+    if (spoils !== 'none') (G.save.bestiary ??= {})[e.kind] = (G.save.bestiary[e.kind] ?? 0) + 1;
     if (this.storyEnabled) this.story.onKill(e);
-    const st = e.stats, tier = chapterCurve(e.tier).xp, elite = e.elite ? 4 : 1;
+    const st = e.stats, tier = chapterCurve(e.tier).xp, rich = !!e.elite && spoils === 'all', elite = rich ? 4 : 1;
     const xp = e.xpOverride ?? Math.round(st.xp * elite * tier * this.host.d.xpMult * (1 + G.save.ng * 0.5));
     // Purification: the body lifts away as gold light; an elite's fall gets a beat of slow motion.
     const hb = e.hurtbox();
     this.host.feedback.dissolve(e.x, e.y, hb.w, hb.h, !!e.elite);
     if (e.elite) this.slowmo(0.32, 0.35);
     this.addRally(6); G.save.ce = Math.min(G.d.maxCe, G.save.ce + (G.save.flags.relic_taken ? 5 : 0));
-    this.host.onFoeDied(xp, Math.round(Phaser.Math.Between(st.silver[0], st.silver[1]) * elite * tier), e.x, e.y - 20, e.elite ?? undefined);
-    if (this.storyEnabled) { const loot: Loot[] = []; if (Math.random() < 0.28) loot.push({ mat: 'veil_shard', n: 1 }); if (Math.random() < 0.22) loot.push({ mat: 'iron_scrap', n: 1 }); if (e.kind === 'sentinel') loot.push({ mat: 'sentinel_steel', n: e.elite ? 3 : 1 }); if (e.elite) loot.push({ mat: 'covenant_fragment', n: 1 }); if (Math.random() < (e.elite ? 1 : 0.06)) loot.push(this.host.gearDrop(!!e.elite)); this.spawnLoot(e.x, e.cy, loot); }
+    this.host.onFoeDied(xp, spoils === 'none' ? 0 : Math.round(Phaser.Math.Between(st.silver[0], st.silver[1]) * elite * tier), e.x, e.y - 20, e.elite ?? undefined, e);
+    if (this.storyEnabled && spoils !== 'none') { const loot: Loot[] = []; if (Math.random() < 0.28) loot.push({ mat: 'veil_shard', n: 1 }); if (Math.random() < 0.22) loot.push({ mat: 'iron_scrap', n: 1 }); if (e.kind === 'sentinel') loot.push({ mat: 'sentinel_steel', n: rich ? 3 : 1 }); if (rich) loot.push({ mat: 'covenant_fragment', n: 1 }); if (Math.random() < (rich ? 1 : 0.06)) loot.push(this.host.gearDrop(rich)); this.spawnLoot(e.x, e.cy, loot); }
     // The Echoes out share in it, as in the original.
     const echoXp = Math.min(160, Math.max(4, Math.round(Math.sqrt(Math.max(1, xp)) * 1.5)));
     for (const ec of this.squad.echoes) if (!ec.remove && ec.hp > 0 && ec.despawn <= 0 && ec.tempT <= 0) { ec.gainXp(echoXp); if (G.d.sets.legion >= 3) ec.hp = ec.inst.hp = Math.min(ec.maxHp, ec.hp + ec.maxHp * 0.03); }

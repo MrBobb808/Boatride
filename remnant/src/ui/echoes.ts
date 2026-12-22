@@ -10,7 +10,7 @@ import { solve, newJoints } from '../render/skeleton';
 import { drawHumanoid } from '../render/actors';
 import { sfx } from '../audio/audio';
 import { h } from './dom';
-import { int, num, pct, count } from './fmt';
+import { int, num, pct, count } from '../core/fmt';
 import { ic, button, primary, row, kv, gauge, details } from './kit';
 import { listPage, dock, group, type PageCtx } from './page';
 

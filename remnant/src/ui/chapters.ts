@@ -4,7 +4,7 @@ import { G } from '../game/ctx';
 import { ROOMS, chapterOf } from '../game/rooms';
 import { CHAPTERS, chapterOpen, travelToChapter, type ChapterDef } from '../game/chapters';
 import { h } from './dom';
-import { int } from './fmt';
+import { int } from '../core/fmt';
 import { ic, primary, button, row, kv } from './kit';
 import { listPage, dock, type PageCtx } from './page';
 

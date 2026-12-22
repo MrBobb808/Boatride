@@ -5,7 +5,7 @@ import { ROOMS } from '../game/rooms';
 import { saveSlot, listSlots, lastSlot, deleteSlot, exportCode, importCode } from '../game/save';
 import { returnToTitle, startNewGamePlus, loadGameSlot } from '../app';
 import { h } from './dom';
-import { int, span } from './fmt';
+import { int, span } from '../core/fmt';
 import { primary, button, setting, twice } from './kit';
 import { openMenu } from './menus';
 import type { Kid, PageCtx } from './page';

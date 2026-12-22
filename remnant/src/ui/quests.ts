@@ -2,7 +2,7 @@
 import { G } from '../game/ctx';
 import { QUESTS, type QuestDef } from '../game/story';
 import { h } from './dom';
-import { int } from './fmt';
+import { int } from '../core/fmt';
 import { ic, loz, primary, button, row } from './kit';
 import { listPage, dock, noDock, type PageCtx } from './page';
 

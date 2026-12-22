@@ -3,7 +3,7 @@
 
 import { h, btn } from './dom';
 import { sheet } from './runPage';
-import { calm } from './fmt';
+import { calm } from '../core/fmt';
 import { holdUI } from './ui';
 import { input } from '../core/input';
 import { sfx } from '../audio/audio';

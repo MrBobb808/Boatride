@@ -50,6 +50,7 @@ classic-bosses.mjs
 gods.mjs
 north.mjs
 tyrus.mjs
+counsel.mjs
 unshorn.mjs
 might.mjs
 replay.mjs
@@ -70,6 +71,10 @@ backup.mjs
 day.mjs
 horde-board.mjs
 wilderness.mjs
+wilderness-roads.mjs
+wilderness-ground.mjs
+wilderness-depth.mjs
+wilderness-look.mjs
 style-pays.mjs
 fire.mjs
 watch-tower.mjs
@@ -85,6 +90,7 @@ ch14-salt.mjs
 dyn-lighting.mjs
 barak.mjs
 item-crash.mjs
+reactions.mjs
 hero-kits.mjs
 auto-battle.mjs
 phys.mjs
@@ -92,3 +98,7 @@ lens-fx.mjs
 color-vision.mjs
 swift.mjs
 crowds.mjs
+ch14-walls.mjs
+wings.mjs
+numbers.mjs
+marks.mjs

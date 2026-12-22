@@ -42,7 +42,8 @@ import { HordeUI, type Act } from '../game/horde/ui';
 import { h } from '../../../remnant/src/ui/dom';
 import { ic, cells, button, primary, fold } from '../../../remnant/src/ui/kit';
 import { sheet, offer, tickRow, head, resultPage } from '../../../remnant/src/ui/runPage';
-import { calm, int, mult, count } from '../../../remnant/src/ui/fmt';
+import { calm, int, pct, count } from '../../../remnant/src/core/fmt';
+import { READ } from '../game/hud/kit';
 import { startScene } from '../game/scenes';
 import { lateArt, finishLateArt } from '../game/lateArt';
 
@@ -179,7 +180,8 @@ export class Horde extends Phaser.Scene {
   get plenty() { return this.passives.plenty; }
   private get speed() { return 96 * (1 + 0.08 * this.passives.swift) * (this.formT > 0 ? KIT[this.heroId].form[2] : 1); }
   private get crit() { return Math.min(0.6, this.d.crit + 0.06 * this.passives.precision); }
-  private get armor() { return Math.min(0.65, 0.08 * this.passives.armor + Math.min(0.3, this.d.dr * 0.5)); }
+  /** His own reduction counts for little here; the Ward line past his tree counts whole (state.ts HONE_IDS). */
+  private get armor() { return 1 - (1 - Math.min(0.65, 0.08 * this.passives.armor + Math.min(0.3, this.d.dr * 0.5))) * this.d.ward; }
   private get reach() { return 42 * (1 + 0.4 * this.passives.magnet) * this.bb.reach; }
   private get fortune() { return 1 + 0.15 * this.passives.fortune; }
   private get xpNext() { return 5 + this.level * 6 + Math.floor(Math.pow(this.level, 1.6)); }
@@ -229,7 +231,7 @@ export class Horde extends Phaser.Scene {
     this.hpBar = this.wl(this.add.graphics());
     // The scene object outlives a run: the last visit's numbers were destroyed with it.
     this.nums = [];
-    for (let i = 0; i < 28; i++) this.nums.push({ t: this.wl(this.add.text(0, 0, '', { fontFamily: 'Georgia, serif', fontSize: '22px', color: '#ffffff', stroke: '#07060a', strokeThickness: 4 }).setOrigin(0.5).setScale(0.36).setVisible(false)), life: 0, vy: 0 });
+    for (let i = 0; i < 28; i++) this.nums.push({ t: this.wl(this.add.text(0, 0, '', { fontFamily: READ, fontSize: '22px', color: '#ffffff', stroke: '#07060a', strokeThickness: 4 }).setOrigin(0.5).setScale(0.36).setVisible(false)), life: 0, vy: 0 });
     this.ui = new HordeUI(this);
     this.cameras.main.startFollow(this.hero.sprite, true, 0.18, 0.18, 0, 12);
     // The same follow at 60 and 120 Hz, and a shake that rolls and settles (game/feel.ts).
@@ -807,7 +809,7 @@ export class Horde extends Phaser.Scene {
     const at = { level: heroLevelOf(this.save, this.heroId), chapter: Math.min(14, this.stage + 1) }, n = caravanEmbers(this.stage);
     const piece = rollPerk(Math.random() < (this.heroId === 'tirzah' ? 0.6 : 0.35) ? archerDrop(this.save, at.chapter, 'elite') : rollGear(1, at), this.heroId);
     this.eventEmbers += n; this.loot.push(piece);
-    this.ui.toast(`The caravan's chest · ${n} embers · ${this.lootName(piece)}`);
+    this.ui.toast(`The caravan's chest · ${int(n)} embers · ${this.lootName(piece)}`);
     sfx('chest'); sfx('lootRare', { vol: 0.5 }); haptic('kill');
   }
 
@@ -979,7 +981,7 @@ export class Horde extends Phaser.Scene {
           const open = deedDone(hs, d), on = relic === d.relic, n = tally(hs, d.id);
           return offer({ k: `hz_deed_${d.id}`, name: open ? `Begin with ${d.name}` : d.name, says: open ? WEAPONS[d.relic].desc : d.says, on, icon: on ? 'check' : PICTURE[d.relic], shut: !open, price: open ? (on ? 'Chosen' : undefined) : `${n} of ${d.goal}`, go: () => { chooseStart(hs, d.relic); keep(); } });
         }))))],
-        note: `${mode === 'day' ? 'Today\'s Horde' : mode === 'night' ? 'The Long Night' : 'Endless'}${muts.length ? ` with ${muts.map((m) => m.name).join(', ')}` : ''}${gain > 1 ? `, embers ${mult(gain)}` : ''}`,
+        note: `${mode === 'day' ? 'Today\'s Horde' : mode === 'night' ? 'The Long Night' : 'Endless'}${muts.length ? ` with ${muts.map((m) => m.name).join(', ')}` : ''}${gain > 1 ? `, embers +${pct(gain - 1)}` : ''}`,
         foot: [button('Leave', () => { this.closeCard(); void startScene(this, 'title'); }, { k: 'hz_camp_leave' }), primary('Begin', begin, { k: 'hz_begin', auto: true })] };
     };
     const page = sheet(true, parts(), undefined, 'camp');
@@ -1009,7 +1011,7 @@ export class Horde extends Phaser.Scene {
     if (this.overlay) return;
     const reached = this.stage, best = this.bank();
     this.pauseField(true);
-    const mode = this.daily ? 'Today\'s Horde' : this.night ? 'The Long Night' : 'The Horde', name = KIT[this.heroId].name, bonus = [this.muts.length ? `${mult(mutBonus(this.muts))} for the hardships` : '', this.held ? '×1.5 for the Night held' : '', this.eventEmbers ? `${this.eventEmbers} of them the caravans'` : ''].filter(Boolean);
+    const mode = this.daily ? 'Today\'s Horde' : this.night ? 'The Long Night' : 'The Horde', name = KIT[this.heroId].name, bonus = [this.muts.length ? `+${pct(mutBonus(this.muts) - 1)} for the hardships` : '', this.held ? '+50% for the Night held' : '', this.eventEmbers ? `${this.eventEmbers} of them the caravans'` : ''].filter(Boolean);
     const said = (k: string, line: string) => h('p', { class: 'dim', 'data-k': k }, line);
     const page = resultPage({ k: 'hz_results', over: `${mode}, as ${name}`, title: this.held ? 'The Night is held' : left ? 'The Remnant withdraws' : 'The Horde prevails', figure: int(reached), unit: reached === 1 ? 'stage reached' : 'stages reached', best: best ? h('span', { class: 'new-best' }, 'A new best') : `Your best is ${this.save.horde?.best ?? reached}.`,
       takings: this.stats(true), more: [h('div', { class: 'kv2', 'data-k': 'hz_embers' }, h('span', null, 'Embers'), h('b', { class: 'gold' }, `+${int(this.embersWon)}`, h('small', null, `${int(hordeOf(this.save).embers ?? 0)} to spend`))), bonus.length ? said('hz_bonus', bonus.join(', ')) : null,

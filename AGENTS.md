@@ -115,7 +115,9 @@ Never ship files from `art/incoming/` directly.
     the shaking, the brothers' Feud in Hamongog's approach, and the hill-villagers to send to the cave (`s_villagers`).
     After the chapter the sea's east door opens on the Marshes Given to Salt (Ezekiel 47:11), an optional fight with
     the Warden of the Salt (`game/bosses14d.ts`, `salt_warden`; it leaves the quest alone and pays the Salt of the
-    Covenant). Verified by `remnant-phaser/scripts/ch14.mjs`, `ch14-setpieces.mjs` and `ch14-salt.mjs`.
+    Covenant). Verified by `remnant-phaser/scripts/ch14.mjs`, `ch14-setpieces.mjs` and `ch14-salt.mjs`. Every way through
+    its rooms, both directions, is a plain jump's (a one-way ledge three rows up at most, a wall four, a gap four): check a
+    changed room with `remnant-phaser/scripts/ch14-walls.mjs`, which searches the tiles (`reach.mjs`) and plays the way.
   - `game/chapters.ts` lists the chapters for chapter select (`ui/chapters.ts`). In
     the Phaser build a finished chapter can be replayed (`chapterReplay`,
     `PhaserSave.replay`): its bosses and commanders stand again, matched to
@@ -322,7 +324,8 @@ Never ship files from `art/incoming/` directly.
   every number with `ui/fmt.ts`, draw icons from `ui/iconPaths.ts`, and take colours and sizes from `ui/tokens.css`. See
   PORTING.md, "The menus". Verified by `remnant-phaser/scripts/menu-fit.mjs`, `menu-care.mjs`, `menu-pad.mjs` and `hero-gear.mjs`.
   Menus are layers (`pushLayer`, `ui/dom.ts`) that a controller or the keys work: a
-  focused control, the d-pad, ✕/○; a layer may name its own controls (`nav`). The
+  focused control, the d-pad, ✕/○; a layer may name its own controls (`nav`). A page scrolls by the focus moving, so
+  rows that only say something carry `data-nav` and `tabindex` too. The
   Phaser build's home screen and Watch are layers too, and Settings → Text size
   scales their text (`--fs-k`; Normal, Large, Extra large, Largest ×1.5; POLISH_PLAN §19 phases 5 and 8,
   `scripts/pad-menus.mjs`, `scripts/text-size.mjs`: every page must fit an iPhone SE at Largest).
@@ -388,6 +391,8 @@ Never ship files from `art/incoming/` directly.
   - Never break `SaveData` compatibility.
   - Add new fields as optional and fill them in `migrateSave` (`game/state.ts`)
     or `migrate` (`game/save.ts`).
+  - Phaser build: every way a journey comes into play (the home screen, a slot or a code from the menu) goes through
+    `settle` in `remnant-phaser/src/game/save.ts`; put a new repair there.
   - Phaser build: every write keeps the save it replaces under `<key>.bak`, and a save that will not read is
     replaced by it on load (`remnant-phaser/src/game/saveGuard.ts`); damaged amounts are repaired, never refused
     (`settle` in `src/game/save.ts`, `migrateWatch`).
@@ -428,6 +433,14 @@ Never ship files from `art/incoming/` directly.
   the Phaser World). In the Phaser build a ranged foe winding up out of view (`Enemy.aiming()`) shows a red wedge at
   the screen's edge (`Hud.drawThreatPips`). New tells take their colours from `src/game/tells.ts`. Verified by
   `scripts/crowds.mjs`.
+- **Marks:** visible traits on elites (`remnant/src/game/affixes.ts`; `markFoe`, `markElite`, `markRoom`, `rollMark(random,
+  kind?)`, one draw of the function given), each a pip of its own shape and named once (`SaveData.coached`). Warded turns
+  aside shots and casts struck from further than `WARD_GAP` (`fromRange` says how that is decided; Uri's Geyser and
+  Pillar come up under it); Stone-skinned takes a quarter of a quick blow until a heavy one or a chain's last cracks it
+  (`HitInfo.cracks`: a new move that its hero counts as heavy must set it); Kindled's swing leaves a pooled line of fire;
+  Rallying is the Standard-Bearer's `Rally`. Refused by bosses, foes that leave an Echo and foes with a story name. Used
+  by Extreme Survival's elites from round 6 (`marksHost.extreme`, set by the Phaser build only), the Fire's Elites
+  Marked and the Wilderness (`rollEliteMarks`); `?debug`: `__remnant.marks.spawn('warded', 'soldier')`. Verified by `remnant-phaser/scripts/marks.mjs`.
 - **Performance (Phaser build):** measure before changing anything (POLISH_PLAN §19 phase 6): `scripts/perf.mjs`
   profiles the busiest scenes headless, and Settings → Show frame rate (`src/game/perfMeter.ts`) reads the frame and
   the script's share of it on the iPhone itself (headless Chromium's GPU is software, so only the device can say
@@ -488,6 +501,14 @@ Never ship files from `art/incoming/` directly.
   (`secretNote`; the chapters' own "hidden caches" are another count). `RoomDef.secret` keeps a room off the map until
   entered and out of the explored count always; each is a dead end, so the
   guide never leads to one. Verified by `scripts/waymarks.mjs`.
+- **The Bearing Wings (Phaser build):** the third jump (`remnant-phaser/src/game/wings.ts`, `wingsFx.ts`; key item
+  `bearing_wings`, Deuteronomy 32:11 (KJV)), lent to all four heroes as any room of Chapter XIV loads, and at once to a
+  journey that has been there in any cycle; New Game+ keeps it with the key items. One more jump after the Eagle Plume's
+  (or in its place), the Four Winds' on top (`Player.airJumpCount`, `airJump`). No door of I–XIII opens to it
+  (`ch14-walls.mjs`); tall story triggers and the arenas' gates reach the ceiling so that it cannot pass over them
+  (`World.spawnEnt`, `raiseGates`). See PORTING.md. Verified by `scripts/wings.mjs`.
+- **Numbers on screen:** print a stat, bonus, Power, cost or silver through `num` / `pct` (`remnant/src/core/fmt.ts`): whole,
+  thousands separators, one decimal at most. Verified by `remnant-phaser/scripts/numbers.mjs`.
 - **Psalms (Phaser build):** `remnant-phaser/src/game/psalms.ts`: one per boss,
   worn in 3–7 slots (Psalter Pages), changing combat, movement and the
   Echoes; `PhaserSave.psalms`. Every hero wears them: the stat Psalms fold into each hero's numbers (`psalmStats`), the
@@ -566,7 +587,7 @@ Never ship files from `art/incoming/` directly.
   something new outside `skills` must be undone in `resetSkills`. Once a hero's tree is full (230 points for Elior, 122
   Tirzah, 114 Uri, 110 Barak) points go into four lines of ten steps (`HONE_IDS`, `honed` on `SaveData`,
   `ArcherSave` and `KitSave`, read by the shared `derive`): +10% blows, +10% abilities, +10% health and ×0.904 damage
-  taken in all, then no more. Verified by `scripts/hero-kits.mjs` and `scripts/saves.mjs`.
+  taken in all (outside the 90% cap on the rest: `Derived.ward`), then no more. Verified by `scripts/hero-kits.mjs` and `scripts/saves.mjs`.
 - **AUTO (Phaser build):** `remnant-phaser/src/game/autoBattle.ts`. In the survival modes (the Trial's arena: the
   Trial, Extreme, the Gauntlet, the Rush, the Daily Challenge) the AUTO chip or P lets the hero in play fight alone:
   `AutoPilot` presses buttons through `Controls.bot` (real input still counts first), reaches, turns, strings blows,
@@ -608,8 +629,9 @@ Never ship files from `art/incoming/` directly.
 - **The Wilderness (Phaser build):** the run mode of the fast roguelite overhaul (POLISH_PLAN §22 phase 2), a home
   card (`wilds`, opened with the Trial). `src/game/wilderness/gen.ts` makes a run's rooms at its start (`planRun`, seeded):
   three lands (one from each tier of `LANDS`, named for the wildernesses of Exodus and Numbers, on the chapters' own
-  biomes and foes) of three fight rooms, each stitched from chunks a plain jump can cross (steps and pit walls three
-  tiles at most), a well after each land, and the Morning Gate (the Boss Rush's boss, `rushBoss`). The rooms go into
+  biomes and foes), each a fight that ends at two doors, the room chosen (an Elite Den, a Cursed Altar or a Passage:
+  `FORK_SLOTS`, `takeDoor`), a guardian (`guardian.ts`) and a well, all stitched from chunks a plain jump can cross
+  (steps and pit walls three tiles at most), and the Morning Gate (the Boss Rush's boss, `rushBoss`). The rooms go into
   `ROOMS` as `wild_*` and are removed when the run ends. `src/game/wilderness/run.ts` is the run: foes deeper hit
   harder and pay as the Trial does; they drop manna (`Loot.manna`) and a cleared room its Strand (`Loot.strand`: Zeal,
   Wisdom, Endurance, folded into every hero's numbers by `withStrands` in `World.d`); a well heals, offers one Psalm of
@@ -617,8 +639,8 @@ Never ship files from `art/incoming/` directly.
   (Exodus 16:20). A run never moves `save.room` (a reload wakes where it began), visits no map, lights no lamps, leaves
   no shade; a fall or the boss's fall ends it with a card (Again / Leave), and walking out by any other way ends it
   (`leftWilds`). The boss's fall skips the story and once-only spoils (`ClassicHost.wildBossFell`). Records:
-  `flags.wild_runs`, `wild_best`, `wild_wins`. Patterns (phase 3, `src/game/wilderness/patterns.ts`): a land's last
-  fight leaves a scroll (a Psalm the wells do not offer yet, or a gift a run can begin with: Water from the Rock, Quails
+  `flags.wild_runs`, `wild_best`, `wild_wins`. Patterns (phase 3, `src/game/wilderness/patterns.ts`): a land's
+  guardian leaves a scroll (a Psalm the wells do not offer yet, or a gift a run can begin with: Water from the Rock, Quails
   at Even, the Serpent of Brass, the Rod That Budded, the Pillar of a Cloud), the gate teaches one; a scroll is learned
   at a well for manna or lost with the run. The wells also sell lasting steps (A Second Jar, A Cord Begun, Another
   Lot). Kept in `PhaserSave.wild` (optional, `wildSave.ts`). Heat (phase 4, `src/game/wilderness/heat.ts`): the mode's
@@ -630,7 +652,21 @@ Never ship files from `art/incoming/` directly.
   Abandon it (ended as a fall would); a ranked run stays ranked only on its own date (`resumeWilds`, `abandonWilds`).
   Each fight room is graded by the best style rank of a blow landed in it: at A or better a card offers
   three Strands in an order from the seed and the room (`strandOffer`), one chosen, two at SSS; below A the room's own
-  drops (`scripts/style-pays.mjs`). Verified by `scripts/wilderness.mjs`.
+  drops (`scripts/style-pays.mjs`). A Passage has no foes and is graded by its time. An altar's curses (`CURSES`, two a
+  run at most) last to the run's end and multiply its manna (`mannaMult`); manna is rolled from the seed, never
+  `Math.random`. The doors taken and the curses are kept (`WildRunSave.doors`, `curses`, optional), and the pause menu's
+  Map page is the run card. Per-room code asks `isTrial(stop)` and `depthOf(i)`, never a count of fights; a room is won
+  only through `cleared()`. Ground is
+  stitched from `CHUNKS` (`gen.ts`; keep every rise and gap to three tiles, `scripts/wilderness-ground.mjs` searches 300
+  seeds); about one fight room in four hides something behind a cracked wall (`plan.secrets`), one well has a side door
+  that shuts by the run's clock (`plan.side`), one fight an accursed chest (`plan.hoard`, `HOARD`), and the second well
+  lends a Legendary Power for the run (`powers.ts`, `wildPower`). What a run has had is in `WildRunSave.got`, `hex` and
+  `power` (optional), so a resume never pays twice (what a foe drops into the lasting save asks `wildSpoils`). A card
+  that opens by itself lets the taps of play by (`overlay(key, true)`). Its look is painted once in code by `art.ts` (`Pix`: whole pixels,
+  one a world unit, three stones by land) and set in the rooms by `props.ts` as `wild-*` textures; `icons.ts` puts the
+  same Strand, gift and Pattern icons on the cards, and a card that names one shows it. Verified by
+  `scripts/wilderness.mjs`, `wilderness-roads.mjs`, `wilderness-ground.mjs`, `wilderness-depth.mjs` and
+  `wilderness-look.mjs`.
 - **The first session (Phaser build):** a new journey begins with three husks in the hall before the opening talk
   (`remnant-phaser/src/game/coldOpen.ts`, through `storyHost` in the shared `story.ts`); a scene is skipped by holding a
   finger or a button till a ring fills (`skipScene.ts`; story code waits through `sceneWait` in the shared
@@ -655,8 +691,26 @@ Never ship files from `art/incoming/` directly.
   `SubProj`s: Dagger Storm, Axe Wheel, Holy Flood (flasks from the top of the view), Grand Cross (a pillar, crosses out
   at three heights) and the Five Smooth Stones (1 Samuel 17:40, KJV; one stone a foe). Too few hearts: the ordinary
   throw. Verified by `scripts/item-crash.mjs`.
+- **Reactions between elements (Phaser build):** `remnant-phaser/src/game/reactions.ts`, one table (`REACTIONS`) that
+  `World.heroHit` asks on every blow (`land` before the weapon's element is laid on, `settle` after); each one a hero
+  sets off alone. Wet: in water, under falling rain (not under a roof) or struck by holy water, for 6 s. Shatter: a
+  chilled foe under a heavy blow, a plunge or a chain's last blow; the chill is spent and its neighbours are caught.
+  (The Chariot's rank III road slows with the same `chill` but is fire: `roadSlow`, no Shatter.)
+  Steam: fire on a Wet foe makes it reel and dries it. Shock: lightning on a Wet foe holds it a moment; Chain
+  Lightning leaps once more from one (`barak.ts`), and frost holds it twice as long. A cooldown each on each foe, one a
+  blow, and on a boss only a little poise, never his last. A kit that knows more of its blow than heavy or light passes a
+  `BlowNote`. Verified by `scripts/reactions.mjs`.
+- **Bosses that read a habit (Phaser build):** `remnant-phaser/src/game/counsel.ts`: one tracker of what the hero in play
+  has done over the last six seconds, and five bosses that each answer one habit with a move of their own: the Crimson
+  Marshal (rolls chained: a held second cut), the Locust King (Balm drunk in his reach: a dive), the Weigher (one blow
+  over and over: his count, under your feet), the Prince of the Storm (hanging in the air: a downbeat that spares the
+  ground), the Prince of Grecia (staying far off: a charge that comes back). One line of his own the first time, a ring
+  each time, never sooner than 13 s (10 on Merciless, 30 on Normal). The bosses ask through the shared
+  `remnant/src/game/counsel.ts` (`answers`), which says no unless a host is set (`setCounsel`), so the original edition
+  plays as before; the Prince of Tyrus keeps his own reading. A new row is `ROWS`; what the fight itself asks for is not
+  counted (`asked`), nor blows that come by themselves (`noteStyle`'s `pressed`); one press is one blow. Verified by `scripts/counsel.mjs`.
 - **The Refiner's Fire (Phaser build):** `remnant-phaser/src/game/fire.ts` (NEXT_PLAN C1), `PhaserSave.fire`. Replay on
-  the Chapters page first offers conditions worth heat (tougher, fiercer, no Balm); with none it is the ordinary
+  the Chapters page first offers conditions worth heat (tougher, fiercer, no Balm, marked elites in every room); with none it is the ordinary
   replay. They reach foes and bosses through `setFire` in the shared `game/might.ts` (1 and 1 unless a replay burns).
   The chapter's last boss (`FINAL_BOSS`) falling under heat seals it (Refined I/II/III at heat 1/3/5); each tier pays
   once. Verified by `scripts/fire.mjs`.

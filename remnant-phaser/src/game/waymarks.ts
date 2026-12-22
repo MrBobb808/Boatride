@@ -14,6 +14,7 @@ import { TileCache } from '../../../remnant/src/render/environment';
 import { G } from '../classic/shim/ctx';
 import { sfx } from '../classic/shim/audio';
 import { fx } from '../../../remnant/src/render/fx';
+import { READ } from './hud/kit';
 import { settings } from '../classic/shim/settings';
 import { WAYMARKS, crackFlag, crackOpen, syncRows, type CrackDef, type MouthDef, type RingDef, type VentDef } from './waymarkData';
 import { hasChains, hookRange } from './chains';
@@ -60,7 +61,7 @@ export class Waymarks {
     textures(w);
     this.star = w.add.image(0, 0, 'wm-star').setDepth(18.6).setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
     this.ticks = w.add.image(0, 0, 'wm-ticks').setDepth(18.6).setVisible(false);
-    this.key = w.add.text(0, 0, '', { fontFamily: 'Cinzel, Georgia, serif', fontSize: '9px', fontStyle: 'bold', color: '#fff1c8', stroke: '#140c06', strokeThickness: 3 }).setOrigin(0.5, 0).setResolution(4).setDepth(18.7).setVisible(false);
+    this.key = w.add.text(0, 0, '', { fontFamily: READ, fontSize: '9px', fontStyle: 'bold', color: '#fff1c8', stroke: '#140c06', strokeThickness: 3 }).setOrigin(0.5, 0).setResolution(4).setDepth(18.7).setVisible(false);
   }
 
   // ---------------------------------------------------------------- the room

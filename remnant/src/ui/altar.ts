@@ -6,7 +6,7 @@ import { nextChapter, travelToChapter, trainingOpen } from '../game/chapters';
 import { altarName, travelGroups, travelBlocked, travelTo } from '../game/travel';
 import { h, pushLayer, popLayer, clear, focusFirst } from './dom';
 import { ic, loz, primary, button, twice, fading } from './kit';
-import { count, int } from './fmt';
+import { count, int } from '../core/fmt';
 import { HEROES } from './heroes';
 import { installTips } from './statTips';
 import { pause } from './shell';

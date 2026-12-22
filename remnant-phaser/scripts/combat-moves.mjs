@@ -141,6 +141,41 @@ try {
   assert.equal(turned, false, 'the air dash turns a blow aside');
   console.log('Aerial routes: dash → Rising Comet, three air strikes → Rend → landing impact, and an invulnerable air dash');
 
+  // An air strike whose follow-up is due only after he has landed: the press opens the ground string, never the air's
+  // next blow stood on the floor. A low drop out of anything's reach (a blow that lands holds him up), in every hand.
+  for (const [who, air, ground] of [['blade', 'air1', 'b1'], ['spear', 'air1', 's1'], ['greatsword', 'air1', 'g1'], ['unshorn', 'uair1', 'u1'], ['barak', 'palm', 'jab1']]) {
+    await setup(p);
+    await E(p, (who) => {
+      const w = window.__remnant.world, a = w.player, id = { spear: 'watchman_spear', greatsword: 'judgment_greatsword' }[who];
+      for (const e of w.classic.ents) if (e.isFoe) e.remove = true;
+      window.oldWeapon = w.save.equipment.weapon;
+      if (id) { w.save.inventory.push({ uid: 'land_' + id, id, rarity: 2, plus: 0, affixes: [] }); w.save.equipment.weapon = 'land_' + id; }
+      if (who === 'barak') w.save.playableHero = 'barak';
+      if (who === 'unshorn') a.formT = 60;
+      w.refreshStats();
+    }, who);
+    const now = (id) => (who === 'barak' ? `a.state === 'lightning' && a.barakMove === '${id}'` : `a.state === 'attack' && a.atk.id === '${id}'`);
+    const [landed] = await keys(p, [
+      { when: 'a.onGround', note: '(window.landY = a.feet, a.placeAt(a.x, a.feet - 14, 1), null)' },
+      { when: '!a.onGround && a.body.velocity.y > 0 && a.feet > window.landY - 6', press: ['KeyJ'] },
+      { when: `!a.onGround && ${now(air)}`, press: ['KeyJ'] },
+      { when: `!(${now(air)})`, note: "[a.state, a.hero === 'barak' ? a.barakMove : a.atk.id, a.onGround]" },
+    ]).then((notes) => notes.slice(1));
+    assert.deepEqual(landed, [who === 'barak' ? 'lightning' : 'attack', ground, true], `${who}: landed with a strike waiting, the ground string opens`);
+    await E(p, () => { const w = window.__remnant.world; w.save.equipment.weapon = window.oldWeapon; w.save.playableHero = 'elior'; w.player.formT = 0; w.refreshStats(); });
+  }
+  // Heavy waiting on the third air strike, and landed: the ground's heavy, not the dive.
+  await setup(p);
+  await E(p, () => { for (const e of window.__remnant.world.classic.ents) if (e.isFoe) e.remove = true; });
+  const [dropped] = await keys(p, [
+    { when: 'a.onGround', note: '(window.landY = a.feet, a.placeAt(a.x, a.feet - 14, 1), a.airAttacks = 2, null)' },
+    { when: '!a.onGround && a.body.velocity.y > 0 && a.feet > window.landY - 6', press: ['KeyJ'] },
+    { when: "!a.onGround && a.state === 'attack' && a.atk.id === 'air3'", press: ['KeyK'] },
+    { when: "a.atk.id !== 'air3' && a.state === 'attack'", note: 'a.atk.id' },
+  ]).then((notes) => notes.slice(1));
+  assert.equal(dropped, 'heavy', 'landed with Heavy waiting, the charged blow comes, not Rend stood on the floor');
+  console.log('Landing: a strike still waiting opens the ground string (blade, spear, greatsword, the Unshorn, Barak\'s palm), and a heavy the ground\'s heavy');
+
   // After Hollow Knight: a plunge that strikes a foe springs back up with the air dash restored.
   await setup(p);
   // Spend the air dash first, and note the frame the plunge turns into a rise, so a slow runner can't land before the check.

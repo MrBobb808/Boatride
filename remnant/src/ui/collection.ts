@@ -3,7 +3,7 @@
 import { G } from '../game/ctx';
 import { LORE } from '../game/data';
 import { h } from './dom';
-import { int } from './fmt';
+import { int } from '../core/fmt';
 import { ic, row } from './kit';
 import { listPage, dock, type PageCtx } from './page';
 

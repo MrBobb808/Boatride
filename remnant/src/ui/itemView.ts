@@ -5,7 +5,7 @@ import { LEGENDS, legendOf, codexRank, RANK_MAX } from '../game/legendary';
 import { ROMAN, rankText, rankHeld, rankedName, teachLine } from '../game/legendRanks';
 import { perkOf } from '../game/perks';
 import { h } from './dom';
-import { int, dec } from './fmt';
+import { int, dec } from '../core/fmt';
 import { img } from './icons';
 import { ic, type Change } from './kit';
 import { MOD_TIPS } from './statTips';
@@ -17,7 +17,7 @@ export const tile = (it: ItemInst) => h('span', { class: 'tile', style: raritySt
 export const rarityStyle = (r: number) => `color:${RARITY_COLORS[r]}`;
 
 export function itemName(it: ItemInst) {
-  return ITEMS[it.id].name + (it.lootPower ? ` · Power ${it.lootPower}` : '') + (it.trialTier ? ` · Ascension ${it.trialTier}` : '') + (it.plus ? ` +${it.plus}` : '') + (it.legend && LEGENDS[it.legend] ? ` ✦ ${rankedName(G.save, it.legend)}` : '') + (perkOf(it) ? ` ◆ ${perkOf(it)!.name}` : '');
+  return ITEMS[it.id].name + (it.lootPower ? ` · Power ${int(it.lootPower)}` : '') + (it.trialTier ? ` · Ascension ${it.trialTier}` : '') + (it.plus ? ` +${it.plus}` : '') + (it.legend && LEGENDS[it.legend] ? ` ✦ ${rankedName(G.save, it.legend)}` : '') + (perkOf(it) ? ` ◆ ${perkOf(it)!.name}` : '');
 }
 
 /** A piece's Legendary Power, as the item cards show it: its rank in the Codex and what that adds, then what breaking
@@ -56,8 +56,8 @@ export function lineChanges(now: Partial<Record<ModKey, number>>, then: Partial<
   });
 }
 
-/** A line as it is written, its number whole from a hundred up and with separators. */
-export const modText = (k: ModKey, v: number) => MOD_LABEL[k](Math.abs(v) >= 100 ? Math.round(v) : Math.round(v * 10) / 10).replace(/\d{4,}/g, (n) => int(Number(n)));
+/** A line as it is written, its number whole from a hundred up. */
+export const modText = (k: ModKey, v: number) => MOD_LABEL[k](Math.abs(v) >= 100 ? Math.round(v) : v);
 
 export function modLines(m: Partial<Record<ModKey, number>>, cmp?: Partial<Record<ModKey, number>>) {
   const keys = new Set<ModKey>([...Object.keys(m), ...(cmp ? Object.keys(cmp) : [])] as ModKey[]);

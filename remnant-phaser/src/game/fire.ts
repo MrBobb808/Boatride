@@ -2,17 +2,20 @@
 // condition is worth heat; the heat a chapter's last boss falls under is kept as that chapter's seal (I, II or III),
 // and the first time each tier is reached it pays. With no condition chosen a replay is exactly what it was. Pure
 // numbers and the save; the scene applies them (scenes/World.ts) and the Chapters page offers them.
+import { int } from '../../../remnant/src/core/fmt';
 import { addMaterial } from '../../../remnant/src/game/state';
 import { giveLegend } from './day';
 import type { PhaserSave } from './save';
 
-export type FireId = 'tough' | 'fierce' | 'fasting' | 'sevenfold';
+export type FireId = 'tough' | 'fierce' | 'fasting' | 'sevenfold' | 'marked';
 export interface FireDef { id: FireId; name: string; says: string; heat: number; hp: number; dmg: number }
 export const FIRES: FireDef[] = [
   { id: 'tough', name: 'Tried Metal', says: 'Foes and bosses have 40% more health', heat: 1, hp: 1.4, dmg: 1 },
   { id: 'fierce', name: 'Hotter Coals', says: 'Their blows land 30% harder', heat: 1, hp: 1, dmg: 1.3 },
   { id: 'fasting', name: 'Fasting', says: 'Balm is sealed: rest at altars only', heat: 2, hp: 1, dmg: 1 },
   { id: 'sevenfold', name: 'Seven Times Hotter', says: 'A further 30% health and 20% harder blows', heat: 2, hp: 1.3, dmg: 1.2 },
+  // The scene makes them as each room loads (the shared game/affixes.ts markRoom).
+  { id: 'marked', name: 'Elites Marked', says: 'Marked elites stand among the foes of every room', heat: 1, hp: 1, dmg: 1 },
 ];
 export const MAX_HEAT = FIRES.reduce((a, f) => a + f.heat, 0);
 /** The final boss of each chapter: its fall under the Fire seals the chapter. */
@@ -39,7 +42,7 @@ export function refine(s: PhaserSave, chapter: number, rnd: () => number = Math.
   (f.seals ??= {})[chapter] = Math.max(sealOf(s, chapter), heat);
   for (let t = before + 1; t <= tier; t++) {
     const silver = 400 * t * Math.max(1, chapter);
-    s.silver += silver; addMaterial(s, 'covenant_fragment', 2 * t); gifts.push(`${silver} silver`, `${2 * t} Covenant Fragments`);
+    s.silver += silver; addMaterial(s, 'covenant_fragment', 2 * t); gifts.push(`${int(silver)} silver`, `${2 * t} Covenant Fragments`);
     if (t >= 2) gifts.push(`${giveLegend(s, rnd)} (a legendary piece)`);
   }
   return { heat, tier, first: tier > before, gifts };

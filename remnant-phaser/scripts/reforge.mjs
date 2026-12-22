@@ -38,7 +38,8 @@ try {
   assert.ok(/^\d+%to better$/.test(shown.low.chance) && shown.low.dock.includes(shown.low.chance + ' it') && !shown.low.off && shown.top.go === 'At its best' && shown.top.off, `a low line shows its chance, and says it is one; a line at the top cannot be reforged (${JSON.stringify(shown)})`);
   await page.screenshot({ path: 'qa/reforge.png' });
 
-  // Reforge the low line until it is at its best: it never falls, and every try is paid for.
+  // Reforge the low line until it is at its best: it never falls, and every try is paid for. The dice are spread evenly
+  // over the range (golden-ratio steps): one roll in eighteen is the best, so with free dice 60 tries missed it 3% of the time.
   let last = made.lo, tries = 0, rose = 0;
   for (; tries < 60; tries++) {
     const off = await E(page, () => document.querySelector('[data-k=rf_go]')?.disabled ?? true);
@@ -47,7 +48,9 @@ try {
     await E(page, () => { const s = window.__remnant.world.save; s.silver = Math.max(s.silver, 5000); s.materials.relic_dust = Math.max(s.materials.relic_dust, 10); });
     const b2 = await E(page, () => { const s = window.__remnant.world.save; return { silver: s.silver, dust: s.materials.relic_dust }; });
     void before;
+    await E(page, (roll) => { window.dice ??= Math.random; Math.random = () => roll; }, (0.3 + tries * 0.618034) % 1);
     await page.click('[data-k=rf_go]');
+    await E(page, () => { Math.random = window.dice; });
     const now = await E(page, () => { const s = window.__remnant.world.save, it = s.inventory.find((i) => i.uid === 'rf_test'); return { v: it.affixes[0].v, silver: s.silver, dust: s.materials.relic_dust }; });
     assert.ok(now.v >= last, `a reforge never makes a line worse (${last} → ${now.v})`);
     assert.ok(now.silver === b2.silver - 480 && now.dust === b2.dust - 2, `each reforge of an epic piece costs 480 silver and 2 shards (${JSON.stringify({ b2, now })})`);

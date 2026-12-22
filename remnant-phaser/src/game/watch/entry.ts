@@ -1,7 +1,7 @@
 // The way into the Watch from a journey: its line in the pause menu's Journey, Modes (the shared list's host hook).
 import { addMode } from '../../../../remnant/src/ui/modes';
 import { G } from '../../classic/shim/ctx';
-import { int } from '../../../../remnant/src/ui/fmt';
+import { int } from '../../../../remnant/src/core/fmt';
 import type { PhaserSave } from '../save';
 
 export const notNow = () => (G.world?.bossActive || G.world?.transitioning ? 'After this fight' : null);

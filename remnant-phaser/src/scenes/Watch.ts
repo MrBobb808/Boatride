@@ -5,6 +5,7 @@
 // game/watch/defs.ts, its panel in game/watch/ui.ts; its progress is the save's optional `watch`.
 import '../../../remnant/src/ui/styles.css';
 import { READ } from '../game/hud/kit';
+import { int } from '../../../remnant/src/core/fmt';
 import Phaser from 'phaser';
 import { loadSave, newSave, writeSave, type PhaserSave } from '../game/save';
 import { settleDay } from '../game/day';
@@ -592,7 +593,7 @@ export class Watch extends Phaser.Scene {
     const cape = D.CAPE_AT[gate];
     if (cape) { const st = (this.save.store ??= {}); (st.capes ??= []).includes(cape) || st.capes.push(cape); }
     const blade = D.BLADES[gate - 1];
-    if (!quiet) this.ui.toast(`Gate ${gate} holds · +${silver} silver for the journey${cape ? ' · and a cape' : ''}${blade ? ` · a new blade: ${blade.name} (Hero → armoury)` : ''}`, 3.6);
+    if (!quiet) this.ui.toast(`Gate ${gate} holds · +${int(silver)} silver for the journey${cape ? ' · and a cape' : ''}${blade ? ` · a new blade: ${blade.name} (Hero → armoury)` : ''}`, 3.6);
   }
 
   /** A new day (or the first): the streak's news, as a toast. `quiet` on opening (the welcome card speaks first). */

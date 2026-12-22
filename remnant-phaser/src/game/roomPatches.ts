@@ -3,6 +3,7 @@
 import { patchChapterOne } from './pilot';
 import { patchSecrets } from './secretRooms';
 import { registerPsalms } from './psalms';
+import { registerWings } from './wings';
 
 // The Chapter I pilot reshapes the shared rooms for this build only (POLISH_PLAN §12c).
 patchChapterOne();
@@ -10,3 +11,5 @@ patchChapterOne();
 patchSecrets();
 // Psalter Pages are key items, and two chests hold one (POLISH_PLAN §12d).
 registerPsalms();
+// The Bearing Wings, Chapter XIV's gift: a third jump (wings.ts).
+registerWings();

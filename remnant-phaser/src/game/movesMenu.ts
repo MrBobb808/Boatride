@@ -15,6 +15,8 @@ import { BARAK_MOVES } from './barak';
 import { URI_MOVES } from './uriKit';
 import { BOW_MOVES } from './bow';
 import { hasChains } from './chains';
+import { hasWings } from './wings';
+import { dec, int } from '../../../remnant/src/core/fmt';
 import { CRASH_COST } from './itemCrash';
 import { controlName, heavyInReach, withControls, type MoveInfo } from './moveInfo';
 import type { PhaserSave } from './save';
@@ -39,6 +41,9 @@ const FORM: Record<MovesHero, [string, string]> = {
   barak: ['Tempest Beast', 'A third harder, longer reach, and every jab and chain leaps once more. Dodge is the Lightning Step.'],
 };
 
+/** The third jump, every hero's (wings.ts). */
+const WINGS_MOVE = ['Bearing Wings', '{jump} {jump} {jump}', 'A third leap in the air, once the Eagle Plume has given the second.'] as const;
+
 /** The moves the kit's own data lists, as the page shows them. */
 export const kitMoves = (hero: MovesHero): MoveInfo[] => [...Object.values(hero === 'barak' ? BARAK_MOVES : hero === 'uri' ? URI_MOVES : BOW_MOVES) as MoveInfo[], ...MORE[hero]];
 
@@ -57,11 +62,11 @@ export function movesFor(hero: MovesHero, host: { save: PhaserSave }): ReturnTyp
       button('Show the Heavy button', () => { settings.heavyButton = true; saveSettings(); openMenu(menuTab()); }, { k: 'moves_heavy_on' })) : null,
     groups: [
       { title: 'Strikes', rows: all.filter((m) => !air(m) && !guard(m)).map(row) },
-      { title: 'In the air', rows: all.filter(air).map(row) },
+      { title: 'In the air', rows: [...all.filter(air).map(row), { name: WINGS_MOVE[0], how: how(WINGS_MOVE[1]), says: WINGS_MOVE[2], ok: hasWings(s), why: 'lent in Chapter XIV', k: 'mv_wings' }] },
       { title: 'Dodge and parry', rows: all.filter(guard).map(row) },
       { title: 'Abilities', rows: skills.map((d, i): MoveRow => {
         const at = slotOf(d.id, i), learned = level >= (d.level ?? 0);
-        return { name: d.name, how: at >= 0 ? how(`{skill${at + 1}}`) : null, says: `${d.desc} ${d.cost} energy, ${d.cd} s.`, ok: learned && at >= 0, why: learned ? 'not on a button' : `level ${d.level}`, k: 'mv_skill' };
+        return { name: d.name, how: at >= 0 ? how(`{skill${at + 1}}`) : null, says: `${d.desc} ${int(d.cost)} energy, ${dec(d.cd)} s.`, ok: learned && at >= 0, why: learned ? 'not on a button' : `level ${d.level}`, k: 'mv_skill' };
       }) },
       { title: 'When the gauges are full', rows: [
         { name: form[0], how: how('{transform}'), says: form[1], ok: open, why: 'level 25', k: 'mv_form' },
@@ -76,6 +81,7 @@ export function addEliorMoves(host: { save: PhaserSave }) {
     ['The Sundered Chains', `{chain} ×3${heavyInReach() ? ', or {down} + {heavy}' : ''}`, 'Two long lashes and a slam through every foe in reach; once more, the cyclone.', hasChains(host.save), 'strikes'],
     ['Hook', '{chain} at a far foe', 'A light foe is dragged to him; a heavy one carries him to it, into a strike.', hasChains(host.save), 'strikes'],
     ['Item Crash', '{up} + {sub}', `The sub-weapon made great, for ${CRASH_COST} hearts.`, !!host.save.sub, 'strikes'],
+    [...WINGS_MOVE, hasWings(host.save), 'air'],
     ['Close Call', '{dodge} through a blow', 'The next strike within a moment lands half again harder.', true, 'guard'],
   ]);
 }

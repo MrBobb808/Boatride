@@ -63,6 +63,9 @@ whole cast shares one pixel grid.
   - bodies too large for the buffer (the giant bosses);
   - Smooth mode.
 
+`pixelHero.ts` registers itself with `actors.ts` (`pixelPainter`) when `setPixelArt(true)` is called, so a build that
+never turns it on does not load it.
+
 ## Adding a look
 
 - New `HumanStyle` options need a pixel version in `pixelHero.ts` next to

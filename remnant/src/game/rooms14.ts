@@ -9,6 +9,10 @@
 //   V   The river: the threshold of the house, the waters measured to the ankles, knees, loins and a river to swim
 //       in, trees on both banks, and the sea made whole.
 // Coordinates are tiles; an entity's y is the row its feet stand on. The art is render/env14.ts.
+//
+// The way through every room, east and west, is a plain jump's (remnant-phaser/scripts/ch14-walls.mjs walks it): a
+// one-way ledge at most three rows up, a wall at most four (he vaults the lip), a gap at most four tiles on the level.
+// The hidden caches may ask more.
 
 import { MapBuilder, type RoomDef, type Exit, type EntDef, type Biome } from './tiles';
 
@@ -104,6 +108,8 @@ function oliveTerraces() {
   // terraces stepping down then up the hillside, held by dry-stone walls
   b.rect(6, 21, 22, 4).rect(28, 23, 20, 2);
   b.rect(48, 21, 18, 4).rect(66, 18, 20, 7).rect(86, 15, 20, 10).rect(106, 12, 18, 13);
+  // a course of the first wall left standing for a step, so the way back up is a man's climb
+  b.rect(6, 18, 4, 3);
   b.plat(30, 18, 6).plat(40, 14, 5).plat(56, 13, 6).plat(74, 11, 5).plat(94, 8, 5);
   const ents: EntDef[] = [
     { t: 'decor', k: 'olive_tree', x: 12, y: 21, h: 5 },
@@ -141,6 +147,8 @@ function watchHill() {
   // the shoulder of the hill, climbed on ledges, with the tower on its crown
   b.rect(4, 28, 20, 3).rect(24, 25, 14, 6).rect(38, 22, 12, 9).rect(50, 18, 14, 13).rect(64, 14, 40, 17);
   b.plat(28, 19, 6).plat(42, 15, 5).plat(54, 11, 5);
+  // the goat steps up the scarp he came down, back to the terraces
+  b.plat(5, 25, 4).plat(10, 22, 3).plat(5, 19, 4).plat(10, 16, 3).plat(5, 14, 3);
   b.rect(80, 4, 6, 1, 'W');
   const ents: EntDef[] = [
     { t: 'decor', k: 'olive_tree', x: 14, y: 28, h: 5 },
@@ -175,6 +183,8 @@ function alarmVillage() {
   b.rect(3, 14, 6, 9);
   b.plat(18, f - 4, 6).plat(40, f - 4, 6).plat(62, f - 4, 6).plat(92, f - 4, 6).plat(112, f - 4, 6);
   b.plat(28, 13, 5).plat(76, 12, 6);
+  // drying-racks against the bank under the hill road
+  b.plat(12, 20, 4).plat(9, 17, 4);
   const ents: EntDef[] = [
     { t: 'decor', k: 'stone_house', x: 18, y: f, w: 6, h: 4 },
     { t: 'decor', k: 'well', x: 32, y: f },
@@ -221,7 +231,7 @@ function vineyardRoad() {
   // the road dips through two dry wadis lined with stakes the host drove in
   b.clear(30, f, 10, 3).rect(30, f + 2, 10, 1, '^');
   b.clear(84, f, 12, 3).rect(84, f + 2, 12, 1, '^');
-  b.plat(31, f - 4, 3).plat(36, f - 6, 3).plat(86, f - 4, 3).plat(91, f - 6, 3);
+  b.plat(31, f - 3, 3).plat(36, f - 3, 3).plat(86, f - 3, 3).plat(91, f - 3, 3);
   b.rect(52, f - 3, 16, 3).rect(56, f - 6, 8, 3);
   b.rect(110, f - 4, 30, 4);
   b.plat(104, 12, 6).plat(118, 9, 5);
@@ -234,12 +244,12 @@ function vineyardRoad() {
     { t: 'decor', k: 'spear_cairn', x: 114, y: f - 4 },
     { t: 'decor', k: 'olive_tree', x: 130, y: f - 4, h: 5, flip: true },
     { t: 'enemy', k: 'knight', x: 20, y: f, face: -1 },
-    { t: 'enemy', k: 'sapper', x: 38, y: f - 6, face: -1 },
+    { t: 'enemy', k: 'sapper', x: 38, y: f - 3, face: -1 },
     { t: 'enemy', k: 'hound', x: 46, y: f, face: -1 },
     { t: 'enemy', k: 'brute', x: 60, y: f - 6, face: -1 },
     { t: 'npc', k: 'naomi', x: 56, y: f - 6, face: 1, ncond: 'ch14_rescued_naomi' },
     { t: 'enemy', k: 'knight', x: 76, y: f, face: -1 },
-    { t: 'enemy', k: 'archer', x: 93, y: f - 6, face: -1 },
+    { t: 'enemy', k: 'archer', x: 93, y: f - 3, face: -1 },
     { t: 'enemy', k: 'bulwark', x: 102, y: f, face: -1 },
     { t: 'enemy', k: 'knight', x: 120, y: f - 4, face: -1 },
     { t: 'enemy', k: 'hound', x: 126, y: f - 4, face: -1 },
@@ -280,7 +290,7 @@ function dustRoad() {
   ];
   return room(b, {
     id: 'dust_road', name: 'The Dust Road', region: UNWALLED, biome: 'unwalled', music: 'tower', seed: 1426,
-    dark: 0.2, weather: 'dust', fl: f, fr: f - 4, prev: 'vineyard_road', next: 'refuge_cave', map: [49, 5.7],
+    dark: 0.2, weather: 'dust', fl: f, fr: f, prev: 'vineyard_road', next: 'refuge_cave', map: [49, 5.7],
     spawns: { left: { x: 5, y: f, face: 1 } },
     ents,
   });
@@ -335,6 +345,8 @@ function northPass() {
   // a gorge climbing north, its sides cut into ledges the host's archers hold
   b.rect(16, 26, 14, 3).rect(30, 23, 12, 6).rect(42, 20, 16, 9).rect(58, 17, 10, 12);
   b.rect(68, 22, 14, 7).rect(82, 19, 16, 10).rect(98, 15, 34, 14);
+  // a fallen shelf under the scarp, a step for the way back
+  b.rect(68, 20, 4, 2);
   b.plat(34, 15, 6).plat(48, 12, 6).plat(62, 10, 5).plat(84, 11, 6).plat(102, 8, 6);
   const ents: EntDef[] = [
     { t: 'decor', k: 'boundary_stone', x: 10, y: 29 },
@@ -513,15 +525,18 @@ function siegeLines() {
   // trenches dug by the host, earthworks between, and towers to climb
   b.clear(24, f, 10, 3).rect(24, f + 2, 10, 1, '^');
   b.clear(70, f, 12, 3).rect(70, f + 2, 12, 1, '^');
-  b.plat(25, f - 4, 3).plat(30, f - 5, 3).plat(72, f - 4, 3).plat(77, f - 5, 3);
+  b.plat(25, f - 3, 3).plat(30, f - 3, 3).plat(72, f - 3, 3).plat(77, f - 3, 3);
   b.rect(40, f - 4, 20, 4).rect(90, f - 6, 22, 6);
   b.rect(46, f - 12, 1, 8, 'W').rect(46, f - 12, 8, 1, 'W');
+  // the sappers' own scaffold up and over the mantlet (eight tiles: more than two leaps), and their steps up the bank
+  b.plat(41, f - 7, 3).plat(43, f - 10, 3).plat(56, f - 7, 3).plat(54, f - 10, 2);
+  b.rect(87, f - 3, 3, 3).rect(112, f - 3, 3, 3);
   b.plat(98, 12, 6).plat(116, 15, 6).plat(128, 11, 6);
   const ents: EntDef[] = [
     { t: 'decor', k: 'siege_tower', x: 14, y: f, h: 10 },
     { t: 'decor', k: 'host_banner', x: 44, y: f - 4 },
     { t: 'decor', k: 'siege_tower', x: 58, y: f - 4, h: 11, v: 1 },
-    { t: 'decor', k: 'spear_cairn', x: 86, y: f },
+    { t: 'decor', k: 'spear_cairn', x: 84, y: f },
     { t: 'decor', k: 'siege_tower', x: 104, y: f - 6, h: 9 },
     { t: 'decor', k: 'host_banner', x: 120, y: f },
     { t: 'decor', k: 'broken_wall', x: 130, y: f, w: 10 },
@@ -531,7 +546,7 @@ function siegeLines() {
     { t: 'enemy', k: 'sapper', x: 48, y: f - 12, face: -1 },
     { t: 'enemy', k: 'brute', x: 52, y: f - 4, face: -1 },
     { t: 'enemy', k: 'bulwark', x: 64, y: f, face: -1 },
-    { t: 'enemy', k: 'golem', x: 88, y: f, face: -1 },
+    { t: 'enemy', k: 'golem', x: 84, y: f, face: -1 },
     { t: 'enemy', k: 'archer', x: 100, y: 12, face: -1 },
     { t: 'enemy', k: 'knight', x: 108, y: f - 6, face: -1 },
     { t: 'enemy', k: 'priest', x: 118, y: 15, face: -1 },
@@ -582,12 +597,14 @@ function fallenWalls() {
   b.rect(14, f - 3, 12, 3).rect(26, f - 6, 8, 6).rect(48, f - 2, 10, 2);
   b.rect(58, f, 16, 1, 'X');
   b.rect(80, f - 5, 12, 5).rect(92, f - 9, 8, 9).rect(110, f - 4, 22, 4);
+  // where the walls came down they left blocks: a step on each side of the tall ones
+  b.rect(34, f - 3, 3, 3).rect(77, f - 3, 3, 3).rect(100, f - 6, 3, 6).rect(103, f - 3, 3, 3);
   b.plat(38, 14, 6).plat(64, 16, 5).plat(102, 10, 6);
   const ents: EntDef[] = [
     { t: 'decor', k: 'broken_wall', x: 4, y: f, w: 8 },
-    { t: 'decor', k: 'boundary_stone', x: 36, y: f },
+    { t: 'decor', k: 'boundary_stone', x: 38, y: f },
     { t: 'decor', k: 'broken_wall', x: 40, y: f, w: 6 },
-    { t: 'decor', k: 'siege_tower', x: 76, y: f, h: 8, v: 1 },
+    { t: 'decor', k: 'siege_tower', x: 75, y: f, h: 8, v: 1 },
     { t: 'decor', k: 'broken_wall', x: 112, y: f - 4, w: 12 },
     { t: 'light', k: 'glow', x: 66, y: f, r: 90, c: '#ff7a3a' },
     { t: 'enemy', k: 'knight', x: 20, y: f - 3, face: -1 },
@@ -617,6 +634,11 @@ function steepPlaces() {
   b.plat(54, 24, 6).plat(40, 20, 6).plat(26, 17, 6).plat(42, 12, 6).plat(58, 9, 6);
   b.rect(70, 12, 30, 28);
   b.rect(60, 36, 8, 1, 'X').rect(64, 30, 6, 1, 'X');
+  // what fell still hangs in the slope: slabs between the ledges, near enough to leap from one to the next, up to the
+  // lip and back, and out of the gulf for one who falls
+  b.plat(11, 33, 3).plat(27, 34, 2).rect(38, 36, 6, 4).plat(40, 30, 3).plat(51, 26, 2);
+  b.plat(48, 22, 3).plat(34, 18, 3).plat(33, 15, 3).plat(38, 13, 3).plat(51, 10, 3).plat(64, 11, 2);
+  b.plat(56, 33, 3).plat(52, 30, 3);
   const ents: EntDef[] = [
     { t: 'decor', k: 'broken_wall', x: 16, y: 36, w: 8 },
     { t: 'decor', k: 'boundary_stone', x: 34, y: 32 },
@@ -648,11 +670,13 @@ function rentValley() {
   b.rect(0, 16, 6, 9);
   // fissures still opening, glowing at the bottom
   for (const [x, w] of [[22, 6], [48, 8], [80, 6], [108, 8]] as const) b.clear(x, f, w, 3).rect(x, f + 2, w, 1, '^');
-  b.plat(24, 19, 3).plat(50, 19, 4).plat(82, 19, 3).plat(110, 19, 4);
+  b.plat(24, f - 3, 2).plat(50, f - 3, 4).plat(82, f - 3, 2).plat(110, f - 3, 4);
   b.rect(60, f - 5, 12, 5).rect(92, f - 3, 10, 3);
+  // stones shaken off the scarps lie at their feet: steps, both ways
+  b.rect(6, 19, 3, 6).rect(9, 22, 3, 3).rect(57, f - 3, 3, 3).rect(72, f - 3, 3, 3);
   b.plat(64, 13, 6).plat(124, 14, 6);
   const ents: EntDef[] = [
-    { t: 'decor', k: 'boundary_stone', x: 12, y: f },
+    { t: 'decor', k: 'boundary_stone', x: 14, y: f },
     { t: 'decor', k: 'broken_wall', x: 34, y: f, w: 8 },
     { t: 'decor', k: 'broken_wall', x: 118, y: f, w: 10 },
     { t: 'decor', k: 'boundary_stone', x: 62, y: f - 5 },
@@ -666,7 +690,7 @@ function rentValley() {
     { t: 'enemy', k: 'knight', x: 40, y: f, face: -1 },
     { t: 'enemy', k: 'gale', x: 56, y: 12, face: -1 },
     { t: 'enemy', k: 'brute', x: 66, y: f - 5, face: -1 },
-    { t: 'enemy', k: 'golem', x: 74, y: f, face: -1 },
+    { t: 'enemy', k: 'golem', x: 77, y: f, face: -1 },
     { t: 'enemy', k: 'archer', x: 96, y: f - 3, face: -1 },
     { t: 'enemy', k: 'golem', x: 104, y: f, face: -1, elite: 'rent_golem' },
     { t: 'enemy', k: 'gale', x: 126, y: 10, face: -1 },
@@ -725,6 +749,8 @@ function gogAscent() {
   b.plat(58, 21, 6).plat(46, 17, 6).plat(32, 14, 6).plat(48, 10, 6);
   b.rect(62, 10, 54, 25);
   b.rect(70, 9, 1, 1, '^').rect(84, 9, 2, 1, '^');
+  // shelves between the switchbacks, and three down the shaft for one who falls in it
+  b.plat(54, 19, 3).plat(40, 16, 3).plat(40, 12, 5).plat(56, 32, 2).plat(56, 29, 2).plat(59, 26, 2);
   b.plat(90, 5, 6);
   const ents: EntDef[] = [
     { t: 'decor', k: 'host_banner', x: 20, y: 32 },
@@ -829,6 +855,8 @@ function templeThreshold() {
   b.stairs(20, f, 4, 3, 1);
   b.rect(32, f - 4, 26, 4);
   pool(b, 58, f, 38, 1);
+  // the lowest step stands in the water
+  b.rect(58, f - 2, 3, 3);
   b.plat(40, 11, 8);
   const ents: EntDef[] = [
     { t: 'decor', k: 'olive_tree', x: 8, y: f, h: 5 },
@@ -839,7 +867,7 @@ function templeThreshold() {
     { t: 'decor', k: 'river_fish', x: 80, y: f, v: 4 },
     { t: 'light', k: 'glow', x: 45, y: f - 8, r: 140, c: '#fff4d0' },
     { t: 'altar', x: 12, y: f, id: 'temple_threshold' },
-    { t: 'current', x: 58, y: f, w: 38, h: 1, vx: 20, vy: 0 },
+    { t: 'current', x: 61, y: f, w: 35, h: 1, vx: 20, vy: 0 },
     { t: 'trigger', x: 50, y: f - 13, w: 2, h: 9, id: 'threshold' },
     { t: 'chest', x: 44, y: 11, id: 'threshold_lintel', secret: true, loot: HOST_LOOT },
   ];

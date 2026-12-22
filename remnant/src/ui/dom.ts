@@ -173,12 +173,16 @@ function move(dir: Dir) {
     els[0].focus();
     return;
   }
-  const best = acrossDock(cur, els, dir) ?? beside(cur.getBoundingClientRect(), els.filter((e) => e !== cur), dir);
+  // A card taller than its page's view is read to its end before the focus leaves it.
+  const page = dir === 'up' || dir === 'down' ? cur.closest<HTMLElement>('.scroll, .rows') : null, r = cur.getBoundingClientRect(), view = page?.getBoundingClientRect();
+  const turn = () => { const at = page!.scrollTop; page!.scrollBy(0, (dir === 'down' ? 0.7 : -0.7) * page!.clientHeight); return page!.scrollTop !== at; };
+  if (view && (dir === 'down' ? r.bottom > view.bottom + 8 : r.top < view.top - 8) && turn()) return;
+  const best = acrossDock(cur, els, dir) ?? beside(r, els.filter((e) => e !== cur), dir);
   if (best) {
     best.focus();
     best.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     sfx('ui', { vol: 0.5 });
-  }
+  } else if (view) turn();
 }
 
 let navInstalled = false;

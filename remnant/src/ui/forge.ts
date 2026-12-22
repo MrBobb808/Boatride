@@ -9,7 +9,7 @@ import { ROMAN, rankedName } from '../game/legendRanks';
 import { reforge, reforgeCost, lineRange, lineAt, betterChance, REFORGE_SHARD } from '../game/reforge';
 import { sfx } from '../audio/audio';
 import { h } from './dom';
-import { int, pct, count } from './fmt';
+import { int, pct, count } from '../core/fmt';
 import { ic, pips, primary, button, row, twice, compare } from './kit';
 import { itemSub, lineChanges, modText, rankLines, rarityStyle, tile } from './itemView';
 import { costTable, shortOf } from './crafting';

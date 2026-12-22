@@ -9,7 +9,7 @@ import { dailyFor, rankedUsed } from '../../../remnant/src/game/daily';
 import { G } from '../classic/shim/ctx';
 import { pushLayer, popLayer } from '../../../remnant/src/ui/dom';
 import { HOME_ICONS } from '../../../remnant/src/ui/homeIcons';
-import { int, count } from '../../../remnant/src/ui/fmt';
+import { int, count } from '../../../remnant/src/core/fmt';
 import { chapterOf, roomName } from './roomFacts';
 import { writeSave, type PhaserSave } from './save';
 import { shouldRemind, noteReminded } from './backup';

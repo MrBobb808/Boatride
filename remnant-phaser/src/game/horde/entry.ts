@@ -1,6 +1,6 @@
 // The way into the Horde from a journey: its line in the pause menu's Journey, Modes (the shared list's host hook).
 import { addMode } from '../../../../remnant/src/ui/modes';
-import { int } from '../../../../remnant/src/ui/fmt';
+import { int } from '../../../../remnant/src/core/fmt';
 import { notNow } from '../watch/entry';
 import type { PhaserSave } from '../save';
 

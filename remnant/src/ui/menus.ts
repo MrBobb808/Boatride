@@ -98,13 +98,17 @@ const SECTIONS: Section[] = [
 /** What a host's own page gets: what every page gets, and the hero whose pages are open. */
 export interface MenuPageKit extends PageCtx { hero: HeroDef }
 const PAGES: Record<string, (c: MenuPageKit) => HTMLElement> = {
-  quests: questsPage, map: mapPage, chapters: chaptersPage, modes: modesPage,
+  quests: questsPage, map: (c) => hostMap?.(c) ?? mapPage(c), chapters: chaptersPage, modes: modesPage,
   echoes: squadPage, imprints: imprintsPage,
   items: itemsPage, gear: gearPage, crafting: (c) => craftingPage(c), store: storePage,
   lore: lorePage, bestiary: bestiaryPage, valor: valorPage, progression: () => progressionTab(),
   set_sound: soundPage, set_display: displayPage, set_controls: (c) => controlsPage(c, editControls), set_access: accessPage, set_game: gamePage, system: savePage,
 };
 const HERO_PAGES: Record<HeroPage, (H: HeroDef, c: PageCtx) => HTMLElement> = { character: characterPage, equipment: equipmentPage, skills: skillsPage, abilities: abilitiesPage, moves: (H) => movesPage(H) };
+
+let hostMap: ((c: MenuPageKit) => HTMLElement | null) | null = null;
+/** A host build's own Map page while it has one to show (the Phaser build's Wilderness run); the original sets none. */
+export function setHostMap(f: typeof hostMap) { hostMap = f; }
 
 /** The hero whose pages are open. */
 let who: HeroDef = HEROES[0];

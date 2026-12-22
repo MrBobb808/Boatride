@@ -198,7 +198,7 @@ export function kitStats(s: PhaserSave, hero: KitHero, elior: Derived): Derived 
   d.critDmg += r(hero === 'uri' ? 'u_white' : 'b_keen') * 0.1;
   d.speed *= 1 + r(hero === 'uri' ? 'u_stride' : 'b_swift') * 0.04;
   d.maxHp = Math.round(d.maxHp * (1 + r(p + 'vigor') * 0.04));
-  d.dr = Math.min(0.9, 1 - (1 - d.dr) * Math.pow(0.95, r(p + 'hide')));
+  d.dr = Math.min(1 - 0.1 * d.ward, 1 - (1 - d.dr) * Math.pow(0.95, r(p + 'hide')));
   d.abil += r(p + 'focus') * 0.06 * (1 + honed(k.honed, 'lamp') * 0.01);
   d.maxCe += r(p + 'focus') * 10;
   d.skillRecharge *= r(p + 'deep') ? 1.15 : 1;

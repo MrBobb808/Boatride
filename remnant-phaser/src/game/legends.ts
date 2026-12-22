@@ -6,8 +6,12 @@ import Phaser from 'phaser';
 import { fx, PK } from '../../../remnant/src/render/fx';
 import { wornLegends, codexRank } from '../../../remnant/src/game/legendary';
 import { rankMult, KINDLED_COOL } from '../../../remnant/src/game/legendRanks';
+import { wildPower } from './wilderness/run';
+import type { PhaserSave } from './save';
 import type { PlayableHero } from './style';
 import type { FoeLike, WorldApi } from './types';
+import type { Entity } from '../../../remnant/src/game/entity';
+import { ROAD_CHILL } from './reactions';
 import { isSolid, TILE, type T } from '../shared';
 
 /** What the powers need from the hero. Uri's and Barak's own powers (Coals, Kindled Heart, the Returning Bolt, the
@@ -22,7 +26,11 @@ interface Fire { t: number; x: number; y: number; tick: number; r: number; mult:
 interface Bolt { on: boolean; x: number; y: number; vx: number; vy: number; t: number; target: FoeLike | null; hops: number; mult: number; css: string; img: Phaser.GameObjects.Image; glow: Phaser.GameObjects.Image; hit: Set<FoeLike> }
 
 const SIDES = [-1, 1] as const;
+/** A classic boss, or one of this build's own (the Crowns). */
+const isBoss = (f: FoeLike) => !!(f as { e?: Entity }).e?.isBoss || 'phaseMarks' in f;
 const hex = (c: string) => parseInt(c.slice(1, 7), 16);
+/** The powers of the gear a hero wears, into `out`: Uri's and Barak's is their own kits' (game/heroKit.ts). */
+export const gearLegends = (s: PhaserSave, h: PlayableHero, out: Set<string>) => wornLegends(s, h, out, h === 'uri' || h === 'barak' ? s.kits?.[h]?.equipment ?? {} : undefined);
 /** How far Barak's field of static reaches from where he landed. */
 const FIELD_R = 64;
 /** The Coals of Juniper's colour, which also marks them among the burning patches. */
@@ -76,13 +84,15 @@ export class Legends {
     this.refresh();
   }
 
-  /** The powers worn now (after gear changes, a switch, a pickup): the gear of the hero in play, Uri's and Barak's
-   * their own kits' (game/heroKit.ts). */
+  /** The powers worn now (after gear changes, a switch, a pickup): the gear of the hero in play, and the one a
+   * Wilderness run lends (game/wilderness/powers.ts). */
   refresh() {
     const p = this.hero(), s = this.w.save;
     if (!p || !s) return;
-    const h = p.hero;
-    wornLegends(s, h, this.on, h === 'uri' || h === 'barak' ? s.kits?.[h]?.equipment ?? {} : undefined);
+    gearLegends(s, p.hero, this.on);
+    // The one a Wilderness run lends is on no gear, but strikes at the rank the Codex has written of it.
+    const lent = wildPower(p.hero, this.on);
+    if (lent) this.on.add(lent);
     // A piece whose power is not in the Codex yet acts at rank I.
     for (const id of this.on) { const r = Math.max(1, codexRank(s, id)); this.ranks[id] = r; this.mults[id] = rankMult(id, r); }
   }
@@ -95,16 +105,16 @@ export class Legends {
   // ---------------------------------------------------------------- damage
 
   private dmg(mult: number) { return Math.max(1, Math.round(this.hero().power() * mult)); }
-  /** Wound every foe within `r` of (x, y). Returns how many it struck. */
-  private blast(x: number, y: number, r: number, mult: number, o: { kx?: number; ky?: number; poise?: number; skip?: FoeLike | null; pull?: boolean } = {}) {
+  /** Wound every foe within `r` of (x, y). Returns how many it struck. `adds`: a boss takes the wound and keeps its poise. */
+  private blast(x: number, y: number, r: number, mult: number, o: { kx?: number; ky?: number; poise?: number; skip?: FoeLike | null; pull?: boolean; adds?: boolean } = {}) {
     let n = 0;
     const dmg = this.dmg(mult);
     for (const f of this.w.foes()) {
       if (!f.alive || f === o.skip) continue;
       const b = f.box, dx = Math.max(b.left - x, 0, x - b.right), dy = Math.max(b.top - y, 0, y - b.bottom);
       if (dx * dx + dy * dy > r * r) continue;
-      const dir = Math.sign(f.x - x) || 1, push = o.pull ? -dir : dir;
-      if (f.hit(dmg, push, 1.2, false, { kind: 'ability', kx: push * (o.kx ?? 60), ky: o.ky ?? -40, poise: o.poise ?? 12 })) { n++; this.slain(f); }
+      const dir = Math.sign(f.x - x) || 1, push = o.pull ? -dir : dir, firm = o.adds && isBoss(f);
+      if (f.hit(dmg, push, firm ? 0 : 1.2, false, { kind: 'ability', kx: push * (o.kx ?? 60), ky: o.ky ?? -40, poise: firm ? 0 : o.poise ?? 12 })) { n++; this.slain(f); }
     }
     return n;
   }
@@ -218,11 +228,12 @@ export class Legends {
 
   /** A foe fell to the hero or a power: Brimstone. The burst comes a beat later (so a chain cascades, and no blast
    * runs inside another's loop over the foes). */
-  kill(f: FoeLike) {
+  kill(f: FoeLike) { this.fell(f.x, f.box.centerY); }
+  fell(x: number, y: number) {
     if (!this.has('brimstone') || this.brimBudget <= 0) return;
     this.brimBudget--;
     this.count('brimstone');
-    this.queue('brim', f.x, f.box.centerY, 0.06, 1);
+    this.queue('brim', x, y, 0.06, 1);
   }
   private brim(x: number, y: number) {
     fx.ring(x, y, 6, 70, '#ff6a3a', 0.4, 4);
@@ -267,14 +278,15 @@ export class Legends {
       fx.hitSparks(next.x, next.box.centerY, 1, '#e6dcff', 8);
       from = next; leaps++;
     }
-    // Rank III: it bursts where it can leap no further, and staggers whoever stands there.
+    // Rank III: it bursts where it can leap no further, and staggers whoever stands there. Not a boss: alone, every
+    // proc ends on it, three a second, and it would kneel half the fight.
     if (this.rank('thunder') >= 3) {
       const x = from.x, y = from.box.centerY;
       fx.ring(x, y, 6, 60, '#c9b8ff', 0.35, 4);
       fx.hitSparks(x, y, 1, '#e6dcff', 14);
       this.w.flashLight?.(x, y, 130, '#c9b8ff', 0.3);
       this.count('thunder3');
-      this.blast(x, y, 56, LAST_LEAP, { ky: -60, poise: 40 });
+      this.blast(x, y, 56, LAST_LEAP, { ky: -60, poise: 40, adds: true });
     }
   }
   /** The Pillar of Fire, and at rank III a lesser one on either side. */
@@ -394,12 +406,13 @@ export class Legends {
   }
 
   /** The Chariot's road at rank III: a foe on it moves and strikes slowly until a moment after it is off (the frost's
-   * own slowing, worn as fire). */
+   * own slowing, worn as fire: it does not Shatter, reactions.ts). */
   private bind(p: Fire) {
     for (const f of this.w.foes()) {
-      const e = (f as { e?: { chill: number; burn: number } }).e, b = f.box;
+      const e = (f as { e?: Entity }).e, b = f.box;
       if (!e || !f.alive || b.right < p.x - p.r || b.left > p.x + p.r || Math.abs(b.bottom - p.y) > 28) continue;
-      e.chill = Math.max(e.chill, 1); e.burn = Math.max(e.burn, 1);
+      if (e.chill < ROAD_CHILL) { e.chill = ROAD_CHILL; this.w.reactions?.roadSlow(e); }
+      e.burn = Math.max(e.burn, 1);
     }
   }
 

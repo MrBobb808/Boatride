@@ -7,7 +7,7 @@ import { ENEMY_STATS } from '../game/enemies';
 import type { EnemyKind } from '../game/tiles';
 import { HUNT_STEPS } from '../game/progression';
 import { h } from './dom';
-import { int, pct } from './fmt';
+import { int, pct } from '../core/fmt';
 import { ic, row, kv } from './kit';
 import { listPage, dock, noDock, group, type PageCtx } from './page';
 

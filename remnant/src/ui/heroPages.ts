@@ -11,7 +11,7 @@ import { isLocked, toggleLock } from '../game/economy';
 import { G } from '../game/ctx';
 import { sfx } from '../audio/audio';
 import { h } from './dom';
-import { int, num, pct, mult, ms, dec, count } from './fmt';
+import { int, num, pct, ms, dec, count } from '../core/fmt';
 import { ic, loz, pips, cells, gauge, button, primary, strip, row, kv, compare, upBy, points, verse, details, offerUndo, fading } from './kit';
 import { derivedRows, changes, might, atCap, DERIVED_TIPS } from './statTips';
 import { gearIcon, tile, rarityStyle, modLines, legendLine, perkLine } from './itemView';
@@ -74,7 +74,7 @@ export const amounts = (c: PageCtx) => strip(AMOUNTS.map((n): [number, string] =
 const NOTES: Record<StatKey, string> = {
   vit: 'Each point above 5 adds 24 health and 0.75% total health, and strengthens health from armor.',
   str: 'Each point adds 5% damage, and 1.5 base attack above 5. Above 60, each adds 35% as much.',
-  agi: 'Each point adds 1.2% attack speed, 0.5% critical chance and 0.4% critical damage, less above 60. Caps: ×3 and 75%.',
+  agi: 'Each point adds 1.2% attack speed, 0.5% critical chance and 0.4% critical damage, less above 60. Caps: 300% and 75%.',
   end: 'Each point adds damage reduction and poise, and above 5, 8 health and 0.5% Echo health. Reduction stops at 90%.',
   res: 'Each point adds 6% super charge, parry time and critical damage, and above 5, 0.8% Echo damage. Less above 60.',
   wis: 'Each point adds 12 energy, 3.5% ability power and 0.8% skill recharge. Power and recharge gain less above 60.',
@@ -95,8 +95,8 @@ function buys(now: Derived, then: Derived, k: StatKey) {
     const i = a.findIndex((f) => f[0] === label), was = a[i][1], is = b[i][1], show = a[i][2], by = is - was;
     if (atCap(a[i])) { full.push(word); continue; }
     if (by <= 0) continue;
-    if (show !== num && by < (show === pct ? 0.0005 : 0.005)) { little.push(word); continue; }
-    got.push(show === ms ? `+${ms(by)} ${word}` : show === num ? `+${num(by) === '0' ? dec(by) : num(by)} ${word}` : show === pct ? `+${pct(by)} ${word}` : `+${by.toFixed(2)} ${word}`);
+    if (show !== num && by < 0.0005) { little.push(word); continue; }
+    got.push(show === ms ? `+${ms(by)} ${word}` : show === num ? `+${num(by) === '0' ? dec(by) : num(by)} ${word}` : `+${pct(by)} ${word}`);
   }
   if (!got.length) { const t = full.length ? full.join(' and ') + ' at cap' : little.length ? 'a little ' + little[0] : 'nothing more for this hero'; return { text: t[0].toUpperCase() + t.slice(1), capped: !!full.length }; }
   return { text: got.slice(0, 2).join(', ') + (got.length < 2 && full.length ? `, ${full[0]} at cap` : ''), capped: false };
@@ -168,7 +168,7 @@ export function worth(H: HeroDef, slot: Slot, pieces: ItemInst[]) {
   worthOf.set(at, { key, by });
   return by;
 }
-export const change = (v: number) => (Math.abs(v) < 0.005 ? h('small', { class: 'dim' }, 'same') : h('small', { class: v > 0 ? 'gain' : 'loss' }, ic(v > 0 ? 'up' : 'down', 'in'), v > 9 ? mult(v + 1) : pct(Math.round(Math.abs(v) * 100) / 100)));
+export const change = (v: number) => (Math.abs(v) < 0.005 ? h('small', { class: 'dim' }, 'same') : h('small', { class: v > 0 ? 'gain' : 'loss' }, ic(v > 0 ? 'up' : 'down', 'in'), pct(Math.round(Math.abs(v) * 100) / 100)));
 
 export function equipmentPage(H: HeroDef, c: PageCtx) {
   const s = G.save, P = H.pre, worn = H.worn();
@@ -214,7 +214,7 @@ export function gearDock(H: HeroDef, c: PageCtx, it: ItemInst, slot: Slot, by: n
     : primary(who ? `Take from ${who}` : 'Equip', () => { it.isNew = false; wear(it.uid); }, { k: `${P}equip`, auto: true });
   return h('div', { class: 'dock' },
     h('div', { class: 'hd' }, h('div', null, h('h2', null, base.name, it.plus ? h('small', null, ` +${it.plus}`) : null), h('div', { class: 'sub' }, h('span', { style: rarityStyle(it.rarity) }, pips(it.rarity)), `${RARITY_NAMES[it.rarity]} ${kind}`)),
-      mine ? h('div', { class: 'r sub' }, 'Worn') : h('div', { class: 'r' }, h('span', { class: 'fig' + (same ? '' : by > 0 ? ' gain' : ' loss') }, same ? 'Same' : upBy(by > 9 ? mult(by + 1) : pct(Math.round(Math.abs(by) * 100) / 100), by > 0)), same ? null : h('span', { class: 'sub' }, by > 0 ? 'stronger' : 'weaker'))),
+      mine ? h('div', { class: 'r sub' }, 'Worn') : h('div', { class: 'r' }, h('span', { class: 'fig' + (same ? '' : by > 0 ? ' gain' : ' loss') }, same ? 'Same' : upBy(pct(Math.round(Math.abs(by) * 100) / 100), by > 0)), same ? null : h('span', { class: 'sub' }, by > 0 ? 'stronger' : 'weaker'))),
     h('div', { class: 'mid' },
       mine ? h('div', { class: 'soft', style: 'font-size:var(--f14)' }, modLines(itemMods(it)).slice(0, 6))
         : compare(who ? `If taken from ${who}` : 'If equipped', diff, c.short ? 3 : 5, `${P}if_equipped`) ?? h('p', { class: 'dim', 'data-k': `${P}if_equipped` }, 'No change to the numbers.'),
@@ -358,9 +358,10 @@ export function abilitiesPage(H: HeroDef, c: PageCtx) {
 
 // ---------------------------------------------------------------- Moves
 
+/** Its rows only say something, but a controller scrolls a page by the focus moving, so each can hold it. */
 export function movesPage(H: HeroDef) {
   const { groups, lead } = H.moves();
-  const one = (r: MoveRow) => h('div', { class: 'mv' + (r.ok === false ? ' off' : ''), 'data-k': r.k ?? 'mv_row' }, h('div', { class: 'ln' }, h('span', { class: 'nm' }, r.name), h('span', { class: 'how' }, r.how)), h('div', { class: 'sub' }, r.ok === false && r.why ? h('b', { class: 'soft', style: 'font-weight:600' }, `${r.why[0].toUpperCase()}${r.why.slice(1)}. `) : null, r.says));
+  const one = (r: MoveRow) => h('div', { class: 'mv' + (r.ok === false ? ' off' : ''), 'data-k': r.k ?? 'mv_row', 'data-nav': '', tabindex: '0' }, h('div', { class: 'ln' }, h('span', { class: 'nm' }, r.name), h('span', { class: 'how' }, r.how)), h('div', { class: 'sub' }, r.ok === false && r.why ? h('b', { class: 'soft', style: 'font-weight:600' }, `${r.why[0].toUpperCase()}${r.why.slice(1)}. `) : null, r.says));
   return h('div', { class: 'pg read scroll', 'data-scroll': '', 'data-k': `moves_${H.id}` }, lead ?? null, groups.map((g) => {
     const rows = h('div', { class: 'cols' }, g.rows.map(one));
     return g.fold ? h('details', { class: 'fold' }, h('summary', { 'data-nav': '', 'data-k': g.k ?? 'mv_more', tabindex: '0' }, ic('next'), `${g.title}, ${g.rows.filter((r) => r.ok !== false).length} of ${g.rows.length}`), rows) : [h('h2', null, g.title), rows];

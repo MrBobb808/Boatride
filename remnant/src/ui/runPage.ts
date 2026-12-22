@@ -5,9 +5,14 @@ import './cards.css';
 import { h, pushLayer, popLayer } from './dom';
 import { ic, loz, row, primary, button, verse, fading } from './kit';
 import { sfx } from '../audio/audio';
+import type { Action } from '../core/input';
 import type { Kid } from './page';
 
-interface Parts { k: string; title: Kid | Kid[]; sub?: Kid | Kid[]; /** At the head's right: what can be spent. */ purse?: Kid | Kid[]; body: Kid[]; /** Beside the buttons: what else is so. */ note?: Kid | Kid[]; foot: Kid[] }
+/** A card that opens by itself meets hands still at play, and jump is confirm, dodge is back: presses are let by until
+ * none has come for this long (ms), from its opening and then after each. */
+const SETTLE = { open: 600, again: 400 };
+
+interface Parts { k: string; title: Kid | Kid[]; sub?: Kid | Kid[]; /** At the head's right: what can be spent. */ purse?: Kid | Kid[]; body: Kid[]; /** Beside the buttons: what else is so. */ note?: Kid | Kid[]; foot: Kid[]; /** It opens by itself, not at a press (SETTLE). */ sudden?: boolean }
 export interface Sheet { el: HTMLElement; /** Drawn again with new parts, on the same control and at the same place (or on `focus`). */ draw(p: Parts, focus?: string): void; close(): void }
 
 /** A page (`full`, solid: nothing is drawn behind it) or a card over the scene. `host` is where it is put. */
@@ -28,14 +33,18 @@ export function sheet(full: boolean, first: Parts, back?: () => void, cls = '', 
   draw(first);
   host.appendChild(layer);
   const s: Sheet = { el: layer, draw, close: () => { if (shut) return; shut = true; popLayer(layer); } };
-  pushLayer({ el: layer, onBack: back });
+  let calm = first.sudden ? performance.now() + SETTLE.open : 0;
+  const stray = () => { const now = performance.now(); if (now >= calm) return false; calm = now + SETTLE.again; return true; };
+  if (first.sudden) layer.addEventListener('click', (e) => { if (e.isTrusted && stray()) { e.stopPropagation(); e.preventDefault(); } }, true);
+  pushLayer({ el: layer, onBack: back, onAction: first.sudden ? (a: Action) => (a === 'confirm' || a === 'back') && stray() : undefined });
   return s;
 }
 
-/** Something that can be taken: its picture (or a lozenge), its name, what it does, and at the right its price. `off`
+/** Something that can be taken: its picture (or a lozenge), its name, what it does, and at the right its price. `pic` is a picture
+ * of its own in place of an icon. `off`
  * says what is missing; it stays readable. */
-export function offer(o: { k: string; name: Kid | Kid[]; says?: Kid | Kid[]; icon?: string; on?: boolean; off?: string | null; price?: Kid; go: () => void; auto?: boolean; shut?: boolean }) {
-  const r = row({ k: o.k, on: o.on, off: !!o.off || o.shut, go: o.go, lead: o.icon ? h('span', { class: 'tile dark' }, ic(o.icon)) : h('span', { class: 'pick' }, loz(o.on ? 'got' : 'open')), name: o.name, sub: o.says, side: o.price || o.off ? [o.price ?? null, o.off ? h('small', { class: 'loss' }, o.off) : null] : null, auto: o.auto });
+export function offer(o: { k: string; name: Kid | Kid[]; says?: Kid | Kid[]; icon?: string; pic?: Node; on?: boolean; off?: string | null; price?: Kid; go: () => void; auto?: boolean; shut?: boolean }) {
+  const r = row({ k: o.k, on: o.on, off: !!o.off || o.shut, go: o.go, lead: o.pic ? h('span', { class: 'tile dark' }, o.pic) : o.icon ? h('span', { class: 'tile dark' }, ic(o.icon)) : h('span', { class: 'pick' }, loz(o.on ? 'got' : 'open')), name: o.name, sub: o.says, side: o.price || o.off ? [o.price ?? null, o.off ? h('small', { class: 'loss' }, o.off) : null] : null, auto: o.auto });
   r.classList.add('offer');
   if (o.off || o.shut) r.disabled = true;
   return r;
@@ -53,11 +62,11 @@ export interface Result {
   takings: ([string, string] | [string, string, string] | null | undefined)[];
   /** Under them: a board, a name to enter, what was lost. In place of the verse where there is a rank to look at. */
   more?: Kid[]; verse?: string;
-  main: { text: string; k: string; go: () => void }; others: Kid[]; back?: () => void;
+  main: { text: string; k: string; go: () => void }; others: Kid[]; back?: () => void; /** As a sheet's. */ sudden?: boolean;
 }
 /** How it went: one figure, the takings as rows, one gold button. */
 export function resultPage(r: Result): Sheet {
-  const s = sheet(true, { k: r.k, title: '', body: [h('div', { class: 'lft' },
+  const s = sheet(true, { k: r.k, sudden: r.sudden, title: '', body: [h('div', { class: 'lft' },
     h('p', { class: 'over' }, r.over), h('h2', null, r.title),
     h('div', { class: 'big' }, h('b', null, r.figure), h('div', null, h('span', null, r.unit), r.best ? h('p', null, r.best) : null)), r.verse ? verse(r.verse) : null),
   h('div', { class: 'rgt' }, h('div', { class: 'tk' }, r.takings.filter((t) => t).map((t) => h('div', { class: 'kv2' }, h('span', null, t![0]), h('b', null, t![1], t![2] ? h('small', null, t![2]) : null)))), r.more ?? null,

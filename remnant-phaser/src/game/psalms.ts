@@ -21,7 +21,7 @@ export const PSALMS: Psalm[] = [
   P('balance', 'Psalm of the Balance', 1, 'weigher', 'the Weigher', 'Combat', 'Critical blows return 6 Covenant Energy.'),
   P('wind', 'Psalm of the Wind', 2, 'storm_prince', 'the Prince of the Storm', 'Movement', 'The air dash carries 40% further.'),
   P('watch', 'Psalm of the Watch', 2, 'persia_prince', 'the Prince of Persia', 'Echoes', 'The partner can pull you up twice in a room, not once.'),
-  P('four_winds', 'Psalm of the Four Winds', 3, 'grecia_prince', 'the Prince of Grecia', 'Movement', 'With the Eagle Plume, a third jump in the air.'),
+  P('four_winds', 'Psalm of the Four Winds', 3, 'grecia_prince', 'the Prince of Grecia', 'Movement', 'With the Eagle Plume, one more jump in the air.'),
   P('hunt', 'Psalm of the Hunt', 2, 'beast_monarch', 'Varkhos', 'Combat', 'A foe you parry takes 50% more damage for 4 seconds.'),
   P('cleansing', 'Psalm of the Cleansing', 2, 'plague_monarch', 'Morvane', 'Echoes', 'Your Echoes have 30% more health.'),
   P('refiner', 'Psalm of the Refiner', 2, 'cinder_monarch', 'Azkar', 'Combat', 'A perfect parry makes your next three blows critical.'),
@@ -111,7 +111,7 @@ export function syncPsalms(s: PhaserSave) {
 export function psalmStats(s: PhaserSave, d: Derived, echoes = true) {
   if (echoes && wears(s, 'banner')) d.echoDmg *= 1.25;
   if (echoes && wears(s, 'cleansing')) d.echoHp *= 1.3;
-  if (wears(s, 'high_places')) d.dr = Math.min(0.85, d.dr + 0.08);
+  if (wears(s, 'high_places')) d.dr = Math.max(d.dr, Math.min(0.85, d.dr + 0.08));
   if (wears(s, 'firmament')) d.critDmg *= 1.15;
   if (wears(s, 'fetters')) d.heavyPoiseMult *= 1.2;
   if (wears(s, 'bucklers')) d.maxHp = Math.round(d.maxHp * 1.12);

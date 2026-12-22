@@ -1,5 +1,6 @@
-// How the game writes a number, everywhere: whole numbers with separators, a percent with one decimal at most, a
-// multiplier with two, and never a raw float, NaN or minus nothing. "Now" and "then" always use the same form.
+// How the game writes a number, everywhere (menus, HUD, toasts, both editions): whole numbers with separators, a share or
+// a multiplier as a percent with one decimal at most, and never a raw float, NaN or minus nothing. "Now" and "then"
+// always use the same form.
 const ok = (v: number) => (Number.isFinite(v) ? v : 0);
 /** 1,004,899 */
 export const int = (v: number) => (Math.round(ok(v)) || 0).toLocaleString('en-US');
@@ -17,14 +18,12 @@ export function num(v: number, tight = false) {
   return (v < 0 ? '-' : '') + (n >= 1000 ? int(n) : n.toFixed(n < 10 ? 2 : n < 100 ? 1 : 0)) + UNITS[i][1];
 }
 const trim = (v: number, d: number) => { const t = Math.abs(v).toFixed(d).replace(/\.0+$/, ''); return (v < 0 && Number(t) ? '-' : '') + (Math.abs(v) >= 1000 ? int(Math.abs(v)) : t); };
-/** A fraction as a percent: 0.125 is 12.5%, 0.9 is 90%. */
+/** A fraction as a percent, and a multiplier's too: 0.125 is 12.5%, 0.9 is 90%, 3.56 is 356%. */
 export const pct = (v: number) => trim(ok(v) * 100, 1) + '%';
-/** ×3.56 */
-export const mult = (v: number) => '×' + (Math.abs(ok(v)) >= 1000 ? num(v) : ok(v).toFixed(2));
 /** Seconds: whole, one decimal under three. */
 export const secs = (v: number) => (Math.abs(ok(v)) < 3 ? trim(ok(v), 1) : int(v)) + ' s';
 export const ms = (v: number) => int(v) + ' ms';
-/** One decimal at most: 12.5, 3. */
+/** One decimal at most, where a fraction means something (a gear line, a share by hand): 12.5, 3. */
 export const dec = (v: number) => trim(ok(v), 1);
 /** "1 point", "23 points" */
 export const count = (n: number, one: string, many = one + 's') => `${int(n)} ${Math.round(n) === 1 ? one : many}`;

@@ -140,7 +140,13 @@ function nextExit(from: string, to: string) {
 }
 
 let cacheKey = '';
-let cache: { target: GuideTarget; point: { x: number; y: number }; viaExit: boolean; dir: { x: number; y: number } } | null = null;
+export interface GuidePoint { target: GuideTarget; point: { x: number; y: number }; viaExit: boolean; dir: { x: number; y: number } }
+let cache: GuidePoint | null = null;
+
+let hostGuide: (() => GuidePoint | null) | null = null;
+/** A host build's own goal in rooms that belong to no chapter (the Phaser build's Wilderness). While it gives one, it
+ * stands in for the story's; the original edition sets none. */
+export function setHostGuide(f: (() => GuidePoint | null) | null) { hostGuide = f; }
 
 /**
  * Where the marker should be in the current room: the objective itself,
@@ -148,6 +154,8 @@ let cache: { target: GuideTarget; point: { x: number; y: number }; viaExit: bool
  */
 export function guidePoint() {
   if (!G.save || !G.world?.room) return null;
+  const own = hostGuide?.();
+  if (own) return own;
   const spec = currentSpec();
   if (!spec) {
     cache = null;

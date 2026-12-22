@@ -13,6 +13,7 @@ import { openMenu } from '../../../remnant/src/ui/menus';
 import { input } from '../classic/shim/input';
 import { sfx } from '../classic/shim/audio';
 import { G } from '../classic/shim/ctx';
+import { runView } from './wilderness/run';
 
 /** Each chapter's main quests, in story order. */
 const MAIN: Record<number, string[]> = {
@@ -24,6 +25,8 @@ export interface Brief {
   chapter: string;
   quest: string | null;
   now: string;
+  /** In the Wilderness: the curses carried, and what they pay. */
+  bears?: string;
   where: string | null;
   route: string[];
   ahead: string[];
@@ -31,6 +34,8 @@ export interface Brief {
 
 /** What the card says: worked out fresh each time it opens. */
 export function brief(): Brief {
+  const run = runView();
+  if (run) return wildBrief(run);
   const s = G.save, here = G.world.room.id;
   const goal = guideRoom() ?? here, n = chapterOf(goal), ch = CHAPTERS.find((c) => c.n === n);
   const open = (id: string) => !!s.quests[id] && !s.quests[id].done;
@@ -45,6 +50,21 @@ export function brief(): Brief {
     where: g ? g.target.label : null,
     route,
     ahead: id?.startsWith('m_crown') ? crownSteps(Number(id.slice(7))) : q ? q.stages.slice(stage + 1) : [],
+  };
+}
+
+/** In the Wilderness: the room under foot, the way on, what is carried, and what is still ahead in this land. */
+function wildBrief(v: NonNullable<ReturnType<typeof runView>>): Brief {
+  const g = guidePoint(), last = Math.floor(v.i / 4) * 4 + 3;
+  const names = { fight: 'Two ways', den: 'the Elite Den', altar: 'the Cursed Altar', passage: 'the Passage', guardian: 'the land\'s guardian', rest: 'the well', boss: 'the Morning Gate' };
+  return {
+    chapter: `${v.land}, room ${v.i + 1} of ${v.road.length}`,
+    quest: v.now[0].toUpperCase() + v.now.slice(1),
+    now: `${v.fork ? `At the far end stand two doors. Low: ${v.fork[0]}. High: ${v.fork[1]}. Choose one; there is no way back.` : v.now.endsWith('Passage') ? 'Cross to the far line. The quicker, the better its grade; fire warns before it burns.' : v.now === 'the guardian' ? 'Fell it for the land\'s Pattern. Watch for the marks on the ground.' : v.now === 'the well' ? 'Rest, spend your manna, and go on.' : 'Clear the room, then go on to the right.'}`,
+    bears: v.curses.length ? `You bear ${v.curses.map((c) => c.name).join(' and ')}: ${v.curses.map((c) => c.line).join(' ')} Manna ×${v.mult}.` : undefined,
+    where: g ? g.target.label : null,
+    route: [],
+    ahead: v.road.slice(v.i + 1, last + 1).map((r) => (r.stop ? names[r.stop] : 'a room of your choosing')),
   };
 }
 
@@ -78,10 +98,10 @@ export function showHint() {
   };
   const to = (page: string) => () => { close(); openMenu(page); };
   const card = sheet(false, { k: 'guide_card', title: b.quest ?? 'What now?', sub: b.chapter, body: [
-    h('p', { class: 'bone', 'data-k': 'guide_now' }, b.now),
+    h('p', { class: 'bone', 'data-k': 'guide_now' }, b.now), b.bears ? h('p', { class: 'dim' }, b.bears) : null,
     b.where ? h('div', { class: 'kv2 long' }, h('div', { class: 'ln' }, h('span', null, 'Head for'), h('b', null, b.where)), route ? h('p', null, route) : null) : null,
     b.ahead.length ? fold('guide_ahead', `Still ahead, ${b.ahead.length}`, false, h('ol', { class: 'ahead' }, b.ahead.map((t) => h('li', null, t)))) : null,
-  ], foot: [button('Quests', to('quests'), { k: 'guide_journal' }), button('Chapters', to('chapters'), { k: 'guide_chapters' }), button('Show on map', to('map'), { k: 'guide_map' }), primary('Close', close, { k: 'guide_close', auto: true })] }, close, 'guide');
+  ], foot: [...(runView() ? [button('The run', to('map'), { k: 'guide_map' })] : [button('Quests', to('quests'), { k: 'guide_journal' }), button('Chapters', to('chapters'), { k: 'guide_chapters' }), button('Show on map', to('map'), { k: 'guide_map' })]), primary('Close', close, { k: 'guide_close', auto: true })] }, close, 'guide');
   card.el.addEventListener('pointerup', (e) => { if (e.target === card.el) close(); });
   sfx('uiConfirm');
 }

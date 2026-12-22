@@ -4,7 +4,7 @@
 import { G } from '../game/ctx';
 import { h, pushLayer, popLayer, clear, focusFirst } from './dom';
 import { button, primary } from './kit';
-import { int, count } from './fmt';
+import { int, count } from '../core/fmt';
 import { ITEMS } from '../game/data';
 import { sfx } from '../audio/audio';
 import { pause } from './shell';

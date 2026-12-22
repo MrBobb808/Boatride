@@ -3,7 +3,7 @@
 // carried at a time; picking up another swaps it.
 
 import { G } from './ctx';
-import { Entity } from './entity';
+import { Entity, type HitInfo } from './entity';
 import type { Player } from './player';
 import { fx, PK } from '../render/fx';
 import { glow, rgba, type Ctx } from '../render/draw';
@@ -98,10 +98,11 @@ export class SubProj extends Entity {
     const box = this.box();
     strikeLamps(box);
     const def = SUBS[this.kind];
-    const n = G.world.hitEnemies(box, {
+    const hit: HitInfo = {
       dmg: this.dmg(mult), poise, kx: sign(this.vx || this.dir) * (this.kind === 'sling' ? 220 : 90), ky: -80,
-      dir: sign(this.vx || this.dir) || this.dir, kind: 'ability', src: G.world.player, color: def.color, stop: this.kind === 'sling' ? 0.06 : 0.03,
-    }, this.hitSet, (e) => {
+      dir: sign(this.vx || this.dir) || this.dir, kind: 'ability', src: G.world.player, color: def.color, stop: this.kind === 'sling' ? 0.06 : 0.03, tag: this.kind === 'holy_water' ? 'water' : undefined,
+    };
+    const n = G.world.hitEnemies(box, hit, this.hitSet, (e) => {
       fx.hitSparks(e.cx, e.cy, this.dir, def.color, 6, 0.8);
       if (this.kind === 'holy_water') fx.holyBurst(e.cx, e.cy, 4, 0.5);
     });
@@ -109,7 +110,7 @@ export class SubProj extends Entity {
       sfx(this.kind === 'sling' ? 'hitHeavy' : 'hit', { vol: 0.5, pitch: rand(0.95, 1.15) });
       input.rumble(0.2, 0.4, 70);
       if (once) this.remove = true;
-    }
+    } else if (hit.turned && once) this.remove = true; // Turned aside by a warded foe (game/affixes.ts).
     return n;
   }
 

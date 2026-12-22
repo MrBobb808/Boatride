@@ -3,7 +3,7 @@
 import { h, btn, pushLayer, popLayer } from './dom';
 import { iconParts } from './iconPaths';
 import { sfx } from '../audio/audio';
-import { int } from './fmt';
+import { int } from '../core/fmt';
 import { installTips, hideTip } from './statTips';
 
 type Kid = Node | string | number | null | undefined | false;

@@ -9,7 +9,7 @@ import { dailyFor, loadDaily, rankedUsed, dailyRewardClaimed, DAILY_MODS, DAILY_
 import { openLeaderboard } from './leaderboard';
 import { openDailyBoard, dailyRewardText } from './daily';
 import { h } from './dom';
-import { int, count } from './fmt';
+import { int, count } from '../core/fmt';
 import { ic, primary, button, row, details, kv } from './kit';
 import { listPage, dock, group, type Kid, type PageCtx } from './page';
 

@@ -31,12 +31,12 @@ import { G } from '../classic/shim/ctx';
 import { TELL } from '../game/tells';
 import type { Entity } from '../../../remnant/src/game/entity';
 import { input } from '../classic/shim/input';
-import { wildVials } from '../game/wilderness/run';
-import { calm, int, num } from '../../../remnant/src/ui/fmt';
+import { wildVials, wildClock, wildHexed } from '../game/wilderness/run';
+import { calm, int, num } from '../../../remnant/src/core/fmt';
 import { heroFace } from '../game/heroFace';
 import { EchoWheel, type WheelPage } from '../game/hud/wheel';
 import { deckOf, planUnit, rowSpot } from '../game/hud/touchPlan';
-import { BLACK, BONE, DIM, EDGE, ENERGY, GOLD, GROUND, INK, LIFE, PRESS, RALLY, READ, SOFT, TITLE, css, dropHudTextures, glyph, pausePlate, plate, type Plate } from '../game/hud/kit';
+import { BLACK, BONE, DIM, EDGE, ENERGY, GOLD, GROUND, INK, LIFE, PRESS, RALLY, READ, SOFT, TITLE, WORSE, css, dropHudTextures, glyph, pausePlate, plate, type Plate } from '../game/hud/kit';
 
 // The Chains button is this build's own, movable like the rest. Heavy comes when it is asked for (Settings, Controls).
 // (These places are the ones from before; hud/touchPlan.ts has the new.)
@@ -87,6 +87,10 @@ export class Hud extends Phaser.Scene {
   private levelText!: Phaser.GameObjects.Text;
   private hpText!: Phaser.GameObjects.Text;
   private silverText!: Phaser.GameObjects.Text;
+  /** What the health and silver lines say, so they are written only when a number moves. */
+  private shownHp = NaN;
+  private shownMax = NaN;
+  private shownSilver = NaN;
   private roomText!: Phaser.GameObjects.Text;
   hintText = new Hint();
   private hpGhost = 1;
@@ -120,8 +124,10 @@ export class Hud extends Phaser.Scene {
   private coachAction: string | null = null;
   private islandTex?: Phaser.Textures.CanvasTexture;
   private islandImg?: Phaser.GameObjects.Image;
-  /** The round of a survival mode and what is left of it. */
-  private roundText!: Phaser.GameObjects.Text;
+  /** The round of a survival mode and what is left of it, or the Wilderness's own count. */
+  roundText!: Phaser.GameObjects.Text;
+  /** Takes a line said mid-fight away again. */
+  private sayT?: Phaser.Time.TimerEvent;
   /** The objective as a chip under the row: tap it (or O) for the guide's card. */
   private guideChip?: Phaser.GameObjects.Text;
   /** The arrow at the screen's edge when the objective is out of view. */
@@ -297,10 +303,12 @@ export class Hud extends Phaser.Scene {
     if (up && !deck && rowOn && !bossOn) y = Math.max(y, hudBoxes.row[1] + hudBoxes.row[3] + 10 * k);
     const lx = Math.max(12, safe.left + 10) * px;
     const story = w.classic.storyEnabled && !rounds.active && !inScene && !this.paused && this.fightT <= 0;
-    this.roundText.setVisible(rounds.active && !inScene);
-    if (rounds.active) {
-      const t = `${rounds.daily ? 'Wave' : 'Round'} ${rounds.round || 1}, ${rounds.left} left${rounds.breakT > 0 ? `, next in ${Math.ceil(rounds.breakT)}` : ''}`;
-      this.roundText.setText(t).setPosition(lx, y); y += this.roundText.height + 8 * k;
+    // How a survival round stands, or in the Wilderness a Passage's clock or the accursed chest's count (that one in red).
+    const clock = rounds.active ? null : wildClock(), count = rounds.active ? `${rounds.daily ? 'Wave' : 'Round'} ${rounds.round || 1}, ${rounds.left} left${rounds.breakT > 0 ? `, next in ${Math.ceil(rounds.breakT)}` : ''}` : clock;
+    this.roundText.setVisible(!!count && !inScene);
+    if (count) {
+      if (this.roundText.text !== count) this.roundText.setText(count).setColor(css(clock && wildHexed() ? WORSE : BONE));
+      this.roundText.setPosition(lx, y); y += this.roundText.height + 8 * k;
     }
     const goal = this.guideChip!;
     goal.setText(guide ? `${guide.point.x > p.x + 8 ? '→' : guide.point.x < p.x - 8 ? '←' : guide.point.y < p.feet - 40 ? '↑' : '↓'}  ${guide.target.label}` : 'What now?').setVisible(story && settings.guide !== false && !w.classic.bossActive);
@@ -507,10 +515,12 @@ export class Hud extends Phaser.Scene {
     if (name) this.bossGhost = 1;
   }
 
-  /** A boss speaks (null to clear). */
-  caption(text: string | null) {
+  /** A boss speaks (null to clear). `secs`: a line said mid-fight, which goes by itself unless another has taken its place. */
+  caption(text: string | null, secs = 0) {
     const m = text ? /^([^]*?)[\n·]\s*([1-3]? ?[A-Z][a-z]+ [\d:,-]+ \(KJV\))$/.exec(text.trim()) : null;
+    this.sayT?.remove(); this.sayT = undefined;
     G.ui?.caption(m ? m[1].trim() : text, m?.[2]);
+    if (text && secs) this.sayT = this.time.delayedCall(secs * 1000, () => G.ui?.caption(null));
   }
 
   /** The letterbox bars of a boss's entrance. */
