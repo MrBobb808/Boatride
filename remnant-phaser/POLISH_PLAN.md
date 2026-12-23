@@ -1426,6 +1426,25 @@ skies and struck two-colour impact frames, unlike anything else in the game. `ar
 motion shows one still picture; Reduce flashes drops the struck frames. A film is fetched when the gauge passes a quarter
 and kept offline. Verified by `scripts/ultimates.mjs`.
 
+## 24. Ordinary blows in the same ink (23 December 2026) · BUILT
+
+The other half of the same ask: "take the gameplay to a whole nother level in terms of like animation for the combat."
+The ultimates' ink and light, on every blow of the journey and its modes (`src/game/inkBlows.ts`, `Visuals.impact`):
+
+- **Strokes.** Each sword, greatsword and spear move is one brush stroke of its own (cut, backhand, great cut, rising cut,
+  spin, thrust), with ink under the light so it reads on a bright sky. Its smear comes just before the blow lands; the
+  pause of the blow holds the whole stroke; then it breaks into flecks. Tirzah's dagger, the Echoes and the foes'
+  drawn cuts use the same.
+- **Marks.** A star where a blow lands, a burst for a heavy or critical one, in the weapon's element or the hero's colour;
+  across a foe it kills, the line of the cut. A heavy or critical blow that kills darkens the room for a moment, at most
+  once in 1.6 s, and never with Reduce flashes.
+- **Smears and weight.** The body stretches long and low into each blow, with one flat smear of itself behind.
+- **Cut-ins.** A finisher strikes the hero's eyes across one side of the screen for half a second, from the films' own
+  frames; once in six seconds, on the stick's side on a phone, and off with Ultimate films.
+
+The Unshorn keeps his own bursts and impact frames. The Horde and the Watch keep their own effects for now. Verified by
+`scripts/ink-blows.mjs`.
+
 ## 10. Questions for the owner
 
 Answered: the archer stays **Tirzah**, and Wings of the Morning **shares** the Mantle's gauge.

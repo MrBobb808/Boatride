@@ -68,11 +68,11 @@ try {
   await until(page, () => { const p = window.__remnant.world.player; return p.onGround && p.state === 'free'; });
   await page.keyboard.press('KeyJ');
   await until(page, (hp) => window.target.hp < hp, strike);
-  const landed = await E(page, () => { const w = window.__remnant.world; return { numbers: w.feedback.nums.filter((n) => n.life > 0).length, shaking: w.cameras.main.shakeEffect.isRunning, burst: w.visuals.bursts.some((b) => b.t >= 0), slash: w.player.slash.texture.key }; });
+  const landed = await E(page, () => { const w = window.__remnant.world; return { numbers: w.feedback.nums.filter((n) => n.life > 0).length, shaking: w.cameras.main.shakeEffect.isRunning, burst: w.visuals.ink.marks.some((m) => m.t >= 0), slash: w.player.slash.texture.key }; });
   assert.ok(landed.numbers >= 1 && !landed.shaking, `a strike shows its number and the camera holds (${JSON.stringify(landed)})`);
-  assert.ok(landed.burst && landed.slash === 'vfx-slashes', `the blow plays the art drop's slash arc and impact burst (${JSON.stringify(landed)})`);
+  assert.ok(landed.burst && landed.slash === 'ink-blows', `the blow plays its inked arc and star (${JSON.stringify(landed)})`);
   await page.screenshot({ path: 'qa/combat-feel-strike.png' });
-  console.log('Strike: the blow shows its number, the V01 arc and a V02 burst, and the camera stays steady');
+  console.log('Strike: the blow shows its number, its inked arc and star, and the camera stays steady');
 
   // ---- the arc steps through its six frames, and a parry flashes the parry burst
   const arc = await E(page, async () => {

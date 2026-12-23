@@ -7,6 +7,7 @@ import type { Element } from '../../../remnant/src/game/power';
 import { trank, bowElement } from './archer';
 import { spriteFrame, isSpriteWindup } from '../../../remnant/src/render/spriteMotion';
 import { G } from '../classic/shim/ctx';
+import { InkImage, blowTint, inkFrame } from './inkBlows';
 import { settings } from '../classic/shim/settings';
 import { ArcherKit } from './archerKit';
 import { psalmEdge, psalmLanded } from './psalmBlows';
@@ -89,8 +90,8 @@ export class Bow {
   daggerT = 0;
   private daggerNext = false;
   private daggerDone = false;
-  /** The dagger's cut across the foe (V01 slash art). */
-  private cut: Phaser.GameObjects.Image;
+  /** The dagger's cut across the foe, in ink (inkBlows.ts). */
+  private cut: InkImage;
   /** Under the Wings, the stab into a foe's back plays on her dagger (`stabT` counts down). */
   stabT = 0;
   /** Strike pressed during a dodge: the backflip shot when it ends. */
@@ -123,7 +124,7 @@ export class Bow {
     this.stuck=Array.from({length:6},()=>({img:w.sc.add.image(0,0,'arrows',8).setOrigin(0.86,0.6).setDepth(12.9).setVisible(false),t:-1,rot:0}));
     this.embedded=Array.from({length:EMBED_MAX},()=>({foe:null,img:w.sc.add.image(0,0,'arrows',0).setOrigin(0.93,61/128).setScale(0.24).setDepth(9.4).setVisible(false),dx:0,dy:0,rot:0,t:0}));
     this.tick=w.sc.add.image(0,0,'vfx-impacts',0).setScale(0.12).setBlendMode(Phaser.BlendModes.ADD).setDepth(13).setVisible(false);
-    this.cut=w.sc.add.image(0,0,'vfx-slashes',0).setBlendMode(Phaser.BlendModes.ADD).setDepth(11).setVisible(false);
+    this.cut=new InkImage(w.sc,11);
     this.kit=new ArcherKit(w,p,this);
   }
   /** Loose an arrow from the pool with the given flight; everything unnamed starts fresh. */
@@ -389,7 +390,7 @@ export class Bow {
     p.body.setVelocityX(u<h.at?p.face*Math.min(h.step,room/Math.max(dt,1/120)):p.body.velocity.x*Math.exp(-18*dt));
     if(!this.daggerDone&&u>=h.at){this.daggerDone=true;this.daggerStrike(h);}
     // The cut's arc sweeps with the blade, then fades.
-    if(this.dagger<3&&u>=h.at-0.05&&u<=h.at+0.35){const k=(u-h.at+0.05)/0.4;this.cut.setFrame(h.row*6+Math.min(5,Math.floor(k*6))).setPosition(p.x+p.face*18,p.feet-27).setFlipX(p.face<0).setScale(0.3).setAlpha(settings.reduceFlashes?0.45:0.9).setVisible(true);}
+    if(this.dagger<3&&u>=h.at-0.05&&u<=h.at+0.35){const k=(u-h.at+0.05)/0.4;this.cut.draw(h.row?'back':'cut',inkFrame(k),p.x+p.face*12,p.feet-25,70,0,p.face<0,blowTint(this.element(),'tirzah'));}
     else this.cut.setVisible(false);
     if(u<1)return;
     this.cut.setVisible(false);

@@ -119,6 +119,7 @@ import { guidePoint, setHostGuide } from '../../../remnant/src/game/guide';
 import { showHint } from '../game/guideHint';
 import { offlineReady, updatePending, checkForUpdates } from '../game/update';
 import { placeLamps, strikeLamps } from '../../../remnant/src/game/lamps';
+import { blowTint } from '../game/inkBlows';
 import { Visuals } from '../game/visuals';
 import { Feedback } from '../game/feedback';
 import { startScene } from '../game/scenes';
@@ -1128,7 +1129,7 @@ export class World extends Phaser.Scene implements WorldApi {
       this.classic.hero?.onHit(e, damage, heavy, crit);
       this.reactions.settle(e, went);
     }
-    this.visuals.impact(f.x, f.box.centerY, heavy, crit); if (crit || heavy) this.flashLight(f.x, f.box.centerY, crit ? 120 : 80, '#ffe6a8', 0.2);
+    this.visuals.impact(f.x, f.box.centerY, heavy, crit, blowTint(note?.el ?? this.blowElement(), this.player.hero), !f.alive || !!e?.dying, this.player.face); if (crit || heavy) this.flashLight(f.x, f.box.centerY, crit ? 120 : 80, '#ffe6a8', 0.2);
   }
   /** What the hero in play strikes with: Uri fire, Barak lightning, the others what they carry. */
   private blowElement() { const p = this.player; return p.hero === 'uri' ? 'fire' as const : p.hero === 'barak' ? 'storm' as const : p.hero === 'tirzah' ? p.bow.element() : weaponElement(); }
@@ -1525,6 +1526,7 @@ export class World extends Phaser.Scene implements WorldApi {
   }
 
   burst(x: number, y: number, kind: number, heavy = false, sheet?: 'vfx-impacts' | 'vfx-unshorn') { this.visuals.burst(x, y, kind, heavy, sheet); }
+  cutIn() { if (settings.films !== 'off' && !G.inCutscene) this.hud.cutIn.show(this.player.hero, this.player.face, this.controls.device === 'touch'); }
   impactFrame(x: number, y: number, big: boolean) { this.visuals.impactFrame(x, y, big); }
   spark(x: number, y: number, color: number, n = 6) {
     this.feedback.spark(x, y, color, n);

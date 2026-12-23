@@ -221,7 +221,7 @@ export class HeroPowers {
     if (!this.p.onGround) return false;
     const p = this.p, e = this.L.foes().find((e) => e.executable() && Math.abs(e.x - p.x) < (e.isBoss ? e.body.w / 2 + 60 : 36) && Math.abs(e.y - p.feet) < 60 && p.lineOfSight(e.x, e.cy));
     if (!e) return false;
-    p.state = 'execute'; this.fin = beginFinisher(this.actor, e); this.L.host.finale(e.x, e.cy, 1.1);
+    p.state = 'execute'; this.fin = beginFinisher(this.actor, e); this.L.host.finale(e.x, e.cy, 1.1); this.L.host.cutIn?.();
     // The partner joins the finisher on the same foe.
     this.L.host.partner?.joinFinisher(e); return true;
   }
