@@ -105,7 +105,7 @@ function fireAtlas(sc:Phaser.Scene,hero:'uri'|'shaman',crown:boolean){
 }
 function bake(sc:Phaser.Scene,key:string,clips:Record<string,Clip>,rig:FighterRig,names:string[],attacks:Set<string>,armed:boolean,pairs:Link[]=[]){
   const anim=new Animator(clips);
-  const canvas=document.createElement('canvas');canvas.width=canvas.height=ACTION_CELL;const c=canvas.getContext('2d')!;
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=ACTION_CELL;const c=canvas.getContext('2d',{willReadFrequently:true})!;
   const packed:{name:string;canvas:HTMLCanvasElement;left:number;top:number;x:number;y:number;ground:boolean;clip:string;phase:number}[]=[];
   let px=2,py=2,row=0;
   const airborne=(name:string)=>/air|jump|fall|flip|comet|rend|executeLeap|swim|chfly/i.test(name);
@@ -114,8 +114,11 @@ function bake(sc:Phaser.Scene,key:string,clips:Record<string,Clip>,rig:FighterRi
     const ground=!airborne(name),j=solve(p,FIGHTER_DIMS,ground);
     c.clearRect(0,0,ACTION_CELL,ACTION_CELL);c.save();c.translate(ACTION_CELL/2,ACTION_FOOT);
     c.imageSmoothingEnabled=true;rig.draw(c,j,p,time,name,u,armed&&!(name in CHAIN_CLIPS));c.restore();
-    const d=c.getImageData(0,0,ACTION_CELL,ACTION_CELL).data;let left=ACTION_CELL-1,top=ACTION_CELL-1,right=0,bottom=0;
-    for(let y=0;y<ACTION_CELL;y++)for(let x=0;x<ACTION_CELL;x++)if(d[(y*ACTION_CELL+x)*4+3]){left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);}
+    // The drawing's box, walked in from each edge: hundreds of frames are baked at launch, so none is read in full.
+    const N=ACTION_CELL,d=new Uint32Array(c.getImageData(0,0,N,N).data.buffer);let left=0,top=0,right=N-1,bottom=N-1;
+    const row0=(y:number)=>{for(let i=y*N,e=i+N;i<e;i++)if(d[i])return false;return true;};
+    const col0=(x:number)=>{for(let y=top;y<=bottom;y++)if(d[y*N+x])return false;return true;};
+    while(top<N-1&&row0(top))top++;while(bottom>top&&row0(bottom))bottom--;while(left<N-1&&col0(left))left++;while(right>left&&col0(right))right--;
     if(left===0||top===0||right===ACTION_CELL-1||bottom===ACTION_CELL-1)throw Error(`Clipped fighter frame: ${key}/${frameName}`);
     // A clear gutter prevents adjacent frames bleeding under camera zoom.
     left--;top--;right++;bottom++;const w=right-left+1,h=bottom-top+1;

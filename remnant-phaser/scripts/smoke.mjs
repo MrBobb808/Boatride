@@ -136,6 +136,9 @@ try {
   await phone.screenshot({ path: 'qa/phaser-phone.png' });
   console.log(`Phone: the stick walked Elior ${Math.round(x1 - x0)} px and STRIKE swung with both thumbs down`);
 
+  // One game at a time from here: the two pages above go on playing for as long as they are open.
+  await page.context().close(); await ctx.close();
+
   // ---- Settings → Show frame rate: the frame and the script's share of it, measured on the device (src/game/perfMeter.ts)
   {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }), pg = await ctx.newPage();
