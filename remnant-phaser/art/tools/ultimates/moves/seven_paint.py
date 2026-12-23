@@ -36,7 +36,7 @@ def paint(f, L, cam, say):
         if not shut: rays(P, h, OR, n=7, t=t * 2, w=0.55, a=0.35, r0=60)
         else: speed(P, (600, 230), BLACK, 90, 400, seed=f // 2, a=0.9)
         P.put(fig); b = h + np.array([10, -30])
-        if not shut: fire(P, b + (0, 24), (62, 190), t * 1.6, HOT, sc=2.2, lo=0.26, mode=1); glow(P, b, 210, OR, 0.7); disc(P, b + (0, 4), 17, PALE)
+        if not shut: tongues(P, b + (0, 34), 58, 176, t * 0.8, 6, HOT, 0.06); glow(P, b, 210, OR, 0.7); disc(P, b + (0, 4), 17, PALE)
         else:
             k = clamp((f - 14) / 3)
             for i in range(9): th = i * 0.7 + 0.4; d = np.array([math.cos(th), math.sin(th)]); taper(P, [b + d * 20, b + d * (70 + 90 * k)], 16 * (1.3 - k), YEL if i % 2 else PALE)

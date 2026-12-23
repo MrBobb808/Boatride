@@ -25,8 +25,8 @@ def mane(P, cam, i, t, s):
 
 def burning(team, t):
     """The team with fire running over it."""
-    Q = Page('#ff8a24'); Q.shade(FIRE, t=t * 1.6, dir=(2.2, 0.5), sc=1.5, lo=0.18, c0=rgb('#e0401a'), c1=rgb('#ff7a1e'), c2=rgb('#ffb02e'), c3=rgb('#fff3b8'), o=(576, 260), ext=(1200, 700), mode=0)
-    a = Q.array()[..., :3].astype(np.float32); k = team.astype(np.float32); al = k[..., 3:] / 255; lum = (k[..., :3].max(-1, keepdims=True) / 255) / np.maximum(al, 0.01); out = team.copy(); out[..., :3] = (k[..., :3] * 0.45 + a * al * 0.55 * lum.clip(0, 1)).clip(0, 255); return out
+    Q = Page('#ff8a24'); Q.shade(FIRE, t=t * 1.6, dir=(2.2, 0.5), sc=1.7, lo=0.86, c0=rgb('#d8401a'), c1=rgb('#ff6a1c'), c2=rgb('#ff9a2a'), c3=rgb('#ffd860'), o=(576, 260), ext=(1200, 700), mode=0)
+    a = Q.array()[..., :3].astype(np.float32); k = team.astype(np.float32); al = k[..., 3:] / 255; lum = (k[..., :3].max(-1, keepdims=True) / 255) / np.maximum(al, 0.01); out = team.copy(); out[..., :3] = (k[..., :3] * 0.30 + a * al * 0.72 * lum.clip(0, 1)).clip(0, 255); return out
 
 
 def paint(f, L, cam, say):
@@ -43,7 +43,7 @@ def paint(f, L, cam, say):
         P.put(fig); b = burning(tm, t); S = cam.size('poll_0', 0.62); [mane(P, cam, i, t, cam.size(f'poll_{i}', 0.62)) for i in (1, 0)]; outline(P, tm, PALE, 3); P.put(b)
         for i in (0, 1): e = cam(f'eye_{i}'); star(P, e, cam.size(f'eye_{i}', 0.16), '#ffffff', glowc=PALE); n = cam(f'nose_{i}'); [puff(P, n + np.array([20 + 26 * j, 14 + 16 * j]), 11 + 8 * j, f // 3 + j, '#ffd9a0', '#d2601e', CRIM, 0.8, n=6, w=2) for j in range(2) if (f // 4 + i) % 2 == 0]
         for i in (0, 1):
-            for h in range(4): q = cam(f'hoof{h}_{i}'); fire(P, q + (0, 16), (34, 80), t * 4 + h, HOT, sc=3, lo=0.3, mode=1)
+            for h in range(4): q = cam(f'hoof{h}_{i}'); tongues(P, q + (0, 18), 30, 58, t, 5, HOT, 0.25, h + i * 4)
         P.c.restore(); speed(P, c, BLACK, 60, 540, seed=f // 2, w=(3, 14), a=0.8); embers(P, 90, 6, t, PALE, up=(0.7, -0.4), size=(1.5, 5.5), speed_=2.0); tone(P, '#6a0f16', 7, 0.3, lo=0.5); vignette(P, 0.45)
         if s < 4: flash(P, PALE, 1 - s / 4)
     elif f < 78:
@@ -51,12 +51,12 @@ def paint(f, L, cam, say):
         for lay, (cl, v, hh) in enumerate((('#5c1018', 26, 150), ('#340a12', 46, 95))): q = [(0, hy), *[(x, hy - hh * (0.35 + 0.65 * abs(math.sin((x + s * v) * 0.0061 * (lay + 1) + lay)) * (0.6 + 0.4 * math.sin((x + s * v) * 0.021)))) for x in range(0, W + 20, 20)], (W, hy)]; poly(P, q, cl)
         streaks(P, 180, '#ffd08a', 26, 3, t * 5, w=(1, 5), ln=(260, 800), a=0.5, band=300); ground(P, hy, BLACK, YEL, tone_='#8a2a1a', sweep=-s * 170); x, y = shake(f, 4); P.c.save(); P.c.translate(x, y); S = cam.size('poll_0', 0.62); car = cam('carB')
         # the road burns behind the wheels
-        for j in range(16): z = j / 16; fire(P, (car[0] - 40 - z * 560, 466), (74, 120 + 110 * math.sin(z * 3.0) + 20 * math.sin(f + j * 2)), t * 3 + j, HOT, sc=1.7, lo=0.26, mode=1)
+        for j in range(16): z = j / 16; tongues(P, (car[0] - 20 - z * 560, 472), 62, 70 + 130 * math.sin(0.35 + z * 2.6), t, 5, HOT, -0.45, j * 3)
         mane(P, cam, 1, t, S); P.put(fig); outline(P, fig, YEL, 2); P.put(fig); outline(P, tm, PALE, 3); P.put(burning(tm, t)); mane(P, cam, 0, t, S)
         for i in (1, 0):
             for h in range(4):
                 q = cam(f'hoof{h}_{i}')
-                if q[1] > 425: fire(P, q + (-8, 14), (46, 90), t * 4 + h, HOT, sc=2.6, lo=0.26, mode=1); star(P, q, 26, PALE, rot=f * 31)
+                if q[1] > 425: tongues(P, q + (-10, 16), 38, 66, t, 5, HOT, -0.7, h + i * 4); star(P, q, 26, PALE, rot=f * 31)
             e = cam(f'eye_{i}'); i == 0 and star(P, e, 22, '#ffffff', glowc=PALE)
         P.c.restore(); embers(P, 90, 6, t, PALE, up=(-1.6, -0.25), size=(1.5, 5), speed_=2.4); speed(P, (900, 260), BLACK, 40, 600, seed=f // 2, w=(2, 10), a=0.7); tone(P, '#3a0a12', 7, 0.3, lo=0.5); vignette(P, 0.45)
     elif f < 92:   # through them

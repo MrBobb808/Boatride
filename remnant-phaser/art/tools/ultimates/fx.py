@@ -220,6 +220,15 @@ def fire(P, at, ext, t, pal=WARM, dir=(0, -1.0), sc=1.3, lo=0.35, mode=0, a=1.0,
     P.shade(FIRE, a, blend, t=t, dir=(-dir[0], -dir[1]), sc=sc, lo=lo, c0=rgb(pal[0]), c1=rgb(pal[1]), c2=rgb(pal[2]), c3=rgb(pal[3]), o=at, ext=ext, mode=mode)
 
 
+def tongues(P, at, w, h, t, n=5, pal=WARM, lean=0.0, seed=0, a=1.0):
+    """A small fire: licking tongues, inside one another, standing on at."""
+    x, y = at
+    for m, c in ((1.0, pal[0]), (0.76, pal[1]), (0.48, pal[2]), (0.22, pal[3])):
+        for i in range(n):
+            u = (i + 0.5) / n * 2 - 1; l = h * m * (1 - 0.45 * abs(u)) * (0.72 + 0.28 * math.sin(t * 15 + i * 2.3 + seed)); s = math.sin(t * 11 + i * 1.7 + seed) * w * 0.16; b = x + u * w * 0.62 * (0.55 + 0.45 * m)
+            taper(P, [(b, y), (b + s + lean * l * 0.4, y - l * 0.5), (b - s * 0.6 + lean * l, y - l)], w * 1.5 / n * (0.45 + 0.55 * m) * 1.5, c, a, head=0.26)
+
+
 def embers(P, n, seed, t, color='#ffb347', box=(0, 0, W, H), up=(0.15, -1.0), size=(1.2, 4.2), speed_=0.5, a=1.0, spark=False):
     g = R(seed); x0, y0, x1, y1 = box
     for i in range(n):

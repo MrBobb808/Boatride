@@ -9,7 +9,7 @@ def act(T):
     run(T, e, [
         # a flame in his hand lights his face from beneath
         Shot(0, 24, [(0, {'yaw': 14.0, 'handR': (-0.04, -0.40, -0.10), 'palmDirR': (0, -0.05, 1), 'tipsR': (0.25, -1, 0), 'gripR': 24.0, 'elbowR': (-0.7, 0.2, -0.7), 'head': (0, 18, 0), 'neck': (0, 10, 0)}), (12, {}), (16, {'head': (-4, 0, 0), 'gripR': 78.0, 'handR': (-0.04, -0.40, -0.08)}, 'snap'), (24, {'head': (-4, -3, 0)}, 'lin')],
-             lambda f, k, h: (h.rig.M['head'].translation + Vector((0.10, 0, -0.13)), h.rig.M['head'].translation + Vector((0.42 - 0.08 * k, -1.6 + 0.1 * k, -0.24)), 40), ((0.1, -1, -1.0), (-0.8, 0.8, 0.4)), lambda f, k: (-4, 1.5, 1)),
+             lambda f, k, h: (h.rig.M['head'].translation + Vector((0.10, 0, -0.13)), h.rig.M['head'].translation + Vector((0.42 - 0.08 * k, -1.6 + 0.1 * k, -0.24)), 40), ((0.9, -1, -0.35), (-0.8, 0.8, 0.4)), lambda f, k: (-4, 1.5, 1)),
         # the palm thrown out at them: seven rings
         Shot(24, 50, [(24, {**PALM, 'yaw': 8.0, 'handR': (-0.26, 0.05, -0.05), 'chest': (-40, 4, 0), 'footL': (0.18, 0.35, 0), 'footR': (-0.16, -0.45, 0), 'hipsAt': (0, 0, -0.10)}), (28, {'handR': (-0.42, -0.50, 0.05), 'chest': (26, 10, 0), 'hips': (14, 6, 0), 'head': (-28, -6, 0), 'handL': (0.34, 0.12, -0.30), 'gripL': 85.0, 'hipsAt': (0, -0.05, -0.20)}, 'snap'), (50, {'hipsAt': (0, -0.02, -0.22)}, 'lin')],
              lambda f, k, h: ((0.04, -0.2, 1.12), (-0.34, -1.75, 0.92), 19, -5), ((0.5, -1, -0.3), (-0.6, 1, 0.5)), (0, 7, 3)),
