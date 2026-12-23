@@ -4,6 +4,7 @@
 // and kept by the service worker as the songs are; a few drawings are decoded ahead and let go.
 import { h, pushLayer, popLayer } from '../../../remnant/src/ui/dom';
 import { input, type Action } from '../../../remnant/src/core/input';
+import { releaseCanvas } from '../../../remnant/src/render/draw';
 import { haptic } from '../../../remnant/src/core/haptics';
 import { settings } from '../classic/shim/settings';
 import { sfx } from '../classic/shim/audio';
@@ -192,7 +193,7 @@ export class FilmShow {
     this.over = true; cancelAnimationFrame(this.raf); filmLog.playing = '';
     this.hold.removeEventListener('pointerdown', this.press); window.removeEventListener('pointerup', this.lift, true); window.removeEventListener('pointercancel', this.lift, true);
     this.root.classList.add('out');
-    setTimeout(() => { this.root.remove(); this.now?.close(); this.now = null; for (const v of this.ahead.values()) if (typeof v !== 'string') v.close(); this.ahead.clear(); }, gone ? 0 : 420);
+    setTimeout(() => { this.root.remove(); this.now?.close(); this.now = null; releaseCanvas(this.c.canvas); releaseCanvas(this.shape?.ink); releaseCanvas(this.shape?.lit); for (const v of this.ahead.values()) if (typeof v !== 'string') v.close(); this.ahead.clear(); }, gone ? 0 : 420);
     popLayer(this.hold);
     if (!gone) this.end();
   }

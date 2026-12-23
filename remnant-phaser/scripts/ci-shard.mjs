@@ -18,7 +18,7 @@ const SECS = {
   'classic-bosses.mjs': 900, 'first-session.mjs': 450, 'counsel.mjs': 450, 'reactions.mjs': 210, 'newgame-plus.mjs': 140, 'ch14-bosses.mjs': 380, 'ch14.mjs': 300, 'wilderness-roads.mjs': 300, 'wilderness-look.mjs': 210,
   'tyrus.mjs': 200, 'animation-motion.mjs': 200, 'auto-battle.mjs': 200, 'horde.mjs': 190, 'ch14-walls.mjs': 300, 'waymarks.mjs': 175, 'north.mjs': 160,
   'marks.mjs': 150, 'uri.mjs': 150, 'bosses.mjs': 130, 'ch14-salt.mjs': 130, 'journey.mjs': 130, 'horde-board.mjs': 120, 'crowds.mjs': 115,
-  'barak.mjs': 110, 'ultimates.mjs': 260, 'third-forms.mjs': 180, 'ink-blows.mjs': 120, 'legends.mjs': 105, 'style-pays.mjs': 95, 'lens-fx.mjs': 95, 'story-flow.mjs': 90, 'wilderness-depth.mjs': 90,
+  'barak.mjs': 110, 'ultimates.mjs': 260, 'third-forms.mjs': 180, 'form-crash.mjs': 75, 'ink-blows.mjs': 120, 'legends.mjs': 105, 'style-pays.mjs': 95, 'lens-fx.mjs': 95, 'story-flow.mjs': 90, 'wilderness-depth.mjs': 90,
   'fire.mjs': 90, 'combat-moves.mjs': 85, 'gods.mjs': 80, 'screen-fx.mjs': 80, 'visuals.mjs': 75, 'wilderness.mjs': 75, 'economy.mjs': 75,
 };
 const secsOf = (f) => SECS[f] ?? 45, load = new Array(of).fill(0), home = new Map();

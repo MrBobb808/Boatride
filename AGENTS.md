@@ -828,6 +828,12 @@ Never ship files from `art/incoming/` directly.
   over Uri's fire (`UriKit.hazeSources`) and the room's braziers, torches and forges, and shockwaves
   (`WorldApi.shockwave`, from the Supernova and a full Great Fireball) to its water and foundry heat. Verified by
   `remnant-phaser/scripts/dyn-lighting.mjs`.
+- **Sheets on a phone (Phaser build):** a hero's sheet is held on the page and on the GPU, and a lit one has normals
+  for each side, so keep them small: normals at half size, the twin (`key~L`) on the same GPU picture
+  (`normalMaps.ts`), no canvas per frame while baking (`actionArt.ts`, `baking`). The forms' sheets are drawn ahead in
+  slices from gauge 60 (`HeroPowers.warmForms`, `warmAtlas`, `DynLights.warm`): a new sheet for a form is added there.
+  A sheet that cannot be drawn is stood in for (`safely`), a super whose film will not start still lands. Test with `?fx`:
+  headless Chromium turns the lit path off. Verified by `scripts/form-crash.mjs`.
 - **3D-to-sprite pipeline (art tools):** `remnant-phaser/art/tools/model3d/` (README there). ComfyUI workflows
   (`comfyui/01-pose.json`, `02-mesh.json`, built from Comfy-Org's MIT templates by `make_workflows.py`) turn a reference
   image into an A/T-pose model with TRELLIS.2 on a GPU machine. Blender 4.5 LTS (`setup-blender.sh`, portable) then

@@ -109,6 +109,8 @@ export class UltimateMove {
       return true;
     }
     if (this.phase === 'strike') { this.roll(); return true; }
+    // The film would not start (no memory for its page, say): the blow lands without it, or he would stand there for good.
+    if (this.phase === 'film' && !this.show) { this.land(); return true; }
     if (this.phase === 'after' && this.t >= AFTER) this.release();
     return true;
   }

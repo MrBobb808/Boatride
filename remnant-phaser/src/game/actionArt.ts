@@ -7,6 +7,7 @@ import type { WeaponFamily } from '../../../remnant/src/game/data';
 import type { RigHero } from './style';
 import { FighterRig, FIGHTER_DIMS } from './fighterRig';
 import { easeOutCubic, easeInQuad } from '../../../remnant/src/core/math';
+import { releaseCanvas } from '../../../remnant/src/render/draw';
 import BLADE_GRIPS from '../assets/cc0/blades.json';
 import { CHAIN_CLIPS, CHAIN_CLIP_NAMES } from './chains';
 export const ACTION_CELL=192,ACTION_FOOT=120,ACTION_STEPS=16;
@@ -84,12 +85,39 @@ function bladeSprite(sc:Phaser.Scene,i:number){
 const FIRE_CLIPS=['b1','b2','b3','heavy','launch'];
 /** `cape` is a Valor cape key (game/valor.ts CAPES); each worn colour bakes its own atlas once. */
 /** `blade`: the index of a sprite sword in the 'watch-blades' sheet (the Watch's armoury), drawn in his hand. */
-export function actionAtlas(sc:Phaser.Scene,hero:RigHero,family:ArtFamily,mantle=false,armed=true,cape:string|null=null,blade=-1){
+export const actionAtlas=(sc:Phaser.Scene,hero:RigHero,family:ArtFamily,mantle=false,armed=true,cape:string|null=null,blade=-1)=>
+  // The form's own mantle covers a Valor cape: worn or not, it is the one sheet.
+  safely(sc,`${hero}/${family}/${mantle}/${armed}/${cape}/${blade}`,()=>drawAtlas(sc,hero,family,mantle,armed,mantle?null:cape,blade));
+/** A sheet that cannot be drawn (a phone out of canvas memory) is told once and stood in for by one that was: tried again
+ *  every frame it would throw every frame, and the game would never move again. */
+const stoodIn=new Map<string,string>();
+function safely(sc:Phaser.Scene,id:string,draw:()=>string){
+  const other=stoodIn.get(id);if(other)return other;
+  try{return draw();}catch(e){
+    const spare=['action-elior-blade','action-tirzah-bow'].find(k=>sc.textures.exists(k));if(!spare)throw e;
+    stoodIn.set(id,spare);setTimeout(()=>{throw e;},0);return spare;
+  }
+}
+/** Draw a sheet a few frames of it at a time, ahead of its first use: true once it is whole. */
+export function warmAtlas(sc:Phaser.Scene,until:number,draw:()=>string){
+  slice=until;
+  try{return sc.textures.exists(draw())&&performance.now()<until;}finally{slice=Infinity;}
+}
+let slice=Infinity;
+const jobs=new Map<string,Generator<void,void>>();
+/** Goes on with a sheet until it is whole, or the slice is spent. */
+function run(key:string){
+  const job=jobs.get(key)!;
+  try{while(!job.next().done)if(performance.now()>=slice)return key;}catch(e){jobs.delete(key);throw e;}
+  jobs.delete(key);return key;
+}
+function drawAtlas(sc:Phaser.Scene,hero:RigHero,family:ArtFamily,mantle:boolean,armed:boolean,cape:string|null,blade:number){
   if(hero==='uri'||hero==='shaman')return fireAtlas(sc,hero,mantle);
   const fists=family==='fists';
   const sprite=blade>=0&&!fists&&hero==='elior'?bladeSprite(sc,blade):null;
   const key=`action-${hero}-${hero==='tirzah'?'bow':family}${mantle&&!fists?'-mantle':''}${armed&&!fists?'':'-unarmed'}${cape&&!fists?'-cape-'+cape:''}${sprite?'-blade'+blade:''}`;
   if(sc.textures.exists(key))return key;
+  if(jobs.has(key))return run(key);
   const clips=fighterClips(hero==='tirzah'?'blade':family,hero),rig=new FighterRig(sc,hero,fists?'blade':family,mantle&&!fists,fists?null:cape,fists,sprite);
   const moves=Object.values(fists?FISTS:MOVESETS[family]).flatMap(v=>Array.isArray(v)?v:typeof v==='object'?[v as AttackDef]:[]);
   const attacks=new Set(moves.map(m=>m.clip));
@@ -100,14 +128,17 @@ export function actionAtlas(sc:Phaser.Scene,hero:RigHero,family:ArtFamily,mantle
 function fireAtlas(sc:Phaser.Scene,hero:'uri'|'shaman',crown:boolean){
   const key=`action-${hero}${crown&&hero==='uri'?'-crown':''}`;
   if(sc.textures.exists(key))return key;
+  if(jobs.has(key))return run(key);
   const clips=fighterClips('blade',hero),rig=new FighterRig(sc,hero,'blade',crown&&hero==='uri');
   return bake(sc,key,clips,rig,[...COMMON,...FIRE_CLIPS],new Set(FIRE_CLIPS),true,[['idle','run',LINK_STEPS]]);
 }
 /** The third transformations of Tirzah, Uri and Barak (fighterRig.ts RISEN). Barak, drawn from whole-figure sheets until
  *  then, fights on the bare-fist clips: RISEN_CLIP turns his move's clip into the skeleton's. */
-export function risenAtlas(sc:Phaser.Scene,hero:'tirzah'|'uri'|'barak'){
+export const risenAtlas=(sc:Phaser.Scene,hero:'tirzah'|'uri'|'barak')=>safely(sc,'risen/'+hero,()=>drawRisen(sc,hero));
+function drawRisen(sc:Phaser.Scene,hero:'tirzah'|'uri'|'barak'){
   const key='action-risen-'+hero;
   if(sc.textures.exists(key))return key;
+  if(jobs.has(key))return run(key);
   const rig=new FighterRig(sc,hero,'blade',false,null,false,null,true);
   if(hero==='barak'){
     const moves=['u1','u2','u3','u4','uheavy','urise','uplunge','uair3'];
@@ -119,9 +150,16 @@ const BOW_CLIPS=['bowDraw','bowRelease','dagger1','dagger2','dagger3'];
 const RISEN_CLIP:Record<string,string>={jab:'u1',b1:'u1',b2:'u2',b3:'u3',arc:'cast',bowRelease:'cast',guard:'parry',dash:'airdash',rush:'u3',clap:'invoke',spear:'uheavy',sky:'urise',storm:'invoke',shift:'invoke',plunge:'uplunge'};
 export const risenClip=(clip:string)=>RISEN_CLIP[clip]??clip;
 function bake(sc:Phaser.Scene,key:string,clips:Record<string,Clip>,rig:FighterRig,names:string[],attacks:Set<string>,armed:boolean,pairs:Link[]=[]){
+  jobs.set(key,baking(sc.textures,key,clips,rig,names,attacks,armed,pairs));return run(key);
+}
+/** How tall a page of the sheet is while it is being drawn. */
+const PAGE=1024;
+function* baking(textures:Phaser.Textures.TextureManager,key:string,clips:Record<string,Clip>,rig:FighterRig,names:string[],attacks:Set<string>,armed:boolean,pairs:Link[]):Generator<void,void>{
   const anim=new Animator(clips);
   const canvas=document.createElement('canvas');canvas.width=canvas.height=ACTION_CELL;const c=canvas.getContext('2d',{willReadFrequently:true})!;
-  const packed:{name:string;canvas:HTMLCanvasElement;left:number;top:number;x:number;y:number;ground:boolean;clip:string;phase:number}[]=[];
+  const packed:{name:string;w:number;h:number;left:number;top:number;x:number;y:number;ground:boolean;clip:string;phase:number}[]=[];
+  // Drawn straight onto a few pages, not each into a canvas of its own: eight hundred of those were more than a phone likes.
+  const pages:{c:HTMLCanvasElement;g:CanvasRenderingContext2D;y:number}[]=[];
   let px=2,py=2,row=0;
   const airborne=(name:string)=>/air|jump|fall|flip|comet|rend|executeLeap|swim|chfly/i.test(name);
   const pose=(name:string,u:number)=>{const clip=clips[name];anim.play(name,0,true);anim.time=clip.dur*u;return {p:anim.sample(),t:anim.time};};
@@ -138,8 +176,10 @@ function bake(sc:Phaser.Scene,key:string,clips:Record<string,Clip>,rig:FighterRi
     // A clear gutter prevents adjacent frames bleeding under camera zoom.
     left--;top--;right++;bottom++;const w=right-left+1,h=bottom-top+1;
     if(px+w+2>1024){px=2;py+=row+2;row=0;}
-    const frame=document.createElement('canvas');frame.width=w;frame.height=h;frame.getContext('2d')!.drawImage(canvas,left,top,w,h,0,0,w,h);
-    packed.push({name:frameName,canvas:frame,left,top,x:px,y:py,ground,clip:name,phase:u});px+=w+2;row=Math.max(row,h);
+    let page=pages[pages.length-1];
+    if(!page||py+h>page.y+PAGE){const e=document.createElement('canvas');e.width=1024;e.height=PAGE;pages.push(page={c:e,g:e.getContext('2d')!,y:py});}
+    page.g.drawImage(canvas,left,top,w,h,px,py-page.y,w,h);
+    packed.push({name:frameName,w,h,left,top,x:px,y:py,ground,clip:name,phase:u});px+=w+2;row=Math.max(row,h);
   };
   for(const name of names){
     const clip:Clip=clips[name];if(!clip)continue;
@@ -148,7 +188,7 @@ function bake(sc:Phaser.Scene,key:string,clips:Record<string,Clip>,rig:FighterRi
       const u=i/(clip.loop?ACTION_STEPS:ACTION_STEPS-1),{p,t}=pose(name,u);
       // Enter wind-ups from the same ready pose without skipping anticipation.
       if((attacks.has(name)||name in CHAIN_CLIPS&&name!=='chfly'&&name!=='chhaul')&&u<.18)blendPose(clip.base!,p,Math.min(1,u/.18),p);
-      shot(`${name}:${i}`,name,p,t,u);
+      shot(`${name}:${i}`,name,p,t,u);yield;
     }
   }
   // Links (see LINK_STEPS): out of a's follow-through (or the stance, for the first stride) into b's own first samples.
@@ -158,21 +198,23 @@ function bake(sc:Phaser.Scene,key:string,clips:Record<string,Clip>,rig:FighterRi
     Object.assign(from,pose(a,a==='idle'?0:a==='charge'?.5:.72).p);
     for(let i=0;i<n;i++){
       const u=i/(cb.loop?ACTION_STEPS:ACTION_STEPS-1),{p,t}=pose(b,u);
-      blendPose(from,p,smooth((i+1)/(n+1)),p);shot(`${a}>${b}:${i}`,b,p,t,u);
+      blendPose(from,p,smooth((i+1)/(n+1)),p);shot(`${a}>${b}:${i}`,b,p,t,u);yield;
     }
   }
   // Settling: a stride left at any of four phases eases into the stance instead of snapping to it.
   if(clips.run&&clips.idle)for(let q=0;q<RUN_PHASES;q++){
     Object.assign(from,pose('run',(q+.5)/RUN_PHASES).p);
-    for(let i=0;i<SETTLE_STEPS;i++){const {p,t}=pose('idle',0);blendPose(from,p,smooth((i+1)/(SETTLE_STEPS+1)),p);shot(`run${q}>idle:${i}`,'idle',p,t,0);}
+    for(let i=0;i<SETTLE_STEPS;i++){const {p,t}=pose('idle',0);blendPose(from,p,smooth((i+1)/(SETTLE_STEPS+1)),p);shot(`run${q}>idle:${i}`,'idle',p,t,0);yield;}
   }
-  const tex=sc.textures.createCanvas(key,1024,py+row+2)!,out=tex.getContext();
+  const tex=textures.createCanvas(key,1024,py+row+2)!,out=tex.getContext();
+  for(const p of pages){out.drawImage(p.c,0,p.y);releaseCanvas(p.c);}
+  releaseCanvas(canvas);
   for(const f of packed){
-    const w=f.canvas.width,h=f.canvas.height;out.drawImage(f.canvas,f.x,f.y);
+    const {w,h}=f;
     const frame=tex.add(f.name,0,f.x,f.y,w,h)!.setTrim(ACTION_CELL,ACTION_CELL,f.left,f.top,w,h);
     frame.customData={clip:f.clip,phase:f.phase,grounded:f.ground};
   }
-  tex.refresh();return key;
+  tex.refresh();
 }
 /** `from`: the clip this one was entered out of, while its link still applies (the player clears it after LINK_T). */
 export function actionFrame(sc:Phaser.Scene,key:string,clip:string,u:number,from=''){

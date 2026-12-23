@@ -47,7 +47,7 @@ try {
   console.log(`Lights: ${right.lights} in the pool; Uri lit through his normals, the twin (${left.key}) when he faces left`);
 
   // How long working out a hero sheet's normals takes (once per sheet, the first time it is lit).
-  const ms = await E(() => { const w = window.__remnant.world, k = w.player.sprite.texture.key.replace('~L', ''), src = w.textures.get(k).getSourceImage(), t0 = performance.now(); window.__remnant.normalsFrom(src); return { w: src.width, h: src.height, t: Math.round(performance.now() - t0) }; });
+  const ms = await E(() => { const w = window.__remnant.world, k = w.player.sprite.texture.key.replace('~L', ''), src = w.textures.get(k).getSourceImage(), t0 = performance.now(); const job = window.__remnant.normalsFrom(src); while (!job.next().done); return { w: src.width, h: src.height, t: Math.round(performance.now() - t0) }; });
   console.log(`Normals for a ${ms.w}x${ms.h} hero sheet: ${ms.t} ms (once per sheet)`);
 
   // The air wavers over the brazier.
