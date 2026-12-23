@@ -1,6 +1,6 @@
-// The sixteen ultimates, four for each hero: what each is called, what it does to whom, and its film (art/tools/ultimates
-// plays it in Blender, inks and paints it; `pack.py` writes src/assets/ultimates/<id>.ult). The films are fetched when a
-// fight nears the first use, never with the app.
+// The ultimates' names, films, damage and what the menus say of them. Each film is anime drawings with a live camera over
+// them (art/tools/ultimates: films/<id>.py asks for its drawings and edits them, film.py writes
+// src/assets/ultimates/<id>.ult). The films are fetched when a gauge begins to fill, never with the app.
 import { SUPER_MOVES } from '../../../remnant/src/game/data';
 import { isUltimate, type SuperChoice, type UltimateId } from './superChoice';
 import sun from '../assets/ultimates/sun.ult?url';

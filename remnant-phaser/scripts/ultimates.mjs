@@ -1,6 +1,6 @@
-// The eight ultimates (POLISH_PLAN §23): the full gauge, the dash, one blow, the hero's film with the foe he struck drawn
+// The sixteen ultimates (POLISH_PLAN §23, §25): the full gauge, the dash, one blow, the hero's film with the foe he struck drawn
 // into it, then the damage. Every film file is whole, says its verse word for word and asks only for sounds the game has.
-// Each hero plays both on real foes; a wall keeps the gauge; the film can be held away, shortened, stilled or turned off;
+// Each hero plays all four, by the way the stick is held, on real foes; a wall keeps the gauge; the film can be held away, shortened, stilled or turned off;
 // the choice is kept in the save and the older supers still work from it. Run after `npm run build`.
 import { chromium } from '@playwright/test';
 import assert from 'node:assert/strict';
@@ -12,6 +12,10 @@ const VERSES = {
   sun: ['Joshua 10:13', 'And the sun stood still, and the moon stayed'], army: ['Ezekiel 37:10', 'and stood up upon their feet, an exceeding great army'],
   stars: ['Judges 5:20', 'the stars in their courses fought against Sisera'], arrow: ['2 Kings 13:17', 'The arrow of the LORD’s deliverance'],
   seven: ['Daniel 3:19', 'heat the furnace one seven times more than it was wont to be heated'], chariot: ['2 Kings 2:11', 'there appeared a chariot of fire, and horses of fire'],
+  stone: ['Daniel 2:34', 'a stone was cut out without hands, which smote the image'], waters: ['Exodus 14:28', 'And the waters returned, and covered the chariots'],
+  eagles: ['Isaiah 40:31', 'they shall mount up with wings as eagles'], moon: ['Song of Solomon 6:10', 'fair as the moon, clear as the sun, and terrible as an army with banners'],
+  mountain: ['Deuteronomy 4:11', 'and the mountain burned with fire unto the midst of heaven'], coals: ['Job 41:21', 'His breath kindleth coals, and a flame goeth out of his mouth'],
+  earth: ['Psalm 97:4', 'His lightnings enlightened the world: the earth saw, and trembled'], lion: ['Amos 3:8', 'The lion hath roared, who will not fear?'],
   lightnings: ['Nahum 2:4', 'they shall run like the lightnings'], thunder: ['Job 26:14', 'but the thunder of his power who can understand?'],
 };
 const files = readdirSync('dist/assets').filter((f) => f.endsWith('.ult')), heads = {};
@@ -19,17 +23,21 @@ const said = new Set([...readFileSync('../remnant/src/audio/audio.ts', 'utf8').s
 for (const f of files) {
   const b = readFileSync(`dist/assets/${f}`), n = b.readUInt32LE(4), d = JSON.parse(b.subarray(8, 8 + n)); heads[d.id] = d;
   assert.equal(b.subarray(0, 4).toString(), 'ULT1'); assert.equal(d.ends.at(-1), b.length - 8 - n, `${d.id}: every picture is in the file`);
-  assert.equal(d.map.length, d.length); assert.equal(d.foe.length, d.length); assert.ok(d.ends.length >= 60, `${d.id}: drawn on most frames (${d.ends.length})`);
+  assert.equal(d.map.length, d.length); assert.equal(d.foe.length, d.length); assert.equal(d.cam.length, d.length); assert.equal(d.wash.length, d.length);
+  // Drawings on threes, as anime is made: one for every three and a half frames at the least, each of them shown, none held past a third of a second.
+  assert.ok(d.ends.length >= 36 && d.ends.length * 3.5 >= d.length, `${d.id}: ${d.ends.length} drawings over ${d.length} frames`); assert.equal(new Set(d.map).size, d.ends.length);
+  let held = 0; d.map.forEach((p, i) => { held = p === d.map[i - 1] ? held + 1 : 1; assert.ok(held <= 8, `${d.id}: a drawing held at frame ${i}`); });
+  assert.ok(d.cam.every((c) => c.length === 7 && c[0] >= 1) && d.cam.filter((c) => c[6]).length >= 4, `${d.id}: a camera on every frame, and cuts`);
   assert.ok(b.length < 6e6, `${d.id}: ${(b.length / 1e6).toFixed(1)} MB`);
   for (const [at, name] of d.cues) { assert.ok(said.has(name), `${d.id}: the sound ${name}`); assert.ok(at < d.length); }
   assert.ok(d.foe.some(Boolean), `${d.id}: the foe has a place in it`);
 }
-assert.deepEqual(Object.keys(heads).sort(), Object.keys(VERSES).sort(), 'eight films');
+assert.deepEqual(Object.keys(heads).sort(), Object.keys(VERSES).sort(), 'sixteen films');
 const plain = (s) => s.replace(/[’']/g, "'").replace(/[.,;:]$/, '');
 for (const [id, [ref, verse]] of Object.entries(VERSES)) { assert.equal(heads[id].ref, ref); assert.ok(plain(verse).toLowerCase().includes(plain(heads[id].verse).toLowerCase()) || plain(heads[id].verse).toLowerCase().includes(plain(verse).toLowerCase()), `${id}: “${heads[id].verse}”`); }
 const sw = readFileSync('dist/sw.js', 'utf8');
 assert.ok(!/const CORE = [^\n]*\.ult/.test(sw) && files.every((f) => sw.includes(f)), 'the films are kept when first fetched, never with the app');
-console.log(`Films: eight whole files, ${(files.reduce((n, f) => n + readFileSync(`dist/assets/${f}`).length, 0) / 1e6).toFixed(1)} MB together, each with its verse and sounds the game has`);
+console.log(`Films: sixteen whole files, ${(files.reduce((n, f) => n + readFileSync(`dist/assets/${f}`).length, 0) / 1e6).toFixed(1)} MB together, each with its verse and sounds the game has`);
 
 const { base, close } = await serve();
 const browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}) });
@@ -60,14 +68,16 @@ const over = (page) => page.waitForFunction(() => { const w = window.__remnant.w
 
 try {
   const page = await open();
-  // ---- every hero, both moves
-  for (const [hero, [one, two]] of Object.entries({ elior: ['sun', 'army'], tirzah: ['stars', 'arrow'], uri: ['seven', 'chariot'], barak: ['lightnings', 'thunder'] })) for (const id of [one, two]) {
+  // ---- every hero, all four: Super alone, and with Down, Up or Forward held
+  const HELD = [[null, 'Super'], ['KeyS', 'Down and Super'], ['KeyW', 'Up and Super'], ['KeyD', 'Forward and Super']], ONE = ['sun', 'arrow', 'seven', 'lightnings'], NEAR = ['waters', 'moon', 'coals', 'lion'];
+  for (const [hero, ids] of Object.entries({ elior: ['sun', 'army', 'stone', 'waters'], tirzah: ['stars', 'arrow', 'eagles', 'moon'], uri: ['seven', 'chariot', 'mountain', 'coals'], barak: ['lightnings', 'thunder', 'earth', 'lion'] })) for (const [way, id] of ids.entries()) {
+    const [key, said] = HELD[way];
     await stage(page, hero);
-    if (id === two) await page.keyboard.down('KeyS');
-    await page.keyboard.press('KeyT'); if (id === two) await page.keyboard.up('KeyS');
+    if (key) await page.keyboard.down(key);
+    await page.keyboard.press('KeyT'); if (key) await page.keyboard.up(key);
     await page.waitForFunction(() => window.__remnant.world.player.powers.ult.film.playing, null, { timeout: 20000 });
     const mid = await state(page);
-    assert.equal(mid.film.playing, id, `${hero}: ${id === two ? 'Down and Super' : 'Super'} plays ${id}`); assert.equal(mid.rally, 0, 'the gauge is spent');
+    assert.equal(mid.film.playing, id, `${hero}: ${said} plays ${id}`); assert.equal(mid.rally, 0, 'the gauge is spent');
     if (process.env.SHOTS) { await page.waitForFunction((f) => window.__remnant.world.player.powers.ult.film.frame >= f, heads[id].title[0] + 6, { timeout: 30000 }); await page.screenshot({ path: `${process.env.SHOTS}/end-${id}.png` }); }
     await over(page);
     const s = await state(page), d = heads[id];
@@ -75,7 +85,8 @@ try {
     assert.equal(s.named, d.name, `${id}: its name stands at the end`); assert.equal(s.film.missed, 0, `${id}: no picture lost`);
     assert.ok(s.film.shown > d.length * 0.3 && s.film.foe > 5, `${id}: ${s.film.shown} of ${d.length} frames drawn, the foe in ${s.film.foe}`);
     assert.ok(s.near[0] > 0 && s.near[1] > 0, `${id}: both foes struck (${s.near})`);
-    if (['sun', 'arrow', 'seven', 'lightnings'].includes(id)) assert.ok(s.near[0] > s.near[1] * 1.8, `${id}: most of it on the one (${s.near})`); else assert.ok(s.near[0] < s.near[1] * 1.6, `${id}: on the crowd alike (${s.near})`);
+    if (ONE.includes(id)) assert.ok(s.near[0] > s.near[1] * 1.8, `${id}: most of it on the one (${s.near})`);
+    else if (NEAR.includes(id)) assert.ok(s.near[0] > s.near[1] * 1.3, `${id}: heavy on the one, and felt beside it (${s.near})`); else assert.ok(s.near[0] < s.near[1] * 1.6, `${id}: on the crowd alike (${s.near})`);
     assert.equal(s.cut, false); console.log(`${hero}, ${d.name}: ${s.film.shown} of ${d.length} frames, the foe in ${s.film.foe} of them, ${Math.round(s.near[0])} and ${Math.round(s.near[1])} damage`);
   }
 
@@ -112,12 +123,12 @@ try {
 
   // ---- the choice, made on the Abilities page and kept
   await page.evaluate(() => { const w = window.__remnant.world; delete w.save.supers; window.__remnant.G.ui.openMenu('abilities'); });
-  await page.click('[data-k=ls_super]'); const rows = await page.evaluate(() => [...document.querySelectorAll('[data-k^=super_]')].map((e) => e.dataset.k)); assert.deepEqual(rows.slice(0, 6), ['super_sun', 'super_army', 'super_rally', 'super_tempest', 'super_dawnfall', 'super_renewal']);
+  await page.click('[data-k=ls_super]'); const rows = await page.evaluate(() => [...document.querySelectorAll('[data-k^=super_]')].map((e) => e.dataset.k)); assert.deepEqual(rows.slice(0, 8), ['super_sun', 'super_army', 'super_stone', 'super_waters', 'super_rally', 'super_tempest', 'super_dawnfall', 'super_renewal']);
   await page.click('[data-k=super_army]'); await page.click('[data-k=super_put]');
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/abilities.png` });
   const kept = await page.evaluate(() => ({ now: window.__remnant.world.save.supers, disk: JSON.parse(localStorage.getItem('remnant-phaser.save.v2')).supers })); assert.deepEqual(kept, { now: { elior: 'army' }, disk: { elior: 'army' } });
   await page.keyboard.press('Escape'); await page.close();
-  console.log('Choice: two ultimates and the four older supers on the page; the choice is on disk');
+  console.log('Choice: four ultimates and the four older supers on the page; the choice is on disk');
 
   // ---- reduced motion: one picture, its name, and on
   const calm = await open({ reducedMotion: 'reduce' }); await calm.evaluate(() => { window.__remnant.settings.reduceFlashes = true; });

@@ -476,19 +476,20 @@ Never ship files from `art/incoming/` directly.
   reddens the edges with a heartbeat; a hard blow flashes it). Settings → Display → Post-processing
   (`settings.postFx`: Cinematic, always at High quality; Moments, only for those events; Off). Verified by
   `scripts/lens-fx.mjs`.
-- **The ultimates (Phaser build):** eight, two a hero (POLISH_PLAN §23): `src/game/ultimates.ts` runs one (`UltimateMove`,
+- **The ultimates (Phaser build):** sixteen, four a hero, by how the stick is held with Super (POLISH_PLAN §23, §25): `src/game/ultimates.ts` runs one (`UltimateMove`,
   `HeroPowers.ult`: gather, dash, strike, film, after), `ultimateFilm.ts` plays its film as a layer over the held world
   (the struck foe drawn in live by `ClassicLayer.shapeOf`), `ultimateData.ts` holds names, damage and files,
-  `superChoice.ts` which super each hero has on the button (`PhaserSave.supers`; Super is that one, Down + Super his other
-  ultimate; the four older supers and Skybreaker stay choices on the Abilities page; `G.save.equippedSuper` is the
-  original's). The films (`src/assets/ultimates/*.ult`, 3 to 4 MB each) are made by `art/tools/ultimates/` (Blender, then
-  Python; README there), are fetched when the gauge passes a quarter, never with the app, and are kept in the service
+  `superChoice.ts` which super each hero has on the button (`PhaserSave.supers`; Super is that one; Down, Up and Forward +
+  Super are his other ultimates, `superWays`; AUTO takes the four in turn; the four older supers and Skybreaker stay choices on the Abilities page; `G.save.equippedSuper` is the
+  original's). The films (`src/assets/ultimates/*.ult`, 2 to 4 MB each) are anime drawings on twos and threes from
+  OpenAI's image model, always with the hero's model sheet (`art/tools/ultimates/`, README there); the camera, shake,
+  light and foe are played live over them. They are fetched when the gauge passes a quarter, never with the app, and are kept in the service
   worker's own cache (`remnant-phaser-ultimates`). Settings → Ultimate films (`settings.films`). Verified by
   `scripts/ultimates.mjs`.
 - **Ordinary blows in ink (Phaser build):** `src/game/inkBlows.ts` (POLISH_PLAN §24): `InkImage` is a stroke's light with
   its ink beneath (hide, move and destroy them as one, through it), `STROKES` says how each move is drawn, `InkBlows` is a
   pool of marks (`Visuals.ink`), `CutIn` the finisher's eyes (`Hud.cutIn`, `World.cutIn`). A blow's colour is `blowTint`. The art
-  (`src/assets/ink-blows.webp`, `ink-cutins.webp`) is painted by `art/tools/ultimates/blows.py` and `cutins.py`. Verified by
+  (`src/assets/ink-blows.webp`, `ink-cutins.webp`) is made by `art/tools/ultimates/blows.py` (painted) and `cutins.py` (the model sheets' eyes). Verified by
   `scripts/ink-blows.mjs`.
 - **Phone (Phaser build):** Smart buttons (`settings.smartButtons`) show touch
   buttons only when they apply; Camera look-ahead (`settings.lookAhead`) leads

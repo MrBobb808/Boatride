@@ -1246,18 +1246,23 @@ banners, hints and captions are the shared DOM ones, and `tellLanes` gives the p
 
 ## The ultimates
 
-Eight, two a hero (POLISH_PLAN §23), on the Super button in place of the original's `equippedSuper`.
+Sixteen, four a hero (POLISH_PLAN §23, §25), on the Super button in place of the original's `equippedSuper`.
 
 - `src/game/superChoice.ts`: ids and lists, and which super a hero has on the button (`PhaserSave.supers`, optional;
-  absent, his first ultimate). `superOf` is Super, `otherSuper` Down + Super. The save imports it, so it stays data only.
+  absent, his first ultimate). `superOf` is Super; `superWays` what each way of holding the stick gives
+  (still, down, up, side): one moved onto the button trades places with the one there. The save imports it, so it stays
+  data only.
 - `src/game/ultimates.ts` (`UltimateMove`, on `HeroPowers.ult`): gather (it may hold up to 1.6 s for a film still on its
   way), dash to the near side of the foe, strike, film, after. He cannot be hurt throughout. No foe within 300 px in sight:
   a line says so and the gauge is kept. No film: the blow lands without it.
 - `src/game/ultimateFilm.ts` (`FilmShow`): a `.full` layer, so the world and its drawing hold still; the page is a DOM
-  canvas beside it. Pictures are WebP in one file, decoded six ahead with `createImageBitmap` and closed behind; the clock
+  canvas beside it. The film's own part is drawings held for two or three frames; the camera (closeness, centre, turn,
+  shake), the washes of colour and the foe are drawn live at the screen's rate, between one frame's values and the next's,
+  never across a cut and never past the drawing's edge. Pictures are WebP in one file, decoded six ahead with `createImageBitmap` and closed behind; the clock
   waits for a late picture. The struck foe is `ClassicLayer.shapeOf`: its own drawing, flat, dark and white, with a rim.
 - A film's file: `ULT1`, the header's length, a JSON header (pictures' ends, which picture each frame shows, cues, the
-  foe's place by frame, the pictures that flash, the title's frame and side), the pictures. `art/tools/ultimates/pack.py`.
+  camera, wash and foe by frame, the pictures that flash, the title's frame and side), the pictures.
+  `art/tools/ultimates/film.py`.
 - `public/sw.js` keeps films in `remnant-phaser-ultimates`, apart from the shell's cache, and drops only those whose name
   is no longer in the build; `postbuild.mjs` leaves them out of the shell list, so an install or update never waits on them.
 
