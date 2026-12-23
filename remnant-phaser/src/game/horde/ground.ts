@@ -226,10 +226,18 @@ export class Terrain {
     }
   }
 
+  /**
+   * The ground under the view, scrolled with the world so it reads as endless. The camera follows the hero only as the
+   * frame is drawn, after every update: the Horde lays it then, or a dash or a turn of the phone would outrun it and show
+   * the void. It reaches half the view past every edge, for the shake.
+   */
+  lay(view: Phaser.Geom.Rectangle) {
+    const past = Math.ceil(Math.max(view.width, view.height) / 2), x = view.x - past, y = view.y - past;
+    this.tile.setPosition(x, y).setSize(Math.ceil(view.width) + past * 2, Math.ceil(view.height) + past * 2);
+    this.tile.tilePositionX = x; this.tile.tilePositionY = y;
+  }
+
   update(dt: number, view: Phaser.Geom.Rectangle) {
-    // The tile covers the view and scrolls with the world, so it reads as endless ground.
-    this.tile.setPosition(view.x - 2, view.y - 2).setSize(Math.ceil(view.width) + 4, Math.ceil(view.height) + 4);
-    this.tile.tilePositionX = view.x - 2; this.tile.tilePositionY = view.y - 2;
     const cx = view.centerX, cy = view.centerY;
     for (const d of this.decor) {
       // Each piece sits at the copy of its spot nearest the camera.

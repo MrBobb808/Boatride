@@ -99,6 +99,17 @@ try {
       const r = await E(page, (o) => new Function(`return (${o})`)()('.wt-root'), OVERFLOW.toString());
       assert.deepEqual(r.off, [], `the Watch's ${tab} tab at Largest: nothing off the screen`);
     }
+    // Each label over the wall stays inside its own chip, on the smallest phone and the one after it.
+    for (const [width, height] of [[320, 568], [375, 667]]) {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(500);
+      const over = await E(page, () => [...document.querySelectorAll('.wt-statline span')].flatMap((s) => {
+        const r = document.createRange(); r.selectNode(s.firstChild);
+        const t = r.getBoundingClientRect(), c = s.getBoundingClientRect();
+        return t.left < c.left + 1 || t.right > c.right - 1 ? [`${s.firstChild.data}: ${t.left.toFixed(1)}–${t.right.toFixed(1)} in ${c.left.toFixed(1)}–${c.right.toFixed(1)}`] : [];
+      }));
+      assert.deepEqual(over, [], `the Watch's numbers at Largest, ${width} px wide: every label inside its chip`);
+    }
     await page.screenshot({ path: 'qa/text-largest-watch.png' });
     console.log('Home and the Watch: every tab fits an iPhone SE upright at Largest');
     await page.context().close();

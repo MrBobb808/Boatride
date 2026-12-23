@@ -447,9 +447,10 @@ Never ship files from `art/incoming/` directly.
   profiles the busiest scenes headless, and Settings → Show frame rate (`src/game/perfMeter.ts`) reads the frame and
   the script's share of it on the iPhone itself (headless Chromium's GPU is software, so only the device can say
   what its GPU costs).
-- **One bad frame (Phaser build):** `remnant-phaser/src/game/frameGuard.ts` catches an error thrown in a scene's step or
-  in the frame, reports it once as an uncaught one and lets the next frame come: Phaser asks for the next frame only
-  after this one returns, so one error used to freeze the game for good. Verified by `scripts/frame-guard.mjs`.
+- **One bad frame (Phaser build):** `remnant-phaser/src/game/frameGuard.ts` catches an error thrown in a scene's step
+  or in the frame (the undrawn one behind a menu, `still.ts`, too), reports it once as an uncaught one and lets the
+  next frame come: Phaser asks for the next frame only after this one returns, so one error used to freeze the game
+  for good. Verified by `scripts/frame-guard.mjs`.
 - **First screen (Phaser build):** `main.ts` registers only Boot and Title; the journey (World with its Hud), the Horde
   and the Watch are their own chunks, loaded by `src/game/scenes.ts` (`startScene`, never `scene.start` for those) and
   warmed while the home screen idles so they are cached offline. Phaser (4.3) is compiled from its own source without World3D or Matter (`leanPhaser` in `vite.config.ts`, POLISH_PLAN §21): import it only as `import Phaser from 'phaser'`, and use no 3D or Matter. Keep the first screen's imports light: a helper the
@@ -502,10 +503,10 @@ Never ship files from `art/incoming/` directly.
   (a ring, a vent, a cracked wall) with a second way in for any hero (the Eagle Plume and an air dash; for the Kiln and
   the Ember Hollow a well-timed air dash alone; the Trumpet) and out of a plain jump's reach. They hold four legendary caches, four keepsakes (the keeping
   stone in Remnant's Rest, `src/game/keepsakes.ts`) and a Psalter Page (`World.secretOpened`). Found ones are
-  `PhaserSave.secretsFound` (optional, `settleSecrets`), paid once a cycle, counted on the Chapters page as "Hidden rooms n/3"
-  (`secretNote`; the chapters' own "hidden caches" are another count). `RoomDef.secret` keeps a room off the map until
-  entered and out of the explored count always; each is a dead end, so the
-  guide never leads to one. Verified by `scripts/waymarks.mjs`.
+  `PhaserSave.secretsFound` (optional, `settleSecrets`), paid once a cycle, counted on the Chapters page, "Hidden
+  rooms found: n of 3" (`chapterReplay.hidden`, set in `World.ts`, drawn by `ui/chapters.ts`; the chapters' own
+  "hidden caches" are another count). `RoomDef.secret` keeps a room off the map until entered and out of the explored
+  count always; each is a dead end, so the guide never leads to one. Verified by `scripts/waymarks.mjs`.
 - **The Bearing Wings (Phaser build):** the third jump (`remnant-phaser/src/game/wings.ts`, `wingsFx.ts`; key item
   `bearing_wings`, Deuteronomy 32:11 (KJV)), lent to all four heroes as any room of Chapter XIV loads, and at once to a
   journey that has been there in any cycle; New Game+ keeps it with the key items. One more jump after the Eagle Plume's

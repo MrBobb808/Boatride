@@ -48,6 +48,17 @@ try {
   await until(page, () => window.__remnant?.horde?.hero?.sprite, null, 60000);
   await page.waitForTimeout(800);
 
+  // Every frame drawn from here on: how far the ground stops short of the view just drawn, shaken as far as it is
+  // (world px; below nought it reaches past every edge). A quick dash once showed the void along the leading edge.
+  await H(page, (h) => {
+    const g = (window.__ground = { short: -Infinity, frames: 0 });
+    h.game.events.on('postrender', () => {
+      const cam = h.cameras.main, v = cam.worldView, t = h.terrain.tile, sx = Math.abs(cam.trauma.ox), sy = Math.abs(cam.trauma.oy);
+      if (!h.scene.isActive() || !h.terrain.decor.length || !v.width) return;
+      g.short = Math.max(g.short, t.x - v.x + sx, t.y - v.y + sy, v.right + sx - t.x - t.width, v.bottom + sy - t.y - t.height); g.frames++;
+    });
+  });
+
   // ---- held upright: the stick walks the hero; the dash button dashes
   const cdp = await ctx.newCDPSession(page);
   const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
@@ -236,6 +247,12 @@ try {
   await page.waitForTimeout(600);
   const side = await H(page, (h) => h.ui.spots);
   for (const [k, s] of Object.entries(side)) assert.ok(s.x - s.r >= 0 && s.x + s.r <= 844 && s.y - s.r >= 0 && s.y + s.r <= 390, `${k} is on screen sideways`);
+  // One more dash this way up, and the ground has reached past every edge in every frame of the run, the turn with it.
+  await drain(page);
+  await H(page, (h) => { h.cds.dash = 0; h.ui.pressed.add('dash'); });
+  await page.waitForTimeout(400);
+  const ground = await E(page, () => window.__ground);
+  assert.ok(ground.frames > 200 && ground.short <= 0, `the ground covers the view in every frame drawn (${JSON.stringify(ground)})`);
   await page.screenshot({ path: 'qa/horde-landscape.png' });
   console.log('Sideways: the buttons reflow inside the screen');
 

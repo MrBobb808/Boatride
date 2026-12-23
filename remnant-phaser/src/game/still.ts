@@ -1,7 +1,7 @@
 // Behind a page or a card that covers the scene nothing is drawn: the canvas keeps the last picture it was given, so the
 // menu has the phone to itself and the phone stays cool. The game's own step still runs (the menus' keys, the loader),
-// only without a renderer. A page that covers everything stops the drawing at once; a card over the scene leaves it half
-// a second to settle first.
+// only without a renderer, and as guarded as a drawn one (frameGuard.ts, installed first). A page that covers everything
+// stops the drawing at once; a card over the scene leaves it half a second to settle first.
 import type Phaser from 'phaser';
 import { setCoverHook } from '../../../remnant/src/ui/dom';
 

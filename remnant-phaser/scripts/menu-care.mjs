@@ -146,6 +146,9 @@ try {
   for (const size of ['normal', 'xxl']) { // ---- the Watch in half of that screen: the bar keeps to its side, and nothing on it or on the tabs is cut
     const { page, E, ctx } = await phone(667, 375, size, '&watch');
     if (!(await page.waitForFunction(() => window.__remnant?.watch?.w, null, { timeout: 8000 }).catch(() => null))) { await page.click('[data-k=title_watch]'); await page.waitForFunction(() => window.__remnant?.watch?.w && document.querySelector('.wt-tabs'), null, { timeout: 60000 }); }
+    // The title he wears is whole in its box: the box is as wide as the longest line it may show asks for.
+    const title = async () => { await page.click('[data-k=wt_tab_feats]'); return E(() => { const s = document.querySelector('[data-k=wt_title]'), c = s.cloneNode(true); c.style.cssText = 'flex:none;width:auto;position:absolute;visibility:hidden'; s.parentElement.append(c); const need = c.offsetWidth; c.remove(); return { need, has: s.offsetWidth, titles: s.options.length, says: s.options[0].text }; }); };
+    const untitled = await title();
     await E(() => { const sc = window.__remnant.watch, w = sc.w; Object.assign(w, { level: 120, up: { attack: 200, health: 200, speed: 100, crit: 80, regen: 25 }, coins: 8.4e12 }); sc.startStage(95); }); await page.waitForTimeout(1500);
     const half = await E(() => { const at = document.querySelector('.wt-panel').getBoundingClientRect().left, cam = window.__remnant.watch.cameras.main, hud = document.querySelector('.wt-hud').getBoundingClientRect();
       const cut = [...document.querySelectorAll('.wt-statline b, .wt-tab span, .wt-coins')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent), out = [...document.querySelectorAll('.wt-hud *')].filter((e) => e.getBoundingClientRect().width && e.getBoundingClientRect().right > at + 0.5).map((e) => e.textContent.slice(0, 20));
@@ -153,6 +156,10 @@ try {
       return { cut, out, wall: Math.round(cam.y / devicePixelRatio - hud.bottom), low: Math.round((cam.y + cam.height) / devicePixelRatio - innerHeight), wide: Math.round(cam.width / devicePixelRatio - at) }; });
     assert.ok(!half.cut.length && !half.out.length && half.wall >= 0 && half.low <= 1 && Math.abs(half.wide) <= 1, `the Watch's bar keeps to its half with whole figures, the wall between it and the foot (${size}: ${JSON.stringify(half)})`);
     await page.screenshot({ path: `qa/menu-care-watch-${size}.png` });
+    await E(() => { const w = window.__remnant.watch.w; w.tally = { ...w.tally, kills: 1e6, stages: 1e4, casts: 1e4, buys: 1e4, gates: 250, elites: 2500 }; w.ascensions = 15; w.level = 150; w.shadows = Object.fromEntries(['a', 'b', 'c', 'd', 'e', 'f'].map((k) => [k, { lv: 1 }])); });
+    await page.waitForFunction(() => (window.__remnant.watch.w.feats ?? []).length > 20, null, { timeout: 15000 });
+    const titled = await title();
+    assert.ok(untitled.titles === 1 && titled.titles > 20 && [untitled, titled].every((t) => t.need <= t.has), `the title box shows its line whole, with no feat and with any title (${size}: ${JSON.stringify({ untitled, titled })})`);
     await ctx.close();
   }
   console.log('Watch: sideways on an SE the bar, the figures and the tabs are whole');

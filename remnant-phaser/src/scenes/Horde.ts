@@ -234,6 +234,8 @@ export class Horde extends Phaser.Scene {
     for (let i = 0; i < 28; i++) this.nums.push({ t: this.wl(this.add.text(0, 0, '', { fontFamily: READ, fontSize: '22px', color: '#ffffff', stroke: '#07060a', strokeThickness: 4 }).setOrigin(0.5).setScale(0.36).setVisible(false)), life: 0, vy: 0 });
     this.ui = new HordeUI(this);
     this.cameras.main.startFollow(this.hero.sprite, true, 0.18, 0.18, 0, 12);
+    // Told once the camera has moved for this frame and before anything is drawn.
+    this.cameras.main.on(Phaser.Cameras.Scene2D.Events.FOLLOW_UPDATE, (cam: Phaser.Cameras.Scene2D.Camera) => this.terrain.lay(cam.worldView));
     // The same follow at 60 and 120 Hz, and a shake that rolls and settles (game/feel.ts).
     frameFreeFollow(this, 0.18, 0.18);
     smoothShake(this);
