@@ -525,7 +525,7 @@ try {
       await until(page, () => window.__remnant.world.hud.btns.find((x) => x.a === 'heavy').live);
       // The editor has it, and keeps where it is put.
       await E(page, () => { window.__remnant.settings.smartButtons = true; window.__remnant.G.ui.openMenu('set_controls'); }); await page.waitForSelector('[data-k=tc_edit]'); await page.waitForTimeout(250);
-      await E(page, () => document.querySelector('[data-k=tc_edit]').click()); await page.waitForSelector('[data-ctl=heavy]');
+      await E(page, () => document.querySelector('[data-k=tc_edit]').click()); await page.waitForSelector('[data-ctl=heavy]'); await page.waitForTimeout(250);
       await E(page, () => {
         const c = document.querySelector('[data-ctl=heavy]'), r = c.getBoundingClientRect(), st = document.querySelector('.tce-stage'), x = r.left + r.width / 2, y = r.top + r.height / 2;
         st.setPointerCapture = () => {};
@@ -533,6 +533,7 @@ try {
         ev('pointerdown', c, 0, 0); ev('pointermove', st, -120, -60); ev('pointerup', st, -120, -60);
         document.querySelector('[data-k=ed_done]').click();
       });
+      assert.ok(await E(page, () => !document.querySelector('.tc-editor')), `${name}: Done closes the editor`);
       const moved = await btn('heavy');
       assert.ok(Math.abs(moved.x - (at.x - 120)) < 2 && Math.abs(moved.y - (at.y - 60)) < 2, `${name}: it goes where it was dragged (${JSON.stringify([at, moved])})`);
       await page.close();
