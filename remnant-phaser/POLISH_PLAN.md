@@ -1420,7 +1420,7 @@ verse stand over the last pose; then the damage falls in the world. One of each 
 crowd. The older four supers and Skybreaker are kept: Heroes → Abilities → Super sets what is on the button.
 
 **The art style.** Ink and light: real 3D acting, drawn with two hard tones, a drawn outline, halftone dots, painted
-skies and struck two-colour impact frames, unlike anything else in the game. `art/tools/ultimates/` makes it (README).
+skies and struck two-colour impact frames, unlike anything else in the game. (Redrawn as anime in §25.)
 
 **For everyone.** Hold to skip; Settings → Display → Ultimate films (Full, Short, Off); AUTO takes the short one; reduced
 motion shows one still picture; Reduce flashes drops the struck frames. A film is fetched when the gauge passes a quarter
@@ -1445,6 +1445,31 @@ The ultimates' ink and light, on every blow of the journey and its modes (`src/g
 
 The Unshorn keeps his own bursts and impact frames. The Horde and the Watch keep their own effects for now. Verified by
 `scripts/ink-blows.mjs`.
+
+## 25. Four ultimates a hero, drawn as anime (the owner's ask of 23 December 2026)
+
+"Make additional supers for the other directions. Use chat gpt image gen to make better images to improve the cinematic
+of the super moves. 2 more for each character." And of the posed figures of §23: "The hero's look UGLY! Make them look
+amazing as if created by a professional Anime studio."
+
+| Hero | Up + Super (every foe in sight) | Forward + Super (heavy on one, felt beside it) |
+|---|---|---|
+| Elior | *The Stone Cut Without Hands* (Daniel 2:34) | *The Waters Returned* (Exodus 14:28) |
+| Tirzah | *Wings as Eagles* (Isaiah 40:31) | *Fair as the Moon* (Song of Solomon 6:10) |
+| Uri | *The Mountain Burned* (Deuteronomy 4:11) | *His Breath Kindleth Coals* (Job 41:21) |
+| Barak | *The Earth Saw, and Trembled* (Psalm 97:4) | *The Lion Hath Roared* (Amos 3:8) |
+
+**Drawn, not posed.** All sixteen films, §23's eight among them, are made again from drawings. Each hero has a model sheet
+(`art/tools/ultimates/refs/<hero>-model.webp`), and every shot is asked for as nine consecutive frames with that sheet
+beside it, which keeps the hero on model and makes the drawings move. The finisher's cut-ins use the same sheets.
+
+**Motion.** Drawings are held for two or three frames, as anime is; over them the camera, the shake, the light and the
+struck foe move at the screen's own rate (`ultimateFilm.ts`).
+
+**The four ways.** Super alone, Down, Up, Forward. On the Abilities page any of them can be moved onto the button and
+trades places with the one there. An older super on the button answers standing or running (it may be the heal a player
+runs to use), and Up falls back to it with no foe in sight. AUTO takes the four in turn; a press by hand is still the
+player's own. Verified by `scripts/ultimates.mjs`.
 
 ## 10. Questions for the owner
 
