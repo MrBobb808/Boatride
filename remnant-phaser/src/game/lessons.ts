@@ -59,7 +59,7 @@ const PROMPTS: Record<Taught, () => CoachPrompt[]> = {
 };
 const TITLE: Record<Taught, string> = { tirzah: 'Tirzah, the bow', uri: 'Uri, the flame-caller', barak: 'Barak, the lightning' };
 
-/** The two ultimates, the first time the gauge stands full with a foe near (game/ultimates.ts). */
+/** The ultimates, the first time the gauge stands full with a foe near (game/ultimates.ts). */
 let finals = 0;
 const ends = () => world?.player?.powers?.ult.done ?? 0;
 
@@ -72,7 +72,7 @@ export function heroLessons(w: World) {
     still: () => on(h), prompts: PROMPTS[h],
   });
   addLesson({
-    id: 'ultimates', title: 'Ultimates', text: 'Each hero has two. With the gauge full and a foe in sight, Super goes in for one; hold Down and press Super for the other. Heroes, Abilities sets which.', act: 'ultimate', touch: 'Super', icon: 'rally',
+    id: 'ultimates', title: 'Ultimates', text: 'Each hero has four. With the gauge full and a foe in sight, press Super; hold Up, Down or Forward with it for the other three. Heroes, Abilities sets which is on the button.', act: 'ultimate', touch: 'Super', icon: 'rally',
     steps: ['Use one on a foe'],
     ready: () => { finals = ends(); const s = world!.save; return !!s.flags.relic_taken && s.rally >= 100 && !world!.auto.on && isUltimate(superOf(s, world!.player.hero)); },
     progress: () => (ends() > finals ? 1 : 0),

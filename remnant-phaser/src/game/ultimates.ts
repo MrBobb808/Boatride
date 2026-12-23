@@ -1,6 +1,6 @@
 // An ultimate (POLISH_PLAN §23): the full gauge, a dash in, one blow, the hero's film (ultimateFilm.ts) with the foe he
-// struck drawn into it, and then the weight of it all lands in the world at once. Super is the one the hero has on the
-// button, Down + Super his other. Without a foe in sight nothing is spent; without its film (still on its way, or films
+// struck drawn into it, and then the weight of it all lands in the world at once. Each hero has four: Super
+// alone, and with Down, Up or Forward held (superChoice.ts). Without a foe in sight nothing is spent; without its film (still on its way, or films
 // off in Settings) the blow lands by itself.
 import { G } from '../classic/shim/ctx';
 import { sfx } from '../classic/shim/audio';
@@ -12,7 +12,7 @@ import type { Player as OriginalPlayer } from '../../../remnant/src/game/player'
 import type { HeroPowers } from '../classic/hero';
 import type { World } from '../scenes/World';
 import { ULTIMATE } from './ultimateData';
-import { ULTIMATES_OF, type UltimateId } from './superChoice';
+import { isUltimate, superWays, type UltimateId } from './superChoice';
 import { FilmShow, calmMotion, filmLog, filmReady, filmWaiting, filmsOff, warmFilms } from './ultimateFilm';
 
 /** How far he will go in, and how long the dash takes from there. */
@@ -43,9 +43,15 @@ export class UltimateMove {
   private get w() { return this.L.host as unknown as World; }
 
   /** The nearest foe ahead, else behind; one he can stand beside before one he cannot. */
-  private target(): Entity | null {
+  target(): Entity | null {
     const p = this.p, L = this.L;
     return L.nearestEnemy(p.x, p.feet - 20, ULT_RANGE, p.face) ?? L.nearestEnemy(p.x, p.feet - 20, ULT_RANGE, 0);
+  }
+
+  /** The films worth having now: the button's as the gauge starts to fill, the other ways of holding the stick later. */
+  private reel(rally: number): UltimateId[] {
+    const w = superWays(this.L.host.save, this.p.hero);
+    return [w.still, w.side, ...(rally >= 60 ? [w.down, w.up] : [])].filter(isUltimate);
   }
 
   begin(id: UltimateId): boolean {
@@ -53,7 +59,7 @@ export class UltimateMove {
     if (!foe) { if (!this.w.auto?.on) this.L.host.toast(`${def.name} needs a foe in sight.`); return false; }
     this.id = id; this.foe = foe; this.phase = 'gather'; this.t = 0;
     this.L.host.save.rally = 0;
-    if (!filmReady(id)) warmFilms(ULTIMATES_OF[p.hero]);
+    if (!filmReady(id)) warmFilms([id, ...this.reel(100).filter((x) => x !== id)]);
     p.releaseState();
     p.state = 'scripted'; p.untouchable = 6; p.body.setVelocity(0, 0);
     p.face = Math.sign(foe.x - p.x) || p.face;
@@ -68,7 +74,7 @@ export class UltimateMove {
   /** Called every frame before the hero's own states; true while it has him. */
   update(dt: number): boolean {
     if (!this.phase) {
-      if ((this.warmT -= dt) <= 0) { this.warmT = 1; const s = this.L.host.save; if (s.flags.relic_taken && s.rally >= 25 && !filmsOff()) warmFilms(ULTIMATES_OF[this.p.hero]); }
+      if ((this.warmT -= dt) <= 0) { this.warmT = 1; const s = this.L.host.save; if (s.flags.relic_taken && s.rally >= 25 && !filmsOff()) warmFilms(this.reel(s.rally)); }
       return false;
     }
     const p = this.p, foe = this.foe!, def = ULTIMATE[this.id];

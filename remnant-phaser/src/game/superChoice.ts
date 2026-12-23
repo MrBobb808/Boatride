@@ -1,14 +1,19 @@
-// Which super each hero spends the full gauge on: two ultimates of his own (game/ultimates.ts) and the older ones, kept
-// for whoever prefers them. Super is the one chosen, Down + Super the other ultimate. Data only: the save imports this.
+// Which super each hero spends the full gauge on: four ultimates of his own (game/ultimates.ts), one for each way the
+// stick is held, and the older ones, kept for whoever prefers them. Super is the one chosen. Data only: the save imports this.
 import type { PlayableHero } from './style';
 import type { PhaserSave } from './save';
 
-export const ULTIMATE_IDS = ['sun', 'army', 'stars', 'arrow', 'seven', 'chariot', 'lightnings', 'thunder'] as const;
+export const ULTIMATE_IDS = ['sun', 'army', 'stone', 'waters', 'stars', 'arrow', 'eagles', 'moon', 'seven', 'chariot', 'mountain', 'coals', 'lightnings', 'thunder', 'earth', 'lion'] as const;
 export type UltimateId = (typeof ULTIMATE_IDS)[number];
 export type SuperChoice = UltimateId | 'rally' | 'tempest' | 'dawnfall' | 'renewal' | 'skybreaker';
 
-export const ULTIMATES_OF: Record<PlayableHero, readonly [UltimateId, UltimateId]> = {
-  elior: ['sun', 'army'], tirzah: ['stars', 'arrow'], uri: ['seven', 'chariot'], barak: ['lightnings', 'thunder'],
+/** How the stick is held as Super is pressed. */
+export type SuperWay = 'still' | 'down' | 'up' | 'side';
+const WAYS: readonly SuperWay[] = ['still', 'down', 'up', 'side'];
+/** Each hero's four, in the order of WAYS. */
+export const ULTIMATES_OF: Record<PlayableHero, readonly [UltimateId, UltimateId, UltimateId, UltimateId]> = {
+  elior: ['sun', 'army', 'stone', 'waters'], tirzah: ['stars', 'arrow', 'eagles', 'moon'],
+  uri: ['seven', 'chariot', 'mountain', 'coals'], barak: ['lightnings', 'thunder', 'earth', 'lion'],
 };
 const SHARED = ['rally', 'tempest', 'dawnfall', 'renewal'] as const;
 /** Everything a hero can put on the button. */
@@ -19,8 +24,15 @@ export function superOf(s: PhaserSave, hero: PlayableHero): SuperChoice {
   const id = s.supers?.[hero];
   return id && supersOf(hero).includes(id) ? id : ULTIMATES_OF[hero][0];
 }
-/** Down + Super: his first ultimate that is not on the button. */
-export const otherSuper = (s: PhaserSave, hero: PlayableHero): UltimateId => ULTIMATES_OF[hero].find((id) => id !== superOf(s, hero))!;
+/** What each way of holding the stick gives. An ultimate moved onto the button trades places with the one that was there;
+ *  an older super takes the button, and the ultimate it displaced goes to Down. */
+export function superWays(s: PhaserSave, hero: PlayableHero): Record<SuperWay, SuperChoice> {
+  const all = ULTIMATES_OF[hero], on = superOf(s, hero), at = (all as readonly SuperChoice[]).indexOf(on);
+  const give = (way: SuperWay, i: number): SuperChoice => (way === 'still' ? on : i === at || (at < 0 && way === 'down') ? all[0] : all[i]);
+  return Object.fromEntries(WAYS.map((w, i) => [w, give(w, i)])) as Record<SuperWay, SuperChoice>;
+}
+/** The way that gives this one, if any does. */
+export const wayOf = (s: PhaserSave, hero: PlayableHero, id: SuperChoice): SuperWay | null => { const w = superWays(s, hero); return WAYS.find((k) => w[k] === id) ?? null; };
 
 export function settleSupers(s: PhaserSave) {
   const v = s.supers as unknown;

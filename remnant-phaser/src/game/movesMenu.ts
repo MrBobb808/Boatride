@@ -5,7 +5,8 @@ import { caps } from '../../../remnant/src/ui/eliorHero';
 import type { HeroDef, MoveRow } from '../../../remnant/src/ui/heroPages';
 import { h } from '../../../remnant/src/ui/dom';
 import { button } from '../../../remnant/src/ui/kit';
-import { otherSuper, superOf } from './superChoice';
+import { superWays, type SuperWay } from './superChoice';
+import type { PlayableHero } from './style';
 import { superRow } from './ultimateData';
 import { archerLevel, formLevel } from './archer';
 import { settings, saveSettings } from '../classic/shim/settings';
@@ -49,13 +50,17 @@ const wingJump = (s: PhaserSave): MoveInfo => (s.keyItems.includes('eagle_wings'
 /** The moves the kit's own data lists, as the page shows them. */
 export const kitMoves = (hero: MovesHero): MoveInfo[] => [...Object.values(hero === 'barak' ? BARAK_MOVES : hero === 'uri' ? URI_MOVES : BOW_MOVES) as MoveInfo[], ...MORE[hero]];
 
+/** The four supers as he has them now: name, controls, what it does. */
+const KEYS: Record<SuperWay, string> = { still: '{ultimate}', side: 'Forward + {ultimate}', up: '{up} + {ultimate}', down: '{down} + {ultimate}' };
+const superMoves = (s: PhaserSave, hero: PlayableHero) => { const w = superWays(s, hero); return (Object.keys(KEYS) as SuperWay[]).map((k) => { const r = superRow(w[k]); return [r.name, KEYS[k], r.desc] as const; }); };
+
 export function movesFor(hero: MovesHero, host: { save: PhaserSave }): ReturnType<HeroDef['moves']> {
   const s = host.save, heavy = heavyInReach(hero), how = (t: string) => caps(t, (a) => calm(controlName(a, hero)));
   const skills: (SkillDef & { level?: number })[] = hero === 'barak' ? STORM_IDS.map((id) => SKILLS[id]) : hero === 'uri' ? URI_SKILL_IDS.map((id) => URI_SKILLS[id]) : ARCHER_IDS.map((id) => ARCHER[id]);
   // Tirzah chooses three of six; the others keep each in its own slot.
   const slotOf = (id: string, i: number) => (hero === 'tirzah' ? (s.archerSkills ?? []).indexOf(id as never) : i);
   const level = hero === 'tirzah' ? archerLevel(s) : hero === 'uri' ? s.uri?.level ?? 1 : 99;
-  const sup = superRow(superOf(s, hero)), sup2 = superRow(otherSuper(s, hero)), relic = !!s.flags.relic_taken, form = FORM[hero], open = formLevel({ ...s, playableHero: hero } as PhaserSave) >= 25;
+  const relic = !!s.flags.relic_taken, form = FORM[hero], open = formLevel({ ...s, playableHero: hero } as PhaserSave) >= 25;
   const air = (m: MoveInfo) => /in the air|falling|jump\}/i.test(m.how), guard = (m: MoveInfo) => !air(m) && /^\{dodge\}|^\{parry\}/.test(m.how);
   const all = kitMoves(hero), row = (m: MoveInfo): MoveRow => ({ name: m.name, how: how(m.how), says: withControls(m.says, hero), ok: heavy || !m.how.includes('{heavy}'), why: 'needs the Heavy button' });
   const face = calm(controlName('heavy', hero)), name = hero[0].toUpperCase() + hero.slice(1);
@@ -73,8 +78,7 @@ export function movesFor(hero: MovesHero, host: { save: PhaserSave }): ReturnTyp
       }) },
       { title: 'When the gauges are full', rows: [
         { name: form[0], how: how('{transform}'), says: form[1], ok: open, why: 'level 25', k: 'mv_form' },
-        { name: sup.name, how: how('{ultimate}'), says: sup.desc, ok: relic, why: 'after the covenant relic', k: 'mv_super' },
-        { name: sup2.name, how: how('{down} + {ultimate}'), says: sup2.desc, ok: relic, why: 'after the covenant relic', k: 'mv_super2' }] },
+        ...superMoves(s, hero).map(([name, keys, says], i): MoveRow => ({ name, how: how(keys), says, ok: relic, why: 'after the covenant relic', k: `mv_super${i ? i + 1 : ''}` }))] },
     ].filter((g) => g.rows.length),
   };
 }
@@ -82,10 +86,9 @@ export function movesFor(hero: MovesHero, host: { save: PhaserSave }): ReturnTyp
 /** Elior's Move list is the shared one; what this build adds to him joins it. */
 export function addEliorMoves(host: { save: PhaserSave }) {
   addTechniques(() => {
-    const s = host.save, wing = wingJump(s), sup = superRow(superOf(s, 'elior')), sup2 = superRow(otherSuper(s, 'elior'));
+    const s = host.save, wing = wingJump(s);
     return [
-      [sup.name, '{ultimate}, the gauge full', sup.desc, !!s.flags.relic_taken, 'strikes'],
-      [sup2.name, '{down} + {ultimate}, the gauge full', sup2.desc, !!s.flags.relic_taken, 'strikes'],
+      ...superMoves(s, 'elior').map(([name, keys, says]) => [name, `${keys}, the gauge full`, says, !!s.flags.relic_taken, 'strikes'] as ReturnType<Parameters<typeof addTechniques>[0]>[number]),
       ['The Sundered Chains', `{chain} ×3${heavyInReach('elior') ? ', or {down} + {heavy}' : ''}`, 'Two long lashes and a slam through every foe in reach; once more, the cyclone.', hasChains(s), 'strikes'],
       ['Hook', '{chain} at a far foe', 'A light foe is dragged to him; a heavy one carries him to it, into a strike.', hasChains(s), 'strikes'],
       ['Item Crash', '{up} + {sub}', `The sub-weapon made great, for ${int(CRASH_COST)} hearts.`, !!s.sub, 'strikes'],

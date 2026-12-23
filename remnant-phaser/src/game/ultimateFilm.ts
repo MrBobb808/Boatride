@@ -1,6 +1,7 @@
-// The film of an ultimate (art/tools/ultimates): pictures drawn at 24 a second over the held world, with the foe he went
-// in on drawn into them live, its sounds on their frames, and its name and verse at the end. One file a film, fetched
-// before its first use and kept by the service worker as the songs are; a few pictures are decoded ahead and let go.
+// The film of an ultimate (art/tools/ultimates): drawings held for two or three of its 24 frames a second, over the held
+// world. The camera, the shake, the washes of light and the foe he went in on are played live over them, at the screen's
+// own rate; its sounds come on their frames, its name and verse at the end. One file a film, fetched before its first use
+// and kept by the service worker as the songs are; a few drawings are decoded ahead and let go.
 import { h, pushLayer, popLayer } from '../../../remnant/src/ui/dom';
 import { input, type Action } from '../../../remnant/src/core/input';
 import { haptic } from '../../../remnant/src/core/haptics';
@@ -18,6 +19,11 @@ interface Header {
   /** Where each picture ends in the file's body, and which picture each frame shows. */
   ends: number[]; map: number[];
   cues: [number, string, number][]; foe: (Slot | null)[];
+  /** Each frame's camera: closeness, the point of the drawing in the middle (0..1), turn in degrees, shake in px, and 1 where a
+   *  new shot begins (nothing is carried across a cut). */
+  cam: [number, number, number, number, number, number, 0 | 1][];
+  /** A colour laid over the frame, and how strongly. */
+  wash: ([string, number] | null)[];
   /** Pictures that flash: with Reduce flashes on, the one before stays. */
   flash: number[];
   /** The frame the name comes in on and its side; where the short film begins; the one picture for reduced motion. */
@@ -52,6 +58,8 @@ export function warmFilms(ids: readonly UltimateId[]) {
 export const filmReady = (id: UltimateId) => reel.get(id)?.film ?? null;
 export const filmWaiting = (id: UltimateId) => !!reel.get(id) && !reel.get(id)!.film && !reel.get(id)!.bad;
 
+/** The page is painted finer than the drawings, so a slow push of the camera does not crawl. */
+const FINE = 1.25;
 const AHEAD = 6, HOLD = 0.55, HOLDS: Action[] = ['confirm', 'attack', 'jump', 'interact'];
 
 /** What the checks read. */
@@ -73,7 +81,7 @@ export class FilmShow {
   private now: ImageBitmap | null = null; private nowPic = -1;
   private raf = 0; private last = 0; private t: number; private frame = -1; private from: number; private to: number;
   private finger = -1; private held = 0; private stale = HOLDS.map(() => true);
-  private over = false; private on = false; private cue = 0; private late = 0;
+  private over = false; private on = false; private foeAt = -1; private cue = 0; private late = 0;
   private readonly seq: number[];
 
   constructor(private film: Film, private shape: Shape | null, mode: 'full' | 'short' | 'still', private end: () => void) {
@@ -86,7 +94,7 @@ export class FilmShow {
     this.t = this.from / head.fps;
     while (this.cue < head.cues.length && head.cues[this.cue][0] < this.from) this.cue++;
     const canvas = h('canvas', { class: 'ult-page' }) as HTMLCanvasElement;
-    canvas.width = head.w; canvas.height = head.h;
+    canvas.width = Math.round(head.w * FINE); canvas.height = Math.round(head.h * FINE);
     this.c = canvas.getContext('2d', { alpha: false })!;
     this.root = h('div', { class: `ult-film${mode === 'still' ? ' still' : ''}`, 'data-k': 'ult_film', style: `--ult:${ULTIMATE[head.id].color}` }, canvas,
       h('div', { class: `ult-name ${head.title[1]}` }, h('b', { 'aria-label': head.name }, strips(head.name).map((x) => h('i', null, x))), h('p', null, `“${head.verse}”`), h('span', null, `${head.ref} (KJV)`)));
@@ -143,20 +151,35 @@ export class FilmShow {
         for (const [k, v] of this.ahead) if (k < p) { if (typeof v !== 'string') v.close(); this.ahead.delete(k); }
       }
       this.late = 0; this.frame = f; filmLog.frame = f; filmLog.shown++;
-      this.draw(f); this.want(f + 1);
+      this.want(f + 1);
       while (this.cue < head.cues.length && head.cues[this.cue][0] <= f) { const [, name, vol] = head.cues[this.cue++]; sfx(name, { vol }); if (vol >= 0.9) haptic(vol >= 1 ? 'kill' : 'heavy'); }
       if (f >= head.title[0]) this.root.classList.add('named');
     }
     this.t += dt;
+    this.draw(f, Math.min(1, Math.max(0, this.t * head.fps - f)));
   };
 
-  private draw(f: number) {
-    const c = this.c, s = this.film.head.foe[f], p = this.shape;
-    if (this.now) { c.drawImage(this.now, 0, 0); if (!this.on) { this.on = true; this.root.classList.add('on'); } }
-    if (!s || !p || this.root.classList.contains('still')) return;
-    const k = s[2] * p.size / p.tall, img = s[4] && !settings.reduceFlashes ? p.lit : p.ink;
-    c.save(); c.translate(s[0], s[1]); c.rotate(s[3] * Math.PI / 180); c.scale(k, k);
-    c.drawImage(img, -img.width / 2, -p.feet); c.restore(); filmLog.foe++;
+  /** Frame f, k of the way to the next: the camera and the foe between the two, unless a new shot begins there. */
+  private draw(f: number, k: number) {
+    const c = this.c, { head } = this.film, p = this.shape, a = head.cam[f], n = Math.min(f + 1, this.to - 1), next = head.cam[n], still = this.root.classList.contains('still');
+    if (!this.now) return;
+    const b = next[6] || still ? a : next, mix = (i: number) => a[i] + (b[i] - a[i]) * k, W = head.w, H = head.h;
+    // Never past the drawing's edge, whatever the shake.
+    const calm = settings.reduceFlashes ? 0 : 1, turn = mix(3) * Math.PI / 180, sx = mix(4) * calm, sy = mix(5) * calm, lean = Math.abs(Math.sin(turn));
+    const z = Math.max(mix(0), 1 + lean * (W / H) + 2 * Math.max(Math.abs(sx) / W, Math.abs(sy) / H));
+    const mx = (0.5 + lean * H / W / 2) / z + Math.abs(sx) / W / z, my = (0.5 + lean * W / H / 2) / z + Math.abs(sy) / H / z;
+    const x = Math.min(Math.max(mix(1), Math.min(0.5, mx)), Math.max(0.5, 1 - mx)), y = Math.min(Math.max(mix(2), Math.min(0.5, my)), Math.max(0.5, 1 - my));
+    c.setTransform(FINE, 0, 0, FINE, 0, 0); c.translate(W / 2 + sx, H / 2 + sy); c.rotate(turn); c.scale(z, z); c.translate(-W * x, -H * y);
+    c.drawImage(this.now, 0, 0, W, H);
+    if (!this.on) { this.on = true; this.root.classList.add('on'); }
+    const s = head.foe[f];
+    if (s && p && !still) {
+      const e = !next[6] && head.foe[n] || s, g = (i: 0 | 1 | 2 | 3) => s[i] + (e[i] - s[i]) * k, size = g(2) * p.size / p.tall, img = s[4] && calm ? p.lit : p.ink;
+      c.translate(g(0), g(1)); c.rotate(g(3) * Math.PI / 180); c.scale(size, size); c.drawImage(img, -img.width / 2, -p.feet);
+      if (f !== this.foeAt) { this.foeAt = f; filmLog.foe++; }
+    }
+    const w = head.wash[f];
+    if (w && calm) { c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = w[1]; c.fillStyle = w[0]; c.fillRect(0, 0, c.canvas.width, c.canvas.height); c.globalAlpha = 1; }
   }
 
   private skip() { if (this.over || this.frame < 0) return; filmLog.skipped++; sfx('uiConfirm'); this.finish(); }

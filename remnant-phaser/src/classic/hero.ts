@@ -27,7 +27,8 @@ import { formLevel, trank } from '../game/archer';
 import { krank } from '../game/heroKit';
 import { gaugePay } from '../game/style';
 import { UltimateMove } from '../game/ultimates';
-import { isUltimate, otherSuper, superOf } from '../game/superChoice';
+import { isUltimate, superWays, ULTIMATES_OF, type SuperWay } from '../game/superChoice';
+import type { World } from '../scenes/World';
 
 const ELEMENT_COLORS = Object.fromEntries(Object.entries(ELEMENTS).map(([id, e]) => [id, parseInt(e.c.slice(1), 16)]));
 
@@ -44,6 +45,8 @@ export class HeroPowers {
   /** The ultimate under way (game/ultimates.ts). */
   readonly ult = new UltimateMove(this);
   private superId = 'rally' as keyof typeof SUPER_MOVES;
+  /** Which of the four AUTO uses next. */
+  private autoTurn = 0;
   private superFoe: Entity | null = null;
   private shadeT = 0;
   clip = '';
@@ -205,8 +208,15 @@ export class HeroPowers {
   trySuper() {
     const s = this.L.host.save;
     if (!s.flags.relic_taken || s.rally < 100 || this.L.duel) { this.L.host.toast('Your super charges through battle after the relic awakens.'); return false; }
-    const id = this.L.host.controls.down('down') ? otherSuper(s, this.p.hero) : superOf(s, this.p.hero);
-    if (isUltimate(id)) return this.ult.begin(id);
+    const auto = !!(this.L.host as unknown as World).auto?.on, c = this.L.host.controls, ways = superWays(s, this.p.hero);
+    let way: SuperWay = c.down('down') ? 'down' : c.down('up') ? 'up' : c.down('left') || c.down('right') ? 'side' : 'still';
+    // AUTO takes the hero's four in turn, unless the player has put an older super on the button.
+    if (auto) way = 'still';
+    // On the run with nobody in sight, an older super on the button still answers: it needs no foe.
+    else if (way === 'side' && !isUltimate(ways.still) && !this.ult.target()) way = 'still';
+    let id = ways[way];
+    if (auto && isUltimate(id)) id = ULTIMATES_OF[this.p.hero][this.autoTurn % 4];
+    if (isUltimate(id)) { const went = this.ult.begin(id); if (went && auto) this.autoTurn++; return went; }
     if (id === 'skybreaker') {
       if (this.p.state !== 'free') return false;
       s.rally = 0; this.p.grantInvuln(0.92); this.p.startStorm('skybreaker');

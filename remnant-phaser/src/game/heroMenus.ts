@@ -9,7 +9,7 @@ import { h } from '../../../remnant/src/ui/dom';
 import type { Derived } from '../../../remnant/src/game/state';
 import { SLOTS, ARCHER_SLOTS, type ArcherSlot, type Slot } from '../../../remnant/src/game/data';
 import { HONE_IDS, HONE_MAX, honed, type HoneId } from '../../../remnant/src/game/state';
-import { otherSuper, supersOf, superOf, type SuperChoice } from './superChoice';
+import { supersOf, superOf, wayOf, type SuperChoice } from './superChoice';
 import { superRow } from './ultimateData';
 import { ARCHER_NODES, ARCHER_TREES, trank, canLearnArcher, learnArcher, allocateArcher, archerStats } from './archer';
 import { KIT_NODES, KIT_TREES, KIT_NAME, kitOf, kitStats, krank, canLearnKit, learnKit, allocateKit, equipKit, kitWearer, type KitHero } from './heroKit';
@@ -40,10 +40,11 @@ function honing(host: Host, id: PlayableHero, name: string): HeroDef['hone'] {
   };
 }
 const shared = (who: string) => () => [h('h3', null, 'How it grows'), h('p', null, who), h('p', null, 'The Echoes, the Super gauge, Balm, silver and materials belong to the whole covenant. The pack is shared too, but one hero at a time wears a piece.')];
+const WAY = { still: 'On Super', down: 'Down and Super', up: 'Up and Super', side: 'Forward and Super' } as const;
 const supers = (host: Host, hero: PlayableHero) => () => ({
   on: superOf(host.save, hero),
   list: supersOf(hero).map((id) => ({ ...superRow(id), open: !!host.save.flags.relic_taken, why: 'after the covenant relic' })),
-  how: (id: string) => (id === superOf(host.save, hero) ? 'On Super, for the whole gauge' : id === otherSuper(host.save, hero) ? 'Down and Super, for the whole gauge' : 'Not on a button'),
+  how: (id: string) => { const w = wayOf(host.save, hero, id as SuperChoice); return w ? `${WAY[w]}, for the whole gauge` : 'Not on a button'; },
   put: (id: string) => { (host.save.supers ??= {})[hero] = id as SuperChoice; host.persist(); },
 });
 
