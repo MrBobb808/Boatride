@@ -67,7 +67,7 @@ export const filmLog = { shown: 0, frame: -1, playing: '' as UltimateId | '', sk
 
 /** A long name in two lines, broken nearest its middle: each is its own strip. */
 function strips(name: string) {
-  if (name.length < 20) return [name];
+  if (name.length < 19) return [name];
   let at = -1;
   for (let i = name.indexOf(' '); i >= 0; i = name.indexOf(' ', i + 1)) if (at < 0 || Math.abs(i - name.length / 2) < Math.abs(at - name.length / 2)) at = i;
   return [name.slice(0, at), name.slice(at + 1)];

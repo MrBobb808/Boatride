@@ -81,7 +81,7 @@ export class UltimateMove {
     this.t += dt; p.untouchable = Math.max(p.untouchable, 1);
     if (this.phase === 'gather') {
       p.body.setVelocity(0, 0).setGravityY(0);
-      if (this.t < GATHER || (this.t < WAIT && !calmMotion() && filmWaiting(this.id))) return true;
+      if (this.t < GATHER || (this.t < WAIT && filmWaiting(this.id))) return true;
       // He fell to something else first: nothing was struck, and the gauge comes back.
       if (foe.dying || foe.remove) { this.L.host.save.rally = 100; this.done--; this.release(); return true; }
       const spot = this.L.playerView.blinkSpot(foe);

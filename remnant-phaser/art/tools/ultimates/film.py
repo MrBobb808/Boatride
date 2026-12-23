@@ -8,7 +8,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, os.path.join(HERE, 'films')]
 RAW = os.environ.get('ULT_RAW', '/tmp/claude-0/s/382653861705/scratchpad/ult/raw'); OUT = os.environ.get('ULT_OUT', '/tmp/claude-0/s/382653861705/scratchpad/ult/films')
-W, H, FPS, Q = 1152, 520, 24, 62; DEST = os.path.join(HERE, '../../../src/assets/ultimates')
+W, H, FPS, Q = 1152, 520, 24, 76; DEST = os.path.join(HERE, '../../../src/assets/ultimates')
 _open = {}
 
 
@@ -68,7 +68,7 @@ def build(id):
                 if s.get('foe'):
                     keys, o = s['foe']; first, last = keys[0][0], o.get('until', n)
                     if first <= f < last: foe = [round(v, 1) for v in keyed(keys, f)] + [int(f in o.get('lit', ())), o.get('rim', '#ff5a3a')]
-                frames.append(dict(pic=p, cam=[round(z, 4), round(x, 4), round(y, 4), round(r, 3), round(float(g.uniform(-1, 1)) * amp, 1), round(float(g.uniform(-1, 1)) * amp, 1), int(f == 0)], wash=w and [w[0], round(w[1], 3)], foe=foe)); f += 1
+                frames.append(dict(pic=p, cam=[round(z, 4), round(x, 4), round(y, 4), round(r, 3), round(float(g.uniform(-1, 1)) * amp, 1), round(float(g.uniform(-1, 1)) * amp, 1), int(f == 0)], wash=w and [w[0], round(w[1], 3)], foe=foe, ink=bool(ink and q < ink[2]))); f += 1
     return F, pics, frames
 
 
@@ -100,10 +100,11 @@ def preview(id):
 def pack(id):
     F, pics, frames = build(id); body, ends = b'', []
     for im in pics: b = io.BytesIO(); im.save(b, 'WEBP', quality=Q, method=6); body += b.getvalue(); ends.append(len(body))
-    n = len(frames); a = [np.asarray(p.resize((96, 43)), np.float32) / 255 for p in pics]; lum, sat = [float(x.mean()) for x in a], [float((x.max(-1) - x.min(-1)).mean()) for x in a]; order = [fr['pic'] for fr in frames]; flash = set()
-    for f, p in enumerate(order):   # a picture that jumps in light, or loses its colour, from those shown round it
-        near = {order[g] for g in range(max(0, f - 9), min(n, f + 10))} - {p}
-        if near and (abs(lum[p] - np.median([lum[q] for q in near])) > 0.17 or (np.median([sat[q] for q in near]) > 0.12 and sat[p] < np.median([sat[q] for q in near]) * 0.45)): flash.add(p)
+    n = len(frames); a = [np.asarray(p.resize((96, 43)), np.float32) / 255 for p in pics]; lum, sat = [float(x.mean()) for x in a], [float((x.max(-1) - x.min(-1)).mean()) for x in a]; order = [fr['pic'] for fr in frames]; flash = {fr['pic'] for fr in frames if fr['ink']}; shot = np.cumsum([fr['cam'][6] for fr in frames])
+    for f, p in enumerate(order):   # a picture that jumps in light, or loses its colour, from those just before and just after it in its shot: a cut, or light that grows, is no flash; an impact frame always is
+        side = [[order[g] for g in range(max(0, f - 8), min(n, f + 9)) if shot[g] == shot[f] and order[g] != p and (g < f) == b] for b in (True, False)]; side = [q[-3:] if b else q[:3] for b, q in zip((True, False), side) if q]
+        jump = [abs(lum[p] - np.median([lum[q] for q in x])) > 0.17 and np.sign(lum[p] - np.median([lum[q] for q in x])) for x in side]; grey = [np.median([sat[q] for q in x]) > 0.12 and sat[p] < np.median([sat[q] for q in x]) * 0.45 for x in side]
+        if side and ((all(jump) and len(set(jump)) == 1) or all(grey)): flash.add(p)
     title, short, still = F['title'], F['short'], F['still']
     head = dict(id=id, name=F['name'], ref=F['ref'], verse=F['verse'], fps=FPS, length=n, w=W, h=H, ends=ends, map=order, cam=[fr['cam'] for fr in frames], wash=[fr['wash'] for fr in frames],
                 cues=[list(c) for c in sorted(F['cues'])], foe=[fr['foe'] for fr in frames], flash=sorted(flash), title=list(title), short=short, still=still)
