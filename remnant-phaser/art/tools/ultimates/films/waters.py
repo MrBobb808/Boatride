@@ -25,4 +25,4 @@ FILM = dict(
              shake=[(11, 18, 14)], wash=[(11, '#eafcff', .75, 4)], foe=([(0, (770, 372, 84, 24)), (11, (770, 372, 84, 34), 'io')], dict(rim='#8fe8f2', until=11))),
         dict(sheet='waters-5', hold=[4, 4, 4, 4, 5, 5, 5, 4, 5], cam=[(0, (1.14, .56, .48, 0)), (40, (1.02, .5, .5, 0), 'out')]),
     ],
-    cues=[(0, 'wind', .8), (8, 'tide', .9), (17, 'bell', .7), (24, 'dash', .8), (32, 'whoosh', .8), (42, 'charge', .8), (45, 'execute', 1), (46, 'slash', .9), (66, 'tide', .8), (74, 'bossSlam', 1), (75, 'tide', 1), (94, 'bell', .6)])
+    cues=[(0, 'stormGust', .8), (8, 'waveWhoosh', .9), (17, 'bell', .7), (24, 'dash', .8), (32, 'whoosh', .8), (42, 'charge', .8), (45, 'execute', 1), (46, 'swingHeavy', .9), (66, 'waveWhoosh', .8), (74, 'bossSlam', 1), (75, 'waveWhoosh', 1), (94, 'bell', .6)])
