@@ -1688,11 +1688,11 @@ export class Player {
 
   /** The smear stands for the instant the blow lands; the body goes long and low into it. `u` is how far through the attack. */
   private drawSmear(u: number) {
-    const at = this.state === 'attack' ? u - this.atk.hit[0] : this.state === 'bow' && this.bow.dagger ? this.bow.daggerU - 0.42 : this.state === 'lightning' ? this.st - 0.06 : -1;
+    const at = this.state === 'attack' ? u - this.atk.hit[0] : this.state === 'bow' && this.bow.dagger ? this.bow.daggerU - 0.42 : this.state === 'lightning' && this.arcReleased ? this.st - BARAK_MOVES[this.barakMove].impact : -1;
     const on = at >= -0.06 && at <= 0.14 && !this.dead && this.sprite.visible;
     if (on && !this.smearing) this.sqV -= this.state === 'attack' && this.atk.heavy ? 2.4 : 1.4;
     this.smearing = on;
-    const s = this.sprite, m = this.smear, show = on && settings.quality !== 'low';
+    const s = this.sprite, m = this.smear, show = on && settings.quality !== 'low' && !settings.reduceFlashes;
     if (m.visible !== show) m.setVisible(show);
     if (!show) return;
     m.setTexture(s.texture.key, s.frame.name).setOrigin(s.originX, s.originY).setFlipX(s.flipX).setAngle(s.angle)

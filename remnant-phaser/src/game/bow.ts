@@ -390,7 +390,7 @@ export class Bow {
     p.body.setVelocityX(u<h.at?p.face*Math.min(h.step,room/Math.max(dt,1/120)):p.body.velocity.x*Math.exp(-18*dt));
     if(!this.daggerDone&&u>=h.at){this.daggerDone=true;this.daggerStrike(h);}
     // The cut's arc sweeps with the blade, then fades.
-    if(this.dagger<3&&u>=h.at-0.05&&u<=h.at+0.35){const k=(u-h.at+0.05)/0.4;this.cut.draw(h.row?'back':'cut',inkFrame(k),p.x+p.face*12,p.feet-25,70,0,p.face<0,blowTint(this.element(),'tirzah'));}
+    if(this.dagger<3&&u>=h.at-0.05&&u<=h.at+0.35){const k=(u-h.at+0.05)/0.4;this.cut.draw(h.row?'back':'cut',inkFrame(k),p.x+p.face*12,p.feet-25,70,0,p.face<0,blowTint(this.element(),'tirzah'),settings.reduceFlashes?0.55:1);}
     else this.cut.setVisible(false);
     if(u<1)return;
     this.cut.setVisible(false);

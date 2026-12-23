@@ -1129,7 +1129,9 @@ export class World extends Phaser.Scene implements WorldApi {
       this.classic.hero?.onHit(e, damage, heavy, crit);
       this.reactions.settle(e, went);
     }
-    this.visuals.impact(f.x, f.box.centerY, heavy, crit, blowTint(note?.el ?? this.blowElement(), this.player.hero), !f.alive || !!e?.dying, this.player.face); if (crit || heavy) this.flashLight(f.x, f.box.centerY, crit ? 120 : 80, '#ffe6a8', 0.2);
+    // A boss between its phases cannot be struck, so it is not `alive` here; only one that is falling was felled.
+    const felled = f.removed || !!e?.dying || (f.hp !== undefined ? f.hp <= 0 : !f.alive);
+    this.visuals.impact(f.x, f.box.centerY, heavy, crit, blowTint(note?.el ?? this.blowElement(), this.player.hero), felled, this.player.face); if (crit || heavy) this.flashLight(f.x, f.box.centerY, crit ? 120 : 80, '#ffe6a8', 0.2);
   }
   /** What the hero in play strikes with: Uri fire, Barak lightning, the others what they carry. */
   private blowElement() { const p = this.player; return p.hero === 'uri' ? 'fire' as const : p.hero === 'barak' ? 'storm' as const : p.hero === 'tirzah' ? p.bow.element() : weaponElement(); }
@@ -1526,7 +1528,7 @@ export class World extends Phaser.Scene implements WorldApi {
   }
 
   burst(x: number, y: number, kind: number, heavy = false, sheet?: 'vfx-impacts' | 'vfx-unshorn') { this.visuals.burst(x, y, kind, heavy, sheet); }
-  cutIn() { if (settings.films !== 'off' && !G.inCutscene) this.hud.cutIn.show(this.player.hero, this.player.face, this.controls.device === 'touch'); }
+  cutIn() { if (settings.films !== 'off' && !G.inCutscene) this.hud.cutIn.show(this.player.hero, this.player.face, this.controls.device === 'touch', this.hud.worldH); }
   impactFrame(x: number, y: number, big: boolean) { this.visuals.impactFrame(x, y, big); }
   spark(x: number, y: number, color: number, n = 6) {
     this.feedback.spark(x, y, color, n);

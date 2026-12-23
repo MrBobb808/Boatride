@@ -101,7 +101,68 @@ try {
   for (const f of ['1', '-1']) assert.ok(cut[f].box[2] < cut[f].W * 0.5 && !cut[f].over.length, `on a phone it stands on the stick's side, clear of the buttons (${JSON.stringify(cut)})`);
   assert.equal(cut.off, 0, 'none with the films off');
   if (shots) { await E(() => { const w = window.__remnant.world; window.stage('barak', 26); w.hud.cutIn.next = 0; w.cutIn(); window.step(12); }); await page.screenshot({ path: `${shots}/ink-cutin.png` }); }
+  // ---- what must not be drawn as something it is not
+  const odd = await E(() => {
+    const w = window.__remnant.world, p = w.player, ink = w.visuals.ink, out = {};
+    // Thunderhead held: no smear while it gathers, one as it goes.
+    window.stage('barak', 40); w.controls.setTouch('heavy', true); let held = 0, after = 0; const hp = window.foe.hp;
+    for (let i = 0; i < 28; i++) { window.play(1); if (p.smear.visible && window.foe.hp === hp) held++; } out.charging = p.barakCharge > 0;
+    w.controls.setTouch('heavy', false); for (let i = 0; i < 40; i++) { window.play(1); if (p.smear.visible) after++; } out.charge = { held, after };
+    // A cut to the left is the mirror of the same cut to the right; an upward one is the backhand.
+    const cuts = w.classic.art.cuts, one = (a0, a1, face) => { w.classic.art.clear(); w.classic.art.slash(300, 300, 30, a0, a1, face, '#ffffff', 0.3, 0); const m = cuts.marks.find((m) => m.t >= 0); return { row: m.row, dx: Math.round((m.x - 300) * 10), dy: Math.round((m.y - 300) * 10), angle: Math.round(m.img.angle * 10), flip: m.img.flipX }; };
+    out.right = one(-2, 0.6, 1); out.left = one(-2, 0.6, -1); out.up = one(1.2, -1.9, 1).row; w.classic.art.clear();
+    return out;
+  });
+  assert.ok(odd.charging && odd.charge.held === 0 && odd.charge.after > 0, `the smear waits for the blow while the Thunderhead gathers (${JSON.stringify(odd)})`);
+  assert.ok(odd.left.dx === -odd.right.dx && odd.left.dy === odd.right.dy && odd.left.angle === -odd.right.angle && odd.left.flip !== odd.right.flip && odd.right.row === 'cut' && odd.up === 'back', `a cut to the left mirrors one to the right (${JSON.stringify(odd)})`);
+  // The blow that ends a round opens a card in the same frame: the dark frame clears under it.
+  await E(() => { const w = window.__remnant.world; window.stage('elior', 26); w.visuals.impactFrame(300, 300, false); void window.__remnant.G.ui.choice('A card', '', [{ label: 'On', value: 1 }]); window.step(1); });
+  await page.waitForTimeout(400);
+  const under = await E(() => { window.step(2); const v = window.__remnant.world.visuals; return { card: !!document.querySelector('.layer'), dark: v.impactBack.visible }; });
+  assert.deepEqual(under, { card: true, dark: false }, 'the dark frame does not stay under a card');
   await page.context().close();
+
+  // ---- a boss between its phases is not a boss felled
+  const fight = await open({ viewport: { width: 852, height: 393 } }, {});
+  await fight.evaluate(() => window.__remnant.warp('princes_tents', 'left')); for (let i = 0; i < 60 && !(await fight.evaluate(() => { window.play(10); const w = window.__remnant.world; return w.room.id === 'princes_tents' && !w.transitioning; })); i++) await fight.waitForTimeout(100);
+  await fight.evaluate(() => { const w = window.__remnant.world, t = w.triggers.find((t) => t.id.endsWith('_start')); w.player.placeAt(t.r.centerX, t.r.bottom, 1); w.player.grantInvuln(300); });
+  const ready = () => fight.evaluate(() => { window.play(20); const w = window.__remnant.world, b = w.cboss; w.player.hp = w.player.maxHp; return !!b && b.fighting && w.player.state === 'free'; });
+  for (let i = 0; i < 200 && !(await ready()); i++) await fight.waitForTimeout(50);
+  const phase = await fight.evaluate(() => {
+    const w = window.__remnant.world, b = w.cboss, ink = w.visuals.ink, n = ink.drawn.fell; let dark = 0; w.visuals.impactFrame = () => { dark++; };
+    for (let i = 0; i < 80; i++) {
+      const f = w.foes.find((f) => f.alive && w.classic.entityFor(f) === b); if (!f) { window.play(5); continue; }
+      f.hit(b.maxHp * 0.02, 1, 0); w.heroHit(f, 1, true, true);
+      if (!f.alive && b.hp > 0) return { crossed: true, left: +(b.hp / b.maxHp).toFixed(2), fell: ink.drawn.fell - n, dark };
+      window.play(3);
+    }
+    return { crossed: false, hp: b.hp / b.maxHp };
+  });
+  assert.ok(phase.crossed && phase.left > 0.1 && phase.fell === 0 && phase.dark === 0, `a boss going into its next phase is not drawn as felled (${JSON.stringify(phase)})`);
+  await fight.context().close();
+  console.log(`Told apart: a held charge, a mirrored cut, a boss between phases (at ${Math.round(phase.left * 100)}%), the dark frame under a card`);
+
+  // ---- upright, the finisher's foe is in the middle of the view: the eyes stand clear of him
+  for (const [width, height] of [[393, 852], [375, 667], [820, 1180]]) {
+    const up = await open({ viewport: { width, height }, hasTouch: true, isMobile: true }, {});
+    const seen = await up.evaluate(() => {
+      const w = window.__remnant.world, hud = w.hud, c = hud.cutIn; w.loadRoom('village_square', 'left'); window.play(80);
+      w.controls.setTouch('jump', true); window.play(1); w.controls.setTouch('jump', false); window.play(50);
+      window.stage('elior', 26); c.next = 0; window.foe.executable = () => true; const began = w.classic.hero.tryExecution(); let over = 0, frames = 0, box = null;
+      for (let i = 0; i < 45; i++) {
+        window.play(1); if (!c.img.visible) continue;
+        const cam = w.cameras.main, v = cam.worldView, b = c.img.getBounds(), k = cam.zoom, f = window.foe, r = hud.scale.width / w.scale.width;
+        const l = (f.x - f.w / 2 - v.x) * k * r, t = (f.y - f.h - v.y) * k * r, rr = l + f.w * k * r, bb = t + f.h * k * r; frames++;
+        if (b.x < rr && b.right > l && b.y < bb && b.bottom > t) over++;
+        box = { eyes: [b.x, b.y, b.right, b.bottom].map(Math.round), foe: [l, t, rr, bb].map(Math.round) };
+      }
+      return { began, device: w.controls.device, deck: hud.scale.height - hud.worldH, over, frames, box };
+    });
+    assert.ok(seen.began && seen.deck > 100 && seen.frames > 20 && seen.over === 0, `${width}x${height}: the finisher's foe is seen under the eyes (${JSON.stringify(seen)})`);
+    if (shots) { await up.evaluate(() => { const w = window.__remnant.world; window.stage('elior', 26); w.hud.cutIn.next = 0; window.foe.executable = () => true; w.classic.hero.tryExecution(); window.step(16); }); await up.screenshot({ path: `${shots}/ink-up-${width}.png` }); }
+    await up.context().close();
+  }
+  console.log('Upright: the eyes stand over the finisher, on three screens');
 
   // ---- Reduce flashes
   const calm = await open({ viewport: { width: 852, height: 393 } }, { reduceFlashes: true });
@@ -109,6 +170,16 @@ try {
     const w = window.__remnant.world; let dark = 0; const frame = w.visuals.impactFrame; w.visuals.impactFrame = function (...a) { dark++; return frame.apply(this, a); };
     window.stage('elior', 26); w.visuals.impact(300, 300, true, true, 0xffffff, true); return { dark, alpha: Math.max(...w.visuals.ink.marks.filter((m) => m.t >= 0).map((m) => m.img.alpha)) };
   });
+  const her = await calm.evaluate(() => {
+    const w = window.__remnant.world, p = w.player; window.stage('tirzah', 22); w.controls.setTouch('attack', true); window.play(1); w.controls.setTouch('attack', false);
+    let alpha = 0, smear = 0; for (let i = 0; i < 40; i++) { window.play(1); if (p.bow.cut.visible) alpha = Math.max(alpha, p.bow.cut.alpha); if (p.smear.visible) smear++; }
+    // At a keyboard the eyes come from behind the hero, and look in from whichever side that is.
+    w.controls.device = 'keyboard'; const c = w.hud.cutIn, look = {};
+    for (const face of [1, -1]) { c.next = 0; c.show('elior', face); window.play(12); look[face] = { x: c.img.x / w.hud.scale.width, flip: c.img.flipX }; c.clear(); }
+    return { alpha, smear, look };
+  });
+  assert.ok(her.alpha > 0 && her.alpha < 0.6 && her.smear === 0, `Reduce flashes: the dagger's cuts are fainter, and no smear (${JSON.stringify(her)})`);
+  assert.ok(her.look[1].x < 0.5 && !her.look[1].flip && her.look[-1].x > 0.5 && her.look[-1].flip, `the eyes look into the screen from either side (${JSON.stringify(her)})`);
   assert.ok(dim.dark === 0 && dim.alpha < 0.6, `Reduce flashes: fainter marks, and the room stays lit (${JSON.stringify(dim)})`);
   console.log(`Cut-in: ${JSON.stringify(cut['1'].box)} of ${cut['1'].W}, once in six seconds, off with the films; Reduce flashes dims the marks`);
   assert.deepEqual(errors, []);

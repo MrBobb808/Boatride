@@ -94,7 +94,8 @@ export class ArtFx {
   slash(x: number, y: number, r: number, a0: number, a1: number, face: number, c: string, life: number, tilt: number) {
     const m = (a0 + a1) / 2 + tilt, dx = Math.cos(m) * face, dy = Math.sin(m);
     // The arc's bulge faces the cut's middle angle; the art's crescent bulges to the right, 84 px out in its cell of 192.
-    this.cuts.put('cut', x + dx * r * 0.3, y + dy * r * 0.3, Math.max(28, r * 2.3), Phaser.Math.RadToDeg(Math.atan2(dy, dx)), false, hex(c), Math.max(life, 0.2));
+    // It is drawn for a cut to the right and mirrored for one to the left; an upward one is the backhand.
+    this.cuts.put(a1 < a0 ? 'back' : 'cut', x + dx * r * 0.3, y + dy * r * 0.3, Math.max(28, r * 2.3), Phaser.Math.RadToDeg(m), face < 0, hex(c), Math.max(life, 0.2));
   }
 
   private stepPiece(p: Piece, dt: number) {

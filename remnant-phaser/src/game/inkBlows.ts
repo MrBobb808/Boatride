@@ -88,16 +88,17 @@ export class InkBlows {
 export const CUTINS = 'ink-cutins', CUT_ROW: Record<string, number> = { elior: 0, tirzah: 1, uri: 2, barak: 3 };
 const CUT_T = 0.62;
 export class CutIn {
-  private img: Phaser.GameObjects.Image; private t = -1; private from = 1; private next = 0;
+  private img: Phaser.GameObjects.Image; private t = -1; private from = 1; private next = 0; private view = 0;
   shown = 0;
   constructor(private sc: Phaser.Scene, depth: number) { this.img = sc.add.image(0, 0, CUTINS, 0).setDepth(depth).setVisible(false); }
   get active() { return this.t >= 0; }
   /** At most one in six seconds, so a run of executions does not hide the fight. It comes from behind the hero, who looks
-   * toward `face`; on touch always from the stick's side, clear of the buttons. */
-  show(hero: string, face: number, touch = false) {
+   * toward `face`; on touch always from the stick's side, clear of the buttons. `view` is how much of the screen's height shows the world. */
+  show(hero: string, face: number, touch = false, view = this.sc.scale.height) {
     if (this.sc.time.now < this.next) return false;
-    this.next = this.sc.time.now + 6000; this.t = 0; this.from = touch ? (settings.leftHanded ? 1 : -1) : -face; this.shown++;
-    this.img.setFrame(CUT_ROW[hero] ?? 0); this.update(0); return true;
+    this.next = this.sc.time.now + 6000; this.t = 0; this.from = touch ? (settings.leftHanded ? 1 : -1) : -face; this.shown++; this.view = view;
+    // The portraits look to the right, so one on the right side is turned to look in.
+    this.img.setFrame(CUT_ROW[hero] ?? 0).setFlipX(this.from > 0); this.update(0); return true;
   }
   update(dt: number) {
     if (this.t < 0) return;
@@ -108,7 +109,8 @@ export class CutIn {
     const u = this.t / CUT_T, inn = Math.min(1, u / 0.16), out = Math.max(0, (u - 0.8) / 0.2), calm = calmMotion();
     const slide = calm ? 0 : (1 - inn) * (1 - inn) * -W * 0.4 + (u - 0.5) * W * 0.02 + out * out * W * 0.04;
     const x = this.from < 0 ? W * (up ? 0.4 : 0.24) + slide : W * (up ? 0.6 : 0.76) - slide;
-    this.img.setPosition(x, H * (up ? 0.3 : 0.44)).setScale(s, calm ? s : s * (1 - out * 0.85)).setAlpha(calm ? Math.min(inn, 1 - out) : 1).setVisible(true);
+    // Upright, the camera brings the foe to the middle of the view above the buttons: the panel stands over his head.
+    this.img.setPosition(x, up ? this.view * 0.27 : H * 0.44).setScale(s, calm ? s : s * (1 - out * 0.85)).setAlpha(calm ? Math.min(inn, 1 - out) : 1).setVisible(true);
   }
   clear() { this.t = -1; this.img.setVisible(false); }
 }

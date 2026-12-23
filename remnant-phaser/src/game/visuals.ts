@@ -86,9 +86,9 @@ export class Visuals {
   private impactFront?: Phaser.GameObjects.Graphics;
   private impactAt = -1;
   private impactHold = 0;
-  /** Impact bursts (V02 sheet), pooled and stepped here so they freeze with the fight. */
   /** The stars and lines of ordinary blows, in ink. */
   readonly ink: InkBlows;
+  /** Impact bursts (V02 sheet), pooled and stepped here so they freeze with the fight. */
   private bursts: { img: Phaser.GameObjects.Image; t: number; row: number }[];
   /** Ability effects in flight (V03/V04 sheets). */
   /** The transformation forming (V06): the Mantle's shadow, or the Wings' dawn. */
@@ -367,8 +367,9 @@ export class Visuals {
       for (const e of [this.sparks, this.wisps, this.smoke, this.smokeFront, this.bubbles, ...this.weather]) held ? e.pause() : e.resume();
       this.atmosphere.pause(held);
     }
-    if (held) { this.budget.reset(); return; }
+    // The dark frame clears by the clock even under a card the same blow opened (a round's last foe).
     this.stepImpact();
+    if (held) { this.budget.reset(); return; }
     const dt = Math.min(delta / 1000, 0.05);
     this.stepBursts(dt);
     this.stepCasts(dt);
