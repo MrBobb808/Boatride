@@ -11,7 +11,7 @@ const page = await ctx.newPage(), errors = [];
 const watch = p => { p.on('pageerror', e => errors.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !m.text().includes('404')) errors.push(m.text()); }); };
 watch(page);
 await page.addInitScript(() => localStorage.setItem('remnant-phaser.settings.v1', JSON.stringify({ quality: 'high', fps: '60', coach: false })));
-const until = (fn, arg) => page.waitForFunction(fn, arg, { timeout: 30000 }).catch(async e => { throw Error(e.message + '\n' + errors.join('\n') + '\n' + JSON.stringify(await page.evaluate(() => { const w = window.__remnant?.world; return { room: w?.room.id, player: w?.player.state, distortion: w?.visuals.distortion, camera: w?.visuals.bossCamera.mode, cut: window.__remnant?.G.inCutscene, active: window.__remnant?.game.scene.isActive('world'), title: window.__remnant?.game.scene.isActive('title'), frame: window.__remnant?.game.loop.frame, home: document.querySelector('.hm')?.className, focus: document.activeElement?.dataset?.k ?? document.activeElement?.tagName, page: document.hasFocus(), said: document.querySelector('[data-k=title_version]')?.textContent, layers: [...document.querySelectorAll('.layer, .menu')].map((l) => l.dataset.k ?? l.className) }; }))); });
+const until = (fn, arg) => page.waitForFunction(fn, arg, { timeout: 30000 }).catch(async e => { throw Error(e.message + '\n' + errors.join('\n') + '\n' + JSON.stringify(await page.evaluate(() => { const w = window.__remnant?.world; return { room: w?.room.id, player: w?.player.state, distortion: w?.visuals.distortion, camera: w?.visuals.bossCamera.mode, cut: window.__remnant?.G.inCutscene, active: window.__remnant?.game.scene.isActive('world'), title: window.__remnant?.game.scene.isActive('title'), frame: window.__remnant?.game.loop.frame, home: document.querySelector('.hm')?.className, focus: document.activeElement?.dataset?.k ?? document.activeElement?.tagName, page: document.hasFocus(), said: document.querySelector('[data-k=title_version]')?.textContent, layers: [...document.querySelectorAll('.layer, .menu')].map((l) => l.dataset.k ?? l.className), log: window.titleLog }; }))); });
 const equip = async id => page.evaluate(id => { const w = window.__remnant.world, wp = w.save.inventory.find(i => i.uid === w.save.equipment.weapon); wp.id = id; w.refreshStats(); }, id);
 await mkdir('qa', { recursive: true });
 try {
@@ -109,6 +109,15 @@ try {
   assert.ok(await page.evaluate(() => window.previousWeather.every(e => !e.scene) && window.__remnant.world.visuals.weather.every(e => e.texture.key === 'glow')), 'previous weather is destroyed and sanctuary uses its own authored motes');
   console.log('Boss cameras: intro, combat and phase framing; movement stays live; story focus and motion preference take priority; room changes clear the shot');
   await page.evaluate(() => { window.oldVisuals = window.__remnant.world.visuals; window.__remnant.G.ui.openMenu('system'); });
+  // What the title was asked and did, for the failure's report: it has twice left Enter unanswered on a slow machine.
+  await page.evaluate(() => {
+    const t0 = performance.now(), log = window.titleLog = [], say = (s) => log.push(`${Math.round(performance.now() - t0)} ${s}`), name = (n) => n.dataset?.k ?? n.className ?? n.nodeName;
+    window.addEventListener('keydown', (e) => say(`key ${e.code}${e.repeat ? ' again' : ''} on ${name(document.activeElement)}`), true);
+    document.addEventListener('click', (e) => say(`click ${name(e.target)}`), true);
+    window.__remnant.game.scale.on('resize', (s) => say(`resize ${s.width}x${s.height}`));
+    new MutationObserver((l) => { for (const r of l) { for (const n of r.addedNodes) if (n.nodeType === 1) say(`+${name(n)}`); for (const n of r.removedNodes) if (n.nodeType === 1) say(`-${name(n)}`); } }).observe(document.body, { childList: true });
+    new MutationObserver((l) => { for (const r of l) { for (const n of r.addedNodes) if (n.nodeType === 1) say(`ui +${name(n)}`); for (const n of r.removedNodes) if (n.nodeType === 1) say(`ui -${name(n)}`); } }).observe(document.getElementById('ui'), { childList: true });
+  });
   await page.tap('[data-k="quit"]'); await page.tap('[data-k="quit"]');
   await until(() => window.__remnant.game.scene.isActive('title') && !!document.querySelector('.hm [data-k=title_first]'));
   // A press within 150 ms of a screen's arrival is the one that brought it (ui/dom.ts, ghostClick), so it is not a press of its own.

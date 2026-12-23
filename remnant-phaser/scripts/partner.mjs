@@ -59,7 +59,9 @@ try {
       if (w.player.lineOfSight(e.x, e.cy)) { f = e; break; }
     }
     if (!f) return 'no foe in sight';
-    for (let i = 0; i < 120; i++) {
+    // Twelve seconds of the game's own time: a slow machine plays them more slowly.
+    const from = w.save.playtime;
+    for (let i = 0; i < 900 && w.save.playtime < from + 12; i++) {
       await new Promise((r) => setTimeout(r, 100));
       const now = foes().reduce((n, e) => n + e.hp, 0);
       if (now < before - 1 || w.save.kills > kills) return { hurt: Math.round(before - now), kills: w.save.kills - kills };

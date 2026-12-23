@@ -110,6 +110,8 @@ export function popAbove(el: HTMLElement) {
   tellCover();
 }
 export function topLayer() {
+  // A layer taken off the page without being popped (its scene went away under it) must not go on answering the keys.
+  while (stack.length && !stack[stack.length - 1].el.isConnected) stack.pop();
   return stack[stack.length - 1] ?? null;
 }
 export function layerCount() {
