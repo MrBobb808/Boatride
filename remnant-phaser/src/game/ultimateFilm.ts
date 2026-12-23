@@ -120,7 +120,8 @@ export class FilmShow {
   private step = (ms: number) => {
     if (this.over) return;
     this.raf = requestAnimationFrame(this.step);
-    if (!this.hold.isConnected) { this.finish(true); return; }
+    // Closed from outside (a page put over it): the blow still lands, and the hero is let go.
+    if (!this.hold.isConnected) { this.finish(); return; }
     // A long gap (the app put away, a stall) is not played through.
     const dt = Math.min(0.1, Math.max(0, (ms - this.last) / 1000)); this.last = ms;
     let down = this.finger >= 0;

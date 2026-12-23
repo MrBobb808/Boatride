@@ -76,7 +76,8 @@ export class UltimateMove {
     if (this.phase === 'gather') {
       p.body.setVelocity(0, 0).setGravityY(0);
       if (this.t < GATHER || (this.t < WAIT && !calmMotion() && filmWaiting(this.id))) return true;
-      if (foe.dying || foe.remove) { this.release(); return true; }
+      // He fell to something else first: nothing was struck, and the gauge comes back.
+      if (foe.dying || foe.remove) { this.L.host.save.rally = 100; this.done--; this.release(); return true; }
       const spot = this.L.playerView.blinkSpot(foe);
       this.x0 = p.x; this.y0 = p.feet; this.x1 = spot?.x ?? p.x; this.y1 = spot?.y ?? p.feet;
       // In front of the foe, not behind it: the film begins face to face.

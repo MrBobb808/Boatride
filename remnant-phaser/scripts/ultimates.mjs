@@ -97,6 +97,19 @@ try {
   await page.evaluate(() => { window.__remnant.settings.films = 'full'; });
   console.log('Films: held away, kept without a foe, short and off');
 
+  // ---- on a boss: the room's own (a target of the Phaser build) and one of the original's, each drawn in as it stands
+  for (const [room, own] of [['hunt_throne', true], ['princes_tents', false]]) {
+    await page.evaluate((r) => window.__remnant.warp(r, 'left'), room); await page.waitForFunction((r) => window.__remnant.world.room.id === r && !window.__remnant.world.transitioning, room, { timeout: 30000 });
+    await page.evaluate(() => { const w = window.__remnant.world, t = w.triggers.find((t) => t.id.endsWith('_start')); w.player.placeAt(t.r.centerX, t.r.bottom, 1); w.player.grantInvuln(300); });
+    await page.waitForFunction((own) => { const w = window.__remnant.world, b = own ? w.boss : w.cboss; w.player.hp = w.player.maxHp; return b && ['idle', 'attack'].includes(b.state) && w.player.state === 'free'; }, own, { timeout: 60000 });
+    const hp = await page.evaluate((own) => { const w = window.__remnant.world, b = own ? w.boss : w.cboss; w.player.powers.ult.done = 0; w.player.placeAt(b.x - 130, own ? b.floorY : b.y, 1); w.player.hp = w.player.maxHp; w.player.grantInvuln(300); delete w.save.supers; w.save.rally = 100; return b.hp; }, own);
+    await page.waitForTimeout(150); await page.keyboard.press('KeyT'); await over(page);
+    s = await state(page); const left = await page.evaluate((own) => { const w = window.__remnant.world; return (own ? w.boss : w.cboss).hp; }, own);
+    assert.ok(s.film.foe > 20 && left < hp, `${room}: the boss is in the film (${s.film.foe} frames) and feels it (${hp} to ${left})`); console.log(`${room}: in ${s.film.foe} frames, ${Math.round(hp - left)} damage`);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/boss-${own ? 'own' : 'old'}.png` });
+  }
+  await page.evaluate(() => { const w = window.__remnant.world; w.loadRoom('ashen_road', 'left'); }); await page.waitForTimeout(300);
+
   // ---- the choice, made on the Abilities page and kept
   await page.evaluate(() => { const w = window.__remnant.world; delete w.save.supers; window.__remnant.G.ui.openMenu('abilities'); });
   await page.click('[data-k=ls_super]'); const rows = await page.evaluate(() => [...document.querySelectorAll('[data-k^=super_]')].map((e) => e.dataset.k)); assert.deepEqual(rows.slice(0, 6), ['super_sun', 'super_army', 'super_rally', 'super_tempest', 'super_dawnfall', 'super_renewal']);
