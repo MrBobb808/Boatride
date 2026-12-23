@@ -224,7 +224,8 @@ try {
     p.on('pageerror', (e) => errors.push(e.message));
     // Every touch button shown, whether or not it applies.
     await p.addInitScript((textSize) => localStorage.setItem('remnant-phaser.settings.v1', JSON.stringify({ quality: 'low', coach: false, smartButtons: false, textSize, v: 5 })), textSize);
-    await p.goto(base + '?debug&nostory&autostart&fixedstep&fresh');
+    // The wait below is for the game itself: the page's own load event waits on art still coming in behind the play.
+    await p.goto(base + '?debug&nostory&autostart&fixedstep&fresh', { waitUntil: 'commit' });
     await p.waitForFunction(() => window.__remnant?.world?.player?.onGround && !window.__remnant.world.transitioning, null, { timeout: 60000 });
     await p.evaluate(tools);
     const out = await p.evaluate(() => {

@@ -259,8 +259,10 @@ try {
 
   // ---- a fall banks the run: silver, XP, gear and the record go into the save
   const saved = await H(page, (h) => ({ silver: h.save.silver, inv: h.save.inventory.length, level: h.save.level, xp: h.save.xp, run: h.silver, uri: { ...(h.save.kits?.uri ?? { level: 1, xp: 0 }) } }));
-  for (let i = 0; i < 10 && await E(page, () => document.querySelectorAll('.hz-card').length); i++) { await page.locator('.hz-card').first().click(); await page.waitForTimeout(250); }
-  await H(page, (h) => { delete h.hurtHero; h.invuln = 0; h.hurtHero(1e9); });
+  // No blow lands while a level-up card is up, and one may open between the last card taken and the blow.
+  let fell = false;
+  for (let i = 0; i < 10 && !fell; i++) { await drain(page); fell = await H(page, (h) => { delete h.hurtHero; h.invuln = 0; return h.hurtHero(1e9); }); }
+  assert.ok(fell, 'the last blow lands');
   await until(page, () => document.querySelector('[data-k=hz_return]'));
   // The run's silver as banked (coins still flying in after the snapshot above count too).
   const banked = await H(page, (h) => ({ silver: h.save.silver, inv: h.save.inventory.length, level: h.save.level, xp: h.save.xp, rec: h.save.horde, uri: h.save.kits?.uri, run: h.silver }));
