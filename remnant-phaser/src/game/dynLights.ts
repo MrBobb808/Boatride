@@ -9,7 +9,7 @@
 import Phaser from 'phaser';
 import { lighting } from '../classic/shim/lighting';
 import { settings } from '../classic/shim/settings';
-import { lightTexture } from './normalMaps';
+import { cannotLight, lightTexture } from './normalMaps';
 import { softwareGl } from './screenFx';
 import type { World } from '../scenes/World';
 
@@ -54,7 +54,7 @@ export class DynLights {
   }
 
   /** Work out a figure's normals ahead of its first use, until `until`; true once they are whole (or not wanted). */
-  warm(key: string, until: number) { return !this.on || lightTexture(this.w, key, until); }
+  warm(key: string, until: number) { return !this.on || lightTexture(this.w, key, until) || cannotLight(key); }
 
   private color(c: string) {
     let v = this.colors.get(c);

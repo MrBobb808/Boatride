@@ -745,10 +745,16 @@ export class ClassicLayer {
   }
   /** A foe as it stands, for an ultimate's film: cel-shaded in the dark with `rim` light on the hero's side of it, and one struck white. */
   shapeOf(e: Entity, rim: string): Shape | null {
+    const made: HTMLCanvasElement[] = [];
+    let s: Shape | null = null;
+    // A phone counts every canvas until it is swept: the dozen worked on are let go at once, however it ends.
+    try { return s = this.cutShape(e, rim, made); } finally { for (const c of made) if (c !== s?.ink && c !== s?.lit) releaseCanvas(c); }
+  }
+  private cutShape(e: Entity, rim: string, made: HTMLCanvasElement[]): Shape | null {
     // Drawn small, near its own pixels, then grown soft and cut hard again: its steps turn into a drawn edge.
     const n = (e as Partial<NativeTarget>).native as (FoeLike & { sprite?: Phaser.GameObjects.Sprite }) | undefined, tall = Math.max(20, e.body.h);
     const W = Math.ceil(Math.max(e.body.w, tall) * 1.6 + 90), up = Math.ceil(tall * 1.5 + 40), H = up + 14, k = Math.min(4, 520 / H, 760 / W);
-    const make = (w: number, hh: number) => { const c = document.createElement('canvas'); c.width = Math.ceil(w); c.height = Math.ceil(hh); made.push(c); return c; }, made: HTMLCanvasElement[] = [];
+    const make = (w: number, hh: number) => { const c = document.createElement('canvas'); c.width = Math.ceil(w); c.height = Math.ceil(hh); made.push(c); return c; };
     const small = make(W, H), sc = small.getContext('2d')!;
     sc.translate(Math.round(W / 2 - e.x), Math.round(up - e.y));
     const flash = (e as Enemy).flash; (e as Enemy).flash = 0;
@@ -783,10 +789,7 @@ export class ClassicLayer {
       o.globalAlpha = 0.22; o.drawImage(edge(rim, 5, 3.5), 0, 0);
       o.globalAlpha = 0.95; o.drawImage(edge(rim, 1.9, 1.3), 0, 0); return out;
     };
-    const ink = lined(img), lit = lined(white);
-    // A phone counts every canvas until it is swept: the dozen worked on here are let go at once.
-    for (const c of made) if (c !== ink && c !== lit) releaseCanvas(c);
-    return { ink, lit, feet, tall: feet - top, size: Math.max(1, Math.min(1.5, tall / 44)) };
+    return { ink: lined(img), lit: lined(white), feet, tall: feet - top, size: Math.max(1, Math.min(1.5, tall / 44)) };
   }
   entityFor(f: FoeLike) { return (f as FoeView).e ?? this.nativeViews.get(f); }
   /** A foe's target: Elior or the nearest Echo (a defensive sentinel draws it), as in the original. */

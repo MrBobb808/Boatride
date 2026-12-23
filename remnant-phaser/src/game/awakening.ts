@@ -132,6 +132,8 @@ export class Awakening {
     b.state = 'idle'; b.cd = 6; b.body.vx = 0; b.atk = null;
     for (const e of w.classic.ents) if (e instanceof Proj && e.team === 'enemy') e.remove = true;
     p.mantleT = 0;
+    // Beaten in the middle of an execution: it is let go here, before the scene sets a camera of its own.
+    if (p.powers) p.powers.fin = null;
     p.state = 'scripted';
     w.classic.hero?.playClip('heal', 0.4);
     w.slowTime(4, 0.25);

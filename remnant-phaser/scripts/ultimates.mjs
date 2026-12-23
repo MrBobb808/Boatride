@@ -117,7 +117,7 @@ try {
   }
   // ---- AUTO on: a press by hand still goes by the stick
   await stage(page, 'elior'); await page.evaluate(() => { const a = window.__remnant.world.auto; window.wasOn = Object.getOwnPropertyDescriptor(a, 'on'); Object.defineProperty(a, 'on', { value: true, configurable: true, writable: true }); });
-  await page.keyboard.down('KeyS'); await page.keyboard.press('KeyT'); await page.keyboard.up('KeyS'); await page.waitForFunction(() => window.__remnant.world.player.powers.ult.phase, null, { timeout: 8000 });
+  await page.keyboard.down('KeyS'); await page.keyboard.press('KeyT'); await page.waitForFunction(() => window.__remnant.world.player.powers.ult.phase, null, { timeout: 8000 }); await page.keyboard.up('KeyS');
   assert.equal(await page.evaluate(() => { const w = window.__remnant.world, a = w.auto; delete a.on; if (window.wasOn) Object.defineProperty(a, 'on', window.wasOn); return w.player.powers.ult.id; }), 'army', 'Down and Super by hand, with AUTO on'); await over(page);
   console.log('Buttons: an older super standing, running and with nobody in sight; a press by hand with AUTO on');
 

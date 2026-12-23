@@ -87,14 +87,14 @@ const FIRE_CLIPS=['b1','b2','b3','heavy','launch'];
 /** `blade`: the index of a sprite sword in the 'watch-blades' sheet (the Watch's armoury), drawn in his hand. */
 export const actionAtlas=(sc:Phaser.Scene,hero:RigHero,family:ArtFamily,mantle=false,armed=true,cape:string|null=null,blade=-1)=>
   // The form's own mantle covers a Valor cape: worn or not, it is the one sheet.
-  safely(sc,`${hero}/${family}/${mantle}/${armed}/${cape}/${blade}`,()=>drawAtlas(sc,hero,family,mantle,armed,mantle?null:cape,blade));
-/** A sheet that cannot be drawn (a phone out of canvas memory) is told once and stood in for by one that was: tried again
- *  every frame it would throw every frame, and the game would never move again. */
+  safely(sc,hero,`${hero}/${family}/${mantle}/${armed}/${cape}/${blade}`,()=>drawAtlas(sc,hero,family,mantle,armed,mantle?null:cape,blade));
+/** A sheet that cannot be drawn (a phone out of canvas memory) is told once and stood in for by one that was, the hero's own
+ *  before any other: tried again every frame it would throw every frame, and the game would never move again. */
 const stoodIn=new Map<string,string>();
-function safely(sc:Phaser.Scene,id:string,draw:()=>string){
+function safely(sc:Phaser.Scene,hero:RigHero|'barak',id:string,draw:()=>string){
   const other=stoodIn.get(id);if(other)return other;
   try{return draw();}catch(e){
-    const spare=['action-elior-blade','action-tirzah-bow'].find(k=>sc.textures.exists(k));if(!spare)throw e;
+    const spare=[`action-${hero}`,`action-${hero}-bow`,...(hero==='barak'?['action-elior-fists-unarmed']:[]),'action-elior-blade'].find(k=>sc.textures.exists(k));if(!spare)throw e;
     stoodIn.set(id,spare);setTimeout(()=>{throw e;},0);return spare;
   }
 }
@@ -134,7 +134,7 @@ function fireAtlas(sc:Phaser.Scene,hero:'uri'|'shaman',crown:boolean){
 }
 /** The third transformations of Tirzah, Uri and Barak (fighterRig.ts RISEN). Barak, drawn from whole-figure sheets until
  *  then, fights on the bare-fist clips: RISEN_CLIP turns his move's clip into the skeleton's. */
-export const risenAtlas=(sc:Phaser.Scene,hero:'tirzah'|'uri'|'barak')=>safely(sc,'risen/'+hero,()=>drawRisen(sc,hero));
+export const risenAtlas=(sc:Phaser.Scene,hero:'tirzah'|'uri'|'barak')=>safely(sc,hero,'risen/'+hero,()=>drawRisen(sc,hero));
 function drawRisen(sc:Phaser.Scene,hero:'tirzah'|'uri'|'barak'){
   const key='action-risen-'+hero;
   if(sc.textures.exists(key))return key;
@@ -152,11 +152,15 @@ export const risenClip=(clip:string)=>RISEN_CLIP[clip]??clip;
 function bake(sc:Phaser.Scene,key:string,clips:Record<string,Clip>,rig:FighterRig,names:string[],attacks:Set<string>,armed:boolean,pairs:Link[]=[]){
   jobs.set(key,baking(sc.textures,key,clips,rig,names,attacks,armed,pairs));return run(key);
 }
+function* baking(...a:[Phaser.Textures.TextureManager,string,Record<string,Clip>,FighterRig,string[],Set<string>,boolean,Link[]]):Generator<void,void>{
+  const made:HTMLCanvasElement[]=[];
+  try{yield* frames(made,...a);}finally{made.forEach(releaseCanvas);}
+}
 /** How tall a page of the sheet is while it is being drawn. */
 const PAGE=1024;
-function* baking(textures:Phaser.Textures.TextureManager,key:string,clips:Record<string,Clip>,rig:FighterRig,names:string[],attacks:Set<string>,armed:boolean,pairs:Link[]):Generator<void,void>{
+function* frames(made:HTMLCanvasElement[],textures:Phaser.Textures.TextureManager,key:string,clips:Record<string,Clip>,rig:FighterRig,names:string[],attacks:Set<string>,armed:boolean,pairs:Link[]):Generator<void,void>{
   const anim=new Animator(clips);
-  const canvas=document.createElement('canvas');canvas.width=canvas.height=ACTION_CELL;const c=canvas.getContext('2d',{willReadFrequently:true})!;
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=ACTION_CELL;made.push(canvas);const c=canvas.getContext('2d',{willReadFrequently:true})!;
   const packed:{name:string;w:number;h:number;left:number;top:number;x:number;y:number;ground:boolean;clip:string;phase:number}[]=[];
   // Drawn straight onto a few pages, not each into a canvas of its own: eight hundred of those were more than a phone likes.
   const pages:{c:HTMLCanvasElement;g:CanvasRenderingContext2D;y:number}[]=[];
@@ -177,7 +181,7 @@ function* baking(textures:Phaser.Textures.TextureManager,key:string,clips:Record
     left--;top--;right++;bottom++;const w=right-left+1,h=bottom-top+1;
     if(px+w+2>1024){px=2;py+=row+2;row=0;}
     let page=pages[pages.length-1];
-    if(!page||py+h>page.y+PAGE){const e=document.createElement('canvas');e.width=1024;e.height=PAGE;pages.push(page={c:e,g:e.getContext('2d')!,y:py});}
+    if(!page||py+h>page.y+PAGE){const e=document.createElement('canvas');e.width=1024;e.height=PAGE;made.push(e);pages.push(page={c:e,g:e.getContext('2d')!,y:py});}
     page.g.drawImage(canvas,left,top,w,h,px,py-page.y,w,h);
     packed.push({name:frameName,w,h,left,top,x:px,y:py,ground,clip:name,phase:u});px+=w+2;row=Math.max(row,h);
   };
@@ -208,7 +212,6 @@ function* baking(textures:Phaser.Textures.TextureManager,key:string,clips:Record
   }
   const tex=textures.createCanvas(key,1024,py+row+2)!,out=tex.getContext();
   for(const p of pages){out.drawImage(p.c,0,p.y);releaseCanvas(p.c);}
-  releaseCanvas(canvas);
   for(const f of packed){
     const {w,h}=f;
     const frame=tex.add(f.name,0,f.x,f.y,w,h)!.setTrim(ACTION_CELL,ACTION_CELL,f.left,f.top,w,h);
