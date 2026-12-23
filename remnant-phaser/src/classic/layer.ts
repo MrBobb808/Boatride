@@ -742,7 +742,7 @@ export class ClassicLayer {
     this.host.save.ce = Math.min(d.maxCe, this.host.save.ce + 10);
     this.addRally(12); this.host.shake(0.01, 220); fx.holyBurst(e.cx, e.cy, 26, 1.4);
   }
-  /** A foe as it stands, for an ultimate's film: a dark shape and one struck white, each lined with `rim`. */
+  /** A foe as it stands, for an ultimate's film: cel-shaded in the dark with `rim` light on the hero's side of it, and one struck white. */
   shapeOf(e: Entity, rim: string): Shape | null {
     // Drawn small, near its own pixels, then grown soft and cut hard again: its steps turn into a drawn edge.
     const n = (e as Partial<NativeTarget>).native as (FoeLike & { sprite?: Phaser.GameObjects.Sprite }) | undefined, tall = Math.max(20, e.body.h);
@@ -765,18 +765,22 @@ export class ClassicLayer {
     for (let i = 0; i < d.length; i += 4) {
       const a = Math.max(0, Math.min(255, (d[i + 3] - 96) * 5)), l = (d[i] + d[i + 1] + d[i + 2]) / 3;
       if (a > 128 && top === big.height) top = Math.floor(i / 4 / big.width);
-      // What is bright in it (eyes, an edge of steel) still shows a little in the dark.
-      const g = l > 150 ? (l - 150) / 105 : 0;
-      for (let j = 0; j < 3; j++) { d[i + j] = 12 + d[i + j] * 0.07 + (d[i + j] - 12) * g * 0.75; w[i + j] = 255 - (255 - w[i + j]) * 0.16; }
+      // Its own colours in three flat tones, cool and backlit; what burns in it (eyes, embers) keeps its light.
+      const hot = Math.max(d[i], d[i + 1], d[i + 2]) > 190 && l > 120 ? 0.92 : 0, t = Math.max(hot, 0.16 + 0.2 * Math.min(1, Math.max(0, (l - 44) / 9)) + 0.24 * Math.min(1, Math.max(0, (l - 104) / 11)));
+      for (let j = 0; j < 3; j++) { d[i + j] = [9, 7, 17][j] + d[i + j] * t * (hot ? 1 : [0.86, 0.84, 1.06][j]); w[i + j] = 255 - (255 - w[i + j]) * 0.16; }
       d[i + 3] = w[i + 3] = a;
     }
     if (top === big.height) return null;
     const feet = up * k, lined = (px: ImageData) => {
       bc.putImageData(px, 0, 0);
-      const edge = make(big.width, big.height), g = edge.getContext('2d')!; g.drawImage(big, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = rim; g.fillRect(0, 0, edge.width, edge.height);
-      const out = make(big.width, big.height), o = out.getContext('2d')!;
-      for (let i = 0; i < 12; i++) o.drawImage(edge, Math.cos(i * Math.PI / 6) * 3.2, Math.sin(i * Math.PI / 6) * 3.2);
-      o.drawImage(big, 0, 0); return out;
+      const flat = (color: string) => { const c = make(big.width, big.height), g = c.getContext('2d')!; g.drawImage(big, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = color; g.fillRect(0, 0, c.width, c.height); return c; };
+      // The light catches the edge turned to it: the body, less the body moved away from the light.
+      const edge = (color: string, dx: number, dy: number) => { const c = flat(color), g = c.getContext('2d')!; g.globalCompositeOperation = 'destination-out'; g.drawImage(big, dx, dy); return c; };
+      const out = make(big.width, big.height), o = out.getContext('2d')!, ink = flat('#07040d');
+      for (let i = 0; i < 8; i++) o.drawImage(ink, Math.cos(i * Math.PI / 4) * 1.6, Math.sin(i * Math.PI / 4) * 1.6);
+      o.drawImage(big, 0, 0);
+      o.globalAlpha = 0.22; o.drawImage(edge(rim, 5, 3.5), 0, 0);
+      o.globalAlpha = 0.95; o.drawImage(edge(rim, 1.9, 1.3), 0, 0); return out;
     };
     return { ink: lined(img), lit: lined(white), feet, tall: feet - top, size: Math.max(1, Math.min(1.5, tall / 44)) };
   }
