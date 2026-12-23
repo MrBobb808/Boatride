@@ -1,6 +1,6 @@
-// The sixteen ultimates (POLISH_PLAN §23, §25): the full gauge, the dash, one blow, the hero's film with the foe he struck drawn
+// The ultimates, sixteen of the heroes' own and eight of their forms' (POLISH_PLAN §23, §25, §26): the full gauge, the dash, one blow, the hero's film with the foe he struck drawn
 // into it, then the damage. Every film file is whole, says its verse word for word and asks only for sounds the game has.
-// Each hero plays all four, by the way the stick is held, on real foes; a wall keeps the gauge; the film can be held away, shortened, stilled or turned off;
+// The forms' own are played in third-forms.mjs. Each hero plays all four, by the way the stick is held, on real foes; a wall keeps the gauge; the film can be held away, shortened, stilled or turned off;
 // the choice is kept in the save and the older supers still work from it. Run after `npm run build`.
 import { chromium } from '@playwright/test';
 import assert from 'node:assert/strict';
@@ -16,6 +16,10 @@ const VERSES = {
   eagles: ['Isaiah 40:31', 'they shall mount up with wings as eagles'], moon: ['Song of Solomon 6:10', 'fair as the moon, clear as the sun, and terrible as an army with banners'],
   mountain: ['Deuteronomy 4:11', 'and the mountain burned with fire unto the midst of heaven'], coals: ['Job 41:21', 'His breath kindleth coals, and a flame goeth out of his mouth'],
   earth: ['Psalm 97:4', 'His lightnings enlightened the world: the earth saw, and trembled'], lion: ['Amos 3:8', 'The lion hath roared, who will not fear?'],
+  valley: ['Psalm 23:4', 'Yea, though I walk through the valley of the shadow of death, I will fear no evil: for thou art with me'], pillars: ['Judges 16:30', 'And he bowed himself with all his might'],
+  feathers: ['Psalm 68:13', 'yet shall ye be as the wings of a dove covered with silver, and her feathers with yellow gold'], banners: ['Song of Solomon 6:10', 'clear as the sun, and terrible as an army with banners?'],
+  pillar: ['Exodus 13:21', 'and by night in a pillar of fire, to give them light'], bones: ['Jeremiah 20:9', 'But his word was in mine heart as a burning fire shut up in my bones, and I was weary with forbearing, and I could not stay'],
+  wolves: ['Genesis 49:27', 'Benjamin shall ravin as a wolf: in the morning he shall devour the prey'], arise: ['Judges 5:12', 'arise, Barak, and lead thy captivity captive, thou son of Abinoam'],
   lightnings: ['Nahum 2:4', 'they shall run like the lightnings'], thunder: ['Job 26:14', 'but the thunder of his power who can understand?'],
 };
 const files = readdirSync('dist/assets').filter((f) => f.endsWith('.ult')), heads = {};
@@ -32,13 +36,13 @@ for (const f of files) {
   for (const [at, name] of d.cues) { assert.ok(said.has(name), `${d.id}: the sound ${name}`); assert.ok(at < d.length); }
   assert.ok(d.foe.some(Boolean), `${d.id}: the foe has a place in it`);
 }
-assert.deepEqual(Object.keys(heads).sort(), Object.keys(VERSES).sort(), 'sixteen films');
+assert.deepEqual(Object.keys(heads).sort(), Object.keys(VERSES).sort(), 'twenty-four films');
 const plain = (s) => s.replace(/[’']/g, "'").replace(/[.,;:]$/, '');
 for (const [id, [ref, verse]] of Object.entries(VERSES)) { assert.equal(heads[id].ref, ref); assert.ok(plain(verse).toLowerCase().includes(plain(heads[id].verse).toLowerCase()) || plain(heads[id].verse).toLowerCase().includes(plain(verse).toLowerCase()), `${id}: “${heads[id].verse}”`); }
 const sw = readFileSync('dist/sw.js', 'utf8'), act = sw.slice(sw.indexOf("addEventListener('activate'"), sw.indexOf("addEventListener('message'"));
 assert.ok(act.includes('clients.claim') && !act.includes('REEL') && !act.includes('trimFilms') && sw.includes('waitUntil(trimFilms()'), 'an update leaves the films of a page still open');
 assert.ok(!/const CORE = [^\n]*\.ult/.test(sw) && files.every((f) => sw.includes(f)), 'the films are kept when first fetched, never with the app');
-console.log(`Films: sixteen whole files, ${(files.reduce((n, f) => n + readFileSync(`dist/assets/${f}`).length, 0) / 1e6).toFixed(1)} MB together, each with its verse and sounds the game has`);
+console.log(`Films: twenty-four whole files, ${(files.reduce((n, f) => n + readFileSync(`dist/assets/${f}`).length, 0) / 1e6).toFixed(1)} MB together, each with its verse and sounds the game has`);
 
 const { base, close } = await serve();
 const browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}) });

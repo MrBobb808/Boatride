@@ -476,7 +476,16 @@ Never ship files from `art/incoming/` directly.
   reddens the edges with a heartbeat; a hard blow flashes it). Settings → Display → Post-processing
   (`settings.postFx`: Cinematic, always at High quality; Moments, only for those events; Off). Verified by
   `scripts/lens-fx.mjs`.
-- **The ultimates (Phaser build):** sixteen, four a hero, by how the stick is held with Super (POLISH_PLAN §23, §25): `src/game/ultimates.ts` runs one (`UltimateMove`,
+- **The forms (Phaser build):** every hero has a second form and a third (POLISH_PLAN §26). `src/game/forms.ts` is their data
+  (names, flags, light, the awakening's verse). `Player.mantleT` is the second's seconds, `formT` the third's; ask
+  `p.formKey` (which), `p.formed` (what a second form gives; true in Tirzah's, Uri's and Barak's third as well),
+  `p.unshorn` (Elior's third) or `p.risen` (the others'), never `formT > 0` for the Unshorn. The awakening is `wake()` in
+  `classic/hero.ts`: from the hero's own level 40, the second form running out with a foe standing; flags `third_tirzah`,
+  `third_uri`, `third_barak` (kept in New Game+). The third bodies are `risenAtlas` (actionArt.ts, parts C24–C26).
+  Transformed, `skillSlots` gives the form's three abilities (`FORM_SKILLS` in abilities.ts, played by
+  `src/game/formArts.ts` from `src/assets/arts-*.webp`), and Super alone its own film (`FORM_ULTIMATE` in superChoice.ts).
+  Not in the Horde or the Watch. Verified by `scripts/third-forms.mjs`.
+- **The ultimates (Phaser build):** sixteen, four a hero, and eight more for the forms, by how the stick is held with Super (POLISH_PLAN §23, §25): `src/game/ultimates.ts` runs one (`UltimateMove`,
   `HeroPowers.ult`: gather, dash, strike, film, after), `ultimateFilm.ts` plays its film as a layer over the held world
   (the struck foe drawn in live by `ClassicLayer.shapeOf`), `ultimateData.ts` holds names, damage and files,
   `superChoice.ts` which super each hero has on the button (`PhaserSave.supers`; Super is that one; Down, Up and Forward +

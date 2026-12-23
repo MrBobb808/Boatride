@@ -2,10 +2,10 @@
 // sword for the Word, a horn for the Trumpet, an eye for the Watchman. Each is
 // a 16x16 picture drawn once into a canvas texture at 3x, hard-edged.
 import type Phaser from 'phaser';
-import type { AnySkillId } from './abilities';
+import { FORM_SKILLS_OF, FORM_SKILLS, type AnySkillId, type FormSkillId } from './abilities';
 
 /** '.' is clear and 'o' the dark outline; every other letter is a colour of that icon's palette. */
-const ART: Record<AnySkillId, PixelArt> = {
+const ART: Record<Exclude<AnySkillId, FormSkillId>, PixelArt> = {
   piercing_current: { pal: { b: '#327bc9', w: '#dfffff' }, rows: [
     '................', '............b...', '..........bbbw..', '.........bbwwbb.',
     '.......bbwwbwb..', '......bbwbbwbb..', '....bbwwbbwbb...', '.....wwwbbwb....',
@@ -384,11 +384,20 @@ const ART: Record<AnySkillId, PixelArt> = {
 };
 const OUTLINE = '#1a1420', PX = 3, SIZE = 64;
 
-export const abilityIconKey = (id: AnySkillId) => 'ability-' + id;
+/** `third`: a form's ability as its third form draws it. */
+export const abilityIconKey = (id: AnySkillId, third = false) => 'ability-' + id + (third ? '-3' : '');
 
 /** Paint every ability icon once. */
 export function bakeAbilityIcons(sc: Phaser.Scene) {
-  for (const id of Object.keys(ART) as AnySkillId[]) paintIcon(sc, abilityIconKey(id), ART[id]);
+  for (const id of Object.keys(ART) as (keyof typeof ART)[]) paintIcon(sc, abilityIconKey(id), ART[id]);
+  // A form's three are cut from their own drawings (formArts.ts): the frame each is largest in.
+  for (const [hero, ids] of Object.entries(FORM_SKILLS_OF)) for (const id of ids) for (const third of [false, true]) {
+    const key = abilityIconKey(id, third), sheet = 'arts-' + hero + (third ? '-3' : '');
+    if (sc.textures.exists(key) || !sc.textures.exists(sheet)) continue;
+    const t = sc.textures.createCanvas(key, SIZE, SIZE)!, c = t.getContext(), f = sc.textures.getFrame(sheet, FORM_SKILLS[id].row * 6 + (id === 'form_shelter' ? 4 : id === 'form_serpent' ? 0 : id === 'form_cage' ? 5 : 2))!;
+    c.imageSmoothingQuality = 'high'; c.drawImage(f.source.image as CanvasImageSource, f.cutX + 8, f.cutY + 8, f.cutWidth - 16, f.cutHeight - 16, 1, 1, SIZE - 2, SIZE - 2);
+    t.refresh();
+  }
 }
 
 export interface PixelArt { pal: Record<string, string>; rows: string[] }

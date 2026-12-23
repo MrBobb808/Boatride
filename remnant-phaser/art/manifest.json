@@ -2136,6 +2136,132 @@
       "status": "integrated",
       "notes": "Four chronological frames per action.",
       "licence": "The project\u2019s own: generated for Remnant: Ascension"
+    },
+    {
+      "id": "C24",
+      "file": "incoming/characters/C24-tirzah-sun-parts.webp",
+      "request": "Tirzah, Clear as the Sun: parts sheet",
+      "grid": [
+        5,
+        2
+      ],
+      "actual_size": [
+        2000,
+        800
+      ],
+      "facing": "right",
+      "background": "transparent",
+      "status": "integrated",
+      "notes": "Third form (POLISH_PLAN \u00a726). Words in tools/ultimates/drawings.py PARTS; shipped as src/assets/fighter-parts-tirzah-sun.webp.",
+      "licence": "The project\u2019s own: generated for Remnant: Ascension"
+    },
+    {
+      "id": "C25",
+      "file": "incoming/characters/C25-uri-flame-parts.webp",
+      "request": "Uri, the Flaming Fire: parts sheet",
+      "grid": [
+        5,
+        2
+      ],
+      "actual_size": [
+        2000,
+        800
+      ],
+      "facing": "right",
+      "background": "transparent",
+      "status": "integrated",
+      "notes": "Third form (POLISH_PLAN \u00a726). Words in tools/ultimates/drawings.py PARTS; shipped as src/assets/fighter-parts-uri-flame.webp.",
+      "licence": "The project\u2019s own: generated for Remnant: Ascension"
+    },
+    {
+      "id": "C26",
+      "file": "incoming/characters/C26-barak-risen-parts.webp",
+      "request": "Barak, the Risen Storm: parts sheet",
+      "grid": [
+        5,
+        2
+      ],
+      "actual_size": [
+        2000,
+        800
+      ],
+      "facing": "right",
+      "background": "transparent",
+      "status": "integrated",
+      "notes": "Third form (POLISH_PLAN \u00a726). Words in tools/ultimates/drawings.py PARTS; shipped as src/assets/fighter-parts-barak-risen.webp.",
+      "licence": "The project\u2019s own: generated for Remnant: Ascension"
+    },
+    {
+      "id": "V12",
+      "file": "incoming/vfx/V12-form-arts-elior.webp",
+      "request": "Elior: the forms' three abilities",
+      "grid": [
+        6,
+        3
+      ],
+      "actual_size": [
+        1920,
+        960
+      ],
+      "facing": "right",
+      "background": "transparent",
+      "status": "integrated",
+      "notes": "Words in tools/ultimates/arts.py; shipped as src/assets/arts-elior.webp, and arts-elior-3.webp in the third form's colours.",
+      "licence": "The project\u2019s own: generated for Remnant: Ascension"
+    },
+    {
+      "id": "V13",
+      "file": "incoming/vfx/V13-form-arts-tirzah.webp",
+      "request": "Tirzah: the forms' three abilities",
+      "grid": [
+        6,
+        3
+      ],
+      "actual_size": [
+        1920,
+        960
+      ],
+      "facing": "right",
+      "background": "transparent",
+      "status": "integrated",
+      "notes": "Words in tools/ultimates/arts.py; shipped as src/assets/arts-tirzah.webp, and arts-tirzah-3.webp in the third form's colours.",
+      "licence": "The project\u2019s own: generated for Remnant: Ascension"
+    },
+    {
+      "id": "V14",
+      "file": "incoming/vfx/V14-form-arts-uri.webp",
+      "request": "Uri: the forms' three abilities",
+      "grid": [
+        6,
+        3
+      ],
+      "actual_size": [
+        1920,
+        960
+      ],
+      "facing": "right",
+      "background": "transparent",
+      "status": "integrated",
+      "notes": "Words in tools/ultimates/arts.py; shipped as src/assets/arts-uri.webp, and arts-uri-3.webp in the third form's colours.",
+      "licence": "The project\u2019s own: generated for Remnant: Ascension"
+    },
+    {
+      "id": "V15",
+      "file": "incoming/vfx/V15-form-arts-barak.webp",
+      "request": "Barak: the forms' three abilities",
+      "grid": [
+        6,
+        3
+      ],
+      "actual_size": [
+        1920,
+        960
+      ],
+      "facing": "right",
+      "background": "transparent",
+      "status": "integrated",
+      "notes": "Words in tools/ultimates/arts.py; shipped as src/assets/arts-barak.webp, and arts-barak-3.webp in the third form's colours.",
+      "licence": "The project\u2019s own: generated for Remnant: Ascension"
     }
   ]
 }

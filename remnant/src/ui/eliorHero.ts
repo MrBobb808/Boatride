@@ -31,7 +31,7 @@ export const abilityIcon = (id: string, icon: string) => { const u = picture(id)
 
 export type MoveGroupId = 'strikes' | 'air' | 'guard' | 'form';
 /** name, controls ({attack} marks a control), what it does, known, and the group it stands in */
-export type Technique = [name: string, controls: string, says: string, known: boolean, group?: MoveGroupId];
+export type Technique = [name: string, controls: string, says: string, known: boolean, group?: MoveGroupId, why?: string];
 let hostTechniques: () => Technique[] = () => [];
 /** A host build's own techniques, among the shared ones (the Phaser build's chains, hook and Item Crash). */
 export function addTechniques(rows: () => Technique[]) { hostTechniques = rows; }
@@ -66,7 +66,7 @@ function moves() {
     ...hostTechniques(),
   ];
   const WHY: Record<string, string> = { 'Sub-weapon': 'carry one first', 'Item Crash': 'carry a sub-weapon first', 'Phantom Step': 'after the covenant relic', 'Judgment Cross': 'after the covenant relic', 'The Sundered Chains': 'after Chapter I', Hook: 'after Chapter I', 'Bearing Wings': 'lent in Chapter XIV' };
-  const row = ([name, how, says, ok, group]: Technique): MoveRow => ({ name, how: caps(how, controlOf), says, ok, why: WHY[name] ?? (group === 'form' ? `level ${MANTLE_LV}` : 'not yet learned') });
+  const row = ([name, how, says, ok, group, why]: Technique): MoveRow => ({ name, how: caps(how, controlOf), says, ok, why: why ?? WHY[name] ?? (group === 'form' ? `level ${MANTLE_LV}` : 'not yet learned') });
   const of = (g: MoveGroupId) => rows.filter((r) => (r[4] ?? 'strikes') === g).map(row);
   const fin = FINISHERS.map((f): MoveRow => ({ name: f.name, how: f.level > 1 ? (s.level >= f.level ? `level ${f.level}${f.id === 'element' ? ', elemental weapon' : ''}` : null) : 'from the start', says: f.desc, ok: s.level >= f.level, why: `level ${f.level}${f.id === 'element' ? ', elemental weapon' : ''}` }));
   return {

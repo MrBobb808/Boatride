@@ -2,7 +2,7 @@
 // (remnant/src/ui/coach.ts), each cleared by the move itself. Once each for a journey (`SaveData.coached`); Settings →
 // Replay tutorials brings them back, and the Moves pages keep the whole list.
 import { G } from '../classic/shim/ctx';
-import { addLesson, type CoachPrompt } from '../../../remnant/src/ui/coach';
+import { addLesson, foeNear, type CoachPrompt } from '../../../remnant/src/ui/coach';
 import type { Action } from '../../../remnant/src/core/input';
 import { HERO_ICON, heavyInReach, withControls, type MoveInfo } from './moveInfo';
 import { BARAK_MOVES } from './barak';
@@ -63,6 +63,10 @@ const TITLE: Record<Taught, string> = { tirzah: 'Tirzah, the bow', uri: 'Uri, th
 let finals = 0;
 const ends = () => world?.player?.powers?.ult.done ?? 0;
 
+/** A form's abilities, the first time one is worn with a foe near (game/formArts.ts). */
+let formed = 0;
+const arts = () => Object.values(world?.player?.arts.tally ?? {}).reduce((a, n) => a + n, 0);
+
 /** Register the lessons once; each World hands itself over as it starts. */
 export function heroLessons(w: World) {
   world = w; hero = '';
@@ -76,5 +80,11 @@ export function heroLessons(w: World) {
     steps: ['Use one on a foe'],
     ready: () => { finals = ends(); const s = world!.save; return !!s.flags.relic_taken && s.rally >= 100 && !world!.auto.on && isUltimate(superOf(s, world!.player.hero)); },
     progress: () => (ends() > finals ? 1 : 0),
+  });
+  addLesson({
+    id: 'forms', title: 'While transformed', text: 'The three ability buttons are the form’s own until it fades, and so is Super alone. The Moves page lists them.', act: 'skill1', touch: 'an ability', icon: 'mantle',
+    steps: ['Use one of its abilities'],
+    ready: () => { const p = world?.player; formed = arts(); return !!p && (p.mantleT > 6 || p.formT > 6) && p.state === 'free' && !world!.auto.on && foeNear(); },
+    still: () => !!world?.player && (world.player.mantleT > 0 || world.player.formT > 0), progress: () => (arts() > formed ? 1 : 0),
   });
 }

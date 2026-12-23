@@ -93,7 +93,7 @@ export function actionAtlas(sc:Phaser.Scene,hero:RigHero,family:ArtFamily,mantle
   const clips=fighterClips(hero==='tirzah'?'blade':family,hero),rig=new FighterRig(sc,hero,fists?'blade':family,mantle&&!fists,fists?null:cape,fists,sprite);
   const moves=Object.values(fists?FISTS:MOVESETS[family]).flatMap(v=>Array.isArray(v)?v:typeof v==='object'?[v as AttackDef]:[]);
   const attacks=new Set(moves.map(m=>m.clip));
-  const names=hero==='tirzah'?[...COMMON,'bowDraw','bowRelease','dagger1','dagger2','dagger3']:[...new Set([...COMMON,...attacks,'b1','b2','b4','heavy','dash','launch','storm','plunge',...(fists?[]:CHAIN_CLIP_NAMES)])];
+  const names=hero==='tirzah'?[...COMMON,...BOW_CLIPS]:[...new Set([...COMMON,...attacks,'b1','b2','b4','heavy','dash','launch','storm','plunge',...(fists?[]:CHAIN_CLIP_NAMES)])];
   return bake(sc,key,clips,rig,names,attacks,armed&&!fists,hero==='tirzah'?[['idle','run',LINK_STEPS]]:linkPairs(fists?FISTS:MOVESETS[family]));
 }
 /** Uri (`crown`: the Crown of Flame, C09) or his orc shaman, baked from their own parts. */
@@ -103,6 +103,21 @@ function fireAtlas(sc:Phaser.Scene,hero:'uri'|'shaman',crown:boolean){
   const clips=fighterClips('blade',hero),rig=new FighterRig(sc,hero,'blade',crown&&hero==='uri');
   return bake(sc,key,clips,rig,[...COMMON,...FIRE_CLIPS],new Set(FIRE_CLIPS),true,[['idle','run',LINK_STEPS]]);
 }
+/** The third transformations of Tirzah, Uri and Barak (fighterRig.ts RISEN). Barak, drawn from whole-figure sheets until
+ *  then, fights on the bare-fist clips: RISEN_CLIP turns his move's clip into the skeleton's. */
+export function risenAtlas(sc:Phaser.Scene,hero:'tirzah'|'uri'|'barak'){
+  const key='action-risen-'+hero;
+  if(sc.textures.exists(key))return key;
+  const rig=new FighterRig(sc,hero,'blade',false,null,false,null,true);
+  if(hero==='barak'){
+    const moves=['u1','u2','u3','u4','uheavy','urise','uplunge','uair3'];
+    return bake(sc,key,fighterClips('fists','elior'),rig,[...COMMON,...moves],new Set(moves),true,linkPairs(FISTS));
+  }
+  return bake(sc,key,fighterClips('blade',hero),rig,[...COMMON,...(hero==='uri'?FIRE_CLIPS:BOW_CLIPS)],new Set(hero==='uri'?FIRE_CLIPS:[]),true,[['idle','run',LINK_STEPS]]);
+}
+const BOW_CLIPS=['bowDraw','bowRelease','dagger1','dagger2','dagger3'];
+const RISEN_CLIP:Record<string,string>={jab:'u1',b1:'u1',b2:'u2',b3:'u3',arc:'cast',bowRelease:'cast',guard:'parry',dash:'airdash',rush:'u3',clap:'invoke',spear:'uheavy',sky:'urise',storm:'invoke',shift:'invoke',plunge:'uplunge'};
+export const risenClip=(clip:string)=>RISEN_CLIP[clip]??clip;
 function bake(sc:Phaser.Scene,key:string,clips:Record<string,Clip>,rig:FighterRig,names:string[],attacks:Set<string>,armed:boolean,pairs:Link[]=[]){
   const anim=new Animator(clips);
   const canvas=document.createElement('canvas');canvas.width=canvas.height=ACTION_CELL;const c=canvas.getContext('2d',{willReadFrequently:true})!;

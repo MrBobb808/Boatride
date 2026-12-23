@@ -14,7 +14,9 @@ import { LightningFx } from './lightningFx';
 import { Bow } from './bow';
 import { UriKit } from './uriKit';
 import { StyleMeter, STYLE_NAMES, RANKS, rallyPay, type CombatStyle, type PlayableHero } from './style';
-import { actionAtlas, actionFrame, settleFrame, ACTION_CELL, ACTION_FOOT, LINK_T, LINK_FROM_U, RUN_PHASES } from './actionArt';
+import { FormArts } from './formArts';
+import { THIRD, THIRD_KEY, SECOND, FORM_LIGHT, type FormKey } from './forms';
+import { actionAtlas, risenAtlas, risenClip, actionFrame, settleFrame, ACTION_CELL, ACTION_FOOT, LINK_T, LINK_FROM_U, RUN_PHASES } from './actionArt';
 import { ACTION_RATE } from './pace';
 import { InkImage, blowTint, inkFrame, strokeOf } from './inkBlows';
 import { weaponElement } from '../../../remnant/src/game/power';
@@ -26,7 +28,7 @@ import { dayCount } from './day';
 import { CHAINS, ChainFx, hasChains, isChainMove, HOOK_RANGE, HOOK_MIN, HOOK_CD, HOOK_SPEED, PULL_SPEED, HOOK_DMG, chainBurn, hookRange } from './chains';
 import { fx } from '../../../remnant/src/render/fx';
 import { skillRank } from '../../../remnant/src/game/state';
-import { isStormSkill, SKILLS, skillSlots, castSkill, isArcherSkill, archerUnlocked, ARCHER, type AnySkillId } from './abilities';
+import { isStormSkill, SKILLS, skillSlots, castSkill, isArcherSkill, isFormSkill, inForm, FORM_SKILLS, FORM_SKILLS_OF, archerUnlocked, ARCHER, type AnySkillId } from './abilities';
 import type { WorldApi, Blow, FoeLike } from './types';
 import type { Ring } from './waymarks';
 import { makeSwim, DASH_T, DASH_V } from '../../../remnant/src/game/swim';
@@ -142,6 +144,14 @@ export class Player {
   /** The Unshorn, the third transformation (classic/hero.ts ascend): seconds left, and its length. */
   formT = 0;
   formMax = 0;
+  /** Elior in his third form: bare hands, his own moves. */
+  get unshorn() { return this.formT > 0 && this.hero === 'elior'; }
+  /** One of the others in the third form, which does all their second does and more. */
+  get risen() { return this.formT > 0 && this.hero !== 'elior'; }
+  /** What the second form gives is his: the second, or the others' third. */
+  get formed() { return this.mantleT > 0 || this.risen; }
+  /** The form he is in, if any (forms.ts). */
+  get formKey(): FormKey | null { return this.formT > 0 ? THIRD_KEY[this.hero] : this.mantleT > 0 ? SECOND[this.hero] : null; }
   /** Set by a scripted beat-down: blows still land, but cannot take the last of his health. */
   deathless = false;
   /** A cutscene draws him itself (the Unshorn's awakening): the sprite steps aside. */
@@ -296,11 +306,14 @@ export class Player {
     this.bow = new Bow(w, this);
     this.flame = new UriKit(w, this);
     this.dawn = new Dawn(w, this, this.bow);
+    this.arts = new FormArts(w, this);
     this.bow.dawn = this.dawn;
     this.trail = Array.from({length:4},()=>({sprite:sc.add.sprite(x,feet,'elior',0).setDepth(9).setVisible(false).setTint(0xa99ad7),life:0}));
   }
 
   get hero(): PlayableHero { const h = this.w.save.playableHero; return h === 'tirzah' || h === 'uri' || h === 'barak' ? h : 'elior'; }
+  /** What he can do transformed (game/formArts.ts). */
+  arts: FormArts;
   /** Uri's fire on the journey (game/uriKit.ts). */
   flame: UriKit;
   get combatStyle(): CombatStyle { const s = this.w.save.combatStyle; return s === 'wraith' || s === 'sentinel' ? s : 'vanguard'; }
@@ -318,6 +331,9 @@ export class Player {
     // Each hero has her own maximum; the health left carries over (capped), so a switch never heals.
     const next = to ?? this.nextHero;
     if (next !== this.hero && (next === 'barak' || this.hero === 'barak')) this.mantleT = this.formT = 0;
+    // A third form goes over only to one whose own has awakened; to the others it is their second.
+    else if (next !== this.hero && this.formT > 0 && !this.w.save.flags[THIRD[next].flag]) { this.mantleT = this.formT; this.formT = 0; }
+    this.arts.clear();
     this.w.save.playableHero = next;
     this.w.refreshStats();
     this.switchCd = 0.8; this.bow.cancel(); this.flame.cancel(); this.w.controls.flush();
@@ -351,7 +367,7 @@ export class Player {
   get onGround() { return this.body.blocked.down || this.body.touching.down; }
   get vulnerable() { return !(this.water.swimming && this.water.dashT > 0.06 && this.water.dashT < 0.28) && this.invuln <= 0 && this.untouchable <= 0 && !['dead', 'phantom', 'execute', 'transform'].includes(this.state) && !(this.state === 'attack' && ['pstrike', 'cross'].includes(this.atk.id) && this.st < 0.12) && !(this.state === 'dodge' && this.st < this.rollSafeT) && !(this.state === 'airdash' && this.st < 0.15); }
   get ce() { return this.w.save.ce; }
-  get moves() { return this.formT > 0 ? FISTS : MOVESETS[this.w.d.family]; }
+  get moves() { return this.unshorn ? FISTS : MOVESETS[this.w.d.family]; }
   /** A blow's base: the original's attack from stats and gear, its melee multiplier and the level's power tier. */
   power() { const d = this.w.d; return d.atk * d.meleeMult * sovereignDamage(heroLevel(this.w.save)) * (this.lion > 0 ? 1.35 : 1) * (this.powers?.multiplier ?? 1); }
   /** A Close Call's counter: applied where a hero's own blow lands (strike, the bolt, the hook, and psalmEdge for the
@@ -411,6 +427,7 @@ export class Player {
     this.zaps.destroy();
     this.bow.destroy();
     this.dawn.destroy();
+    this.arts.destroy();
     for(const g of this.trail)g.sprite.destroy();
     this.sprite.destroy();
     this.smear.destroy();
@@ -451,9 +468,11 @@ export class Player {
     if (s.hp > this.maxHp) s.hp = this.maxHp;
     this.switchCd = Math.max(0,this.switchCd-dt);
     this.styleMeter.update(dt);
+    inForm.tier = this.dead || this.state === 'transform' ? 0 : this.formT > 0 ? 3 : this.mantleT > 0 ? 2 : 0;
     this.bow.update(dt);
     this.flame.update(dt);
     this.dawn.update(dt);
+    this.arts.update(dt);
     this.vigilParryCd = Math.max(0, this.vigilParryCd - dt);
     this.invuln = Math.max(0, this.invuln - dt);
     this.dodgeCd = Math.max(0, this.dodgeCd - dt);
@@ -531,7 +550,7 @@ export class Player {
     switch (this.state) {
       case 'free': {
         const ax = c.axis;
-        const beastSpeed = this.hero === 'barak' && this.mantleT > 0 ? 1.75 : 1;
+        const beastSpeed = this.hero === 'barak' && this.formed ? (this.risen ? 1.9 : 1.75) : 1;
         const accel = this.onGround ? SWIFT.groundAccel : SWIFT.airAccel;
         // Swift turns are near instant, so the planted foot is read from the speed before the turn.
         if (this.onGround && this.hero !== 'barak' && Math.abs(ax) > 0.2 && ax * b.velocity.x < 0 && Math.abs(b.velocity.x) > 45) this.skidT = SKID_T;
@@ -565,7 +584,7 @@ export class Player {
         const move = this.stormMove;
         if (move === 'piercing_current') {
           const rushing = this.st >= 0.12 && this.st < 0.36;
-          b.setVelocityX(rushing ? this.face * (this.mantleT > 0 ? 650 : 470) : 0);
+          b.setVelocityX(rushing ? this.face * (this.formed ? 650 : 470) : 0);
           if (rushing) stormHit(this.w, this, move, this.stormHits);
         } else {
           b.setVelocityX(0);
@@ -623,7 +642,8 @@ export class Player {
       case 'cast':
         b.setVelocityX(b.velocity.x * 0.7);
         if (this.castId && this.st >= 0.12) {
-          if (isArcherSkill(this.castId)) this.bow.kit.cast(this.castId); else castSkill(this.w, this.castId as Parameters<typeof castSkill>[1]);
+          if (isFormSkill(this.castId)) this.arts.cast(this.castId);
+          else if (isArcherSkill(this.castId)) this.bow.kit.cast(this.castId); else castSkill(this.w, this.castId as Parameters<typeof castSkill>[1]);
           this.castId = null;
         }
         // Once the skill is loosed, another can follow straight on.
@@ -632,7 +652,7 @@ export class Player {
         break;
       case 'dodge':
         if (this.hero === 'barak') stormHit(this.w, this, 'dash', this.stormHits);
-        b.setVelocityX(this.face * DODGE_V * (this.hero === 'barak' ? (this.mantleT > 0 ? 1.9 : 1.22) : 1) * (this.combatStyle === 'wraith' ? 1.2 : 1) * (1 - (this.st / DODGE_T) * 0.5));
+        b.setVelocityX(this.face * DODGE_V * (this.hero === 'barak' ? (this.formed ? 1.9 : 1.22) : 1) * (this.combatStyle === 'wraith' ? 1.2 : 1) * (1 - (this.st / DODGE_T) * 0.5));
         if (c.pressed('attack') && this.st > 0.08) { if (this.hero === 'barak') this.startBarak('flashjab'); else this.startMove(this.moves.dash); }
         // Swift: a roll rolls on into another.
         else if (c.pressed('dodge') && this.st >= SWIFT.rollCd && this.onGround) this.startDodge();
@@ -675,10 +695,10 @@ export class Player {
     // Uri's dodge is the Flame Dash, on the ground or once in the air (uriKit.ts).
     if (this.hero === 'uri' && c.pressed('dodge') && this.flame.dodge()) return true;
     if (c.pressed('dodge') && this.hero !== 'uri') {
-      if (this.formT > 0 && this.cloudStep()) return true;
+      if (this.unshorn && this.cloudStep()) return true;
       if (this.canPhantom()) { this.startPhantom(); return true; }
       // The Tempest Beast's dodge is the Lightning Step: he becomes the bolt and strikes the foe ahead.
-      if (this.hero === 'barak' && this.mantleT > 0 && this.gatherBolt(1, 220, 0, true)) { this.startBolt('step'); return true; }
+      if (this.hero === 'barak' && this.formed && this.gatherBolt(1, 220, 0, true)) { this.startBolt('step'); return true; }
       if (!this.onGround && this.airDash > 0) { this.airDash--; this.state = 'airdash'; this.st = 0; return true; }
       if (this.onGround && this.dodgeCd <= 0) { this.startDodge(); return true; }
     }
@@ -689,6 +709,8 @@ export class Player {
   private trySkill() {
     const c = this.w.controls, s = this.w.save;
     if (this.powers?.L.storyEnabled && !s.flags.relic_taken) return false;
+    // Transformed, the form's three are on the buttons, whoever he is.
+    if (inForm.tier) { const n = c.pressed('skill1') ? 0 : c.pressed('skill2') ? 1 : c.pressed('skill3') ? 2 : -1; return n >= 0 && this.castForm(n); }
     // Uri's three abilities are his own, cast by his kit (uriKit.ts).
     if (this.hero === 'uri') return false;
     const n = c.pressed('skill1') ? 0 : c.pressed('skill2') ? 1 : c.pressed('skill3') ? 2 : -1;
@@ -722,6 +744,22 @@ export class Player {
     this.state = 'cast';
     this.st = 0;
     this.slash.setVisible(false);
+    return true;
+  }
+
+  /** One of the three abilities of the form he is in. */
+  castForm(n: number) {
+    const s = this.w.save, id = FORM_SKILLS_OF[this.hero][n], def = FORM_SKILLS[id];
+    // The nodes that lighten his own abilities lighten the form's.
+    const cost = (this.hero === 'uri' && krank(s, 'uri', 'u_bond')) || (this.hero === 'tirzah' && trank(s, 't_covenant')) ? Math.round(def.cost * 0.75) : def.cost;
+    if (this.cds[id] > 0) return false;
+    if (s.ce < cost) { this.w.floatText(this.x, this.body.top - 8, 'Not enough Covenant Energy', '#9fc4ff'); return false; }
+    if (!this.arts.ready(id)) return false;
+    // With the stick at rest and nobody ahead, he turns to the foe behind him.
+    if (!this.w.controls.down('left') && !this.w.controls.down('right') && !this.target(220, true)) { const t = this.target(220, false); if (t) this.face = Math.sign(t.x - this.x) || this.face; }
+    s.ce -= cost; this.cds[id] = def.cd; this.castId = id;
+    this.w.flashLight?.(this.x, this.feet - 30, 160, FORM_LIGHT[this.formKey ?? 'mantle'].room, 0.45);
+    this.state = 'cast'; this.st = 0; this.slash.setVisible(false);
     return true;
   }
 
@@ -795,7 +833,7 @@ export class Player {
     this.face = this.swingFacing();
     this.state = 'lightning';
     // A lunge closes the gap, never past a foe already at arm's length.
-    if (m.lunge && !this.foeAtHand(26)) this.body.setVelocityX(this.face * m.lunge * (this.mantleT > 0 ? 1.2 : 1));
+    if (m.lunge && !this.foeAtHand(26)) this.body.setVelocityX(this.face * m.lunge * (this.formed ? 1.2 : 1));
     if (id === 'drop') { this.body.setVelocityY(Math.max(520, this.body.velocity.y)); this.w.playEffect('dash'); }
     if (id === 'palm') { this.palms++; this.body.setVelocityY(Math.min(this.body.velocity.y, -60)); }
   }
@@ -913,9 +951,10 @@ export class Player {
     this.w.spark(x0, y0, 0x9fe6ff, settings.reduceFlashes ? 3 : 10);
     const mult = (this.boltKind === 'descent' ? 1.7 : this.boltKind === 'storm' ? 1.45 : this.boltKind === 'rush' ? 1.15 : this.boltKind === 'step' ? 1.25 : 1)
       * (this.boltKind === 'storm' || this.boltKind === 'rush' || this.boltKind === 'descent' ? 1 + 0.1 * this.brank('b_storm') : 1);
-    const dir = Math.sign(f.x - this.x) || this.face, dmg = Math.max(1, Math.round(this.power() * this.counterMult * mult * (this.mantleT > 0 ? 1.3 : 1))), before = f.hp;
+    const dir = Math.sign(f.x - this.x) || this.face, dmg = Math.max(1, Math.round(this.power() * this.counterMult * mult * (this.formed ? 1.3 : 1))), before = f.hp;
     if (f.hit(dmg, dir, 0.9, false, { poise: 34, cracks: true, ...(this.boltKind === 'pursuit' ? { ky: 380 } : {}) })) {
       this.boltHits++; this.comboHits++;
+      if (this.risen) this.arts.skyBolt(f);
       this.w.save.bestCombo = Math.max(this.w.save.bestCombo ?? 0, this.comboHits);
       this.zaps.zap(this.x, this.y - 6, f.box.centerX, f.box.centerY, { width: 2.4, life: 0.2, forks: 1 });
       this.w.heroHit(f, before !== undefined && f.hp !== undefined ? Math.max(0, before - f.hp) : dmg, true);
@@ -947,7 +986,7 @@ export class Player {
     fx.ring(x, y - 6, 8, reach, '#bff0ff', 0.4, settings.reduceFlashes ? 1 : 4);
     for (const f of this.w.foes()) {
       if (!f.alive || f.removed || Math.hypot(f.box.centerX - x, f.box.centerY - (y - 20)) > reach) continue;
-      const dmg = Math.max(1, Math.round(this.power() * 2.4 * sky * (this.mantleT > 0 ? 1.3 : 1))), before = f.hp;
+      const dmg = Math.max(1, Math.round(this.power() * 2.4 * sky * (this.formed ? 1.3 : 1))), before = f.hp;
       if (f.hit(dmg, Math.sign(f.x - x) || this.face, 2, true, { poise: 90, guardBreak: true, ky: -300, launch: true })) this.w.heroHit(f, before !== undefined && f.hp !== undefined ? Math.max(0, before - f.hp) : dmg, true, true);
     }
     this.w.shockwave?.(x, y - 20, 140, 0.6);
@@ -977,18 +1016,18 @@ export class Player {
     if (this.linger === 'jab1') this.startBarak('jab2');
     // The Beast's third strike is the Storm Chain, through every foe near; otherwise the Arc Burst, and Strike after
     // it the Chain Rush.
-    else if (this.linger === 'jab2' && this.mantleT > 0 && this.gatherBolt(6 + this.brank('b_more') * 2, 200, 170) >= 2) this.startBolt('storm');
+    else if (this.linger === 'jab2' && this.formed && this.gatherBolt(6 + this.brank('b_more') * 2, 200, 170) >= 2) this.startBolt('storm');
     else if (this.linger === 'jab2') this.startBarak('burst');
     else if (this.linger === 'burst' && this.gatherBolt(3, 200, 150)) this.startBolt('rush');
     else if (c.down('up')) this.startBarak('volt');
     else if (this.sinceDodge < 0.18) this.startBarak('flashjab');
     // In the Beast a Strike with nothing at hand goes as the bolt to the foe ahead, and the string begins there.
-    else if (this.mantleT > 0 && !this.foeAtHand(50) && this.gatherBolt(1, 220, 0, true)) this.startBolt('step');
+    else if (this.formed && !this.foeAtHand(50) && this.gatherBolt(1, 220, 0, true)) this.startBolt('step');
     else this.startBarak('jab1');
   }
 
   private updateBarak(dt: number) {
-    const b = this.body, c = this.w.controls, s = this.w.save, m = BARAK_MOVES[this.barakMove], beast = this.mantleT > 0;
+    const b = this.body, c = this.w.controls, s = this.w.save, m = BARAK_MOVES[this.barakMove], beast = this.formed;
     const strike = () => {
       this.arcReleased = true;
       const landed = barakStrike(this.w, this, this.barakMove, beast);
@@ -1113,7 +1152,7 @@ export class Player {
       this.jumpBuf = 0; this.recentHit = 0; this.airAttacks = 0; this.airDash = this.airDashes();
       this.toFree(); this.body.setVelocityY(-JUMP_V * 0.78); this.noteStyle('jump_cancel',true); return;
     }
-    if (c.pressed('dodge') && this.formT > 0 && this.cloudStep()) return;
+    if (c.pressed('dodge') && this.unshorn && this.cloudStep()) return;
     if (c.pressed('dodge') && this.recentHit > 0 && this.canPhantom()) { this.startPhantom(); return; }
     // Swift: any swing rolls away from its first frame; the parry still waits for the cancel point.
     if (c.pressed('dodge') && this.defence()) return;
@@ -1344,7 +1383,7 @@ export class Player {
   }
   canPhantom() {
     if (this.hero === 'barak') return false;
-    if ((!this.w.save.flags.phantom && this.mantleT <= 0) || (this.recentHit <= 0 && this.phantomT <= 0 && this.mantleT <= 0) || (this.ce < 5 && this.w.save.level < 100 && this.mantleT <= 0)) return false;
+    if (!this.formed && (!this.w.save.flags.phantom || (this.recentHit <= 0 && this.phantomT <= 0) || (this.ce < 5 && this.w.save.level < 100))) return false;
     const f = this.phantomTargetForStep();
     return !!f && !!this.blinkSpot(f);
   }
@@ -1362,7 +1401,7 @@ export class Player {
     const f = this.phantomTargetForStep();
     const spot = f && this.blinkSpot(f);
     if (!f || !spot) return;
-    if (this.w.save.level < 100 && this.mantleT <= 0) this.w.save.ce -= 5;
+    if (this.w.save.level < 100 && !this.formed) this.w.save.ce -= 5;
     this.phantomTarget = f; this.phantomTo = spot; this.phantomLast = f;
     this.phantomN++; this.phantomT = 1; this.phantomStruck.add(f);
     this.state = 'phantom'; this.st = 0; this.body.setVelocity(0, 0);
@@ -1420,7 +1459,7 @@ export class Player {
     return (c.pressed('chain') || (c.pressed('heavy') && c.down('down'))) && this.canChain;
   }
   /** Are the chains in his hands? */
-  get canChain() { return this.hero === 'elior' && this.formT <= 0 && !this.water.swimming && !this.dead && hasChains(this.w.save); }
+  get canChain() { return this.hero === 'elior' && !this.unshorn && !this.water.swimming && !this.dead && hasChains(this.w.save); }
   /** Whether a chain press would take a hook-ring now: no foe asks for it, or Up is held to say so. */
   chainFree() { return this.hookCd <= 0 && (this.w.controls.down('up') || !(this.foeInLash() || this.hookTarget(this.onGround ? HOOK_MIN : 60))); }
   /** Whether the lash already reaches a foe ahead (then there is nothing to hook). */
@@ -1679,7 +1718,7 @@ export class Player {
         // a combo finisher when it fells its foe. Ordinary hits stay steady.
         if (id === 'cross' || (id === 'pstrike' && this.phantomN >= 3) || (ender && !f.alive)) this.w.finale(f.x, f.box.centerY, id === 'cross' ? 1.4 : id === 'pstrike' ? 0.8 : 1);
         this.w.legends?.onHit(f, { crit, heavy: !!this.atk.heavy, ender });
-        if (this.formT > 0) this.punchImpact(f, crit, ender || !!this.atk.heavy);
+        if (this.unshorn) this.punchImpact(f, crit, ender || !!this.atk.heavy);
         if (isChainMove(id)) this.kindle(f);
       }
     }
@@ -1838,13 +1877,31 @@ export class Player {
     return false;
   }
 
+  /** His move as a clip of the skeleton's and how far through it he is, for the third form. */
+  private barakClip(clip: string): [string, number?] {
+    if (this.dead) return [clip];
+    if (this.state === 'bolt') return this.boltI < 0 ? ['invoke', Math.min(0.9, this.st / 0.5)] : [['rush', 'jab', 'b2', 'spear'][this.boltI % 4], this.st < 0.06 ? 0.45 : 0.62];
+    if (this.state === 'lightning') {
+      const m = BARAK_MOVES[this.barakMove], u = this.st < m.impact ? 0.42 * this.st / Math.max(1e-3, m.impact) : 0.42 + 0.58 * (this.st - m.impact) / Math.max(1e-3, m.end - m.impact);
+      if (this.barakMove === 'drop') return this.dropLanded ? ['clap', 0.5 + this.st] : ['plunge', 0.5];
+      const c = ({ jab1: 'jab', jab2: 'b2', burst: 'rush', volt: 'sky', flashjab: 'spear', palm: 'jab', chain: 'cast', thunderhead: 'cast' } as Record<string, string>)[this.barakMove] ?? 'jab';
+      return [c, u];
+    }
+    if (this.state === 'storm') return [{ piercing_current: 'rush', thunderclap: 'clap', forked_spear: 'spear', skybreaker: 'sky' }[this.stormMove], Math.min(0.99, this.st / (this.stormMove === 'skybreaker' ? 0.92 : 0.5))];
+    return [clip];
+  }
+
   private barakPose(clip: string, progress: number) {
+    // The Risen Storm is drawn on the skeleton (fighterRig.ts), on its fist clips.
+    if (this.risen) { const key = risenAtlas(this.w.sc, 'barak'), c: [string, number?] = this.state === 'transform' ? ['invoke', this.powers?.transformProgress] : this.barakClip(clip); return { key, frame: actionFrame(this.w.sc, key, risenClip(c[0]), Math.min(0.999, Math.max(0, c[1] ?? progress))) }; }
     const base = this.mantleT > 0 ? 'barak-beast' : 'barak';
     const phase = (u: number) => Math.floor(Phaser.Math.Clamp(u, 0, 0.999) * 4);
     const action = (row: number, frame: number) => ({ key: base + '-moves', frame: row * 4 + frame });
     if (!this.dead) {
       switch (this.state) {
         case 'transform':
+          // From the Beast into the third form he gathers as the Beast; from his own shape, the shift.
+          if (this.powers?.ascending && this.mantleT > 0) return action(7, Math.min(2, phase(this.powers.transformProgress * 1.5)));
           return { key: 'barak-shift', frame: phase(this.powers?.transformProgress ?? progress) };
         case 'bolt': {
           // On each foe: the rush, the jab, the chain and the spear in turn, struck then recovering; at the Storm
@@ -1906,8 +1963,8 @@ export class Player {
     if((this.state==='dodge'||this.state==='airdash')&&this.st<dt*1.5)this.sqV-=2.4;
     this.wasGrounded=ground;this.lastVy=b.velocity.y;
     if(ground&&moving&&this.state==='free')this.stride=(this.stride+travel/64)%1;
-    const form = !this.dead && this.formT > 0;
-    const mantle = !this.dead && !form && (this.mantleT > 0 || this.state === 'transform');
+    const form = !this.dead && this.unshorn, risen = !this.dead && this.risen;
+    const mantle = !this.dead && !form && !risen && (this.mantleT > 0 || this.state === 'transform');
     let clip='idle',uArt=0;
     if(this.dead){clip='death';uArt=this.st/1.2;}
     else if(this.state==='hurt'){clip='hurt';uArt=this.st/.3;}
@@ -1948,11 +2005,11 @@ export class Player {
     if(clip==='idle')uArt=(this.visualTime/3)%1;
     else if(clip==='swim')uArt=(this.visualTime/1.1)%1;
     else if(clip==='jump'||clip==='fall')uArt=this.visualTime/(clip==='jump'?.25:.35);
-    else if(this.state==='transform'||this.state==='execute'||this.state==='scripted')uArt=this.state==='transform'?this.visualTime/1.15:this.powers?.clipProgress??0;
+    else if(this.state==='transform'||this.state==='execute'||this.state==='scripted')uArt=this.state==='transform'?this.powers?.transformProgress??0:this.powers?.clipProgress??0;
     this.visualU=uArt;
     const hero = this.hero;
     const pose = hero === 'barak' ? this.barakPose(clip, uArt) : undefined;
-    const key=hero === 'barak' ? pose!.key : actionAtlas(this.w.sc,hero,form?'fists':this.w.d.family,mantle,this.hero==='tirzah'||!this.powers?.weaponFlight,this.hero==='elior'?this.w.save.valor?.cape??null:null);
+    const key=hero === 'barak' ? pose!.key : risen && hero !== 'elior' ? risenAtlas(this.w.sc, hero) : actionAtlas(this.w.sc,hero,form?'fists':this.w.d.family,mantle,this.hero==='tirzah'||!this.powers?.weaponFlight,this.hero==='elior'?this.w.save.valor?.cape??null:null);
     const frame=pose?.frame ?? (clip==='idle'&&this.linkFrom==='run'?settleFrame(this.w.sc,key,this.settleQ,this.visualTime):null) ?? actionFrame(this.w.sc,key,clip,Phaser.Math.Clamp(uArt,0,.999),this.linkFrom);
     // The spring settles the squash; the lean follows ground speed, and a rise or fall tips her a little.
     if(dt>0){this.sqV+=(-420*this.sq-20*this.sqV)*dt;this.sq=Phaser.Math.Clamp(this.sq+this.sqV*dt,-.16,.16);}
@@ -1970,7 +2027,7 @@ export class Player {
     this.trailT-=dt;
     const streak=!settings.reduceFlashes&&settings.quality!=='low'&&((this.hero==='barak'&&(clip==='roll'||clip==='airdash'))||(this.hero==='elior'&&((this.state==='attack'&&(this.atk.air||this.atk.heavy))||(this.state==='dodge'&&this.combatStyle==='wraith')))||(this.hero==='uri'&&this.state==='flame'&&(this.flame.cast==='dash'||this.flame.cast==='meteor')));
     for(const ghost of this.trail){ghost.life=this.dead||settings.reduceFlashes?0:Math.max(0,ghost.life-dt);ghost.sprite.setVisible(ghost.life>0).setAlpha(ghost.life*1.6);}
-    if(streak&&this.trailT<=0){const ghost=this.trail.find(g=>g.life<=0);if(ghost){ghost.life=0.18;ghost.sprite.setTexture(this.sprite.texture.key,this.sprite.frame.name).setPosition(this.sprite.x,this.sprite.y).setOrigin(this.sprite.originX,this.sprite.originY).setScale(this.sprite.scaleX,this.sprite.scaleY).setFlipX(this.sprite.flipX).setAngle(this.sprite.angle).setTint(this.hero==='barak'?0x8fdcff:0xa99ad7);}this.trailT=0.055;}
+    if(streak&&this.trailT<=0){const ghost=this.trail.find(g=>g.life<=0);if(ghost){ghost.life=0.18;ghost.sprite.setTexture(this.sprite.texture.key,this.sprite.frame.name).setPosition(this.sprite.x,this.sprite.y).setOrigin(this.sprite.originX,this.sprite.originY).setScale(this.sprite.scaleX,this.sprite.scaleY).setFlipX(this.sprite.flipX).setAngle(this.sprite.angle).setTint(this.risen?FORM_LIGHT[this.formKey!].ghost:this.hero==='barak'?0x8fdcff:0xa99ad7);}this.trailT=0.055;}
     // The blade's arc: its smear just before it lands, the whole stroke as it does (the frame a blow's pause holds), then breaking up.
     const u = this.state === 'attack' ? this.st / this.atk.t : 0;
     // Bare fists draw no blade arcs: the impact is the effect.

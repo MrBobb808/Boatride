@@ -270,7 +270,8 @@ class PlayerView {
   get family() { return this.L.host.d.family; }
   get grounded() { return this.p.onGround; }
   get mantleMax() { return this.p.powers?.mantleMax ?? 1; }
-  get mantleT() { return this.p.mantleT; }
+  /** Seconds of the Mantle. Tirzah's, Uri's and Barak's third form counts: it does all their second does (the throw, a gauge that waits). */
+  get mantleT() { return this.p.risen ? this.p.formT : this.p.mantleT; }
   set mantleT(v: number) { this.p.mantleT = v; }
   get ghosts() { return this.p.powers!.ghosts; }
   get fin() { return this.p.powers?.fin; }
@@ -292,7 +293,7 @@ class PlayerView {
     if (!spot) return false;
     const x = this.x, y = this.cy;
     this.p.placeAt(spot.x, spot.y, Math.sign(t.x - spot.x) || this.face);
-    fx.streak(x, y, this.x, this.cy, this.p.formT > 0 ? '#ffd27a' : '#ad9aff', 0.3, 3);
+    fx.streak(x, y, this.x, this.cy, this.p.unshorn ? '#ffd27a' : '#ad9aff', 0.3, 3);
     return true;
   }
   hurtbox(): Rect {

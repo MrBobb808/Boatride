@@ -480,6 +480,8 @@ export class Bow {
         damage:p.power()*(kind==='pierce'?2.1:kind==='volley'?0.48:kind==='dive'?1.1:0.7)*blank*(split>1&&kind!=='volley'?0.6:1),
         pierce,move,dawn:wings,spike:kind==='dive',precise,perfect,sure});
     }
+    // Clear as the Sun: two darts of sunlight go with it (formArts.ts).
+    if(p.risen)p.arts.sunDarts(muzzleX,muzzleY);
     // Twin String: a full draw looses a second arrow just behind the first.
     if(kind==='pierce'&&this.charge>=1&&this.r('t_twin'))this.spawn({x:muzzleX-p.face*14,y:muzzleY+3,vx:Math.cos(aim)*590*p.face,vy:Math.sin(aim)*590,life:1.2,damage:p.power()*2.1*blank*0.7,pierce,move:'bow_twin',dawn:wings,sure});
     this.w.playEffect('bowRelease',{x:p.x,pitch:0.94+Math.random()*0.12});

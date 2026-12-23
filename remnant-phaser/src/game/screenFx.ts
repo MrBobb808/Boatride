@@ -11,6 +11,7 @@ import { LensController, registerLens } from './lensFx';
 /** Each form's tint in the lens (red, green, blue multipliers). */
 const FORM_TINT: Record<string, readonly [number, number, number]> = {
   mantle: [0.96, 0.9, 1.08], unshorn: [1.1, 0.97, 0.86], wings: [1.07, 1.02, 0.88], fusion: [1.1, 0.95, 0.84], beast: [0.88, 0.98, 1.12],
+  sun: [1.1, 1.05, 0.88], flame: [1.12, 0.94, 0.9], risen: [0.94, 1, 1.08],
 };
 
 /** Saturation and contrast offsets (0 = unchanged) and a red/green/blue tint for each biome. */

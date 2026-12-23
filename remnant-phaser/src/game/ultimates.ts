@@ -1,6 +1,6 @@
 // An ultimate (POLISH_PLAN §23): the full gauge, a dash in, one blow, the hero's film (ultimateFilm.ts) with the foe he
 // struck drawn into it, and then the weight of it all lands in the world at once. Each hero has four: Super
-// alone, and with Down, Up or Forward held (superChoice.ts). Without a foe in sight nothing is spent; without its film (still on its way, or films
+// alone, and with Down, Up or Forward held (superChoice.ts); transformed, Super alone is the form's own (POLISH_PLAN §26). Without a foe in sight nothing is spent; without its film (still on its way, or films
 // off in Settings) the blow lands by itself.
 import { G } from '../classic/shim/ctx';
 import { sfx } from '../classic/shim/audio';
@@ -12,7 +12,8 @@ import type { Player as OriginalPlayer } from '../../../remnant/src/game/player'
 import type { HeroPowers } from '../classic/hero';
 import type { World } from '../scenes/World';
 import { ULTIMATE } from './ultimateData';
-import { isUltimate, superWays, type UltimateId } from './superChoice';
+import { SECOND, THIRD, THIRD_KEY } from './forms';
+import { FORM_ULTIMATE, isUltimate, superWays, type UltimateId } from './superChoice';
 import { FilmShow, calmMotion, filmLog, filmReady, filmWaiting, filmsOff, warmFilms } from './ultimateFilm';
 
 /** How far he will go in, and how long the dash takes from there. */
@@ -50,8 +51,10 @@ export class UltimateMove {
 
   /** The films worth having now: the button's as the gauge starts to fill, the other ways of holding the stick later. */
   private reel(rally: number): UltimateId[] {
-    const w = superWays(this.L.host.save, this.p.hero);
-    return [w.still, w.side, ...(rally >= 60 ? [w.down, w.up] : [])].filter(isUltimate);
+    const s = this.L.host.save, p = this.p, w = superWays(s, p.hero), form = p.formKey;
+    // The form he is in, or the one he is about to take up; in the second, the third's as well once it is his.
+    const next = !form && (s.mantle ?? 0) >= 85 ? SECOND[p.hero] : p.mantleT > 0 && s.flags[THIRD[p.hero].flag] ? THIRD_KEY[p.hero] : null;
+    return [...(form ? [FORM_ULTIMATE[form]] : [w.still]), ...(next ? [FORM_ULTIMATE[next]] : []), w.side, ...(rally >= 60 ? [w.down, w.up] : [])].filter(isUltimate);
   }
 
   begin(id: UltimateId): boolean {
@@ -99,7 +102,7 @@ export class UltimateMove {
       if (!settings.reduceFlashes && Math.hypot(x - bx, y - by) > 4) this.pow.ghosts.push({ x: bx, y: by, face: p.face, a: 0.8 });
       if (u < 1) return true;
       if (this.x1 !== this.x0) fx.streak(this.x0, this.y0 - 22, this.x1, this.y1 - 22, def.color, 0.35, 5);
-      this.phase = 'strike'; this.t = 0; this.pow.playClip(BLOW[p.hero], 2);
+      this.phase = 'strike'; this.t = 0; this.pow.playClip(p.unshorn ? 'uheavy' : BLOW[p.hero], 2);
       this.w.visuals.impactFrame(foe.x, foe.cy, true);
       fx.ring(foe.x, foe.cy, 6, 90, def.color, 0.3, 4);
       sfx('hitHeavy'); haptic('heavy'); this.w.hitstop(settings.reduceFlashes ? 0.08 : 0.14);

@@ -48,6 +48,7 @@ import { catchUpXp } from '../../../remnant/src/game/curve';
 import { tickElixir, keepReason, storeChapter, priceScale, storeOffers } from '../../../remnant/src/game/economy';
 import { FINISHERS } from '../../../remnant/src/game/finishers';
 import { powerTier, SOVEREIGN_LV } from '../../../remnant/src/game/power';
+import { FORM_LIGHT } from '../game/forms';
 import { MANTLE_LV, announceMantle, mantleTier, mantlePerks } from '../../../remnant/src/game/mantle';
 import { islandNotify, islandRipple } from '../../../remnant/src/ui/island';
 import { RoomArt } from '../classic/art';
@@ -808,7 +809,7 @@ export class World extends Phaser.Scene implements WorldApi {
     if (this.player.hero === 'uri') { if (this.controls.pressed('echo') && !G.inCutscene && !this.player.dead) this.player.flame.toggleOrc(); }
     // Only a player opens the wheel: it holds the world (a round with none left would never end) and AUTO never shuts it.
     else if (this.controls.pressedByHand('echo') && !G.inCutscene && !this.player.dead) { this.hud.openWheel(); return; }
-    if (this.controls.pressed('switch') && !G.inCutscene && !this.player.dead && this.player.hero !== 'uri') this.classic.squad.switchSupport();
+    if (this.controls.pressed('switch') && !G.inCutscene && !this.player.dead && this.player.hero !== 'uri' && this.player.state !== 'transform') this.classic.squad.switchSupport();
     this.controls.locked = G.inCutscene;
     // AUTO fights only in the survival arena; anywhere else it stands down.
     if (this.auto.on && !this.autoAllowed) { this.auto.toggle(); this.toast('AUTO off'); }
@@ -1150,7 +1151,7 @@ export class World extends Phaser.Scene implements WorldApi {
   gatherLights(dt: number) {
     const p = this.player, her = p.hero === 'tirzah';
     if (her) lighting.add(p.x, p.feet - 22, 100, '#c8f0e4', 0.75, 0.15);
-    if (p.mantleT > 0) lighting.add(p.x, p.feet - 30, 180, her ? '#ffe6a8' : '#b98cff', 0.95, 0.7);
+    if (p.formKey) lighting.add(p.x, p.feet - 30, p.formT > 0 ? 210 : 180, FORM_LIGHT[p.formKey].room, 0.95, 0.7);
     const el = p.bow.element(), arrow = el === 'fire' ? '#ff9a4a' : el === 'frost' ? '#9fd8ff' : el === 'storm' ? '#c9b8ff' : el === 'holy' ? '#fff1c4' : '#ffe6a8';
     if (p.hero === 'uri') p.flame.lights(lighting);
     for (const a of p.bow.arrows) if (a.life > 0) lighting.add(a.x, a.y, a.perfect || a.dawn || a.scale ? 72 : 44, a.dawn ? '#fff6dc' : a.perfect ? '#ffd27a' : arrow, 0.8, 0.5);

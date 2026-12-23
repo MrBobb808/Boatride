@@ -113,6 +113,8 @@ export function discharge(w: WorldApi, p: Player, o: { range: number; power: num
     w.legends?.onHit(next, { heavy: o.leaps > 2, crit, ender: false });
     x = bx; y = by; power *= o.keep ?? 0.65;
   }
+  // The Risen Storm: the sky answers on the foe he struck (formArts.ts).
+  if (p.risen && struck.length) p.arts.skyBolt(struck[0]);
   if (o.chain && struck.length > 1) w.legends?.onChain(struck[0], struck[struck.length - 1]);
   return hit.size;
 }
@@ -142,6 +144,7 @@ function zapArea(w: WorldApi, p: Player, m: BarakMove, range: number, power: num
     psalmLanded(w.save, p, f, crit, spent, damage, dir, m.style === 'arc-burst');
     w.legends?.onHit(f, { heavy: true, crit, ender: m.style === 'arc-burst' });
   }
+  if (p.risen && n) p.arts.skyBolt(struck[0]);
   return n;
 }
 
