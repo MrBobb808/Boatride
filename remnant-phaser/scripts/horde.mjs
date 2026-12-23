@@ -601,8 +601,9 @@ try {
       e = D.begin('shrine', 1, 0.3); h.auto = true; let near = 1e9; D.step(20, () => { h.hp = h.maxHp * 0.3; near = Math.min(near, Math.hypot(h.hero.x - e.x, h.hero.y - e.y)); return e.live; }); out.hurt = [e.state, e.fill, near > 60];
       // It guards a caravan through and opens the chest it leaves, gems lying all about, before the monarch comes
       // (usually within a second; a crowd in the way has kept it up to eight).
+      // About one caravan in twenty-five is lost with AUTO beside it (measured over 256), so eight of them, not four.
       out.chests = [0, 0];
-      for (const turn of [0.1, 0.35, 0.6, 0.85]) {
+      for (const turn of [0.1, 0.225, 0.35, 0.475, 0.6, 0.725, 0.85, 0.975]) {
         e = D.begin('caravan', 1, turn); h.maxHp = h.hp = 400; h.auto = true; const n = h.eventEmbers;
         D.step(90, () => { h.hp = Math.max(h.hp, h.maxHp * 0.75); return h.eventEmbers === n && !h.boss; });
         out.chests[0] += e.won.caravan; if (h.eventEmbers > n) out.chests[1]++;
@@ -613,7 +614,7 @@ try {
       return out;
     });
     assert.ok(auto.held[0] === 'won', `AUTO holds the altar (${JSON.stringify(auto)})`);
-    assert.ok(auto.chests[0] >= 3 && auto.chests[1] === auto.chests[0], `AUTO opens every chest a caravan leaves it (${JSON.stringify(auto)})`);
+    assert.ok(auto.chests[0] >= 6 && auto.chests[1] === auto.chests[0], `AUTO opens every chest a caravan leaves it (${JSON.stringify(auto)})`);
     assert.ok(auto.hurt[0] === 'on' && auto.hurt[1] === 0, `hurt, it stays away (${JSON.stringify(auto)})`);
     assert.ok(auto.brazier[0] !== 'lit' && auto.brazier[1] === 0 && auto.brazier[2] && auto.stood.join() === 'on,0', `AUTO never lights the brazier, even standing on it (${JSON.stringify(auto)})`);
 

@@ -464,7 +464,7 @@ export class WatchUI {
     // The title he wears: any feat's, or none.
     const row = el('div', 'wt-ftitle'), sel = el('select') as HTMLSelectElement;
     sel.dataset.k = 'wt_title';
-    const none = el('option', '', have.size ? 'No title' : 'Earn a feat for a title') as HTMLOptionElement; none.value = ''; sel.appendChild(none);
+    const none = el('option', '', have.size ? 'No title' : 'Win a feat for a title') as HTMLOptionElement; none.value = ''; sel.appendChild(none);
     for (const f of FEATS) if (have.has(f.id)) { const o = el('option', '', f.title) as HTMLOptionElement; o.value = f.id; o.selected = w.title === f.id; sel.appendChild(o); }
     sel.disabled = !have.size;
     sel.onchange = () => { sfx('ui'); if (sel.value) w.title = sel.value; else delete w.title; this.show('feats'); };

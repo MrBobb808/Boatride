@@ -56,7 +56,7 @@
 .wt-body{flex:1;overflow:auto;padding:10px 12px 14px;-webkit-overflow-scrolling:touch}
 .wt-body>*{animation:wtRise .22s ease-out both}
 .wt-tabs{display:flex;gap:0;padding:5px 2px 4px;border-top:1px solid var(--line);background:#141239}
-.wt-tab{flex:1;min-width:0;position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 1px 5px;font-weight:500;font-size:12px;
+.wt-tab{flex:1 1 auto;min-width:0;position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 1px 5px;font-weight:500;font-size:12px;
   background:none;color:var(--dim);border:0;border-radius:4px;cursor:pointer;transition:color .15s,background .15s}
 .wt-tab svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s}
 .wt-tab span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
@@ -80,7 +80,7 @@
 .wt-fsum>div{text-align:center;padding:8px 4px;border-radius:4px;background:var(--bg2);border:1px solid var(--line2);font-size:calc(12px*var(--fs-n,1));font-weight:600;color:var(--mut)}
 .wt-fsum b{display:block;font-weight:600;font-size:calc(20px*var(--fs-k,1));color:var(--fc)}
 .wt-ftitle{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-bottom:10px;padding:8px 11px;border-radius:4px;background:rgba(255,154,213,.16);border:1px solid var(--line2);font-weight:600;font-size:calc(14px*var(--fs-k,1))}
-.wt-ftitle select{flex:1 0 auto;max-width:100%;font-weight:600;font-size:calc(14px*var(--fs-k,1));padding:7px 10px;border-radius:4px;border:1px solid var(--line2);background:#1b1949;color:var(--txt)}
+.wt-ftitle select{flex:1 0 auto;max-width:100%;font-weight:600;font-size:calc(14px*var(--fs-k,1));padding:7px 6px;border-radius:4px;border:1px solid var(--line2);background:#1b1949;color:var(--txt)}
 .wt-fg{margin-bottom:9px;padding:9px 10px;border-radius:4px;background:var(--bg2);border:1px solid var(--line2)}
 .wt-fg .hd{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:5px;font-size:calc(14px*var(--fs-k,1))}
 .wt-fg .hd b{font-weight:600;color:var(--txt)}
@@ -253,10 +253,10 @@
 .wt-h,.wt-card .n b,.wt-ab b,.wt-sh b,.wt-node b,.wt-br>.hd b,.wt-relic b,.wt-blade b,.wt-fg .hd b,.wt-ft b,.wt-q b{font-family:var(--title);font-weight:400;font-size:calc(17px*var(--fs-k,1));line-height:1.15}
 .wt-h{font-size:calc(20px*var(--fs-k,1))}.wt-card .n b,.wt-relic b,.wt-blade b,.wt-ft b{font-size:calc(16px*var(--fs-k,1))}
 .wt-btn,.wt-chip,.wt-amt button,.wt-ab .act button,.wt-sh .act button,.wt-sh select,.wt-ftitle select,.wt-node button,.wt-tip summary{min-height:44px;min-width:44px;font-weight:600;font-size:calc(14px*var(--fs-k,1))}
-.wt-card .c{min-height:40px}.wt-tab{min-height:48px;font-weight:600}.wt-tab.on{background:none}.wt-tab.dot::after{animation:none;width:8px;height:8px;border-radius:0;transform:rotate(45deg);background:var(--amber)}
+.wt-card .c{min-height:40px}.wt-tab{min-height:48px;font-weight:500}.wt-tab.on{background:none}.wt-tab.dot::after{animation:none;width:8px;height:8px;border-radius:0;transform:rotate(45deg);background:var(--amber)}
 .wt-hud{padding-left:max(12px,env(safe-area-inset-left));padding-right:12px}.wt-panel{padding-right:0}.wt-side .wt-panel{padding-right:env(safe-area-inset-right)}.wt-row.mid{min-height:0}
 /* Seven names in half a small screen: each takes the width of its own word. */
-.wt-tab{flex:1 1 auto;min-width:44px;padding-left:0;padding-right:0;letter-spacing:-.01em}
+.wt-tab{flex:1 1 auto;min-width:44px;padding-left:0;padding-right:0;letter-spacing:-.025em}
 /* Large text on a small phone held sideways: the bar keeps to its half, two rows of figures, nothing cut. */
 @media (max-width:760px) and (orientation:landscape),(max-width:439px){.wt-skillbar:has(.sp:not(:empty)) .wt-sk.empty:nth-child(n+3){display:none}}@media (max-width:760px) and (orientation:landscape){html:is(.text-xl,.text-xxl) .wt-side .wt-hud{--fs-k:1.15}html:is(.text-xl,.text-xxl) .wt-side .wt-statline{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}html:is(.text-xl,.text-xxl) .wt-side .wt-hud .wt-btn{padding:4px 10px}html:is(.text-xl,.text-xxl) .wt-side .wt-card{padding:9px 7px}html:is(.text-xl,.text-xxl) .wt-side .wt-card .n span{font-size:17px;letter-spacing:-.02em}}
 .wt-call{animation-duration:1.15s}@media (prefers-reduced-motion:reduce){.wt-call.on{opacity:1}}

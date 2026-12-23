@@ -214,7 +214,10 @@ try {
   console.log(`Icons: on the ground, and on the gift, grade, well, run and resume cards; Strand outlines differ by ${Math.round(Math.min(...cards.far) * 100)}% or more`);
 
   // ---- the words by the doors, on the smallest phone and a larger one, at the ordinary text and the largest
-  const phones = { 'iPhone SE': devices['iPhone SE landscape'], 'iPhone Pro': { viewport: { width: 874, height: 402 }, hasTouch: true, isMobile: true } };
+  // One game at a time: a page left open goes on playing, and a slow machine then loads the next too slowly. The
+  // smallest phone comes last, for its page is the one the cards below go on with.
+  await context.close();
+  const phones = { 'iPhone Pro': { viewport: { width: 874, height: 402 }, hasTouch: true, isMobile: true }, 'iPhone SE': devices['iPhone SE landscape'] };
   let se = null;
   for (const [phone, device] of Object.entries(phones)) for (const textSize of ['normal', 'xxl']) {
     const p = await (await browser.newContext({ ...device })).newPage();

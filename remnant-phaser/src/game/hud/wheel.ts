@@ -90,18 +90,22 @@ export class EchoWheel {
       return true;
     };
     for (let f = 1; ; f -= 0.08) {
-      const name = Math.max(least, 14 * T * k * f), last = name === least, ph = size * Math.max(0.7, Math.min(1, f)), r0 = this.inner + wide * 0.54;
-      t.setFontSize(name).setWordWrapWidth(Math.min(150 * k, 2 * r0 * Math.sin(half) - 12 * k)); sub?.setFontSize(Math.max(least, 12 * T * k * f));
-      const all = ph + gap + t.height + (sub?.height ?? 0);
-      for (let i = 0; i < 9; i++) {
-        // From the middle outward, then inward.
-        const r = this.inner + wide * (0.54 + (i & 1 ? 1 : -1) * Math.ceil(i / 2) * 0.05), x = cos * r, top = sin * r - all / 2, y1 = top + ph + gap + t.height / 2, y2 = top + all - (sub?.height ?? 0) / 2;
-        const ok = holds(x, top + ph / 2, ph * 0.8, ph * 0.9) && holds(x, y1, t.width, t.height * 0.86) && (!sub || holds(x, y2, sub.width, sub.height * 0.8));
-        if (!ok && !(last && i === 8)) continue;
-        const at = ok ? 0 : this.inner + wide * 0.54 - r;
-        pic.setDisplaySize(ph, ph).setPosition(this.cx + x + cos * at, this.cy + top + ph / 2 + sin * at);
-        t.setPosition(pic.x, this.cy + y1 + sin * at); sub?.setPosition(pic.x, this.cy + y2 + sin * at);
-        return;
+      const name = Math.max(least, 14 * T * k * f), last = name === least, ph = size * Math.max(0.7, Math.min(1, f)), r0 = this.inner + wide * 0.54, line = Math.min(150 * k, 2 * r0 * Math.sin(half) - 12 * k);
+      t.setFontSize(name); sub?.setFontSize(Math.max(least, 12 * T * k * f));
+      // At the smallest size a name still too long for its slice breaks over more lines (a slice at the side is narrow).
+      for (let n = 0, lines = last ? 4 : 1; n < lines; n++) {
+        t.setWordWrapWidth(line * (1 - n * 0.18));
+        const all = ph + gap + t.height + (sub?.height ?? 0), end = last && n === lines - 1;
+        for (let i = 0; i < 9; i++) {
+          // From the middle outward, then inward.
+          const r = this.inner + wide * (0.54 + (i & 1 ? 1 : -1) * Math.ceil(i / 2) * 0.05), x = cos * r, top = sin * r - all / 2, y1 = top + ph + gap + t.height / 2, y2 = top + all - (sub?.height ?? 0) / 2;
+          const ok = holds(x, top + ph / 2, ph * 0.8, ph * 0.9) && holds(x, y1, t.width, t.height * 0.86) && (!sub || holds(x, y2, sub.width, sub.height * 0.8));
+          if (!ok && !(end && i === 8)) continue;
+          const at = ok ? 0 : this.inner + wide * 0.54 - r;
+          pic.setDisplaySize(ph, ph).setPosition(this.cx + x + cos * at, this.cy + top + ph / 2 + sin * at);
+          t.setPosition(pic.x, this.cy + y1 + sin * at); sub?.setPosition(pic.x, this.cy + y2 + sin * at);
+          return;
+        }
       }
     }
   }
