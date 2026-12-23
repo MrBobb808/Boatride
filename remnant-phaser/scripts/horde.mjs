@@ -259,8 +259,10 @@ try {
 
   // ---- a fall banks the run: silver, XP, gear and the record go into the save
   const saved = await H(page, (h) => ({ silver: h.save.silver, inv: h.save.inventory.length, level: h.save.level, xp: h.save.xp, run: h.silver, uri: { ...(h.save.kits?.uri ?? { level: 1, xp: 0 }) } }));
-  for (let i = 0; i < 10 && await E(page, () => document.querySelectorAll('.hz-card').length); i++) { await page.locator('.hz-card').first().click(); await page.waitForTimeout(250); }
-  await H(page, (h) => { delete h.hurtHero; h.invuln = 0; h.hurtHero(1e9); });
+  // No blow lands while a level-up card is up, and one may open between the last card taken and the blow.
+  let fell = false;
+  for (let i = 0; i < 10 && !fell; i++) { await drain(page); fell = await H(page, (h) => { delete h.hurtHero; h.invuln = 0; return h.hurtHero(1e9); }); }
+  assert.ok(fell, 'the last blow lands');
   await until(page, () => document.querySelector('[data-k=hz_return]'));
   // The run's silver as banked (coins still flying in after the snapshot above count too).
   const banked = await H(page, (h) => ({ silver: h.save.silver, inv: h.save.inventory.length, level: h.save.level, xp: h.save.xp, rec: h.save.horde, uri: h.save.kits?.uri, run: h.silver }));
@@ -601,8 +603,9 @@ try {
       e = D.begin('shrine', 1, 0.3); h.auto = true; let near = 1e9; D.step(20, () => { h.hp = h.maxHp * 0.3; near = Math.min(near, Math.hypot(h.hero.x - e.x, h.hero.y - e.y)); return e.live; }); out.hurt = [e.state, e.fill, near > 60];
       // It guards a caravan through and opens the chest it leaves, gems lying all about, before the monarch comes
       // (usually within a second; a crowd in the way has kept it up to eight).
+      // About one caravan in twenty-five is lost with AUTO beside it (measured over 256), so eight of them, not four.
       out.chests = [0, 0];
-      for (const turn of [0.1, 0.35, 0.6, 0.85]) {
+      for (const turn of [0.1, 0.225, 0.35, 0.475, 0.6, 0.725, 0.85, 0.975]) {
         e = D.begin('caravan', 1, turn); h.maxHp = h.hp = 400; h.auto = true; const n = h.eventEmbers;
         D.step(90, () => { h.hp = Math.max(h.hp, h.maxHp * 0.75); return h.eventEmbers === n && !h.boss; });
         out.chests[0] += e.won.caravan; if (h.eventEmbers > n) out.chests[1]++;
@@ -613,7 +616,7 @@ try {
       return out;
     });
     assert.ok(auto.held[0] === 'won', `AUTO holds the altar (${JSON.stringify(auto)})`);
-    assert.ok(auto.chests[0] >= 3 && auto.chests[1] === auto.chests[0], `AUTO opens every chest a caravan leaves it (${JSON.stringify(auto)})`);
+    assert.ok(auto.chests[0] >= 6 && auto.chests[1] === auto.chests[0], `AUTO opens every chest a caravan leaves it (${JSON.stringify(auto)})`);
     assert.ok(auto.hurt[0] === 'on' && auto.hurt[1] === 0, `hurt, it stays away (${JSON.stringify(auto)})`);
     assert.ok(auto.brazier[0] !== 'lit' && auto.brazier[1] === 0 && auto.brazier[2] && auto.stood.join() === 'on,0', `AUTO never lights the brazier, even standing on it (${JSON.stringify(auto)})`);
 

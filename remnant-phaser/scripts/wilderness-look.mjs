@@ -32,7 +32,10 @@ try {
     let now = game.loop.time, frame = 0;
     // Every frame is played, one in twenty drawn.
     for (const [o, k] of [[w.art, 'render'], [w.classic, 'render'], [game.scene, 'render']]) { const draw = o[k].bind(o); o['real' + k] = draw; o[k] = (...a) => { if (frame % 20 === 0) draw(...a); }; }
-    window.step = (n) => { for (let i = 0; i < n; i++, frame++) game.step(now += 1000 / 60, 1000 / 60); };
+    // `quiet`: the frames between the drawn ones are played without the renderer. Thousands of frames handed to it in one
+    // go queue up in the browser's graphics process, and a slow machine is still at them when the next page wants to start.
+    // The camera eases on the drawn ones, so it settles as it does without.
+    window.step = (n) => { for (let i = 0; i < n; i++, frame++) game[window.quiet && frame % 20 ? 'headlessStep' : 'step'](now += 1000 / 60, 1000 / 60); };
     w.save.level = 25; w.save.flags.wild_fork = true; w.refreshStats(); w.player.hp = w.player.maxHp;
     window.foes = () => w.classic.ents.filter((e) => e.isFoe && e.kind && !e.remove && !e.dying);
     window.fell = () => { for (const e of window.foes()) for (let k = 0; k < 2 && !e.dying; k++) { e.invuln = 0; e.takeHit({ dmg: 1e9, poise: 0, kx: 0, ky: 0, dir: 0, kind: 'ability', noKnock: true }); } };
@@ -214,20 +217,25 @@ try {
   console.log(`Icons: on the ground, and on the gift, grade, well, run and resume cards; Strand outlines differ by ${Math.round(Math.min(...cards.far) * 100)}% or more`);
 
   // ---- the words by the doors, on the smallest phone and a larger one, at the ordinary text and the largest
-  const phones = { 'iPhone SE': devices['iPhone SE landscape'], 'iPhone Pro': { viewport: { width: 874, height: 402 }, hasTouch: true, isMobile: true } };
+  // One game at a time: a page left open goes on playing, and a slow machine then loads the next too slowly. The
+  // smallest phone comes last, for its page is the one the cards below go on with.
+  await context.close();
+  const phones = { 'iPhone Pro': { viewport: { width: 874, height: 402 }, hasTouch: true, isMobile: true }, 'iPhone SE': devices['iPhone SE landscape'] };
   let se = null;
   for (const [phone, device] of Object.entries(phones)) for (const textSize of ['normal', 'xxl']) {
     const p = await (await browser.newContext({ ...device })).newPage();
     p.on('pageerror', (e) => errors.push(e.message));
     // Every touch button shown, whether or not it applies.
     await p.addInitScript((textSize) => localStorage.setItem('remnant-phaser.settings.v1', JSON.stringify({ quality: 'low', coach: false, smartButtons: false, textSize, v: 5 })), textSize);
-    await p.goto(base + '?debug&nostory&autostart&fixedstep&fresh');
+    // The wait below is for the game itself: the page's own load event waits on art still coming in behind the play.
+    await p.goto(base + '?debug&nostory&autostart&fixedstep&fresh', { waitUntil: 'commit' });
     await p.waitForFunction(() => window.__remnant?.world?.player?.onGround && !window.__remnant.world.transitioning, null, { timeout: 60000 });
     await p.evaluate(tools);
     const out = await p.evaluate(() => {
       const w = window.__remnant.world, game = w.game, hud = game.scene.getScene('hud'), bad = [], cam = w.cameras.main, col = window.__remnant.hud.column;
       w.controls.setTouch('jump', true); window.step(1); w.controls.setTouch('jump', false);
       let read = 0, buttons = 0, s = null;
+      window.quiet = true;
       /** The words in sight, against each button, the HUD's column (health, energy, chips) and the hero under them. */
       const look = (from, words) => {
         const z = cam.zoom, v = cam.worldView, b = w.player.body, shown = hud.btns.filter((x) => x.g.visible); buttons = Math.max(buttons, shown.length);
@@ -250,6 +258,7 @@ try {
       }
       const doors = read; window.enter(s.ids[3]);
       for (const [x, row] of [[30, 18], [34, 18], [37, 18], [41, 18], [32, 15], [38, 12]]) { go(x, row); look(`the side door, ${x},${row}`, /Open until/); }
+      window.quiet = false;
       return { bad, doors, side: read - doors, buttons, zoom: cam.zoom };
     });
     assert.deepEqual(out.bad, [], `${phone}, text ${textSize}: the words by the doors stand clear (${JSON.stringify(out)})`);

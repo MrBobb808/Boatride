@@ -148,6 +148,6 @@ input[type=range] { width: 100%; accent-color: var(--gold); height: 28px; }
 .first-card p { margin: 0 0 12px; min-height: 0; font-size: var(--f17); line-height: 1.35; }
 .fc-foot { flex: none; display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; font-size: var(--f14); } .fc-dots { letter-spacing: 0.2em; color: var(--gold); }
 @media (max-height: 480px) {
-  .first-card { max-width: min(600px, calc(100vw - 32px)); padding: 12px 20px 8px 28px; } .first-card .fc-icon { display: none; } .first-card p { margin-bottom: 4px; }
+  .first-card { max-width: min(600px, calc(100vw - 24px)); max-height: calc(100% - 16px); padding: 8px 16px 4px; } .first-card .fc-icon { display: none; } .first-card p { margin-bottom: 0; line-height: 1.28; }
   .fc-top { display: flex; justify-content: center; flex-wrap: wrap; gap: 0 18px; }
 }
