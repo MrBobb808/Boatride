@@ -15,7 +15,7 @@ import { mantleDuration, mantleTier, mantleGain } from '../../../remnant/src/gam
 import { throwSub } from '../../../remnant/src/game/subweapons';
 import { itemCrash, CRASH_COST } from '../game/itemCrash';
 import { ChainBlade } from '../../../remnant/src/game/chain';
-import { alternateSuper, selectedSuper, superTarget } from '../../../remnant/src/game/supers';
+import { alternateSuper, superTarget } from '../../../remnant/src/game/supers';
 import { SUPER_MOVES } from '../../../remnant/src/game/data';
 import { clipsFor } from '../../../remnant/src/game/weapons';
 import { fx, PK } from '../../../remnant/src/render/fx';
@@ -26,6 +26,8 @@ const FORM_NAME = { elior: 'Shadow Mantle', tirzah: 'Wings of the Morning', uri:
 import { formLevel, trank } from '../game/archer';
 import { krank } from '../game/heroKit';
 import { gaugePay } from '../game/style';
+import { UltimateMove } from '../game/ultimates';
+import { isUltimate, otherSuper, superOf } from '../game/superChoice';
 
 const ELEMENT_COLORS = Object.fromEntries(Object.entries(ELEMENTS).map(([id, e]) => [id, parseInt(e.c.slice(1), 16)]));
 
@@ -39,6 +41,8 @@ export class HeroPowers {
   private transformT = 0;
   private transformed = false;
   private superT = -1;
+  /** The ultimate under way (game/ultimates.ts). */
+  readonly ult = new UltimateMove(this);
   private superId = 'rally' as keyof typeof SUPER_MOVES;
   private superFoe: Entity | null = null;
   private shadeT = 0;
@@ -105,7 +109,7 @@ export class HeroPowers {
     }
     for (let i = this.ghosts.length - 1; i >= 0; i--) { this.ghosts[i].a -= dt * 1.8; if (this.ghosts[i].a <= 0 || settings.quality === 'low' || settings.reduceFlashes || p.dead) this.ghosts.splice(i, 1); }
     if (this.ghosts.length > 16) this.ghosts.splice(0, this.ghosts.length - 16);
-    if (p.dead) { this.fin = null; this.superT = -1; this.render(); return false; }
+    if (p.dead) { this.fin = null; this.superT = -1; this.ult.stop(); this.render(); return false; }
     if (p.state === 'execute' && this.fin) {
       p.body.setGravityY(0);
       if (updateFinisher(this.actor, this.fin, dt)) { this.fin = null; this.clip = ''; G.camera.zoomTarget = 1; p.releaseState(); }
@@ -144,6 +148,7 @@ export class HeroPowers {
       }
       this.render(); return true;
     }
+    if (this.ult.update(dt)) { this.render(); return true; }
     if (this.superT >= 0) {
       const before = this.superT; this.superT += dt; p.body.setVelocityX(0);
       if (this.superId !== 'rally') alternateSuper(this.superId, before, this.superT, this.superFoe);
@@ -200,12 +205,14 @@ export class HeroPowers {
   trySuper() {
     const s = this.L.host.save;
     if (!s.flags.relic_taken || s.rally < 100 || this.L.duel) { this.L.host.toast('Your super charges through battle after the relic awakens.'); return false; }
-    if (this.p.hero === 'barak') {
+    const id = this.L.host.controls.down('down') ? otherSuper(s, this.p.hero) : superOf(s, this.p.hero);
+    if (isUltimate(id)) return this.ult.begin(id);
+    if (id === 'skybreaker') {
       if (this.p.state !== 'free') return false;
       s.rally = 0; this.p.grantInvuln(0.92); this.p.startStorm('skybreaker');
       this.L.host.banner('SKYBREAKER', 'Three thunderbolts'); return true;
     }
-    this.superId = selectedSuper(); this.superFoe = this.superId === 'tempest' ? superTarget() : null;
+    this.superId = id; this.superFoe = this.superId === 'tempest' ? superTarget() : null;
     if (this.superId === 'tempest' && !this.superFoe) { this.L.host.toast('Umbral Tempest needs a reachable foe.'); return false; }
     s.rally = 0; this.superT = 0; this.p.untouchable = 3; this.p.state = 'scripted'; this.playClip('invoke');
     G.inCutscene = true; this.L.host.hud.cinematicBars(true); this.L.host.banner(SUPER_MOVES[this.superId].name.toUpperCase(), ''); sfx('rally'); return true;
@@ -272,5 +279,5 @@ export class HeroPowers {
     }
     p.sprite.setVisible(!this.fin?.hidden && !p.staged);
   }
-  destroy() { this.g.destroy(); this.aura.destroy(); for (const s of this.ghostSprites) s.destroy(); }
+  destroy() { this.ult.stop(); this.g.destroy(); this.aura.destroy(); for (const s of this.ghostSprites) s.destroy(); }
 }

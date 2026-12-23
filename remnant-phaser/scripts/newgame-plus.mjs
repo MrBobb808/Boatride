@@ -110,7 +110,7 @@ const fill = () => {
     daily: { reward: '2026-12-21', cleared: 17 }, elixir: { id: 'might', until: 222333 + 200 },
     archer: { level: 177, xp: 8, statPoints: 3, skillPoints: 4, stats: stats(21), skills: { t_heads: 1 }, equipment: { bow: 'u_bow' }, honed: { lamp: 2 } },
     // This build's own.
-    playableHero: 'elior', combatStyle: 'wraith', bestStyle: 6, archerSkills: ['rain', null, 'mark'], archerKnown: ['rain', 'mark'], quiver: ['standard', 'fire', 'holy'], arrowType: 'holy', partnerOut: true, replay: 5,
+    supers: { elior: 'army', uri: 'chariot', barak: 'skybreaker' }, playableHero: 'elior', combatStyle: 'wraith', bestStyle: 6, archerSkills: ['rain', null, 'mark'], archerKnown: ['rain', 'mark'], quiver: ['standard', 'fire', 'holy'], arrowType: 'holy', partnerOut: true, replay: 5,
     uri: { level: 99, xp: 3, statPoints: 0, skillPoints: 0, stats: stats(5), skills: {}, equipment: {} },
     kits: { uri: { level: 144, xp: 2, statPoints: 5, skillPoints: 6, stats: stats(17), skills: { u_hide: 2 }, equipment: { helm: 'u_uri' }, honed: { edge: 1 } }, barak: { level: 133, xp: 1, statPoints: 1, skillPoints: 2, stats: stats(19), skills: { b_leap: 1 }, equipment: { gauntlets: 'u_barak' }, honed: { body: 3 } } },
     psalms: { owned: ['four_winds', 'swarm', 'balance', 'broken_idol', 'firmament', 'fetters'], worn: ['swarm'] },

@@ -8,6 +8,7 @@ import { HERO_ICON, heavyInReach, withControls, type MoveInfo } from './moveInfo
 import { BARAK_MOVES } from './barak';
 import { URI_MOVES } from './uriKit';
 import { BOW_MOVES } from './bow';
+import { isUltimate, superOf } from './superChoice';
 import type { PlayableHero } from './style';
 import type { World } from '../scenes/World';
 
@@ -58,12 +59,22 @@ const PROMPTS: Record<Taught, () => CoachPrompt[]> = {
 };
 const TITLE: Record<Taught, string> = { tirzah: 'Tirzah, the bow', uri: 'Uri, the flame-caller', barak: 'Barak, the lightning' };
 
-/** Register the three lessons once; each World hands itself over as it starts. */
+/** The two ultimates, the first time the gauge stands full with a foe near (game/ultimates.ts). */
+let finals = 0;
+const ends = () => world?.player?.powers?.ult.done ?? 0;
+
+/** Register the lessons once; each World hands itself over as it starts. */
 export function heroLessons(w: World) {
   world = w; hero = '';
   for (const h of ['tirzah', 'uri', 'barak'] as Taught[]) addLesson({
     id: h, title: TITLE[h], text: '', act: 'attack', touch: '', icon: 'attack', steps: [], progress: () => 0, now: true,
     ready: () => on(h) && G.time - since > SETTLE && !world!.auto.on,
     still: () => on(h), prompts: PROMPTS[h],
+  });
+  addLesson({
+    id: 'ultimates', title: 'Ultimates', text: 'Each hero has two. With the gauge full and a foe in sight, Super goes in for one; hold Down and press Super for the other. Heroes, Abilities sets which.', act: 'ultimate', touch: 'Super', icon: 'rally',
+    steps: ['Use one on a foe'],
+    ready: () => { finals = ends(); const s = world!.save; return !!s.flags.relic_taken && s.rally >= 100 && !world!.auto.on && isUltimate(superOf(s, world!.player.hero)); },
+    progress: () => (ends() > finals ? 1 : 0),
   });
 }

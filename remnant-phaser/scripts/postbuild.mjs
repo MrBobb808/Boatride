@@ -12,10 +12,12 @@ const at = new Date(), two = (n) => String(n).padStart(2, '0');
 const version = `${at.getUTCFullYear()}.${two(at.getUTCMonth() + 1)}.${two(at.getUTCDate())}.${two(at.getUTCHours())}${two(at.getUTCMinutes())}`;
 writeFileSync('dist/index.html', html.replace('</head>', `<meta name="remnant-phaser-build" content="${build}" />\n<meta name="remnant-phaser-version" content="${version}" />\n</head>`));
 writeFileSync('dist/version.json', JSON.stringify({ build, version, commit, milestone: 'phaser-main' }) + '\n');
-const core = ['./', 'index.html', 'manifest.webmanifest', ...readdirSync('dist/assets').map((p) => `assets/${p}`), ...readdirSync('dist/icons').map((p) => `icons/${p}`)];
-const sw = readFileSync('public/sw.js', 'utf8').replace('__BUILD__', build).replace('__CORE__', JSON.stringify(core));
+// The ultimates' films (4 to 5 MB each) are kept when first fetched, not with the app.
+const assets = readdirSync('dist/assets').map((p) => `assets/${p}`), films = assets.filter((p) => p.endsWith('.ult'));
+const core = ['./', 'index.html', 'manifest.webmanifest', ...assets.filter((p) => !p.endsWith('.ult')), ...readdirSync('dist/icons').map((p) => `icons/${p}`)];
+const sw = readFileSync('public/sw.js', 'utf8').replace('__BUILD__', build).replace('__CORE__', JSON.stringify(core)).replace('__FILMS__', JSON.stringify(films));
 writeFileSync('dist/sw.js', sw);
 const manifest = JSON.parse(readFileSync('dist/manifest.webmanifest', 'utf8'));
 Object.assign(manifest, { name: 'Remnant: Ascension — Phaser', short_name: 'Remnant Phaser', description: 'The Phaser edition of Remnant: Ascension. Progress is saved on this device.' });
 writeFileSync('dist/manifest.webmanifest', JSON.stringify(manifest, null, 2) + '\n');
-console.log(`Phaser build ${build} (version ${version}): ${core.length} offline shell files; songs cache as played.`);
+console.log(`Phaser build ${build} (version ${version}): ${core.length} offline shell files; songs and ${films.length} films cache as played.`);

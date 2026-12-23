@@ -1243,3 +1243,20 @@ banners, hints and captions are the shared DOM ones, and `tellLanes` gives the p
 - **Keys and a pad** see no buttons: abilities, gauges, Balm and the sub-weapon stand in a row at the corner with their keys.
 - **The wheel** (`hud/wheel.ts`): eight slices at most a page: Command, Stance, Orders, Summon, Choose one, Heroes, Style,
   Abilities. A command closes it, a page turns it; the centre closes it or goes back.
+
+## The ultimates
+
+Eight, two a hero (POLISH_PLAN §23), on the Super button in place of the original's `equippedSuper`.
+
+- `src/game/superChoice.ts`: ids and lists, and which super a hero has on the button (`PhaserSave.supers`, optional;
+  absent, his first ultimate). `superOf` is Super, `otherSuper` Down + Super. The save imports it, so it stays data only.
+- `src/game/ultimates.ts` (`UltimateMove`, on `HeroPowers.ult`): gather (it may hold up to 1.6 s for a film still on its
+  way), dash to the near side of the foe, strike, film, after. He cannot be hurt throughout. No foe within 300 px in sight:
+  a line says so and the gauge is kept. No film: the blow lands without it.
+- `src/game/ultimateFilm.ts` (`FilmShow`): a `.full` layer, so the world and its drawing hold still; the page is a DOM
+  canvas beside it. Pictures are WebP in one file, decoded six ahead with `createImageBitmap` and closed behind; the clock
+  waits for a late picture. The struck foe is `ClassicLayer.shapeOf`: its own drawing, flat, dark and white, with a rim.
+- A film's file: `ULT1`, the header's length, a JSON header (pictures' ends, which picture each frame shows, cues, the
+  foe's place by frame, the pictures that flash, the title's frame and side), the pictures. `art/tools/ultimates/pack.py`.
+- `public/sw.js` keeps films in `remnant-phaser-ultimates`, apart from the shell's cache, and drops only those whose name
+  is no longer in the build; `postbuild.mjs` leaves them out of the shell list, so an install or update never waits on them.

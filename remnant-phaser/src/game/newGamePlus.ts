@@ -9,7 +9,7 @@ import { redrawLocked } from './day';
 const FIELDS: Record<Exclude<keyof Required<PhaserSave>, keyof SaveData>, Whose> = {
   // The heroes and how they are set.
   playableHero: 'player', combatStyle: 'player', bestStyle: 'player', archerSkills: 'player', archerKnown: 'player', quiver: 'player', arrowType: 'player',
-  uri: 'player', kits: 'player', psalms: 'player',
+  uri: 'player', kits: 'player', psalms: 'player', supers: 'player',
   // The modes between journeys, whole: the Watch, the Horde's embers, board and deeds, the Day with its streak and
   // Chronicle (a call the new cycle has locked is drawn again, below), the Fire's seals, the Wilderness's Patterns, steps and heats (its run under way is dropped below).
   watch: 'player', horde: 'player', day: 'player', fire: 'player', wild: 'player',

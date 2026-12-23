@@ -57,7 +57,7 @@ export interface HeroDef {
   learn(id: string, n: number): number;
   withRank(id: string, n: number): Derived;
   hone?: { lines(): HoneLine[]; open(): boolean; take(id: string, n: number): boolean; line: string };
-  abilities: { fixed?: string; slots(): (string | null)[]; list(): AbilityRow[]; put?(id: string | null, slot: number): void; supers(): { on: string; list: SuperRow[]; put?(id: string): void } };
+  abilities: { fixed?: string; slots(): (string | null)[]; list(): AbilityRow[]; put?(id: string | null, slot: number): void; supers(): { on: string; list: SuperRow[]; put?(id: string): void; how?(id: string): string } };
   moves(): { groups: MoveGroup[]; lead?: Kid };
   /** After anything was spent or learned, or a piece was `worn` or taken off. */
   changed(worn?: boolean): void;
@@ -341,9 +341,9 @@ export function abilitiesPage(H: HeroDef, c: PageCtx) {
   if (onSuper) {
     const sel = sup.list.find((x) => x.id === st.id) ?? supNow, on = sel.id === supNow.id;
     return h('div', { class: 'pg abl' }, btns, fading(h('div', { class: 'rows lst scroll', 'data-scroll': '' }, sup.list.map((x) => row({ k: `${P}super_${x.id}`, on: x === sel, off: !x.open, go: () => { st.id = x.id; c.rerender(); }, lead: h('span', { class: 'tile dark' }, ic(x.open ? x.icon : 'lock')), name: x.name, sub: x.open ? x.id === supNow.id ? [ic('check', 'tick'), 'Chosen'] : 'A full Super gauge' : x.why })))),
-      h('div', { class: 'dock' }, h('div', { class: 'hd' }, h('div', null, h('h2', null, sel.name), h('div', { class: 'sub' }, 'Super, spends the whole gauge'))), h('div', { class: 'mid' }, h('p', null, sel.desc)),
+      h('div', { class: 'dock' }, h('div', { class: 'hd' }, h('div', null, h('h2', null, sel.name), h('div', { class: 'sub' }, sup.how?.(sel.id) ?? 'Super, spends the whole gauge'))), h('div', { class: 'mid' }, h('p', null, sel.desc)),
         sup.put || c.mini ? h('div', { class: 'act' }, sup.put ? primary('Choose', () => { sup.put!(sel.id); sfx('uiConfirm'); c.rerender(); }, { k: `${P}super_put`, off: !sel.open ? 'Locked' : on ? 'Chosen' : null }) : null,
-          c.mini ? button('Details', () => details(sel.name, [h('p', { class: 'dim' }, 'Super, spends the whole gauge'), h('p', null, sel.desc), sel.open ? null : h('p', { class: 'dim' }, sel.why)], 'ability_card'), { k: `${P}ability_details` }) : null) : null));
+          c.mini ? button('Details', () => details(sel.name, [h('p', { class: 'dim' }, sup.how?.(sel.id) ?? 'Super, spends the whole gauge'), h('p', null, sel.desc), sel.open ? null : h('p', { class: 'dim' }, sel.why)], 'ability_card'), { k: `${P}ability_details` }) : null) : null));
   }
   const sel = list.find((a) => a.id === st.id) ?? list.find((a) => a.id === slots[st.slot]) ?? list.find((a) => a.open) ?? list[0], at = slots.indexOf(sel.id), clears = !!A.put && at === st.slot && sel.open, clear = () => { A.put!(null, st.slot); c.rerender(); };
   // Where the dock is one line, what it does and taking it off wait behind Details.

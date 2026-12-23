@@ -4,7 +4,10 @@ const PREFIX = 'remnant-phaser-shell-' + encodeURIComponent(root.pathname) + '-'
 const BUILD = '__BUILD__';
 const CACHE = PREFIX + BUILD;
 const MUSIC = 'remnant-phaser-music';
+// The ultimates' films outlive an update: one is fetched again only when its own name changes.
+const REEL = 'remnant-phaser-ultimates';
 const CORE = __CORE__;
+const FILMS = __FILMS__;
 const isGameDocument = (text) => /<meta\b[^>]*name=["']remnant-phaser-build["']/i.test(text);
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then(async (c) => {
@@ -15,7 +18,11 @@ self.addEventListener('install', (e) => {
   }).catch(async (err) => { await caches.delete(CACHE); throw err; }));
 });
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith(PREFIX) && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith(PREFIX) && k !== CACHE).map((k) => caches.delete(k)))).then(async () => {
+    const c = await caches.open(REEL), keep = new Set(FILMS.map((p) => new URL(p, root).href));
+    for (const r of await c.keys()) if (!keep.has(r.url)) await c.delete(r);
+    await self.clients.claim();
+  }));
 });
 self.addEventListener('message', (e) => {
   if (e.data?.type === 'SKIP_WAITING') self.skipWaiting();
@@ -38,6 +45,17 @@ self.addEventListener('fetch', (e) => {
       if (legacy?.status === 200) { await c.put(req, legacy.clone()); return legacy; }
       const res = await fetch(req);
       if (res.status === 200) await c.put(req, res.clone());
+      return res;
+    }));
+    return;
+  }
+  if (url.pathname.endsWith('.ult')) {
+    e.respondWith(caches.open(REEL).then(async (c) => {
+      const cached = await c.match(req);
+      if (cached) return cached;
+      const res = await fetch(req);
+      // A full phone still plays it: only the keeping fails.
+      if (res.status === 200) await c.put(req, res.clone()).catch(() => {});
       return res;
     }));
     return;

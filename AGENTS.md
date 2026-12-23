@@ -476,6 +476,15 @@ Never ship files from `art/incoming/` directly.
   reddens the edges with a heartbeat; a hard blow flashes it). Settings → Display → Post-processing
   (`settings.postFx`: Cinematic, always at High quality; Moments, only for those events; Off). Verified by
   `scripts/lens-fx.mjs`.
+- **The ultimates (Phaser build):** eight, two a hero (POLISH_PLAN §23): `src/game/ultimates.ts` runs one (`UltimateMove`,
+  `HeroPowers.ult`: gather, dash, strike, film, after), `ultimateFilm.ts` plays its film as a layer over the held world
+  (the struck foe drawn in live by `ClassicLayer.shapeOf`), `ultimateData.ts` holds names, damage and files,
+  `superChoice.ts` which super each hero has on the button (`PhaserSave.supers`; Super is that one, Down + Super his other
+  ultimate; the four older supers and Skybreaker stay choices on the Abilities page; `G.save.equippedSuper` is the
+  original's). The films (`src/assets/ultimates/*.ult`, 3 to 4 MB each) are made by `art/tools/ultimates/` (Blender, then
+  Python; README there), are fetched when the gauge passes a quarter, never with the app, and are kept in the service
+  worker's own cache (`remnant-phaser-ultimates`). Settings → Ultimate films (`settings.films`). Verified by
+  `scripts/ultimates.mjs`.
 - **Phone (Phaser build):** Smart buttons (`settings.smartButtons`) show touch
   buttons only when they apply; Camera look-ahead (`settings.lookAhead`) leads
   the way the hero faces. See POLISH_PLAN §12 for the design review's plan

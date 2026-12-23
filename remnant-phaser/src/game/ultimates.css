@@ -1,0 +1,30 @@
+/* The ultimates' films (ultimateFilm.ts): the picture over everything, its name struck in at the end, how to skip. */
+.ult-film { position: absolute; inset: 0; z-index: 5; pointer-events: none; overflow: hidden; background: #07060a; visibility: hidden; }
+/* Shown once its first picture is on the page, never a black one before it. */
+.ult-film.on { visibility: visible; animation: ultIn .2s cubic-bezier(.2,.8,.2,1); }
+.ult-film.out { opacity: 0; transition: opacity .38s ease-out; }
+.ult-film .ult-page { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 100%; height: auto; aspect-ratio: 1152 / 520; max-height: none; }
+/* Held upright, the page fills more of the glass: its sides go, never past where the foe stands. */
+@media (max-aspect-ratio: 1/1) { .ult-film .ult-page { width: 138%; } }
+/* A wider screen than the page (the longest phones): it fills the width and loses a little above and below. */
+.ult-hold.layer.full { z-index: 6; background: none; animation: none; }
+/* It opens as a cut does: along one slant, from the middle. */
+@keyframes ultIn { from { clip-path: polygon(58% 0, 60% 0, 42% 100%, 40% 100%); } to { clip-path: polygon(-30% 0, 148% 0, 130% 100%, -48% 100%); } }
+.ult-name { position: absolute; bottom: max(9%, calc(var(--sab) + 10px)); max-width: min(42%, 560px); opacity: 0; color: #fffaf0; }
+.ult-name.left { left: max(4.5%, calc(var(--sal) + 14px)); } .ult-name.right { right: max(4.5%, calc(var(--sar) + 14px)); text-align: right; }
+.ult-name b { display: flex; flex-direction: column; align-items: flex-start; font: italic 700 clamp(24px, 4.3vw, 58px)/1.02 var(--title); letter-spacing: -.005em; }
+.ult-name i { padding: .1em .5em .18em; background: #0b0710; clip-path: polygon(1.5% 6%, 100% 0, 98% 92%, 0 100%); border-bottom: .09em solid var(--ult); }
+.ult-name i + i { margin: -.08em 0 0 .9em; }
+.ult-name.right b { align-items: flex-end; } .ult-name.right i + i { margin: -.08em .9em 0 0; }
+.ult-name p { display: table; margin: 8px 0 0; padding: 4px 10px; font: italic calc(clamp(14px, 1.75vw, 21px) * var(--fs-k))/1.3 var(--word); background: rgba(11,7,16,.86); }
+.ult-name span { display: table; padding: 0 10px 5px; font: 600 calc(clamp(12px, 1.3vw, 15px) * var(--fs-k))/1.3 var(--read); color: var(--ult); background: rgba(11,7,16,.86); }
+.ult-name.right p, .ult-name.right span { margin-left: auto; }
+.ult-film.named .ult-name { opacity: 1; }
+.ult-film.named .ult-name b { animation: ultName .22s cubic-bezier(.2,.9,.25,1); }
+.ult-film.named .ult-name p, .ult-film.named .ult-name span { animation: ultVerse .3s .12s ease-out backwards; }
+@keyframes ultName { from { transform: scale(1.7) skewX(-14deg); opacity: 0; } }
+@keyframes ultVerse { from { transform: translateX(-18px); opacity: 0; } }
+@media (max-aspect-ratio: 1/1) { .ult-name { max-width: 88%; bottom: 24%; } .ult-name b { font-size: clamp(26px, 8.4vw, 60px); } }
+.ult-skip { position: absolute; top: max(10px, var(--sat)); right: max(14px, var(--sar)); padding: 5px 12px 8px; border-radius: 4px; background: rgba(16,15,22,.82); color: var(--bone); font: 600 var(--f14)/1.2 var(--read); overflow: hidden; }
+.ult-skip i { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--gold); transform: scaleX(0); transform-origin: 0 50%; }
+@media (prefers-reduced-motion: reduce) { .ult-film.on, .ult-film.named .ult-name b, .ult-film.named .ult-name p, .ult-film.named .ult-name span { animation: none; } }
