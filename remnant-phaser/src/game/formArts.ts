@@ -79,13 +79,16 @@ export class FormArts {
 
   private hit(f: FoeLike, mult: number, dir: number, o: Hit = {}) {
     if (!f.alive || f.removed) return false;
-    const w = this.w, crit = !o.light && Math.random() < w.d.crit, dmg = Math.max(1, Math.round(this.power(mult) * (crit ? w.d.critDmg : 1))), before = f.hp;
-    if (!f.hit(dmg, dir, 1, crit, { kind: 'ability', kx: dir * (o.kx ?? 60), ky: o.ky ?? 0, poise: o.poise ?? 30, cracks: o.cracks ?? !o.light, guardBreak: !!o.cracks })) return false;
-    w.heroHit(f, before !== undefined && f.hp !== undefined ? Math.max(0, before - f.hp) : dmg, !o.light, crit, !o.light);
+    const w = this.w, crit = !o.light && Math.random() < w.d.crit, dmg = Math.max(1, Math.round(this.power(mult) * (crit ? w.d.critDmg : 1))), before = f.hp, cracks = o.cracks ?? !o.light;
+    if (!f.hit(dmg, dir, 1, crit, { kind: 'ability', kx: dir * (o.kx ?? 60), ky: o.ky ?? 0, poise: o.poise ?? 30, cracks, guardBreak: !!o.cracks })) return false;
+    w.heroHit(f, before !== undefined && f.hp !== undefined ? Math.max(0, before - f.hp) : dmg, !o.light, crit, !o.light, { breaks: cracks });
     return true;
   }
 
-  private landed(id: string, n: number) { if (n) { this.p.noteStyle(id); this.p.comboHits += n; } }
+  /** Casts that have not landed yet: to a boss that reads habits a cast is one blow, its first, however long it goes on;
+   * what no button called (the darts of sunlight) is none. */
+  private readonly owed = new Set<string>();
+  private landed(id: string, n: number) { if (n) { this.p.noteStyle(id, undefined, this.owed.delete(id)); this.p.comboHits += n; } }
   private wall(x: number, y: number) { return isSolid(this.w.tileAt(Math.floor(x / TILE), Math.floor(y / TILE)) as T); }
 
   /** The floor under a place, for what stands on the ground though he is in the air; `y` itself where there is none within `deep` tiles. */
@@ -113,7 +116,7 @@ export class FormArts {
 
   cast(id: FormSkillId) {
     const p = this.p, w = this.w, big = this.third, x = p.x, feet = p.feet, dir = p.face, sheet = this.sheet, ground = this.floor(x, feet);
-    this.count(id);
+    this.count(id); this.owed.add(id);
     haptic('heavy');
     switch (id) {
       case 'form_thorns': {
@@ -385,7 +388,7 @@ export class FormArts {
 
   /** A new room, or another hero: what is in the air is gone. */
   clear() {
-    this.due.length = 0; this.wingsT = this.furnace.t = this.cage.t = 0;
+    this.due.length = 0; this.owed.clear(); this.wingsT = this.furnace.t = this.cage.t = 0;
     for (const s of this.plays) { s.t = -1; if (s.img.scene) s.img.setVisible(false); }
     for (const d of this.darts) { d.life = 0; d.foe = null; d.hits.clear(); if (d.img.scene) d.img.setVisible(false); }
   }

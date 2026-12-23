@@ -471,10 +471,10 @@ export class UriKit {
       this.tally[kind === 'ball' ? 'balls' : 'bolts']++;
       const f = this.target(SIGHT, hx, hy);
       this.aimShot(hx, hy, kind, f);
-      // Fused, a second fireball finds the next foe.
-      if (this.fused) { const f2 = this.target(SIGHT, hx, hy, p.face, f); if (f2) this.aimShot(hx, hy - 6, 'ball', f2, 0.6); }
+      // Fused, a second fireball finds the next foe. One press is one blow to a boss that reads habits: the others are loose.
+      if (this.fused) { const f2 = this.target(SIGHT, hx, hy, p.face, f); if (f2) this.aimShot(hx, hy - 6, 'ball', f2, 0.6, true); }
       // The Flaming Fire: a third, for whichever is nearest now.
-      if (p.risen) this.aimShot(hx, hy + 7, 'ball', this.nearest(3)[2] ?? f, 0.6);
+      if (p.risen) this.aimShot(hx, hy + 7, 'ball', this.nearest(3)[2] ?? f, 0.6, true);
       this.w.playEffect('fireball', { x: p.x, vol: 0.7, pitch: kind === 'bolt' ? 0.8 : 1 });
     } else if (kind === 'wave') {
       this.tally.waves++;
