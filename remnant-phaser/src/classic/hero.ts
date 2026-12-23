@@ -105,7 +105,8 @@ export class HeroPowers {
     if (want === this.warmed) return;
     const until = performance.now() + WARM_MS, sheet = (draw: () => string) => warmAtlas(w, until, draw) && w.visuals.lights.warm(draw(), until);
     if (p.hero !== 'barak' && !sheet(() => actionAtlas(w, p.hero as 'elior', w.d.family, true))) return;
-    if (p.hero === 'elior' && formed && !sheet(() => actionAtlas(w, 'elior', w.d.family, true, false))) return;
+    if (p.hero === 'elior' && !sheet(() => actionAtlas(w, 'elior', w.d.family, true, false))) return;
+    if (p.hero === 'barak') for (const k of ['barak-shift', 'barak-beast-moves', 'barak-beast']) if (w.textures.exists(k) && !w.visuals.lights.warm(k, until)) return;
     if (third && !sheet(() => p.hero === 'elior' ? actionAtlas(w, 'elior', 'fists') : risenAtlas(w, p.hero as 'uri'))) return;
     this.warmed = want;
   }
@@ -347,8 +348,7 @@ export class HeroPowers {
   }
   weaponImpact(t: Entity) {
     this.weaponFlight = null;
-    // He goes in after it, unless he is in the middle of an execution, a super or a change.
-    if (!t.dying && this.p.formed && (this.p.state === 'free' || this.p.state === 'attack') && this.L.playerView.blinkToFoe(t)) { this.p.grantInvuln(0.3); this.p.startTechnique(this.p.moves.combo[1]); }
+    if (!t.dying && this.p.formed && this.p.takesOver && this.L.playerView.blinkToFoe(t)) { this.p.flame.cancel(); this.p.grantInvuln(0.3); this.p.startTechnique(this.p.moves.combo[1]); }
   }
   private render() {
     const p = this.p, g = this.g.clear(), tier = powerTier(), el = weaponElement();

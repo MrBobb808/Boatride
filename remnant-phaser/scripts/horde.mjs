@@ -440,6 +440,7 @@ try {
   }
 
   // ---- the stage's event (src/game/horde/events.ts), on a clock of the check's own again, with seeded dice
+  const caravans = [];
   for (const [vw, vh, how] of [[390, 844, 'upright'], [844, 390, 'sideways']]) {
     const v = await browser.newPage({ viewport: { width: vw, height: vh } });
     v.on('pageerror', (e) => errors.push(e.message));
@@ -603,9 +604,10 @@ try {
       e = D.begin('shrine', 1, 0.3); h.auto = true; let near = 1e9; D.step(20, () => { h.hp = h.maxHp * 0.3; near = Math.min(near, Math.hypot(h.hero.x - e.x, h.hero.y - e.y)); return e.live; }); out.hurt = [e.state, e.fill, near > 60];
       // It guards a caravan through and opens the chest it leaves, gems lying all about, before the monarch comes
       // (usually within a second; a crowd in the way has kept it up to eight).
-      // About one caravan in twenty-five is lost with AUTO beside it (measured over 256), so eight of them, not four.
+      // About one caravan in ten is lost with AUTO beside it (43 of 448, in three builds): sixteen each way up, counted
+      // together below, so that three in four is a bar only a worse AUTO misses.
       out.chests = [0, 0];
-      for (const turn of [0.1, 0.225, 0.35, 0.475, 0.6, 0.725, 0.85, 0.975]) {
+      for (let i = 0; i < 16; i++) { const turn = (0.1 + i / 16) % 1;
         e = D.begin('caravan', 1, turn); h.maxHp = h.hp = 400; h.auto = true; const n = h.eventEmbers;
         D.step(90, () => { h.hp = Math.max(h.hp, h.maxHp * 0.75); return h.eventEmbers === n && !h.boss; });
         out.chests[0] += e.won.caravan; if (h.eventEmbers > n) out.chests[1]++;
@@ -616,7 +618,8 @@ try {
       return out;
     });
     assert.ok(auto.held[0] === 'won', `AUTO holds the altar (${JSON.stringify(auto)})`);
-    assert.ok(auto.chests[0] >= 6 && auto.chests[1] === auto.chests[0], `AUTO opens every chest a caravan leaves it (${JSON.stringify(auto)})`);
+    caravans.push(auto.chests[0]);
+    assert.ok(auto.chests[1] === auto.chests[0], `AUTO opens every chest a caravan leaves it (${JSON.stringify(auto)})`);
     assert.ok(auto.hurt[0] === 'on' && auto.hurt[1] === 0, `hurt, it stays away (${JSON.stringify(auto)})`);
     assert.ok(auto.brazier[0] !== 'lit' && auto.brazier[1] === 0 && auto.brazier[2] && auto.stood.join() === 'on,0', `AUTO never lights the brazier, even standing on it (${JSON.stringify(auto)})`);
 
@@ -631,6 +634,7 @@ try {
     console.log(`Events, ${how}: ${deal.seen.slice(0, 6).map((x) => x[0]).join(' ')}; the altar held in ${altar.sec.toFixed(1)} s for a card; the caravan scattered alone in ${cart.alone[2]} s, guarded through at ${Math.round(cart.guarded[1] * 100)}% for ${cart.embers} embers and ${cart.item}; the brazier doubled gems for 20 s and sent ${fire.sent}; AUTO held the altar in ${auto.held[1]} s and lit nothing`);
     await v.close();
   }
+  assert.ok(caravans.length === 2 && caravans[0] + caravans[1] >= 24, `AUTO brings three caravans in four home (${caravans} of 16 each)`);
 
   assert.deepEqual(errors, [], 'no page errors');
   console.log('phaser horde: all checks passed');
