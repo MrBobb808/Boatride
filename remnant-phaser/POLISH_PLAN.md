@@ -1471,6 +1471,37 @@ trades places with the one there. An older super on the button answers standing 
 runs to use), and Up falls back to it with no foe in sight. AUTO takes the four in turn; a press by hand is still the
 player's own. Verified by `scripts/ultimates.mjs`.
 
+## 26. The third forms, and what a form brings (the owner's ask of 23 December 2026)
+
+"Create new supers and abilities for when the characters are in their transformed state. Also make third transformations
+for the 3 heroes without it."
+
+| Hero | Second form | Its super | Third form | Its super |
+|---|---|---|---|---|
+| Elior | Shadow Mantle | *The Valley of the Shadow* (Psalm 23:4) | The Unshorn (§16) | *With All His Might* (Judges 16:30) |
+| Tirzah | Wings of the Morning | *Feathers of Yellow Gold* (Psalm 68:13) | **Clear as the Sun** (Song of Solomon 6:10) | *An Army With Banners* (the same verse) |
+| Uri | Fusion of Flame | *A Pillar of Fire* (Exodus 13:21) | **The Flaming Fire** (Psalm 104:4) | *Fire Shut Up in My Bones* (Jeremiah 20:9) |
+| Barak | Tempest Beast | *Ravin as a Wolf* (Genesis 49:27) | **The Risen Storm** (Judges 5:12) | *Arise, Barak* (the same verse) |
+
+**Coming by a third form.** From the hero's own level 40, the first time the second form runs out by itself with a foe
+still standing, it does not fade: the world slows, light goes in, the verse is said, and it breaks open. After that,
+Transform again in the second form takes it up, or Transform twice from a full gauge. Pressed too soon, it says how it
+comes. Elior's stays where it was, in the King of the North's fight.
+
+**What the new three do.** All their second form does, on a body of their own, and more: two darts of sunlight follow
+each of Tirzah's arrows; Uri's Heat rises by itself, a strike is three fireballs and his dash bursts at both ends; Barak
+is faster still and his blows call bolts out of the sky.
+
+**Abilities.** Transformed, the three ability buttons are the form's: Elior's *Thorns of Shadow*, *Six Shades*, *Shadow of
+His Wings*; Tirzah's *Golden Feathers*, *Daybreak*, *The Dayspring*; Uri's *Fiery Flying Serpent*, *Mouth of the Furnace*,
+*A Wall of Fire*; Barak's *Claws of the Storm*, *Voice of Thunder*, *Storm Cage*. The third form has the same three, greater
+and in its own colours.
+
+**Supers.** Super alone is the form's own while it lasts; Down, Up and Forward keep the hero's. A second form's super is
+about a fifth stronger than its like, a third form's about half again.
+
+Not in the Horde or the Watch, which keep their own forms. Verified by `scripts/third-forms.mjs`.
+
 ## 10. Questions for the owner
 
 Answered: the archer stays **Tirzah**, and Wings of the Morning **shares** the Mantle's gauge.

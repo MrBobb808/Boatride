@@ -12,6 +12,7 @@ import { BossCamera } from './bossCamera';
 import { Atmosphere } from './atmosphere';
 import { ScreenFx, softwareGl } from './screenFx';
 import { DynLights } from './dynLights';
+import { FORM_LIGHT, SECOND } from './forms';
 import type { World } from '../scenes/World';
 import type { SkillId } from './abilities';
 
@@ -232,7 +233,7 @@ export class Visuals {
   impact(x: number, y: number, heavy: boolean, crit: boolean, tint = 0xffe2a8, felled = false, face = 1) {
     if (this.paused) return;
     // The Unshorn's punches throw their own bursts (Player.punchImpact).
-    if (this.w.player.formT <= 0) {
+    if (!this.w.player.unshorn) {
       this.burst(x, y, crit ? 1 : 0, heavy, undefined, tint);
       if (felled) {
         this.ink.put('fell', x, y, heavy || crit ? 138 : 96, Math.random() * 44 - 16, face < 0, tint, 0.36);
@@ -339,9 +340,9 @@ export class Visuals {
   /** Sixteen frames of the form gathering across the transformation (1.15 s), Mantle or Wings. */
   /** `fire`: Uri's Crown forms in the dawn frames, tinted to flame. */
   private stepForming(dt: number, dawn: boolean, fire = false) {
-    const p = this.w.player;
+    const w = this.w, p = w.player;
     // Barak's shift into the Beast is its own four frames (C23); nothing is laid over it.
-    if (p.state !== 'transform' || p.dead || p.hero === 'barak') { if (this.formT >= 0) { this.formT = -1; this.forming.setVisible(false); } return; }
+    if (p.state !== 'transform' || p.dead || p.hero === 'barak' || (w.classic.hero?.ascending && p.hero !== 'elior')) { if (this.formT >= 0) { this.formT = -1; this.forming.setVisible(false); } return; }
     this.formT = Math.max(0, this.formT) + dt;
     const f = Math.min(15, Math.floor((this.formT / 1.15) * 16));
     this.forming.setFrame((dawn ? 16 : 0) + f).setTint(fire ? 0xff9a50 : 0xffffff).setPosition(p.x, p.feet - 30).setScale(0.62).setAlpha(settings.reduceFlashes ? 0.55 : 1).setVisible(true);
@@ -379,9 +380,9 @@ export class Visuals {
     const v = w.cameras.main.worldView;
     for (const e of this.weather) e.setPosition(v.centerX, v.y);
     this.atmosphere.step(dt, v);
-    this.screen.step(dt, v, this.tier, { letterbox: w.hud.letterbox ?? 0, intro: this.bossCamera.mode === 'intro', submerged: !!p.water?.submerged, form: !p.dead && (p.mantleT > 0 || p.formT > 0 || p.state === 'transform'), formKind: p.formT > 0 ? 'unshorn' : p.hero === 'tirzah' ? 'wings' : p.hero === 'uri' ? 'fusion' : p.hero === 'barak' ? 'beast' : 'mantle', hp: p.hp, maxHp: p.maxHp, dead: p.dead });
+    this.screen.step(dt, v, this.tier, { letterbox: w.hud.letterbox ?? 0, intro: this.bossCamera.mode === 'intro', submerged: !!p.water?.submerged, form: !p.dead && (p.mantleT > 0 || p.formT > 0 || p.state === 'transform'), formKind: p.formT > 0 ? p.formKey! : p.hero === 'tirzah' ? 'wings' : p.hero === 'uri' ? 'fusion' : p.hero === 'barak' ? 'beast' : 'mantle', hp: p.hp, maxHp: p.maxHp, dead: p.dead });
     this.element = weaponElement();
-    const mantle = !p.dead && (p.mantleT > 0 || p.state === 'transform');
+    const mantle = !p.dead && (p.formed || p.state === 'transform'), lit = FORM_LIGHT[p.formKey ?? SECOND[p.hero]];
     // Tirzah's Wings of the Morning, Uri's Crown of Flame and Barak's Tempest Beast share the Mantle's timer, in their
     // own light: no shadow smoke, no violet crown (the Crown of Flame paints its own; the Beast's sheets are its look).
     const dawn = p.hero === 'tirzah', fire = p.hero === 'uri', storm = p.hero === 'barak';
@@ -398,9 +399,9 @@ export class Visuals {
     }
     const color = this.element ? COLORS[this.element] : 0xffffff;
     const pulse = settings.reduceFlashes ? 0.2 : 0.26 + Math.sin(G.time * 3) * 0.035;
-    this.light.setVisible(mantle && p.sprite.visible).setPosition(p.x, p.y).setAlpha(pulse).setTint(dawn ? 0xffc96a : fire ? 0xff7a2a : storm ? 0x5fc8ff : 0xa04bf5);
+    this.light.setVisible(mantle && p.sprite.visible).setPosition(p.x, p.y).setAlpha(pulse).setTint(lit.light);
     this.weaponLight.setVisible(!!this.element && !p.dead && p.sprite.visible).setTint(color).setPosition(p.x + p.face * 12, p.feet - 24).setAlpha(settings.reduceFlashes ? 0.12 : 0.2);
-    if (this.heroGlow) { this.heroGlow.active = mantle && this.tier > 0; this.heroGlow.color = dawn ? 0xffd27a : fire ? 0xff8a3a : storm ? 0x6fd8ff : 0xa34bdf; this.heroGlow.outerStrength = settings.reduceFlashes ? 1 : 1.8 + Math.sin(G.time * 3) * 0.25; }
+    if (this.heroGlow) { this.heroGlow.active = mantle && this.tier > 0; this.heroGlow.color = lit.glow; this.heroGlow.outerStrength = settings.reduceFlashes ? 1 : 1.8 + Math.sin(G.time * 3) * 0.25; }
     if (this.bladeGlow) { this.bladeGlow.active = !!this.element && p.slash.visible && this.tier > 0; this.bladeGlow.color = color; }
     this.tick -= dt;
     if (this.tick <= 0) {

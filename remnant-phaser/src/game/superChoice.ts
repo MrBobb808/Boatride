@@ -2,8 +2,10 @@
 // stick is held, and the older ones, kept for whoever prefers them. Super is the one chosen. Data only: the save imports this.
 import type { PlayableHero } from './style';
 import type { PhaserSave } from './save';
+import type { FormKey } from './forms';
 
-export const ULTIMATE_IDS = ['sun', 'army', 'stone', 'waters', 'stars', 'arrow', 'eagles', 'moon', 'seven', 'chariot', 'mountain', 'coals', 'lightnings', 'thunder', 'earth', 'lion'] as const;
+export const ULTIMATE_IDS = ['sun', 'army', 'stone', 'waters', 'stars', 'arrow', 'eagles', 'moon', 'seven', 'chariot', 'mountain', 'coals', 'lightnings', 'thunder', 'earth', 'lion',
+  'valley', 'pillars', 'feathers', 'banners', 'pillar', 'bones', 'wolves', 'arise'] as const;
 export type UltimateId = (typeof ULTIMATE_IDS)[number];
 export type SuperChoice = UltimateId | 'rally' | 'tempest' | 'dawnfall' | 'renewal' | 'skybreaker';
 
@@ -14,6 +16,10 @@ const WAYS: readonly SuperWay[] = ['still', 'down', 'up', 'side'];
 export const ULTIMATES_OF: Record<PlayableHero, readonly [UltimateId, UltimateId, UltimateId, UltimateId]> = {
   elior: ['sun', 'army', 'stone', 'waters'], tirzah: ['stars', 'arrow', 'eagles', 'moon'],
   uri: ['seven', 'chariot', 'mountain', 'coals'], barak: ['lightnings', 'thunder', 'earth', 'lion'],
+};
+/** Transformed, Super alone is the form's own, whatever is on the button; the ways the stick is held keep the hero's. */
+export const FORM_ULTIMATE: Record<FormKey, UltimateId> = {
+  mantle: 'valley', unshorn: 'pillars', wings: 'feathers', sun: 'banners', fusion: 'pillar', flame: 'bones', beast: 'wolves', risen: 'arise',
 };
 const SHARED = ['rally', 'tempest', 'dawnfall', 'renewal'] as const;
 /** Everything a hero can put on the button. */

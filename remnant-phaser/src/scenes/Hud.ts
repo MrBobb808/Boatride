@@ -687,10 +687,10 @@ export class Hud extends Phaser.Scene {
       case 'skill1': case 'skill2': case 'skill3': return fight && (touch || !!skillSlots(s)[Number(a[5]) - 1]);
       case 'heal': return !smart || (s.balm + wildVials() > 0 && p.hp < p.maxHp);
       // A gauge shows while it fills in a fight, and whenever it is full.
-      case 'transform': return formLevel(s) >= 25 && (!smart || p.mantleT > 0 || (s.mantle ?? 0) >= 100 || (fight && (s.mantle ?? 0) > 0));
+      case 'transform': return formLevel(s) >= 25 && (!smart || p.mantleT > 0 || p.formT > 0 || (s.mantle ?? 0) >= 100 || (fight && (s.mantle ?? 0) > 0));
       case 'ultimate': return !!s.flags.relic_taken && (!smart || s.rally >= 100 || (fight && s.rally > 0));
-      case 'sub': return (!!s.sub || p.mantleT > 0) && fight;
-      case 'chain': return touch && hasChains(s) && p.hero === 'elior' && p.formT <= 0 && (fight || w.waymarks.ready);
+      case 'sub': return (!!s.sub || p.formed) && fight;
+      case 'chain': return touch && hasChains(s) && p.hero === 'elior' && !p.unshorn && (fight || w.waymarks.ready);
       default: return touch;
     }
   }
@@ -731,14 +731,14 @@ export class Hud extends Phaser.Scene {
       const slot = b.a.startsWith('skill') ? Number(b.a[5]) - 1 : -1;
       if (slot >= 0) {
         const id = slots[slot];
-        if (id) { art = abilityIconKey(id); secs = p.cds[id]; able = s.ce >= SKILLS[id].cost; } else able = false;
+        if (id) { art = abilityIconKey(id, p.formT > 0); secs = p.cds[id]; able = s.ce >= SKILLS[id].cost; } else able = false;
       } else if (b.a === 'heal') { const n = s.balm + wildVials(); count = String(n); able = n > 0; }
-      else if (b.a === 'sub') { if (p.mantleT > 0) icon = 'reach'; else { icon = s.sub === 'holy_water' ? 'water' : SUBS[s.sub as SubId]?.icon ?? 'dagger'; count = String(s.hearts ?? 0); able = (s.hearts ?? 0) > 0; } }
+      else if (b.a === 'sub') { if (p.formed && p.hero !== 'tirzah') icon = 'reach'; else { icon = s.sub === 'holy_water' ? 'water' : SUBS[s.sub as SubId]?.icon ?? 'dagger'; count = String(s.hearts ?? 0); able = (s.hearts ?? 0) > 0; } }
       else if (b.a === 'echo') { const n = p.hero === 'uri' ? 0 : w.classic.squad.echoes.length; if (n) count = String(n); if (p.hero === 'uri' && p.flame.out) count = 'On'; }
       else if (b.a === 'switch') { secs = w.classic.squad.switchCd; }
       else if (b.a === 'ultimate' || b.a === 'transform') {
-        const form = b.a === 'transform' && p.mantleT > 0, v = form ? 100 : Math.min(100, Math.floor(b.a === 'ultimate' ? s.rally : s.mantle ?? 0));
-        if (form) secs = p.mantleT; else if (v >= 100) kind = 'full';
+        const form = b.a === 'transform' && !!p.formKey, v = form ? 100 : Math.min(100, Math.floor(b.a === 'ultimate' ? s.rally : s.mantle ?? 0));
+        if (form) secs = p.formT || p.mantleT; else if (v >= 100) kind = 'full';
         if (kind !== 'full') gk += `${b.a}${v}${Math.round(b.fade * 20)}${b.behind};`;
       }
       // Its plate, picture and place change only when what it shows does.
@@ -762,7 +762,7 @@ export class Hud extends Phaser.Scene {
       else if (!touch) { const row = BAR.find((q) => q[0] === b.a); word = row?.[1] ? row[pad ? 2 : 1] : input.label(b.a); if (slot >= 0 && slots[slot]) word += ` · ${SKILLS[slots[slot]!].cost}`; }
       else if (b.a === 'chain') word = w.waymarks.ready ? 'Hook' : 'Chains';
       else if (slot >= 0) word = slots[slot] ? SKILLS[slots[slot]!].short : 'Empty';
-      else word = b.a === 'echo' && p.hero === 'uri' && p.flame.out ? 'Orc out' : b.a === 'sub' && p.mantleT > 0 ? 'Throw' : buttonFace(b.a, p.hero);
+      else word = b.a === 'echo' && p.hero === 'uri' && p.flame.out ? 'Orc out' : b.a === 'sub' && p.formed && p.hero !== 'tirzah' ? 'Throw' : buttonFace(b.a, p.hero);
       if (word !== b.word) { b.word = word; b.t.setText(calm(word)); }
       b.t.setVisible(b.a === 'interact' ? b.live : (!touch || settings.buttonLabels) && b.fade > 0.6).setAlpha(b.fade * dim);
     }
@@ -770,8 +770,8 @@ export class Hud extends Phaser.Scene {
       this.gaugeKey = gk;
       const g = this.gaugeG.clear();
       for (const b of this.btns) if ((b.a === 'ultimate' || b.a === 'transform') && b.fade > 0.02 && b.kind !== 'full') {
-        const v = b.a === 'transform' && p.mantleT > 0 ? 1 : Math.min(1, (b.a === 'ultimate' ? s.rally : s.mantle ?? 0) / 100), r = b.r + 1.5 * px, a = b.fade * (b.behind ? 0.45 : 1);
-        g.lineStyle(4 * k, 0x07060a, 0.7 * a).strokeCircle(b.x, b.y, r).lineStyle(3 * k, p.mantleT > 0 && b.a === 'transform' ? GOLD : SOFT, a).beginPath().arc(b.x, b.y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * v, false).strokePath();
+        const v = b.a === 'transform' && p.formKey ? 1 : Math.min(1, (b.a === 'ultimate' ? s.rally : s.mantle ?? 0) / 100), r = b.r + 1.5 * px, a = b.fade * (b.behind ? 0.45 : 1);
+        g.lineStyle(4 * k, 0x07060a, 0.7 * a).strokeCircle(b.x, b.y, r).lineStyle(3 * k, p.formKey && b.a === 'transform' ? GOLD : SOFT, a).beginPath().arc(b.x, b.y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * v, false).strokePath();
       }
     }
     // A hook-ring in the chain's reach rings the Chains button in light; a lesson rings the button it teaches.

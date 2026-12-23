@@ -47,7 +47,7 @@ export class Dawn {
     this.fx = Array.from({ length: 6 }, () => ({ img: w.sc.add.image(0, 0, 'vfx-archer', 0).setBlendMode(Phaser.BlendModes.ADD).setDepth(15.3).setVisible(false), t: -1, row: 0, dur: 0.4, follow: null }));
   }
 
-  get active() { return this.p.hero === 'tirzah' && this.p.mantleT > 0 && this.p.state !== 'transform'; }
+  get active() { return this.p.hero === 'tirzah' && this.p.formed && this.p.state !== 'transform'; }
 
   /** Every arrow that lands while the wings are out marks its foe and arms a Dawnstep on it. */
   onArrowHit(f: FoeLike) {

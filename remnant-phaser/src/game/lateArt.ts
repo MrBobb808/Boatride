@@ -36,6 +36,17 @@ import movesUrl from '../assets/barak-moves.png';
 import beastMovesUrl from '../assets/barak-beast-moves.png';
 import shiftUrl from '../assets/barak-shift.png';
 import beastUrl from '../assets/barak-beast.png';
+import sunPartsUrl from '../assets/fighter-parts-tirzah-sun.webp';
+import flamePartsUrl from '../assets/fighter-parts-uri-flame.webp';
+import risenPartsUrl from '../assets/fighter-parts-barak-risen.webp';
+import artsElior from '../assets/arts-elior.webp';
+import artsElior3 from '../assets/arts-elior-3.webp';
+import artsTirzah from '../assets/arts-tirzah.webp';
+import artsTirzah3 from '../assets/arts-tirzah-3.webp';
+import artsUri from '../assets/arts-uri.webp';
+import artsUri3 from '../assets/arts-uri-3.webp';
+import artsBarak from '../assets/arts-barak.webp';
+import artsBarak3 from '../assets/arts-barak-3.webp';
 import barakUrl from '../assets/barak-actions.png';
 
 /** Queues every late sheet not yet in; true when any was queued (the caller starts the loader outside preload). */
@@ -85,6 +96,10 @@ export function lateArt(sc: Phaser.Scene): boolean {
   }
   if (!has('barak-beast')) sc.load.spritesheet('barak-beast', beastUrl, { frameWidth: 192, frameHeight: 192 });
   if (!has('barak')) sc.load.spritesheet('barak', barakUrl, { frameWidth: 192, frameHeight: 192 });
+  // The third transformations' parts (fighterRig.ts RISEN).
+  for (const [key, url] of [['fighter-parts-tirzah-sun', sunPartsUrl], ['fighter-parts-uri-flame', flamePartsUrl], ['fighter-parts-barak-risen', risenPartsUrl]]) if (!has(key)) sc.load.image(key, url);
+  // What the transformed heroes' abilities look like (formArts.ts), and the same in the third form's colours.
+  for (const [key, url] of [['arts-elior', artsElior], ['arts-elior-3', artsElior3], ['arts-tirzah', artsTirzah], ['arts-tirzah-3', artsTirzah3], ['arts-uri', artsUri], ['arts-uri-3', artsUri3], ['arts-barak', artsBarak], ['arts-barak-3', artsBarak3]]) if (!has(key)) sc.load.spritesheet(key, url, { frameWidth: 192, frameHeight: 192 });
   return sc.load.totalToLoad > before;
 }
 

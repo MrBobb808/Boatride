@@ -29,7 +29,7 @@ export const RULES: Rules = {
     'uri_orc',
   ],
   player: [
-    'sundered_chains', 'chains_kindled', 'unshorn', 'shield_given', 'phaser_loadout_v1',
+    'sundered_chains', 'chains_kindled', 'unshorn', 'third_tirzah', 'third_uri', 'third_barak', 'shield_given', 'phaser_loadout_v1',
     // Shown once: the first fight, the lessons, a verse, a mode's "new".
     'cold_open', 'lessons_v1', 'wings_seen', 'wild_fork', /^seen_/,
     // Counts and records, which the Day and its boss measure from.

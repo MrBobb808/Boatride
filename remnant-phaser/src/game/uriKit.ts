@@ -32,7 +32,7 @@ import { TILE, isSolid, T } from '../shared';
 import type { WorldApi, FoeLike } from './types';
 import type { Player } from './player';
 import { actionAtlas, actionFrame, ACTION_CELL, ACTION_FOOT } from './actionArt';
-import { URI_SKILLS, URI_SKILL_IDS, uriSkillOpen, type UriSkillId } from './abilities';
+import { URI_SKILLS, URI_SKILL_IDS, uriSkillOpen, type UriSkillId, inForm } from './abilities';
 import { shadowGate } from '../../../remnant/src/game/finishers';
 import { G } from '../classic/shim/ctx';
 import { perkCount } from './gearPerks';
@@ -183,7 +183,7 @@ export class UriKit {
   }
 
   /** Fused with the shaman, his fire is larger and every fireball leaves the ground burning. */
-  get fused() { return this.p.mantleT > 0; }
+  get fused() { return this.p.formed; }
   /** Is the orc standing with him? (Kept in the save, so he is still there after a room or a reload.) */
   get out() { return !!this.w.save.flags.uri_orc; }
 
@@ -293,7 +293,7 @@ export class UriKit {
     }
     if (p.state !== 'free' && p.state !== 'swim') return false;
     const n = c.pressed('skill1') ? 0 : c.pressed('skill2') ? 1 : c.pressed('skill3') ? 2 : -1;
-    if (n >= 0) { this.skill(n); return true; }
+    if (n >= 0) { if (inForm.tier) p.castForm(n); else this.skill(n); return true; }
     if (c.pressed('heavy')) { this.begin(this.heavyKind()); return true; }
     if (c.pressed('attack')) { this.begin(this.attackKind()); return true; }
     return false;
@@ -355,6 +355,7 @@ export class UriKit {
     this.w.playEffect('dash'); this.w.playEffect('flame', { x: p.x, vol: 0.6 });
     this.w.legends?.onDodge();
     this.burst(p.x, p.feet - 18, 0.45);
+    if (p.risen) this.dashBurst();
     return true;
   }
 
@@ -370,6 +371,7 @@ export class UriKit {
     // A flame every so often along the way.
     if (Math.abs(p.x - this.trailX) >= 22) { this.trailX = p.x; this.tally.trail++; this.ignite(p.x, p.feet, this.fused ? 3.5 : 2.5, 0.22, 18, 0.32); }
     if (this.t >= len) {
+      if (p.risen) this.dashBurst();
       this.cast = null; p.body.setVelocityX(this.dir * 140); p.releaseState();
       // Strike in the dash (or just after it): the Comet Fan.
       this.cometT = 0.35;
@@ -377,6 +379,9 @@ export class UriKit {
     }
     return true;
   }
+
+  /** The Flaming Fire's dash bursts where it begins and where it ends. */
+  private dashBurst() { this.move = 'flame-dash'; this.explode(this.p.x, this.p.feet - 20, 62, 0.9, 0.6); }
 
   /** Heavy held: the Great Fireball gathers in his hands. Let go early and it is the wave. */
   private charging(dt: number) {
@@ -468,6 +473,8 @@ export class UriKit {
       this.aimShot(hx, hy, kind, f);
       // Fused, a second fireball finds the next foe.
       if (this.fused) { const f2 = this.target(SIGHT, hx, hy, p.face, f); if (f2) this.aimShot(hx, hy - 6, 'ball', f2, 0.6); }
+      // The Flaming Fire: a third, for whichever is nearest now.
+      if (p.risen) this.aimShot(hx, hy + 7, 'ball', this.nearest(3)[2] ?? f, 0.6);
       this.w.playEffect('fireball', { x: p.x, vol: 0.7, pitch: kind === 'bolt' ? 0.8 : 1 });
     } else if (kind === 'wave') {
       this.tally.waves++;
@@ -626,6 +633,9 @@ export class UriKit {
       .setScale((wave ? (big ? 0.62 : 0.5) : great ? 0.42 + 0.34 * pow : kind === 'bolt' ? (big ? 0.46 : 0.38) : big ? 0.38 : 0.28) * heat).setVisible(true).setAlpha(1);
   }
 
+  /** Burning ground laid by one of his form's abilities (formArts.ts). */
+  lay(x: number, y: number, secs: number) { this.ignite(x, y, secs, 0.3, 30); }
+
   /** Burning ground: `secs` long, `dmg` a tick, `r` wide. */
   private ignite(x: number, y: number, secs: number, dmg = 0.3, r = 30, scale = this.fused ? 0.62 : 0.5) {
     const g = this.grounds.find((o) => o.t <= 0) ?? this.grounds.reduce((a, b) => (a.t < b.t ? a : b));
@@ -705,6 +715,8 @@ export class UriKit {
     const L = this.w.legends, kindled = !!L?.has('kindled'), floor = kindled && this.heat >= HEAT_TIERS[0] ? HEAT_TIERS[0] : 0;
     if (this.heatRest > HEAT_REST * (1 + banked * 0.5) && this.heat > floor && !L?.coalsKeep(this.p.x, this.p.feet)) this.heat = Math.max(floor, this.heat - HEAT_COOL * dt * (this.heatTier === 3 ? 0.5 : 1) * (banked ? 2 / 3 : 1) * (L?.heatCool() ?? 1) * kept);
     for (const [f, sc] of this.scorch) { sc.t -= dt; if (sc.t <= 0 || !f.alive) this.scorch.delete(f); }
+    // The Flaming Fire: he grows hotter by himself.
+    if (this.p.risen && this.here) { this.heat = Math.min(100, this.heat + 26 * dt); this.heatRest = 0; }
     this.updateUpdraft(dt);
     this.drawHeat(dt);
     for (const s of this.shots) {
@@ -870,10 +882,11 @@ export class UriKit {
   dress(sprite: Phaser.GameObjects.Sprite, clip: string, u: number) {
     if (!this.fused || this.p.dead || this.w.save.playableHero !== 'uri') { if (this.ghost.visible) this.ghost.setVisible(false); return; }
     sprite.setScale(sprite.scaleX * 1.14, sprite.scaleY * 1.14);
-    const key = actionAtlas(this.w.sc, 'shaman', 'blade'), time = this.w.sc.time.now / 1000;
+    // The third form is a body of its own; the shaman's shape is only a breath of light in it.
+    const third = this.p.risen, key = actionAtlas(this.w.sc, 'shaman', 'blade'), time = this.w.sc.time.now / 1000;
     this.ghost.setTexture(key, actionFrame(this.w.sc, key, clip, Math.min(0.999, Math.max(0, u))))
       .setPosition(sprite.x - this.p.face * 3, sprite.y).setFlipX(sprite.flipX).setScale(1.3 + Math.sin(time * 7) * 0.03)
-      .setAlpha(0.42 + Math.sin(time * 11) * 0.08).setDepth(sprite.depth - 0.5).setVisible(sprite.visible);
+      .setAlpha((third ? 0.16 : 0.42) + Math.sin(time * 11) * 0.08).setDepth(sprite.depth - 0.5).setVisible(sprite.visible);
   }
 
   /** Leaving him (a switch, a blow): the cast under way is dropped. */

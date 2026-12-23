@@ -1244,9 +1244,24 @@ banners, hints and captions are the shared DOM ones, and `tellLanes` gives the p
 - **The wheel** (`hud/wheel.ts`): eight slices at most a page: Command, Stance, Orders, Summon, Choose one, Heroes, Style,
   Abilities. A command closes it, a page turns it; the centre closes it or goes back.
 
+## The forms
+
+The design is POLISH_PLAN §26, the data `src/game/forms.ts`.
+
+- Two clocks on the Player: `mantleT` (second form) and `formT` (third). `inForm.tier` in `abilities.ts` is 0, 2 or 3, set by
+  the Player each frame, so whatever reads `skillSlots` (buttons, AUTO, the wheel) sees the form's abilities.
+- `HeroPowers.wake` runs the awakening on real time (the world is slowed around it) and ends in `ascend`, which every way
+  into a third form uses.
+- `src/game/formArts.ts` (`FormArts`, on the Player): pools of 26 pictures and 24 darts; twelve abilities and the third
+  forms' darts and bolts. `tally` counts casts for the checks. `art/tools/ultimates/arts.py` draws and packs its sheets;
+  the third form's sheet is the same strokes recoloured.
+- The third bodies: `RISEN` in `fighterRig.ts` (ten parts, `art/tools/parts.py`), baked by `risenAtlas`. The Risen Storm fights on the
+  bare-fist clips; `risenClip` turns Barak's moves into them.
+- Switching: a third form goes over to a hero whose own has awakened, else it becomes their second; to or from Barak it ends.
+
 ## The ultimates
 
-Sixteen, four a hero (POLISH_PLAN §23, §25), on the Super button in place of the original's `equippedSuper`.
+Sixteen, four a hero (POLISH_PLAN §23, §25), and one for each form (§26: `FORM_ULTIMATE`, Super alone while it lasts), on the Super button in place of the original's `equippedSuper`.
 
 - `src/game/superChoice.ts`: ids and lists, and which super a hero has on the button (`PhaserSave.supers`, optional;
   absent, his first ultimate). `superOf` is Super; `superWays` what each way of holding the stick gives

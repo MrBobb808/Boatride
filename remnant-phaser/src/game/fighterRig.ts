@@ -78,6 +78,26 @@ const SHAMAN_PARTS: readonly Part[] = [
   [348,318,143,203,391,338,415,513,86],[595,312,209,216,779,334,689,502,182],[900,331,160,177,1036,349,932,487,88],
   [1225,312,70,215,1260,482,1260,325,51],
 ];
+// The third transformations of the other three (POLISH_PLAN §26; art/tools/ultimates drawings.py PARTS, packed by parts.py
+// --scale 0.7), in Elior's order: 7 is what streams from the shoulders, 8 the long hair (Uri: a scarf of flame), 9 the
+// bow's upper limb, the hand's flame, the bolt in the fist.
+const RISEN = {
+  tirzah: { sheet: 'fighter-parts-tirzah-sun', eye: '#fff3b0', parts: [
+    [62,42,155,195,134,214,146,62,133],[347,33,146,214,424,63,424,217,123],[588,27,223,226,702,61,702,239,196],
+    [920,31,120,218,982,57,980,223,96],[1221,32,78,216,1260,49,1260,216,48],[84,313,111,214,134,339,145,501,82],
+    [357,310,125,219,394,332,416,520,75],[563,320,243,200,790,340,676,496,226],[846,329,267,182,1092,352,884,482,147],
+    [1217,297,85,246,1259,512,1242,303,62]] },
+  uri: { sheet: 'fighter-parts-uri-flame', eye: '#fff6dc', parts: [
+    [51,28,178,223,150,217,166,95,103],[348,26,144,227,424,58,422,221,121],[581,26,237,227,702,56,702,239,209],
+    [925,39,109,202,982,63,980,217,87],[1208,42,104,195,1260,58,1260,196,64],[82,314,115,211,134,339,145,500,85],
+    [308,317,145,206,352,338,376,513,84],[577,320,245,200,800,340,680,490,213],[868,329,223,181,1070,346,890,470,123],
+    [1194,301,131,237,1260,520,1260,315,96]] },
+  barak: { sheet: 'fighter-parts-barak-risen', eye: '#ffffff', parts: [
+    [49,39,182,202,146,214,162,84,108],[350,37,139,206,424,66,424,214,117],[598,49,204,181,702,76,702,219,180],
+    [912,35,135,210,982,60,980,220,108],[1221,35,77,210,1260,52,1260,204,48],[84,315,111,210,134,340,145,500,82],
+    [316,312,132,216,356,334,380,519,80],[565,307,269,226,808,334,680,506,234],[847,326,266,188,1092,358,876,470,146],
+    [1226,313,68,214,1246,514,1262,326,50]] },
+} as const satisfies Record<string,{sheet:string;eye:string;parts:readonly Part[]}>;
 export const FIGHTER_DIMS = {torso:14.5,head:5.8,neck:1.4,upperArm:8,foreArm:7.2,thigh:10,shin:10,shoulderSpread:1.5,hipSpread:1.4};
 const WEAPON = {weaponColor:'#e3dfdb',outline:'#09080d',weaponGlow:null,weaponGlowAmt:0} as HumanStyle;
 
@@ -104,14 +124,16 @@ export class FighterRig {
   private offset: number;
   private weapon: HumanStyle;
   /** `unshorn`: the third transformation's look (crimson and gold, a long mane, a tail of fire, bare fists). */
+  /** `risen`: the other three's third transformation, drawn from its own sheet (RISEN). */
   /** `blade`: a sword sprite (upright, pommel down) drawn in his hand in place of the drawn blade, with its grip point and height. */
-  constructor(sc: Phaser.Scene, readonly hero: RigHero, family: WeaponFamily, readonly mantle: boolean, cape: string | null = null, readonly unshorn = false, private blade: { img: HTMLCanvasElement; gx: number; gy: number; h: number } | null = null) {
+  constructor(sc: Phaser.Scene, readonly hero: RigHero | 'barak', family: WeaponFamily, readonly mantle: boolean, cape: string | null = null, readonly unshorn = false, private blade: { img: HTMLCanvasElement; gx: number; gy: number; h: number } | null = null, readonly risen = false) {
     this.offset = hero === 'tirzah' ? 10 : 0;
     this.weapon = {...WEAPON,weapon:family,weaponColor:mantle?'#d5a1ff':'#e3dfdb',weaponGlow:mantle?'#b45cff':null,weaponGlowAmt:mantle?0.65:0};
     const look=cape&&!mantle?CAPES[cape]:null;
     const fire=hero==='uri'||hero==='shaman';
-    const key=`fighter-parts-${hero}${unshorn?'-unshorn':mantle?'-mantle':''}${look?'-cape-'+cape:''}`;
-    this.table=unshorn?UNSHORN_PARTS:hero==='uri'?(mantle?CROWN_PARTS:URI_PARTS):hero==='shaman'?SHAMAN_PARTS:PARTS.slice(this.offset,this.offset+10);
+    const third=risen&&hero!=='elior'&&hero!=='shaman'?RISEN[hero]:null;
+    const key=third?'risen-'+hero:`fighter-parts-${hero}${unshorn?'-unshorn':mantle?'-mantle':''}${look?'-cape-'+cape:''}`;
+    this.table=third?third.parts:unshorn?UNSHORN_PARTS:hero==='uri'?(mantle?CROWN_PARTS:URI_PARTS):hero==='shaman'?SHAMAN_PARTS:PARTS.slice(this.offset,this.offset+10);
     const crop=(source:HTMLImageElement,[x,y,w,h]:Part)=>{const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d')!.drawImage(source,x,y,w,h,0,0,w,h);return c;};
     if(unshorn){
       const locks=sc.registry.get('unshorn-locks') as HTMLCanvasElement[] | undefined;
@@ -122,11 +144,11 @@ export class FighterRig {
     const cached=sc.registry.get(key) as HTMLCanvasElement[] | undefined;
     if(cached){this.parts=cached;return;}
     // Uri's crowned form is its own painted sheet (C09), not a recolour.
-    const sheet=unshorn?'fighter-parts-unshorn':hero==='uri'?(mantle?'fighter-parts-uri-crown':'fighter-parts-uri'):hero==='shaman'?'fighter-parts-shaman':'fighter-parts';
+    const sheet=third?third.sheet:unshorn?'fighter-parts-unshorn':hero==='uri'?(mantle?'fighter-parts-uri-crown':'fighter-parts-uri'):hero==='shaman'?'fighter-parts-shaman':'fighter-parts';
     const source=sc.textures.get(sheet).getSourceImage() as HTMLImageElement;
     this.parts=this.table.map((part,i)=>{
       const c=crop(source,part),g=c.getContext('2d')!,w=c.width,h=c.height;
-      if(!unshorn&&!fire&&mantle&&i!==0&&i!==4&&i!==9){
+      if(!third&&!unshorn&&!fire&&mantle&&i!==0&&i!==4&&i!==9){
         const image=g.getImageData(0,0,w,h),d=image.data;
         for(let n=0;n<d.length;n+=4)if(d[n+3]){
           const r=d[n],gr=d[n+1],b=d[n+2];
@@ -152,6 +174,11 @@ export class FighterRig {
     c.scale(Math.hypot(bx-ax,by-ay)/Math.hypot(sx,sy),width/p[8]);c.rotate(-Math.atan2(sy,sx));
     c.drawImage(img,p[0]-p[4],p[1]-p[5]);c.restore();
   }
+  /** A third form's long hair: from the crown of the head, streaming back and lifting in a run. */
+  private stream(c:CanvasRenderingContext2D,j:Joints,time:number,clip:string){
+    const run=clip==='run'||clip==='airdash'||clip==='roll'?1:0,x=j.headX-3,y=j.headY-2.5;
+    this.bone(c,8,x,y,x-15-run*4,y+12-run*7+Math.sin(time*6)*1.6,13);
+  }
   draw(c:CanvasRenderingContext2D,j:Joints,p:Pose,time:number,clip:string,u:number,armed=true){
     const archer=this.hero==='tirzah',drawing=clip==='bowDraw',release=clip==='bowRelease';
     const bowAction=archer&&(drawing||release),pull=drawing?u:release?Math.max(0,1-u*5):0;
@@ -167,12 +194,14 @@ export class FighterRig {
     const flutter=Math.sin(time*7)*.7;
     // Cloth lags the torso and gait, rather than rotating rigidly with a limb.
     // The Unshorn wears no cape (the owner's call): the tail of fire is what streams behind him.
-    const fire=this.hero==='uri'||this.hero==='shaman';
-    if(this.unshorn)this.tail(c,j,time,running);
+    const fire=this.hero==='uri'||this.hero==='shaman',risen=this.risen;
+    if(risen){const run=flow?1:0;this.bone(c,7,j.neckX-1,j.neckY+1,j.neckX-17-run*5,j.neckY+(this.hero==='barak'?17:20)-run*8+Math.sin(time*5)*1.4,this.hero==='barak'?25:22);}
+    else if(this.unshorn)this.tail(c,j,time,running);
     // Uri's short mantle hangs to the waist; the shaman's hood-cape falls further.
     else if(fire)this.bone(c,7,j.neckX-1,j.neckY,j.neckX-9-flow,j.neckY+(this.hero==='shaman'?17:13)-flow+flutter,this.hero==='shaman'?22:19);
     else this.bone(c,7,j.neckX-2,j.neckY+1,j.neckX-12-flow,j.neckY+18-flow+flutter,archer?23:25);
-    if(archer)this.bone(c,8,j.headX-3,j.headY-3,j.headX-8-flow,j.headY+12-flow+flutter,4.4);
+    if(risen&&!fire)this.stream(c,j,time,clip);
+    else if(archer)this.bone(c,8,j.headX-3,j.headY-3,j.headX-8-flow,j.headY+12-flow+flutter,4.4);
     this.limb(c,j,false,.84);
     this.bone(c,3,j.shBX,j.shBY,j.elBX,j.elBY,5.3,.84);
     this.bone(c,4,j.elBX,j.elBY,j.haBX,j.haBY,4.3,.84);
@@ -181,33 +210,40 @@ export class FighterRig {
     this.bone(c,1,j.neckX,j.neckY,j.hipX,j.hipY,12.8);
     // His scarf (the shaman's hanging charm) streams back from the neck.
     if(fire)this.bone(c,8,j.neckX+1,j.neckY,j.neckX-9-flow,j.neckY+7-flow+flutter,6);
-    else if(!archer&&!this.unshorn)this.bone(c,8,j.neckX,j.neckY,j.neckX-1,j.neckY+4,11);
+    else if(!archer&&!this.unshorn&&!risen)this.bone(c,8,j.neckX,j.neckY,j.neckX-1,j.neckY+4,11);
     // The sash's knot sits at the back of his waist; the mane falls over his back, under the head.
     if(this.unshorn){this.bone(c,8,j.hipX-6,j.hipY-3,j.hipX+1,j.hipY-3,3.2);this.mane(c,j,time,clip);}
     this.bone(c,0,j.neckX,j.neckY,j.neckX+Math.sin(j.headA)*12.8,j.neckY-Math.cos(j.headA)*12.8,archer?11:10.8);
     if(this.mantle){c.fillStyle=archer?'#fff6dc':'#edc7ff';c.fillRect(j.headX+2.8,j.headY-1.8,1.6,.65);}
     if(this.unshorn){c.fillStyle='#ffe08a';c.fillRect(j.headX+2.8,j.headY-1.8,1.6,.65);}
+    if(risen){c.fillStyle=RISEN[this.hero as keyof typeof RISEN].eye;c.fillRect(j.headX+2.8,j.headY-1.8,1.6,.65);}
     const dagger=archer&&clip.startsWith('dagger');
     if(armed&&dagger){
       // The bow rides slung across her back while the dagger works.
-      this.bone(c,9,j.neckX-6,j.neckY+14,j.neckX+3,j.neckY-4,6.5);
+      if(!risen)this.bone(c,9,j.neckX-6,j.neckY+14,j.neckX+3,j.neckY-4,6.5);
       // The dagger runs on from the forearm: a short bright blade over a dark grip and guard.
       const ex=j.elFX,ey=j.elFY,hx=j.haFX,hy=j.haFY,d=Math.max(.1,Math.hypot(hx-ex,hy-ey)),ux=(hx-ex)/d,uy=(hy-ey)/d;
       c.lineCap='round';
       c.strokeStyle='#09080d';c.lineWidth=2.6;c.beginPath();c.moveTo(hx-ux*1.5,hy-uy*1.5);c.lineTo(hx+ux*10.5,hy+uy*10.5);c.stroke();
-      c.strokeStyle=this.mantle?'#fff1c4':'#dfe3ea';c.lineWidth=1.4;c.beginPath();c.moveTo(hx+ux*1.5,hy+uy*1.5);c.lineTo(hx+ux*10,hy+uy*10);c.stroke();
+      c.strokeStyle=this.mantle||risen?'#fff1c4':'#dfe3ea';c.lineWidth=1.4;c.beginPath();c.moveTo(hx+ux*1.5,hy+uy*1.5);c.lineTo(hx+ux*10,hy+uy*10);c.stroke();
       c.strokeStyle='#b08a4a';c.lineWidth=1.2;c.beginPath();c.moveTo(hx+ux*1.2-uy*2,hy+uy*1.2+ux*2);c.lineTo(hx+ux*1.2+uy*2,hy+uy*1.2-ux*2);c.stroke();
       c.lineCap='butt';
     }else if(armed&&fire){
       // The hand-flame burns above the open front hand; the crowned Uri and the shaman hold a burning staff upright.
       const x=j.haFX,y=j.haFY;
-      if(this.hero==='uri'&&!this.mantle)this.bone(c,9,x+1,y-1,x+1+Math.sin(time*9)*.6,y-11,6.5);
+      if(risen)this.bone(c,9,x+1,y-1,x+1+Math.sin(time*9)*.8,y-13,8);
+      else if(this.hero==='uri'&&!this.mantle)this.bone(c,9,x+1,y-1,x+1+Math.sin(time*9)*.6,y-11,6.5);
       else this.bone(c,9,x,y+12,x,y-22,3.6);
+    }else if(armed&&this.hero==='barak'){
+      // A bolt caught in the fist, never the same way up twice.
+      const a=Math.floor(time*14)*2.4;this.bone(c,9,j.haFX-Math.cos(a)*6,j.haFY-Math.sin(a)*6,j.haFX+Math.cos(a)*8,j.haFY+Math.sin(a)*8,3.4,.9);
     }else if(armed){
       if(archer){
         const x=j.haFX,y=j.haFY,top=y-17,bottom=y+17;
-        this.bone(c,9,x,y,x,top,8.5);
-        c.strokeStyle=this.mantle?'#fff1c4':'#e8d4a1';c.lineWidth=.65;c.beginPath();c.moveTo(x-2,top);c.lineTo(x-2-pull*11,y);c.lineTo(x-2,bottom);c.stroke();
+        this.bone(c,9,x,y,x,top,risen?6.5:8.5);
+        // The sun-bow's sheet has one limb: the lower is its mirror.
+        if(risen){c.save();c.translate(0,y*2);c.scale(1,-1);this.bone(c,9,x,y,x,top,6.5);c.restore();}
+        c.strokeStyle=this.mantle||risen?'#fff1c4':'#e8d4a1';c.lineWidth=.65;c.beginPath();c.moveTo(x-2,top);c.lineTo(x-2-pull*11,y);c.lineTo(x-2,bottom);c.stroke();
         if(drawing){c.strokeStyle='#ead9ae';c.lineWidth=.9;c.beginPath();c.moveTo(x-2-pull*11,y);c.lineTo(x+14-pull*3,y);c.stroke();c.fillStyle='#f6e7c8';c.fillRect(x+12-pull*3,y-.8,3,1.6);}
       }else if(this.blade)this.drawBlade(c,j);
       else drawWeapon(c,j,this.weapon,time);

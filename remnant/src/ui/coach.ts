@@ -49,7 +49,7 @@ export interface CoachPrompt {
 
 const near = { t: 0, foe: false };
 /** A foe Elior could fight is close: the moment to teach fighting. */
-function foeNear() { return near.foe; }
+export function foeNear() { return near.foe; }
 const s = () => G.save;
 const p = () => G.world.player;
 let heartsAt = 0;

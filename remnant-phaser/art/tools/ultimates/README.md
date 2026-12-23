@@ -12,4 +12,9 @@ camera, the shake, the washes of light and the foe played live over them (`src/g
 4. `python3 film.py <id> --preview` leaves `preview.mp4` and `sheet.png` (every third frame, numbered) in `$ULT_OUT/<id>`; the
    foe there is a stand-in. `--pack` writes `src/assets/ultimates/<id>.ult`.
 
+The forms' films (POLISH_PLAN §26) are made the same way with the transformed heroes' own sheets, `refs/<hero>_<form>-model.webp`
+(`FORMS` in `drawings.py`). `films/feathers.py` and `films/banners.py` also mend a drawing or two: run them after
+`generate.py` and before `film.py`. `python3 arts.py ask` draws the forms' abilities and `python3 arts.py pack` writes
+`src/assets/arts-*.webp`; `generate.py <hero>_<form>-parts` draws a third body's ten parts, cut by `../parts.py`.
+
 `refs/<hero>-model.webp` are the model sheets; `refs/<hero>.webp` the first designs they were redrawn from.

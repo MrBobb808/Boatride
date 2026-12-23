@@ -7,13 +7,15 @@
 import type { Action } from './controls';
 import type { FoeLike } from './types';
 import type { PhaserSave } from './save';
-import { skillSlots, SKILLS, ARCHER, URI_SKILLS, archerUnlocked, isArcherSkill, type AnySkillId } from './abilities';
+import { skillSlots, SKILLS, ARCHER, URI_SKILLS, archerUnlocked, isArcherSkill, isFormSkill, type AnySkillId } from './abilities';
+import { THIRD } from './forms';
+import type { PlayableHero } from './style';
 import { formLevel } from './archer';
 
 /** What the pilot reads of the hero (kept narrow, so it never reaches into the Player's internals). */
 export interface PilotHero {
   hero: string; x: number; y: number; feet: number; face: number; onGround: boolean; state: string; dead: boolean;
-  hp: number; maxHp: number; mantleT: number; cds: Record<string, number>;
+  hp: number; maxHp: number; mantleT: number; formT: number; cds: Record<string, number>;
   flame: { out: boolean };
 }
 
@@ -107,7 +109,9 @@ export class AutoPilot {
     // Struck at close quarters: a step away (the dodge goes the way he is pushed).
     if (hurt && edge < 60 && this.dodgeT <= 0) { this.dodgeT = 1.4; this.axis = -dir; this.presses.add('dodge'); return; }
     // The form and the super when their gauges are full and there is a fight to spend them on.
-    if (this.formT <= 0 && p.mantleT <= 0 && (s.mantle ?? 0) >= 100 && formLevel(s) >= 25 && (near >= 2 || edge < 120)) { this.formT = 3; this.presses.add('transform'); return; }
+    if (this.formT <= 0 && p.mantleT <= 0 && p.formT <= 0 && (s.mantle ?? 0) >= 100 && formLevel(s) >= 25 && (near >= 2 || edge < 120)) { this.formT = 3; this.presses.add('transform'); return; }
+    // The second form nearly spent, and the third awakened: up into it.
+    if (this.formT <= 0 && p.mantleT > 0 && p.mantleT < 4 && s.flags[THIRD[p.hero as PlayableHero]?.flag]) { this.formT = 3; this.presses.add('transform'); return; }
     if (this.formT <= 0 && s.flags.relic_taken && (s.rally ?? 0) >= 100 && edge < 140) { this.formT = 3; this.presses.add('ultimate'); return; }
 
     // Move: in to his reach, or (for the ranged) back out to keep a foe off.
@@ -147,7 +151,7 @@ export class AutoPilot {
     for (let i = 0; i < 3; i++) {
       const id = slots[i];
       if (!id) continue;
-      if (p.hero === 'elior' && !s.abilities.includes(id as (typeof s.abilities)[number])) continue;
+      if (p.hero === 'elior' && !isFormSkill(id) && !s.abilities.includes(id as (typeof s.abilities)[number])) continue;
       if (isArcherSkill(id) && !archerUnlocked(s, id)) continue;
       const def = skillDef(id);
       if (!def || (p.cds[id] ?? 0) > 0 || s.ce < def.cost) continue;

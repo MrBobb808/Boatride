@@ -19,6 +19,14 @@ import lightnings from '../assets/ultimates/lightnings.ult?url';
 import thunder from '../assets/ultimates/thunder.ult?url';
 import earth from '../assets/ultimates/earth.ult?url';
 import lion from '../assets/ultimates/lion.ult?url';
+import valley from '../assets/ultimates/valley.ult?url';
+import pillars from '../assets/ultimates/pillars.ult?url';
+import feathers from '../assets/ultimates/feathers.ult?url';
+import banners from '../assets/ultimates/banners.ult?url';
+import pillar from '../assets/ultimates/pillar.ult?url';
+import bones from '../assets/ultimates/bones.ult?url';
+import wolves from '../assets/ultimates/wolves.ult?url';
+import arise from '../assets/ultimates/arise.ult?url';
 
 export interface UltimateDef {
   id: UltimateId; name: string; url: string; icon: string; color: string;
@@ -44,6 +52,15 @@ export const ULTIMATE: Record<UltimateId, UltimateDef> = {
   thunder: def('thunder', 'The Thunder of His Power', thunder, 'voice', '#8fb0f4', 12, 11, 420, 'Up through the clouds, and down again with all the storm in one fist. Strikes every foe in sight.'),
   earth: def('earth', 'The Earth Saw, and Trembled', earth, 'shards', '#a7b8ff', 12, 11, 420, 'He strikes the ground, and lightning stands up out of it like a forest. Strikes every foe in sight.'),
   lion: def('lion', 'The Lion Hath Roared', lion, 'lion', '#5fd8ff', 17, 9, 240, 'The storm runs beside him as a lion, and they land together. Heavy on one foe, and on those beside it.'),
+  // The forms' own (FORM_ULTIMATE): a second form's a fifth stronger than its like above, a third form's half again.
+  valley: def('valley', 'The Valley of the Shadow', valley, 'pillar', '#b45cff', 21, 11, 260, 'He walks through the dark with his shades behind him, and one cut opens it to the day. Heavy on one foe, and on those beside it.'),
+  pillars: def('pillars', 'With All His Might', pillars, 'shards', '#ff6a2a', 18, 16, 480, 'One hand on each pillar of the house, and it comes down. Strikes every foe in sight.'),
+  feathers: def('feathers', 'Feathers of Yellow Gold', feathers, 'eagle', '#ffe6a8', 15, 13, 440, 'Every feather of her wings goes with one arrow, and they fly as a bird of light. Strikes every foe in sight.'),
+  banners: def('banners', 'An Army With Banners', banners, 'rally', '#ffd76a', 18, 16, 480, 'She sets her banner in the ground, the sun rises, and a host looses with her. Strikes every foe in sight.'),
+  pillar: def('pillar', 'A Pillar of Fire', pillar, 'pillar', '#ff8a3a', 21, 11, 260, 'He and the shaman raise a pillar of fire out of the desert, and he brings it down. Heavy on one foe, and on those beside it.'),
+  bones: def('bones', 'Fire Shut Up in My Bones', bones, 'ember', '#ffd9c0', 18, 16, 480, 'He takes every fire into himself until he cannot stay, and lets it go. Strikes every foe in sight.'),
+  wolves: def('wolves', 'Ravin as a Wolf', wolves, 'lion', '#5fd8ff', 24, 9, 170, 'He calls, and wolves of lightning run with him and close on one foe. The heaviest blow on one.'),
+  arise: def('arise', 'Arise, Barak', arise, 'arc', '#e8f2ff', 29, 11, 190, 'He gathers the whole storm into one fist above the clouds, and comes down with it. The heaviest blow on one.'),
 };
 /** A super as the menus list it. */
 export const superRow = (id: SuperChoice) => (isUltimate(id) ? { id, name: ULTIMATE[id].name, icon: ULTIMATE[id].icon, desc: ULTIMATE[id].desc }
