@@ -72,6 +72,8 @@ const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y
 
 /** What the classic layer needs from the World scene beyond `WorldApi`. */
 export interface ClassicHost extends WorldApi {
+  /** A finisher begins: the hero's eyes across his side of the screen (game/inkBlows.ts). */
+  cutIn?(): void;
   /** Resting at an altar marks where a fall rises (POLISH_PLAN §12b). */
   markRest(): void;
   /** Elior's own stats (G.d); `d` is the fighting hero's. */

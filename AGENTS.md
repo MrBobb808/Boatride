@@ -485,6 +485,11 @@ Never ship files from `art/incoming/` directly.
   Python; README there), are fetched when the gauge passes a quarter, never with the app, and are kept in the service
   worker's own cache (`remnant-phaser-ultimates`). Settings → Ultimate films (`settings.films`). Verified by
   `scripts/ultimates.mjs`.
+- **Ordinary blows in ink (Phaser build):** `src/game/inkBlows.ts` (POLISH_PLAN §24): `InkImage` is a stroke's light with
+  its ink beneath (hide, move and destroy them as one, through it), `STROKES` says how each move is drawn, `InkBlows` is a
+  pool of marks (`Visuals.ink`), `CutIn` the finisher's eyes (`Hud.cutIn`, `World.cutIn`). A blow's colour is `blowTint`. The art
+  (`src/assets/ink-blows.webp`, `ink-cutins.webp`) is painted by `art/tools/ultimates/blows.py` and `cutins.py`. Verified by
+  `scripts/ink-blows.mjs`.
 - **Phone (Phaser build):** Smart buttons (`settings.smartButtons`) show touch
   buttons only when they apply; Camera look-ahead (`settings.lookAhead`) leads
   the way the hero faces. See POLISH_PLAN §12 for the design review's plan

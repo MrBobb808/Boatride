@@ -16,6 +16,8 @@ import { UriKit } from './uriKit';
 import { StyleMeter, STYLE_NAMES, RANKS, rallyPay, type CombatStyle, type PlayableHero } from './style';
 import { actionAtlas, actionFrame, settleFrame, ACTION_CELL, ACTION_FOOT, LINK_T, LINK_FROM_U, RUN_PHASES } from './actionArt';
 import { ACTION_RATE } from './pace';
+import { InkImage, blowTint, inkFrame, strokeOf } from './inkBlows';
+import { weaponElement } from '../../../remnant/src/game/power';
 import { settings, shakeScale } from '../classic/shim/settings';
 import { T, TILE, isSolid } from '../shared';
 import { sovereignDamage } from '../../../remnant/src/game/balance';
@@ -87,11 +89,18 @@ type BoltKind = keyof typeof BOLT_HOP;
 
 type State = 'free' | 'attack' | 'hook' | 'charge' | 'parry' | 'block' | 'heal' | 'cast' | 'dodge' | 'airdash' | 'phantom' | 'plunge' | 'execute' | 'transform' | 'scripted' | 'swim' | 'bow' | 'flame' | 'storm' | 'lightning' | 'bolt' | 'hurt' | 'dead';
 
+/** How long before a blow lands its smear shows, as a part of the move. */
+const LEAD = 0.07;
+
 export class Player {
   rect: Phaser.GameObjects.Rectangle;
   body: Phaser.Physics.Arcade.Body;
   sprite: Phaser.GameObjects.Sprite;
-  slash: Phaser.GameObjects.Image;
+  /** The arc of the weapon in hand, in ink and light (inkBlows.ts). */
+  slash: InkImage;
+  /** A flat stretch of the body behind each blow as it lands: the drawn animator's smear. */
+  smear: Phaser.GameObjects.Sprite;
+  private smearing = false;
   aura: Phaser.GameObjects.Graphics;
   /** The charge, guard, buff and mote glows, drawn from the impact art (V02) instead of circles. */
   private glow: Record<'charge' | 'guard' | 'buff' | 'mote', Phaser.GameObjects.Image>;
@@ -272,7 +281,8 @@ export class Player {
     this.body.setGravityY(GRAV).setMaxVelocityY(MAX_FALL);
     this.body.setCollideWorldBounds(true);
     this.sprite = sc.add.sprite(x, feet, 'elior', 0).setOrigin(0.5, FOOT / FRAME).setScale(DRAW / FRAME).setDepth(10);
-    this.slash = sc.add.image(x, feet, 'vfx-slashes', 0).setDepth(11).setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
+    this.slash = new InkImage(sc, 11);
+    this.smear = sc.add.sprite(x, feet, 'elior', 0).setDepth(9.9).setTintMode(Phaser.TintModes.FILL).setVisible(false);
     this.aura = sc.add.graphics().setDepth(12).setBlendMode(Phaser.BlendModes.ADD);
     const glow = () => sc.add.image(x, feet, 'vfx-impacts', 0).setDepth(12).setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
     this.glow = { charge: glow(), guard: glow(), buff: glow(), mote: glow() };
@@ -403,6 +413,7 @@ export class Player {
     this.dawn.destroy();
     for(const g of this.trail)g.sprite.destroy();
     this.sprite.destroy();
+    this.smear.destroy();
     this.slash.destroy();
     this.aura.destroy();
     for (const g of Object.values(this.glow)) g.destroy();
@@ -1675,6 +1686,19 @@ export class Player {
     return landed;
   }
 
+  /** The smear stands for the instant the blow lands; the body goes long and low into it. `u` is how far through the attack. */
+  private drawSmear(u: number) {
+    const at = this.state === 'attack' ? u - this.atk.hit[0] : this.state === 'bow' && this.bow.dagger ? this.bow.daggerU - 0.42 : this.state === 'lightning' && this.arcReleased ? this.st - BARAK_MOVES[this.barakMove].impact : -1;
+    const on = at >= -0.06 && at <= 0.14 && !this.dead && this.sprite.visible;
+    if (on && !this.smearing) this.sqV -= this.state === 'attack' && this.atk.heavy ? 2.4 : 1.4;
+    this.smearing = on;
+    const s = this.sprite, m = this.smear, show = on && settings.quality !== 'low' && !settings.reduceFlashes;
+    if (m.visible !== show) m.setVisible(show);
+    if (!show) return;
+    m.setTexture(s.texture.key, s.frame.name).setOrigin(s.originX, s.originY).setFlipX(s.flipX).setAngle(s.angle)
+      .setPosition(s.x - this.face * 7, s.y).setScale(s.scaleX * 1.22, s.scaleY * 0.98).setTint(blowTint(this.state === 'attack' ? weaponElement() : null, this.hero)).setAlpha(0.3 * (1 - Math.max(0, at) / 0.2));
+  }
+
   /**
    * Every one of the Unshorn's blows lands with its weight: a longer hold, the burst where the fist meets, dust off the
    * foe's feet and a deep thump; the heavier blows shake the frame and boom. No ring or wave rides a punch.
@@ -1947,11 +1971,11 @@ export class Player {
     const streak=!settings.reduceFlashes&&settings.quality!=='low'&&((this.hero==='barak'&&(clip==='roll'||clip==='airdash'))||(this.hero==='elior'&&((this.state==='attack'&&(this.atk.air||this.atk.heavy))||(this.state==='dodge'&&this.combatStyle==='wraith')))||(this.hero==='uri'&&this.state==='flame'&&(this.flame.cast==='dash'||this.flame.cast==='meteor')));
     for(const ghost of this.trail){ghost.life=this.dead||settings.reduceFlashes?0:Math.max(0,ghost.life-dt);ghost.sprite.setVisible(ghost.life>0).setAlpha(ghost.life*1.6);}
     if(streak&&this.trailT<=0){const ghost=this.trail.find(g=>g.life<=0);if(ghost){ghost.life=0.18;ghost.sprite.setTexture(this.sprite.texture.key,this.sprite.frame.name).setPosition(this.sprite.x,this.sprite.y).setOrigin(this.sprite.originX,this.sprite.originY).setScale(this.sprite.scaleX,this.sprite.scaleY).setFlipX(this.sprite.flipX).setAngle(this.sprite.angle).setTint(this.hero==='barak'?0x8fdcff:0xa99ad7);}this.trailT=0.055;}
-    // The blade's arc shows from the moment it lands until the swing ends.
+    // The blade's arc: its smear just before it lands, the whole stroke as it does (the frame a blow's pause holds), then breaking up.
     const u = this.state === 'attack' ? this.st / this.atk.t : 0;
     // Bare fists draw no blade arcs: the impact is the effect.
     const chain = this.state === 'attack' && isChainMove(this.atk.id);
-    const show = !form && !chain && this.state === 'attack' && u >= this.atk.hit[0] && u <= this.atk.hit[1] + 0.15;
+    const show = !form && !chain && this.state === 'attack' && u >= this.atk.hit[0] - LEAD && u <= this.atk.hit[1] + 0.15;
     // The chains themselves, drawn live from his hand (the arriving strike is a blade in the fist: no chain out).
     this.zaps.step(dt);
     if (chain && this.atk.id !== CHAINS.arrive.id) this.chainFx.sweep(this.atk.id, u, b.center.x, b.bottom, this.face, dt);
@@ -1959,19 +1983,14 @@ export class Player {
     else this.chainFx.hide();
     this.slash.setVisible(show);
     if (show) {
-      const k = (u - this.atk.hit[0]) / (this.atk.hit[1] + 0.15 - this.atk.hit[0]);
-      // Art drop V01: rows are a light cut, a heavy cut, a rising launcher and a full spin, six frames each.
-      const id = this.atk.id, spin = id === 'storm' || id === 'flurry' || id === 'cross';
-      const row = spin ? 3 : this.atk.launch || id === 'launch' || id === 'comet' || id === 'rend' ? 2 : this.atk.heavy ? 1 : 0;
-      const big = (this.atk.heavy ? 1.15 + this.atkMult * 0.2 : this.combo === 2 ? 1.15 : 1) * (spin ? 0.55 : 0.46);
-      this.slash.setFrame(row * 6 + Math.min(5, Math.floor(k * 6)))
-        .setPosition(b.center.x + (spin ? 0 : this.face * 18), b.center.y - 2)
-        .setFlipX(this.face < 0)
-        .setScale(big)
-        .setAngle(row === 0 ? this.face * (this.combo === 1 ? 14 : -8) : 0)
-        .setTint(0xffffff)
-        .setAlpha(1);
+      const k = Math.max(0, u - this.atk.hit[0]) / (this.atk.hit[1] + 0.15 - this.atk.hit[0]), lead = u < this.atk.hit[0];
+      // The stroke in ink (inkBlows.ts): a move of many blows is drawn again for each, a cross as two cuts the other way.
+      const a = this.atk, sw = strokeOf(a.id, !!a.heavy), n = k * sw.beats, turn = Math.floor(n) % 2 === 1, tint = blowTint(weaponElement(), this.hero);
+      const size = sw.size * (a.heavy ? 1 + Math.max(0, this.atkMult - 1) * 0.08 : 1), thrust = sw.row === 'thrust';
+      const row = turn && a.id === 'cross' ? 'back' : sw.row, y = thrust && !turn ? sw.dy - 3 : sw.dy;
+      this.slash.draw(row, lead ? 0 : Math.max(1, inkFrame(k >= 1 ? 0.999 : n % 1)), b.center.x + this.face * (thrust ? size * 0.42 : row === 'spin' ? 0 : 16), b.bottom + y, size, sw.angle, this.face < 0, tint);
     }
+    this.drawSmear(u);
     // Charge glow, the parry flash, the shield bubble.
     const g = this.aura.clear();
     if (this.water.showT > 0) { const f = this.water.breath / 20; g.lineStyle(1.8, f < 0.3 ? 0xff6a6a : 0x8fdcff, this.water.showT).beginPath().arc(this.x + this.face * 16, this.feet - 43, 6, -Math.PI / 2, -Math.PI / 2 + Math.max(0.001, f) * Math.PI * 2).strokePath(); }

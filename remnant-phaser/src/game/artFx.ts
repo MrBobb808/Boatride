@@ -1,14 +1,15 @@
 // The classic effects' geometric primitives (rings, beams, streaks and arcs,
 // about 240 calls across abilities, finishers, bosses and Echoes) drawn as
 // animated art in the Phaser build: a ring is the art drop's spark ring
-// (V02), a column its pillar of light (V03), a slash its arc (V01), and a
+// (V02), a column its pillar of light (V03), a slash an inked cut (inkBlows.ts), and a
 // streak a tapered trail of light. Each takes the colour and size the call
 // asks for, from a fixed pool, stepped with the fight's clock.
 import Phaser from 'phaser';
 import { fx } from '../../../remnant/src/render/fx';
 import { settings } from '../classic/shim/settings';
+import { InkBlows } from './inkBlows';
 
-type Kind = 'ring' | 'column' | 'streak' | 'slash';
+type Kind = 'ring' | 'column' | 'streak';
 interface Piece {
   img: Phaser.GameObjects.Image; kind: Kind; t: number; max: number;
   x: number; y: number; r0: number; r1: number; flat: number; base: number; frames: number; sx: number; sy: number;
@@ -31,6 +32,7 @@ const light = (v: number) => ((v >> 16 & 255) * 0.3 + (v >> 8 & 255) * 0.59 + (v
 export class ArtFx {
   private pieces: Piece[];
   private overlays: Phaser.GameObjects.Image[] = [];
+  private cuts: InkBlows;
 
   constructor(private sc: Phaser.Scene) {
     if (!sc.textures.exists('fx-streak')) {
@@ -48,6 +50,7 @@ export class ArtFx {
       img: sc.add.image(0, 0, 'vfx-impacts', 0).setDepth(15.1).setVisible(false),
       kind: 'ring' as Kind, t: -1, max: 1, x: 0, y: 0, r0: 0, r1: 0, flat: 1, base: 0, frames: 1, sx: 1, sy: 1,
     }));
+    this.cuts = new InkBlows(sc, 15.05, 12);
     // Route the classic primitives here; the classic canvas never draws them in this build.
     fx.ring = (x, y, r0, r1, c, life = 0.4, _w = 3, flat = 1) => this.ring(x, y, r0, r1, c, life, flat);
     fx.column = (x, y, w, h, c, life = 0.8) => this.column(x, y, w, h, c, life);
@@ -89,12 +92,10 @@ export class ArtFx {
   }
 
   slash(x: number, y: number, r: number, a0: number, a1: number, face: number, c: string, life: number, tilt: number) {
-    const p = this.take('slash', 'vfx-slashes', 1, 5, c, Math.max(life, 0.2));
     const m = (a0 + a1) / 2 + tilt, dx = Math.cos(m) * face, dy = Math.sin(m);
-    // The arc's bulge faces the cut's middle angle; the art's crescent bulges to the right at rotation 0.
-    const scale = Math.max(0.25, r / 48);
-    p.img.setOrigin(0.5).setPosition(x + dx * r * 0.35, y + dy * r * 0.35).setRotation(Math.atan2(dy, dx)).setScale(scale);
-    this.stepPiece(p, 0);
+    // The arc's bulge faces the cut's middle angle; the art's crescent bulges to the right, 84 px out in its cell of 192.
+    // It is drawn for a cut to the right and mirrored for one to the left; an upward one is the backhand.
+    this.cuts.put(a1 < a0 ? 'back' : 'cut', x + dx * r * 0.3, y + dy * r * 0.3, Math.max(28, r * 2.3), Phaser.Math.RadToDeg(m), face < 0, hex(c), Math.max(life, 0.2));
   }
 
   private stepPiece(p: Piece, dt: number) {
@@ -111,6 +112,7 @@ export class ArtFx {
   }
 
   update(dt: number) {
+    this.cuts.update(dt);
     for (const p of this.pieces) {
       if (p.t < 0) continue;
       if (p.t + dt >= p.max) { p.t = -1; p.img.setVisible(false); continue; }
@@ -135,6 +137,6 @@ export class ArtFx {
     for (let i = n; i < this.overlays.length; i++) if (this.overlays[i].visible) this.overlays[i].setVisible(false);
   }
 
-  clear() { for (const p of this.pieces) { p.t = -1; p.img.setVisible(false); } for (const o of this.overlays) o.setVisible(false); }
-  destroy() { for (const p of this.pieces) p.img.destroy(); for (const o of this.overlays) o.destroy(); }
+  clear() { this.cuts.clear(); for (const p of this.pieces) { p.t = -1; p.img.setVisible(false); } for (const o of this.overlays) o.setVisible(false); }
+  destroy() { this.cuts.destroy(); for (const p of this.pieces) p.img.destroy(); for (const o of this.overlays) o.destroy(); }
 }

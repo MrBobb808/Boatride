@@ -8,6 +8,8 @@ import morvaneUrl from '../../../remnant/src/assets/morvane-plague-atlas.png';
 import azkarUrl from '../../../remnant/src/assets/azkar-cinder-atlas.png';
 import slashesUrl from '../assets/vfx-slashes.png';
 import impactsUrl from '../assets/vfx-impacts.png';
+import inkUrl from '../assets/ink-blows.webp';
+import cutinsUrl from '../assets/ink-cutins.webp';
 import unshornPartsUrl from '../assets/fighter-parts-unshorn.png';
 import unshornManeUrl from '../assets/unshorn-mane.png';
 import unshornImpactsUrl from '../assets/vfx-unshorn.png';
@@ -49,6 +51,9 @@ export function lateArt(sc: Phaser.Scene): boolean {
   // Art drop V01/V02: rows of six frames (art/manifest.json).
   if (!has('vfx-slashes')) sc.load.spritesheet('vfx-slashes', slashesUrl, { frameWidth: 128, frameHeight: 128 });
   if (!has('vfx-impacts')) sc.load.spritesheet('vfx-impacts', impactsUrl, { frameWidth: 128, frameHeight: 128 });
+  // The ultimates' ink on ordinary blows (inkBlows.ts), and the finisher's cut-ins.
+  if (!has('ink-blows')) sc.load.spritesheet('ink-blows', inkUrl, { frameWidth: 192, frameHeight: 192 });
+  if (!has('ink-cutins')) sc.load.spritesheet('ink-cutins', cutinsUrl, { frameWidth: 512, frameHeight: 160 });
   // Art drop V03/V04: the Covenant abilities, eight frames per row.
   if (!has('vfx-abilities-1')) sc.load.spritesheet('vfx-abilities-1', abilities1Url, { frameWidth: 128, frameHeight: 128 });
   if (!has('vfx-abilities-2')) sc.load.spritesheet('vfx-abilities-2', abilities2Url, { frameWidth: 128, frameHeight: 128 });

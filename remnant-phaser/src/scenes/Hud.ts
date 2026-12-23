@@ -36,6 +36,7 @@ import { calm, int, num } from '../../../remnant/src/core/fmt';
 import { heroFace } from '../game/heroFace';
 import { EchoWheel, type WheelPage } from '../game/hud/wheel';
 import { deckOf, planUnit, rowSpot } from '../game/hud/touchPlan';
+import { CutIn } from '../game/inkBlows';
 import { BLACK, BONE, DIM, EDGE, ENERGY, GOLD, GROUND, INK, LIFE, PRESS, RALLY, READ, SOFT, TITLE, WORSE, css, dropHudTextures, glyph, pausePlate, plate, type Plate } from '../game/hud/kit';
 
 // The Chains button is this build's own, movable like the rest. Heavy (game/moveInfo.ts) is there in fights for all but
@@ -140,6 +141,8 @@ export class Hud extends Phaser.Scene {
   /** The Echo command wheel: open while it is shown, and the world waits. */
   private wheel!: EchoWheel;
   private barsG!: Phaser.GameObjects.Graphics;
+  /** The hero's eyes, struck across his side of the screen as a finisher begins (inkBlows.ts). */
+  cutIn!: CutIn;
   private barsAmt = 0;
   private barsOn = false;
   private scene0 = false;
@@ -229,6 +232,7 @@ export class Hud extends Phaser.Scene {
     this.bossPct = this.add.text(0, 0, '', font(14)).setOrigin(1, 1);
     this.bossSubText = this.add.text(0, 0, '', font(12, SOFT)).setOrigin(0, 0);
     this.barsG = this.add.graphics().setDepth(40);
+    this.cutIn = new CutIn(this, 18);
     bakeAbilityIcons(this);
     this.wheel = new EchoWheel(this, () => this.world, (t) => this.toast(t));
     this.wheel.reopen = (p) => this.openWheel(p);
@@ -272,6 +276,7 @@ export class Hud extends Phaser.Scene {
     if (this.sayT > 0) { const now = this.time.now; if (!topLayer() && (this.sayT -= Phaser.Math.Clamp(now - this.sayAt, 0, 250) / 1000) <= 0) this.caption(null); this.sayAt = now; }
     const touch = this.device === 'touch', keys = this.device === 'keyboard', inScene = this.barsAmt > 0.02 || G.inCutscene || talking();
     this.drawBars();
+    this.cutIn.update(dt);
     if (inScene !== this.scene0) { this.scene0 = inScene; document.getElementById('ui')?.classList.toggle('in-scene', inScene); }
     this.drawIslandStatus();
     const rounds = w.classic.story.ch3.rounds;

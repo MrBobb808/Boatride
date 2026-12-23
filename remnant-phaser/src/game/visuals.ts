@@ -2,6 +2,7 @@
 import Phaser from 'phaser';
 import { T, TILE } from '../shared';
 import { G } from '../classic/shim/ctx';
+import { InkBlows } from './inkBlows';
 import { settings } from '../classic/shim/settings';
 import { ELEMENTS, weaponElement, type Element } from '../../../remnant/src/game/power';
 import { FrameBudget } from '../../../remnant/src/core/frameBudget';
@@ -85,6 +86,8 @@ export class Visuals {
   private impactFront?: Phaser.GameObjects.Graphics;
   private impactAt = -1;
   private impactHold = 0;
+  /** The stars and lines of ordinary blows, in ink. */
+  readonly ink: InkBlows;
   /** Impact bursts (V02 sheet), pooled and stepped here so they freeze with the fight. */
   private bursts: { img: Phaser.GameObjects.Image; t: number; row: number }[];
   /** Ability effects in flight (V03/V04 sheets). */
@@ -117,6 +120,7 @@ export class Visuals {
     this.crown = w.add.graphics().setDepth(9.5).setBlendMode(Phaser.BlendModes.ADD);
     this.forming = w.add.image(0, 0, 'vfx-transform', 0).setDepth(15.2).setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
     this.casts = Array.from({ length: 4 }, () => ({ img: w.add.image(0, 0, 'vfx-abilities-1', 0).setDepth(15.4).setBlendMode(Phaser.BlendModes.ADD).setVisible(false), t: -1, id: 'trumpet' as SkillId, carrier: null, face: 1, end: -1 }));
+    this.ink = new InkBlows(w, 15.45, 14);
     this.bursts = Array.from({ length: 8 }, () => ({ img: w.add.image(0, 0, 'vfx-impacts', 0).setDepth(15.5).setBlendMode(Phaser.BlendModes.ADD).setVisible(false), t: -1, row: 0 }));
     this.bubbles = w.add.particles(0, 0, 'vfx-bubble', { emitting: false, maxParticles: 20, lifespan: 650, speedX: { min: -7, max: 7 }, speedY: { min: -42, max: -25 }, scale: { start: 0.5, end: 0.2 }, alpha: { start: 0.45, end: 0 } }).setDepth(17);
     if (this.gpu) {
@@ -163,6 +167,7 @@ export class Visuals {
     for (const e of [this.sparks, this.wisps, this.smoke, this.smokeFront, this.bubbles]) { e.killAll(); e.resume(); }
     this.crown.clear();this.mantled=false;
     for (const b of this.bursts) { b.t = -1; b.img.setVisible(false); }
+    this.ink.clear();
     for (const c of this.casts) { c.t = -1; c.carrier = null; c.img.setVisible(false); }
     this.formT = -1; this.forming.setVisible(false);
     this.paused = false;
@@ -223,10 +228,18 @@ export class Visuals {
     }
   }
 
-  impact(x: number, y: number, heavy: boolean, crit: boolean) {
+  /** A blow lands: its star, in the hero's or the weapon's colour, and over a foe it fells the line of the cut. */
+  impact(x: number, y: number, heavy: boolean, crit: boolean, tint = 0xffe2a8, felled = false, face = 1) {
     if (this.paused) return;
     // The Unshorn's punches throw their own bursts (Player.punchImpact).
-    if (this.w.player.formT <= 0) this.burst(x, y, crit ? 1 : 0, heavy);
+    if (this.w.player.formT <= 0) {
+      this.burst(x, y, crit ? 1 : 0, heavy, undefined, tint);
+      if (felled) {
+        this.ink.put('fell', x, y, heavy || crit ? 138 : 96, Math.random() * 44 - 16, face < 0, tint, 0.36);
+        // The room goes dark for a few frames on a heavy or critical blow that kills: not in a run of them, nor with Reduce flashes.
+        if ((heavy || crit) && !settings.reduceFlashes && this.tier > 0 && performance.now() - this.felledAt > 1600) { this.felledAt = performance.now(); this.impactFrame(x, y, false); }
+      }
+    }
     this.sparks.setParticleTint(this.element ? COLORS[this.element] : 0xffd27a);
     this.sparks.emitParticleAt(x, y, this.tier === 0 ? 2 : heavy || crit ? 12 : 5);
   }
@@ -258,6 +271,8 @@ export class Visuals {
     this.impactAt = performance.now(); this.impactHold = big ? 110 : 60;
   }
 
+  private felledAt = -1e9;
+
   private stepImpact() {
     if (this.impactAt < 0) return;
     const e = performance.now() - this.impactAt - this.impactHold, a = e <= 0 ? 1 : Math.max(0, 1 - e / 70);
@@ -266,17 +281,22 @@ export class Visuals {
   }
 
   /**
-   * One burst: 0 hit, 1 crit, 2 guard break, 3 parry. Light hits are smaller; low quality keeps only the big ones.
+   * One burst: 0 hit, 1 crit (both in ink: inkBlows.ts), 2 guard break, 3 parry. Light hits are smaller; low quality keeps only the big ones.
    * `sheet` 'vfx-unshorn' (V09) is the Unshorn's: 0 a punch, 1 a heavy blow, 2 dust kicked up, 3 rising flame.
    */
-  burst(x: number, y: number, row: number, heavy = false, sheet: 'vfx-impacts' | 'vfx-unshorn' = 'vfx-impacts') {
+  burst(x: number, y: number, row: number, heavy = false, sheet: 'vfx-impacts' | 'vfx-unshorn' = 'vfx-impacts', tint = 0xffe2a8) {
     if (this.tier === 0 && row === 0 && !heavy) return;
+    if (sheet === 'vfx-impacts' && row < 2) {
+      const big = row === 1 || heavy;
+      this.ink.put(big ? 'burst' : 'hit', x, y, row === 1 ? 70 : heavy ? 58 : 46, Math.random() * 360, false, tint, big ? 0.3 : 0.22);
+      return;
+    }
     const b = this.bursts.find((o) => o.t < 0) ?? this.bursts.reduce((a, o) => (o.t > a.t ? o : a));
     const fists = sheet === 'vfx-unshorn', upright = fists ? row >= 2 : row === 3;
-    const size = fists ? (row === 0 ? (heavy ? 0.4 : 0.3) : row === 1 ? 0.46 : 0.5) : row === 0 ? (heavy ? 0.48 : 0.34) : row === 3 ? 0.5 : 0.46;
+    const size = fists ? (row === 0 ? (heavy ? 0.4 : 0.3) : row === 1 ? 0.46 : 0.5) : row === 3 ? 0.5 : 0.46;
     b.t = 0; b.row = row;
     b.img.setTexture(sheet, row * 6).setOrigin(0.5, upright && fists ? 0.85 : 0.5).setPosition(x, y).setScale(size).setAngle(upright ? 0 : Math.random() * 360).setAlpha(settings.reduceFlashes ? 0.55 : 1)
-      .setTint(this.element && row === 0 && !fists ? COLORS[this.element] : 0xffffff).setVisible(true);
+      .setTint(0xffffff).setVisible(true);
   }
 
   /** Play an ability's art: at Elior, at his feet, or riding the projectile it made. */
@@ -328,6 +348,7 @@ export class Visuals {
   }
 
   private stepBursts(dt: number) {
+    this.ink.update(dt);
     for (const b of this.bursts) {
       if (b.t < 0) continue;
       b.t += dt;
@@ -346,8 +367,9 @@ export class Visuals {
       for (const e of [this.sparks, this.wisps, this.smoke, this.smokeFront, this.bubbles, ...this.weather]) held ? e.pause() : e.resume();
       this.atmosphere.pause(held);
     }
-    if (held) { this.budget.reset(); return; }
+    // The dark frame clears by the clock even under a card the same blow opened (a round's last foe).
     this.stepImpact();
+    if (held) { this.budget.reset(); return; }
     const dt = Math.min(delta / 1000, 0.05);
     this.stepBursts(dt);
     this.stepCasts(dt);
@@ -378,7 +400,6 @@ export class Visuals {
     const pulse = settings.reduceFlashes ? 0.2 : 0.26 + Math.sin(G.time * 3) * 0.035;
     this.light.setVisible(mantle && p.sprite.visible).setPosition(p.x, p.y).setAlpha(pulse).setTint(dawn ? 0xffc96a : fire ? 0xff7a2a : storm ? 0x5fc8ff : 0xa04bf5);
     this.weaponLight.setVisible(!!this.element && !p.dead && p.sprite.visible).setTint(color).setPosition(p.x + p.face * 12, p.feet - 24).setAlpha(settings.reduceFlashes ? 0.12 : 0.2);
-    if (this.element && p.slash.visible) p.slash.setTint(color);
     if (this.heroGlow) { this.heroGlow.active = mantle && this.tier > 0; this.heroGlow.color = dawn ? 0xffd27a : fire ? 0xff8a3a : storm ? 0x6fd8ff : 0xa34bdf; this.heroGlow.outerStrength = settings.reduceFlashes ? 1 : 1.8 + Math.sin(G.time * 3) * 0.25; }
     if (this.bladeGlow) { this.bladeGlow.active = !!this.element && p.slash.visible && this.tier > 0; this.bladeGlow.color = color; }
     this.tick -= dt;
@@ -465,6 +486,7 @@ export class Visuals {
     if (this.displacement && cam) cam.filters.internal.remove(this.displacement);
     for (const o of [this.light, this.weaponLight, this.sparks, this.wisps, this.smoke, this.smokeFront, this.crown, this.bubbles]) o.destroy();
     for (const b of this.bursts) b.img.destroy();
+    this.ink.destroy();
     this.impactBack?.destroy(); this.impactFront?.destroy();
     for (const c of this.casts) c.img.destroy();
     this.forming.destroy();

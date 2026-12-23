@@ -1260,3 +1260,12 @@ Eight, two a hero (POLISH_PLAN §23), on the Super button in place of the origin
   foe's place by frame, the pictures that flash, the title's frame and side), the pictures. `art/tools/ultimates/pack.py`.
 - `public/sw.js` keeps films in `remnant-phaser-ultimates`, apart from the shell's cache, and drops only those whose name
   is no longer in the build; `postbuild.mjs` leaves them out of the shell list, so an install or update never waits on them.
+
+## Ordinary blows in ink
+
+`src/game/inkBlows.ts`; the design is POLISH_PLAN §24. `Player.slash` and `Bow.cut` are `InkImage`s: the light is the
+image itself and `ink` the shape beneath, so `setVisible`, `draw` and `destroy` on the one do both. A frame is
+`row * 12 + n` for the ink and six more for the light. The stroke is timed so the frame a blow's pause holds is the whole
+drawing (`LEAD` in player.ts is its smear before that). `Visuals.burst` rows 0 and 1 (hit, crit) are drawn by `Visuals.ink`; rows
+2 and 3 (guard break, parry) and the Unshorn's keep their sheets. `fx.slash` from the shared code goes to the same strokes
+(`artFx.ts`).

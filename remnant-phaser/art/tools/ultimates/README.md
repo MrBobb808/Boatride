@@ -24,3 +24,8 @@ Always give the second argument: which frames (1 all, 4 every fourth, or a list)
 Pillow`, and Blender's Human Base Meshes bundle 1.4.1 (CC0), unpacked at `~/tools/hbm/`:
 https://download.blender.org/demo/asset-bundles/human-base-meshes/human-base-meshes-bundle-v1.4.1.zip. Neither is in the
 repository. Four processor cores and no GPU take three to six minutes a film.
+
+## Ordinary blows and cut-ins
+
+    python3 blows.py ink-blows.webp            # src/assets/ink-blows.webp: strokes and marks, ink then light, 192 px cells
+    python3 cutins.py <films' out folder> ink-cutins.webp   # src/assets/ink-cutins.webp: the four heroes' eyes, from their films
