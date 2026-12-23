@@ -754,7 +754,8 @@ Never ship files from `art/incoming/` directly.
   `remnant/src/game/counsel.ts` (`answers`), which says no unless a host is set (`setCounsel`), so the original edition
   plays as before; the Prince of Tyrus keeps his own reading. Each jump in the air past the first raises what counts as
   hanging (`airShare`), so the Bearing Wings' longer leaps are not read as the habit. A new row is `ROWS`; what the fight itself asks for is not
-  counted (`asked`), nor blows that come by themselves (`noteStyle`'s `pressed`); one press is one blow. Verified by `scripts/counsel.mjs`.
+  counted (`asked`), nor blows that come by themselves (`noteStyle`'s `pressed`); one press is one blow (a form's ability counts its first
+  landing, `FormArts.owed`). Verified by `scripts/counsel.mjs`.
 - **The Refiner's Fire (Phaser build):** `remnant-phaser/src/game/fire.ts` (NEXT_PLAN C1), `PhaserSave.fire`. Replay on
   the Chapters page first offers conditions worth heat (tougher, fiercer, no Balm, marked elites in every room); with none it is the ordinary
   replay. They reach foes and bosses through `setFire` in the shared `game/might.ts` (1 and 1 unless a replay burns).

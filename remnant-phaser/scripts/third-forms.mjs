@@ -37,6 +37,16 @@ const stage = async (page, hero, level = 60, foe = true) => {
     if (foe) { const f = w.classic.spawnEnemy('husk', x, y); f.hp = f.maxHp = 1e8; f.think = function () { this.body.vx = 0; }; f.executable = () => false; window.foe = f; }
     p.placeAt(x - 80, y, 1); p.grantInvuln(300); window.toasts = [];
     if (!w.heard) { w.heard = true; const t = w.toast.bind(w); w.toast = (m, ...a) => { window.toasts.push(m); return t(m, ...a); }; }
+    window.read = []; window.odd ??= []; window.blows ??= 0;
+    if (!p.heard) {
+      // (A room makes a new player.) Each cast is one blow to a boss that reads habits, what no button called is none; and a blow Shatters if it cracks stone.
+      p.heard = true; const note = p.noteStyle; p.noteStyle = function (m, air, pressed = true) { window.read.push([m, pressed]); return note.call(this, m, air, pressed); };
+      const arts = p.arts, hit = arts.hit; arts.hit = function (f, mult, dir, o = {}) {
+        let info = null; const own = Object.hasOwn(f, 'hit'), fh = f.hit, wh = w.heroHit;
+        f.hit = function (...a) { info = a[4]; return fh.apply(this, a); };
+        w.heroHit = (g, d, heavy, crit, rally = true, note) => { if (rally) { window.blows++; if (!!(info.guardBreak || info.cracks) !== !!(note?.breaks ?? heavy)) window.odd.push([Object.keys(arts.tally).at(-1), mult, info.cracks, note?.breaks ?? heavy]); } return wh.call(w, g, d, heavy, crit, rally, note); };
+        try { return hit.call(this, f, mult, dir, o); } finally { if (own) f.hit = fh; else delete f.hit; w.heroHit = wh; }
+      }; }
   }, [hero, level, foe]);
   await until(page, (h) => { const p = window.__remnant.world.player; return p.hero === h && p.state === 'free' && p.onGround; }, hero);
 };
@@ -47,7 +57,7 @@ const look = (page) => E(page, () => { const w = window.__remnant.world, p = w.p
 const abilities = async (page, hero, tier) => {
   const ids = [];
   for (const [i, key] of ['KeyQ', 'KeyE', 'KeyR'].entries()) {
-    const was = await E(page, () => { const w = window.__remnant.world, p = w.player; w.save.ce = 200; p.mantleT &&= 40; p.formT &&= 40; const f = window.foe; f.body.vx = 0; p.placeAt(f.x - 60, f.y, 1); p.face = 1; for (const k of Object.keys(p.cds)) p.cds[k] = 0; window.hp0 = f.hp; return { ...p.arts.tally }; });
+    const was = await E(page, () => { const w = window.__remnant.world, p = w.player; w.save.ce = 200; p.mantleT &&= 40; p.formT &&= 40; const f = window.foe; f.body.vx = 0; p.placeAt(f.x - 60, f.y, 1); p.face = 1; for (const k of Object.keys(p.cds)) p.cds[k] = 0; window.hp0 = f.hp; window.read.length = 0; return { ...p.arts.tally }; });
     await until(page, () => window.__remnant.world.player.state === 'free' && window.__remnant.world.player.onGround);
     await page.keyboard.press(key);
     await until(page, (was) => Object.entries(window.__remnant.world.player.arts.tally).some(([k, n]) => k.startsWith('form_') && n > (was[k] ?? 0)), was, 8000);
@@ -56,6 +66,10 @@ const abilities = async (page, hero, tier) => {
     await until(page, () => window.foe.hp < window.hp0, null, 8000);
     const s = await E(page, (id) => ({ ce: window.__remnant.world.save.ce, cd: window.__remnant.world.player.cds[id] }), id);
     assert.ok(s.ce < 200 && s.cd > 2, `${hero}, ${id}: energy spent and a wait begun (${JSON.stringify(s)})`);
+    // It runs its whole course: one press, one blow, and no tick of it Shatters what it cannot crack.
+    await until(page, () => { const a = window.__remnant.world.player.arts; return !a.due.length && a.wingsT <= 0 && a.furnace.t <= 0 && a.cage.t <= 0 && a.darts.every((d) => d.life <= 0); });
+    const read = await E(page, (id) => ({ all: window.read.filter((r) => r[0] === id).length, pressed: window.read.filter((r) => r[0] === id && r[1]).length, odd: window.odd, blows: window.blows }), id);
+    assert.ok(read.pressed === 1 && read.blows > 0 && !read.odd.length, `${hero}, ${id}: one press is one blow, and what cracks stone is what Shatters (${JSON.stringify(read)})`);
     ids.push(id);
   }
   assert.equal(new Set(ids).size, 3, `${hero}: three abilities on three buttons (${ids})`);
@@ -122,6 +136,13 @@ try {
       if (hero === 'tirzah') { await page.keyboard.press('KeyL'); await until(page, () => window.__remnant.world.player.state === 'phantom', null, 6000);  }
       else { await E(page, () => { window.hp0 = window.foe.hp; }); await page.keyboard.press('KeyU'); await until(page, () => window.foe.hp < window.hp0, null, 6000); }
       await free(page);
+      // ---- what leaves with a shot by itself is no press of its own: her darts of sunlight, his other fireballs (the Dawn Jab a crit of hers may bring waits)
+      if (hero !== 'barak') {
+        await stage(page, hero); await E(page, () => { const w = window.__remnant.world; w.player.formT = 40; w.player.dawn.autoCd = 99; window.read.length = 0; });
+        await page.keyboard.press('KeyJ'); await until(page, (n) => window.read.length >= n, hero === 'uri' ? 3 : 2, 8000); await page.waitForTimeout(300);
+        const read = await E(page, () => window.read), own = read.filter((r) => r[1]);
+        assert.ok(own.length === 1 && own[0][0] !== 'sun_dart' && read.length > 1, `${hero}: one shot is one blow (${JSON.stringify(read)})`);
+      }
       // ---- what stands on the ground is laid there though it is called from the air
       if (H.low) {
         await stage(page, hero);
