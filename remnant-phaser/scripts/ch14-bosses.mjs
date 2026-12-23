@@ -121,7 +121,9 @@ try {
     // Tubal's attacks, forced one at a time from the floor and from a height.
     const tubalActs = [];
     for (const a of ['volley', 'fan', 'rain', 'forge', 'dash', 'leap']) {
-      await until(page, () => { const t = window.__remnant.world.cboss.partner; return !t.act && !t.leap && t.stunT <= 0 && window.__remnant.world.cboss.state === 'idle'; }, null, 30000);
+      // Neither brother may begin another of his own: each ends what he is at and stands. Left to their own clocks, the
+      // two are only at rest together by chance, and a slow machine may never look at that moment.
+      await until(page, () => { const b = window.__remnant.world.cboss, t = b.partner; b.cd = t.cd = 99; return !t.act && !t.leap && t.stunT <= 0 && b.state === 'idle'; }, null, 30000);
       const hp0 = await E(page, () => window.__remnant.world.cboss.hp);
       await E(page, ([a]) => {
         const t = window.__remnant.world.cboss.partner;
@@ -132,6 +134,7 @@ try {
       await until(page, () => { const t = window.__remnant.world.cboss.partner; return !t.act && !t.leap; }, null, 20000);
       tubalActs.push(a);
     }
+    await E(page, () => { const b = window.__remnant.world.cboss; b.cd = b.partner.cd = 0.5; });
     assert.equal(tubalActs.length, 6, 'each of Tubal\'s attacks (volley, fan, rain, forge, dash, leap) ran to its end');
     await atHealth(page, 0.33);
     await until(page, () => window.__remnant.world.cboss.phase === 3 && ['idle', 'attack'].includes(window.__remnant.world.cboss.state), null, 90000);

@@ -209,7 +209,14 @@ export function navigate(a: Action): true | undefined {
   const top = topLayer();
   if (!top) return;
   if (top.onAction && top.onAction(a)) return true;
-  const cur = document.activeElement as HTMLInputElement | null;
+  let cur = document.activeElement as HTMLInputElement | null;
+  // A busy phone can hear a press before the page's first control has the focus (pushLayer gives it a moment later): the
+  // press is that control's, unless it is the one that opened the page.
+  if (a === 'confirm' && !(cur && top.el.contains(cur)) && performance.now() - lastLayerAt >= 150) {
+    focusFirst(top.el, top.nav);
+    cur = document.activeElement as HTMLInputElement | null;
+    if (!cur?.hasAttribute('data-autofocus')) return true;
+  }
   if (cur && cur.tagName === 'INPUT' && cur.type === 'range' && (a === 'left' || a === 'right')) {
     const step = parseFloat(cur.step || '0.05');
     cur.value = String(Math.min(parseFloat(cur.max), Math.max(parseFloat(cur.min), parseFloat(cur.value) + (a === 'right' ? step : -step))));

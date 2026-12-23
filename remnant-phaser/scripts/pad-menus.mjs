@@ -73,6 +73,14 @@ try {
     await press(page, B.cross);
     await page.waitForFunction(() => window.__remnant.game.scene.isActive('title'), null, { timeout: 30000 });
     console.log(`Watch: R1 turned ${tab0} to ${tab1}; ○ went to Leave and ✕ there left`);
+
+    // A press before the page's first control has the focus (a busy phone gives it late) is still that control's.
+    await page.waitForFunction(() => document.querySelector('.hm')?.contains(document.activeElement), null, { timeout: 10000 });
+    await page.waitForTimeout(300);
+    await E(page, () => document.activeElement.blur());
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => window.__remnant.game.scene.isActive('world'), null, { timeout: 30000 });
+    console.log('Home: Enter with nothing in focus yet begins the journey');
     await page.context().close();
   }
 
