@@ -144,6 +144,7 @@ function zapArea(w: WorldApi, p: Player, m: BarakMove, range: number, power: num
     psalmLanded(w.save, p, f, crit, spent, damage, dir, m.style === 'arc-burst');
     w.legends?.onHit(f, { heavy: true, crit, ender: m.style === 'arc-burst' });
   }
+  if (p.risen && n) p.arts.skyBolt(struck[0]);
   return n;
 }
 

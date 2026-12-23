@@ -201,8 +201,8 @@ export class HeroPowers {
   private wake() {
     const p = this.p, w = this.L.host, form = THIRD[p.hero];
     this.waking = this.ascending = true; this.doubled = this.transformed = false; this.transformT = 0;
-    p.mantleT = 0.02; p.releaseState(); p.state = 'transform'; this.clip = 'charge';
-    p.grantInvuln(WAKE + 2);
+    p.mantleT = 0.02; p.flame.cancel(); p.bow.cancel(); p.releaseState(); p.state = 'transform'; this.clip = 'charge';
+    p.untouchable = Math.max(p.untouchable, 2.5);
     G.inCutscene = true; w.hud.cinematicBars(true);
     this.L.slowmo(WAKE, 0.22);
     G.camera.focus = { x: p.x, y: p.feet - 30 }; G.camera.zoomTarget = 1.3; G.camera.focusRate = 6;
@@ -250,13 +250,13 @@ export class HeroPowers {
     // In the second form, Transform again ascends into the third once it has been awakened.
     if (p.mantleT > 0) {
       if (!s.flags[third.flag]) { this.L.host.toast(third.hint); return false; }
-      this.ascending = true; this.transformT = 0; this.transformed = false; this.clip = 'charge'; p.state = 'transform'; sfx('transform'); return true;
+      this.ascending = true; this.doubled = false; this.transformT = 0; this.transformed = false; this.clip = 'charge'; p.flame.cancel(); p.state = 'transform'; sfx('transform'); return true;
     }
     const form = FORM_NAME[p.hero];
     if (formLevel(s) < 25) { this.L.host.toast(`${form} awakens at level 25.`); return false; }
     if (p.formT > 0) return false;
     if ((s.mantle ?? 0) < 100) { this.L.host.toast(`Fill the transformation gauge through battle (${form}).`); return false; }
-    s.mantle = 0; this.transformT = 0; this.transformed = false; this.clip = 'charge'; p.state = 'transform'; sfx(p.hero === 'tirzah' ? 'wingsForm' : p.hero === 'uri' ? 'pillarFire' : 'transform'); return true;
+    s.mantle = 0; this.ascending = this.doubled = false; this.transformT = 0; this.transformed = false; this.clip = 'charge'; p.flame.cancel(); p.state = 'transform'; sfx(p.hero === 'tirzah' ? 'wingsForm' : p.hero === 'uri' ? 'pillarFire' : 'transform'); return true;
   }
   trySuper() {
     const s = this.L.host.save;

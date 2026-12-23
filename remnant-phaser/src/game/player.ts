@@ -750,12 +750,14 @@ export class Player {
   /** One of the three abilities of the form he is in. */
   castForm(n: number) {
     const s = this.w.save, id = FORM_SKILLS_OF[this.hero][n], def = FORM_SKILLS[id];
+    // The nodes that lighten his own abilities lighten the form's.
+    const cost = (this.hero === 'uri' && krank(s, 'uri', 'u_bond')) || (this.hero === 'tirzah' && trank(s, 't_covenant')) ? Math.round(def.cost * 0.75) : def.cost;
     if (this.cds[id] > 0) return false;
-    if (s.ce < def.cost) { this.w.floatText(this.x, this.body.top - 8, 'Not enough Covenant Energy', '#9fc4ff'); return false; }
+    if (s.ce < cost) { this.w.floatText(this.x, this.body.top - 8, 'Not enough Covenant Energy', '#9fc4ff'); return false; }
     if (!this.arts.ready(id)) return false;
     // With the stick at rest and nobody ahead, he turns to the foe behind him.
     if (!this.w.controls.down('left') && !this.w.controls.down('right') && !this.target(220, true)) { const t = this.target(220, false); if (t) this.face = Math.sign(t.x - this.x) || this.face; }
-    s.ce -= def.cost; this.cds[id] = def.cd; this.castId = id;
+    s.ce -= cost; this.cds[id] = def.cd; this.castId = id;
     this.w.flashLight?.(this.x, this.feet - 30, 160, FORM_LIGHT[this.formKey ?? 'mantle'].room, 0.45);
     this.state = 'cast'; this.st = 0; this.slash.setVisible(false);
     return true;
@@ -952,6 +954,7 @@ export class Player {
     const dir = Math.sign(f.x - this.x) || this.face, dmg = Math.max(1, Math.round(this.power() * this.counterMult * mult * (this.formed ? 1.3 : 1))), before = f.hp;
     if (f.hit(dmg, dir, 0.9, false, { poise: 34, cracks: true, ...(this.boltKind === 'pursuit' ? { ky: 380 } : {}) })) {
       this.boltHits++; this.comboHits++;
+      if (this.risen) this.arts.skyBolt(f);
       this.w.save.bestCombo = Math.max(this.w.save.bestCombo ?? 0, this.comboHits);
       this.zaps.zap(this.x, this.y - 6, f.box.centerX, f.box.centerY, { width: 2.4, life: 0.2, forks: 1 });
       this.w.heroHit(f, before !== undefined && f.hp !== undefined ? Math.max(0, before - f.hp) : dmg, true);
@@ -1380,7 +1383,7 @@ export class Player {
   }
   canPhantom() {
     if (this.hero === 'barak') return false;
-    if ((!this.w.save.flags.phantom && this.mantleT <= 0) || (this.recentHit <= 0 && this.phantomT <= 0 && this.mantleT <= 0) || (this.ce < 5 && this.w.save.level < 100 && this.mantleT <= 0)) return false;
+    if (!this.formed && (!this.w.save.flags.phantom || (this.recentHit <= 0 && this.phantomT <= 0) || (this.ce < 5 && this.w.save.level < 100))) return false;
     const f = this.phantomTargetForStep();
     return !!f && !!this.blinkSpot(f);
   }
@@ -1398,7 +1401,7 @@ export class Player {
     const f = this.phantomTargetForStep();
     const spot = f && this.blinkSpot(f);
     if (!f || !spot) return;
-    if (this.w.save.level < 100 && this.mantleT <= 0) this.w.save.ce -= 5;
+    if (this.w.save.level < 100 && !this.formed) this.w.save.ce -= 5;
     this.phantomTarget = f; this.phantomTo = spot; this.phantomLast = f;
     this.phantomN++; this.phantomT = 1; this.phantomStruck.add(f);
     this.state = 'phantom'; this.st = 0; this.body.setVelocity(0, 0);

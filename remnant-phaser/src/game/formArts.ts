@@ -4,7 +4,7 @@
 // of six frames, 192 px), in the third form's colours from its twin. Everything flies from fixed pools.
 import type Phaser from 'phaser';
 import { settings } from '../classic/shim/settings';
-import { TILE, isSolid, type T } from '../shared';
+import { T, TILE, isSolid } from '../shared';
 import { fx } from '../../../remnant/src/render/fx';
 import { haptic } from '../../../remnant/src/core/haptics';
 import type { FoeLike, WorldApi } from './types';
@@ -13,7 +13,7 @@ import type { FormSkillId } from './abilities';
 
 interface Play { img: Phaser.GameObjects.Image; t: number; dur: number; row: number; from: number; to: number; loop: number; vx: number; fade: number; follow: boolean }
 interface Dart { img: Phaser.GameObjects.Image; row: number; life: number; x: number; y: number; vx: number; vy: number; speed: number; turn: number; dmg: number; pierce: number; r: number; move: string; foe: FoeLike | null; hits: Set<FoeLike>; clock: number; last: number }
-interface Hit { kx?: number; ky?: number; poise?: number; light?: boolean; cracks?: boolean; stun?: number }
+interface Hit { kx?: number; ky?: number; poise?: number; light?: boolean; cracks?: boolean }
 const FRAMES = 6;
 
 export class FormArts {
@@ -80,13 +80,20 @@ export class FormArts {
   private hit(f: FoeLike, mult: number, dir: number, o: Hit = {}) {
     if (!f.alive || f.removed) return false;
     const w = this.w, crit = !o.light && Math.random() < w.d.crit, dmg = Math.max(1, Math.round(this.power(mult) * (crit ? w.d.critDmg : 1))), before = f.hp;
-    if (!f.hit(dmg, dir, 1, crit, { kind: 'ability', kx: dir * (o.kx ?? 60), ky: o.ky ?? 0, poise: o.poise ?? 30, cracks: o.cracks ?? !o.light, guardBreak: !!o.cracks, stun: o.stun })) return false;
+    if (!f.hit(dmg, dir, 1, crit, { kind: 'ability', kx: dir * (o.kx ?? 60), ky: o.ky ?? 0, poise: o.poise ?? 30, cracks: o.cracks ?? !o.light, guardBreak: !!o.cracks })) return false;
     w.heroHit(f, before !== undefined && f.hp !== undefined ? Math.max(0, before - f.hp) : dmg, !o.light, crit, !o.light);
     return true;
   }
 
   private landed(id: string, n: number) { if (n) { this.p.noteStyle(id); this.p.comboHits += n; } }
   private wall(x: number, y: number) { return isSolid(this.w.tileAt(Math.floor(x / TILE), Math.floor(y / TILE)) as T); }
+
+  /** The floor under a place, for what stands on the ground though he is in the air; `y` itself where there is none within `deep` tiles. */
+  private floor(x: number, y: number, deep = 12) {
+    const tx = Math.floor(x / TILE), ty = Math.floor((y - 4) / TILE);
+    for (let i = 0; i <= deep; i++) { const t = this.w.tileAt(tx, ty + i) as T; if (isSolid(t) || t === T.OneWay) return (ty + i) * TILE; }
+    return y;
+  }
 
   // ---------------------------------------------------------------- the abilities
   /** Whether it can be cast now: those that go to a foe need one in sight. */
@@ -105,7 +112,7 @@ export class FormArts {
   }
 
   cast(id: FormSkillId) {
-    const p = this.p, w = this.w, big = this.third, x = p.x, feet = p.feet, dir = p.face, sheet = this.sheet;
+    const p = this.p, w = this.w, big = this.third, x = p.x, feet = p.feet, dir = p.face, sheet = this.sheet, ground = this.floor(x, feet);
     this.count(id);
     haptic('heavy');
     switch (id) {
@@ -138,7 +145,7 @@ export class FormArts {
       }
       case 'form_shelter':
         // The wings close about him: no blow reaches him, shots die on them. Then they are thrown open.
-        this.wingsT = 0.75; p.grantInvuln(0.95);
+        this.wingsT = 0.75; p.untouchable = Math.max(p.untouchable, 0.95);
         this.show(2, x, feet - 26, 104, 0.76, { to: 1, loop: 0.12, follow: true, sheet });
         w.playEffect('shieldFaith', { x, vol: 0.8 });
         break;
@@ -156,11 +163,12 @@ export class FormArts {
         const n = big ? 8 : 6, struck = new Map<FoeLike, number>();
         for (let i = 0; i < n; i++) this.later(0.02 + i * 0.09, () => {
           const at = x + dir * (44 + i * 40);
-          for (let s = x; Math.abs(s - x) < Math.abs(at - x); s += dir * TILE) if (this.wall(s, feet - 24)) return;
-          this.show(1, at, feet + 3, 150, 0.42, { ground: true, sheet });
+          for (let s = x; Math.abs(s - x) < Math.abs(at - x); s += dir * TILE) if (this.wall(s, ground - 24)) return;
+          const foot = this.floor(at, ground, 5);
+          this.show(1, at, foot + 3, 150, 0.42, { ground: true, sheet });
           w.playEffect('elemHoly', { x: at, vol: 0.4, pitch: 0.9 + i * 0.06 });
-          w.flashLight?.(at, feet - 40, 110, '#ffe6a8', 0.3);
-          for (const f of this.near(at, feet - 40, 32)) {
+          w.flashLight?.(at, foot - 40, 110, '#ffe6a8', 0.3);
+          for (const f of this.near(at, foot - 40, 32)) {
             // One foe is lit twice at the most.
             const had = struck.get(f) ?? 0;
             if (had < 2 && this.hit(f, 1.5, dir, { kx: 90, ky: -160, poise: 45, cracks: true })) { struck.set(f, had + 1); this.landed(id, 1); }
@@ -194,12 +202,12 @@ export class FormArts {
         // Two walls of fire leave him on either side, and drive all before them.
         for (const side of [-1, 1]) {
           const seen = new Set<FoeLike>(); let at = x + side * 26, n = 0;
-          this.show(2, at, feet + 4, 120, 0.72, { ground: true, flip: side < 0, loop: 0.07, vx: side * 270, sheet });
+          this.show(2, at, ground + 4, 120, 0.72, { ground: true, flip: side < 0, loop: 0.07, vx: side * 270, sheet });
           for (let i = 0; i < 12; i++) this.later(i * 0.06, () => {
-            if (this.wall(at, feet - 24)) return;
+            if (this.wall(at, ground - 24)) return;
             at = x + side * (26 + i * 16.2);
-            if (i % 4 === 3) p.flame.lay(at, feet, big ? 3 : 2);
-            for (const f of this.near(at, feet - 28, 26)) if (!seen.has(f)) { seen.add(f); if (this.hit(f, 2.1, side, { kx: 300, ky: -140, poise: 60, cracks: true })) this.landed(id, ++n === 1 ? 1 : 0); }
+            if (i % 4 === 3) p.flame.lay(at, this.floor(at, ground, 5), big ? 3 : 2);
+            for (const f of this.near(at, ground - 28, 26)) if (!seen.has(f)) { seen.add(f); if (this.hit(f, 2.1, side, { kx: 300, ky: -140, poise: 60, cracks: true })) this.landed(id, ++n === 1 ? 1 : 0); }
           });
         }
         w.playEffect('fireBurst', { x, vol: 1 }); w.shake(0.006, 160);
@@ -213,7 +221,7 @@ export class FormArts {
           w.playEffect('swingHeavy', { x: from, vol: 0.6, pitch: 1.15 });
           for (let k = 0; k < 6; k++) this.later(k * 0.05, () => {
             const cx = from + d * (34 + k * 27);
-            for (const f of this.near(cx, y, 24)) if (!seen.has(f)) { seen.add(f); if (this.hit(f, 0.95, d, { kx: 70, ky: -60, poise: 26 })) { this.landed(id, 1); p.zaps.zap(cx, y, f.box.centerX, f.box.centerY, { width: 1.6 }); } }
+            for (const f of this.near(cx, y, 24)) if (!seen.has(f)) { seen.add(f); if (this.hit(f, 0.95, d, { kx: 70, ky: -60, poise: 26 })) { this.landed(id, 1); p.zaps.zap(cx, y, f.box.centerX, f.box.centerY, { width: 1.6 }); if (p.risen) this.skyBolt(f); } }
           });
         });
         break;
@@ -223,15 +231,20 @@ export class FormArts {
         w.playEffect('bossRoar', { x, vol: 0.8 }); w.playEffect('thunder', { x, vol: 0.7 });
         w.shake(0.01, 300); w.shockwave?.(x + dir * 40, feet - 30, 150, 0.5);
         const reach = big ? 230 : 190; let n = 0;
-        for (const f of this.near(x + dir * reach / 2, feet - 28, reach / 2)) if ((f.x - x) * dir > -10 && this.hit(f, 1.9, dir, { kx: 420, ky: -120, poise: 160, cracks: true, stun: big ? 2.2 : 1.6 })) n++;
+        for (const f of this.near(x + dir * reach / 2, feet - 28, reach / 2)) if ((f.x - x) * dir > -10 && this.hit(f, 1.9, dir, { kx: 420, ky: -120, poise: 160, cracks: true })) {
+          n++;
+          // One whose poise it breaks reels longer than from another blow.
+          const e = (f as FoeLike & { e?: { isBoss?: boolean; staggered?: number } }).e;
+          if (e && !e.isBoss && (e.staggered ?? 0) > 0) e.staggered = Math.max(e.staggered!, big ? 3.2 : 2.5);
+        }
         this.landed(id, n); this.clearShots(x + dir * reach / 2, feet - 28, reach / 2 + 10);
         break;
       }
       case 'form_cage': {
         const g = this.cage;
-        g.t = big ? 4 : 3; g.tick = 0; g.x = x; g.y = feet; g.big = big;
-        g.posts = [-104, -36, 36, 104].map((o) => { let at = x; while (Math.abs(at - x) < Math.abs(o) && !this.wall(at + Math.sign(o) * 6, feet - 24)) at += Math.sign(o) * 4; return at; });
-        for (const at of g.posts) this.show(2, at, feet + 3, 96, g.t, { ground: true, loop: 0.06, sheet });
+        g.t = big ? 4 : 3; g.tick = 0; g.x = x; g.y = ground; g.big = big;
+        g.posts = [-104, -36, 36, 104].map((o) => { let at = x; while (Math.abs(at - x) < Math.abs(o) && !this.wall(at + Math.sign(o) * 6, ground - 24)) at += Math.sign(o) * 4; return at; });
+        for (const at of g.posts) this.show(2, at, ground + 3, 96, g.t, { ground: true, loop: 0.06, sheet });
         w.playEffect('thunder', { x, vol: 0.8 }); w.shake(0.006, 180);
         break;
       }
@@ -349,7 +362,7 @@ export class FormArts {
     let n = 0;
     for (const f of this.near(u.x, u.y, u.r)) if (this.hit(f, u.big ? 3.6 : 3, Math.sign(f.x - u.x) || 1, { kx: 260, ky: -300, poise: 100, cracks: true })) n++;
     this.landed('form_furnace', n);
-    this.p.flame.lay(u.x, this.p.feet, 3);
+    this.p.flame.lay(u.x, this.floor(u.x, u.y), 3);
   }
 
   /** Posts of lightning on either hand of where he stood, and arcs between them through whatever is there. */

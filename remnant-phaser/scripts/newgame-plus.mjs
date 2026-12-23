@@ -53,7 +53,7 @@ const press = async (page) => {
 /** Marks written under a name worked out as the game runs: what stands for them (the literals they come from are read too). */
 const WORKED_OUT = {
   key: ['ch6_storm_rewarded', 'broken:crypt', 'trial_best', 'boss_trial_best', 'extreme_best'], id: [], lg: ['lg_spoils_idol'], flag: ['tz_spoils_idol'],
-  f: [], 'f.flag': [], 'o.flag': [], 'b.flag': [], 'x.flag': [], 'crackFlag(d)': ['wm_hid_names'], name: [], n: [],
+  f: [], 'f.flag': [], 'o.flag': [], 'b.flag': [], 'x.flag': [], 'form.flag': ['third_tirzah', 'third_uri', 'third_barak'], 'crackFlag(d)': ['wm_hid_names'], name: [], n: [],
 };
 function marks() {
   const found = new Map(), unknown = [], add = (n, where) => { const k = n.replace(/^!/, ''); if (!found.has(k)) found.set(k, where); };

@@ -7,7 +7,7 @@ import Phaser from 'phaser';
 import { RANKS, type PlayableHero } from '../game/style';
 import { buttonFace, heavyButtonFor, HERO_ICON } from '../game/moveInfo';
 import { xpToNext, type RoomDef } from '../shared';
-import { SKILLS, SLOTS, skillSlots } from '../game/abilities';
+import { SKILLS, SLOTS, isFormSkill, skillSlots } from '../game/abilities';
 import { heroLevel, formLevel } from '../game/archer';
 import { bakeAbilityIcons, abilityIconKey } from '../game/abilityIcons';
 import { dpr } from '../game/screen';
@@ -731,7 +731,7 @@ export class Hud extends Phaser.Scene {
       const slot = b.a.startsWith('skill') ? Number(b.a[5]) - 1 : -1;
       if (slot >= 0) {
         const id = slots[slot];
-        if (id) { art = abilityIconKey(id, p.formT > 0); secs = p.cds[id]; able = s.ce >= SKILLS[id].cost; } else able = false;
+        if (id) { art = abilityIconKey(id, p.formT > 0 && isFormSkill(id)); secs = p.cds[id]; able = s.ce >= SKILLS[id].cost; } else able = false;
       } else if (b.a === 'heal') { const n = s.balm + wildVials(); count = String(n); able = n > 0; }
       else if (b.a === 'sub') { if (p.formed && p.hero !== 'tirzah') icon = 'reach'; else { icon = s.sub === 'holy_water' ? 'water' : SUBS[s.sub as SubId]?.icon ?? 'dagger'; count = String(s.hearts ?? 0); able = (s.hearts ?? 0) > 0; } }
       else if (b.a === 'echo') { const n = p.hero === 'uri' ? 0 : w.classic.squad.echoes.length; if (n) count = String(n); if (p.hero === 'uri' && p.flame.out) count = 'On'; }

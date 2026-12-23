@@ -10,9 +10,9 @@ import { serve } from './serve.mjs';
 
 const HEROES = {
   elior: { flag: 'unshorn', second: 'mantle', third: 'unshorn', supers: ['valley', 'pillars'], down: 'army', page: 'moves', name: 'The Unshorn' },
-  tirzah: { flag: 'third_tirzah', second: 'wings', third: 'sun', supers: ['feathers', 'banners'], down: 'arrow', page: 'tz_moves', name: 'Clear as the Sun', verse: '…clear as the sun, and terrible as an army with banners?' },
-  uri: { flag: 'third_uri', second: 'fusion', third: 'flame', supers: ['pillar', 'bones'], down: 'chariot', page: 'ur_moves', name: 'The Flaming Fire', verse: 'Who maketh his angels spirits; his ministers a flaming fire:' },
-  barak: { flag: 'third_barak', second: 'beast', third: 'risen', supers: ['wolves', 'arise'], down: 'thunder', page: 'bk_moves', name: 'The Risen Storm', verse: 'arise, Barak, and lead thy captivity captive, thou son of Abinoam.' },
+  tirzah: { flag: 'third_tirzah', second: 'wings', third: 'sun', supers: ['feathers', 'banners'], down: 'arrow', page: 'tz_moves', low: 'KeyE', name: 'Clear as the Sun', verse: '…clear as the sun, and terrible as an army with banners?' },
+  uri: { flag: 'third_uri', second: 'fusion', third: 'flame', supers: ['pillar', 'bones'], down: 'chariot', page: 'ur_moves', low: 'KeyR', name: 'The Flaming Fire', verse: 'Who maketh his angels spirits; his ministers a flaming fire:' },
+  barak: { flag: 'third_barak', second: 'beast', third: 'risen', supers: ['wolves', 'arise'], down: 'thunder', page: 'bk_moves', low: 'KeyR', name: 'The Risen Storm', verse: 'arise, Barak, and lead thy captivity captive, thou son of Abinoam.' },
 };
 const TITLES = { valley: 'The Valley of the Shadow', pillars: 'With All His Might', feathers: 'Feathers of Yellow Gold', banners: 'An Army With Banners', pillar: 'A Pillar of Fire', bones: 'Fire Shut Up in My Bones', wolves: 'Ravin as a Wolf', arise: 'Arise, Barak' };
 const { base, close } = await serve();
@@ -78,8 +78,7 @@ const superPlays = async (page, hero, id, films, held) => {
 
 try {
   const only = process.argv[2];
-  for (const [hero, H] of Object.entries(HEROES)) {
-    if (only && only !== hero) continue;
+  const one = async (hero, H) => {
     const page = await browser.newPage({ viewport: { width: 956, height: 440 } });
     page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('404')) errors.push(m.text()); });
     await page.goto(base + '?debug&nostory&autostart&fresh'); await until(page, () => window.__remnant?.world?.player, null, 60000);
@@ -111,10 +110,25 @@ try {
     // ---- ever after: again in the second form, or twice from a full gauge
     await stage(page, hero); await E(page, () => { window.__remnant.world.player.mantleT = 20; }); await page.keyboard.press('KeyG');
     await until(page, (k) => window.__remnant.world.player.formKey === k && window.__remnant.world.player.formT > 0, H.third);
+    // He is still rising: every picture on the screen is there (the buttons change with the form).
+    assert.deepEqual(await E(page, () => { const out = [], look = (o) => { if (o.visible === false) return; if (o.texture?.key === '__MISSING') out.push(o.name || o.type); (o.list ?? []).forEach(look); }; for (const s of window.__remnant.world.scene.manager.getScenes(true)) s.children.list.forEach(look); return [window.__remnant.world.player.state, ...out]; }), ['transform'], `${hero}: no picture is missing as he rises`);
     await free(page); await stage(page, hero); await E(page, () => { window.__remnant.world.save.mantle = 100; });
     await page.keyboard.press('KeyG'); await until(page, () => window.__remnant.world.player.state === 'transform'); await page.waitForTimeout(80); await page.keyboard.press('KeyG');
     await until(page, () => window.__remnant.world.player.formT > 0); await free(page);
     assert.ok((await look(page)).second === 0, `${hero}: twice from a full gauge goes straight to the third`);
+    if (hero !== 'elior') {
+      // ---- all the second does: the thrown weapon, or her free Phantom Step (she has no energy to pay with)
+      await stage(page, hero); await E(page, () => { const w = window.__remnant.world, p = w.player; p.formT = 40; w.save.flags.phantom = true; w.save.level = 60; w.save.ce = 0; });
+      if (hero === 'tirzah') { await page.keyboard.press('KeyL'); await until(page, () => window.__remnant.world.player.state === 'phantom', null, 6000);  }
+      else { await E(page, () => { window.hp0 = window.foe.hp; }); await page.keyboard.press('KeyU'); await until(page, () => window.foe.hp < window.hp0, null, 6000); }
+      await free(page);
+      // ---- what stands on the ground is laid there though it is called from the air
+      if (H.low) {
+        await stage(page, hero);
+        await E(page, () => { const p = window.__remnant.world.player, f = window.foe; p.formT = 40; p.placeAt(f.x - 50, f.y - 64, 1); p.face = 1; window.hp0 = f.hp; });
+        await page.keyboard.press(H.low); await until(page, () => window.foe.hp < window.hp0, null, 5000);
+      }
+    }
     // ---- the third form's abilities and super
     const three = await abilities(page, hero, 3), big = await superPlays(page, hero, H.supers[1], 'full');
     // ---- and the second's: the same abilities, its own super; with the stick down, his own as ever
@@ -132,7 +146,10 @@ try {
     await E(page, () => { const n = [...document.querySelectorAll('.menu-body .mv .nm')].at(-1); n?.scrollIntoView(); }); await page.screenshot({ path: `qa/third-moves-${hero}.png` });
     console.log(`${hero}: ${three.join(', ')} in both forms; ${H.supers[0]} ${small} and ${H.supers[1]} ${big} damage`);
     await page.close();
-  }
+  };
+  // Two heroes at a time, each on a page of its own.
+  const list = Object.entries(HEROES).filter(([h]) => !only || only === h), hand = async () => { for (let next; (next = list.shift());) await one(...next); };
+  await Promise.all([hand(), hand()]);
 
   // ---- kept, and carried by a switch only to one whose own has awakened
   if (!only || only === 'elior') {

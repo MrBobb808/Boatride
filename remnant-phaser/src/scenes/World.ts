@@ -809,7 +809,7 @@ export class World extends Phaser.Scene implements WorldApi {
     if (this.player.hero === 'uri') { if (this.controls.pressed('echo') && !G.inCutscene && !this.player.dead) this.player.flame.toggleOrc(); }
     // Only a player opens the wheel: it holds the world (a round with none left would never end) and AUTO never shuts it.
     else if (this.controls.pressedByHand('echo') && !G.inCutscene && !this.player.dead) { this.hud.openWheel(); return; }
-    if (this.controls.pressed('switch') && !G.inCutscene && !this.player.dead && this.player.hero !== 'uri') this.classic.squad.switchSupport();
+    if (this.controls.pressed('switch') && !G.inCutscene && !this.player.dead && this.player.hero !== 'uri' && this.player.state !== 'transform') this.classic.squad.switchSupport();
     this.controls.locked = G.inCutscene;
     // AUTO fights only in the survival arena; anywhere else it stands down.
     if (this.auto.on && !this.autoAllowed) { this.auto.toggle(); this.toast('AUTO off'); }
