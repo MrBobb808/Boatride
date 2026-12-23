@@ -53,8 +53,9 @@ try {
   await H(page, (h) => {
     const g = (window.__ground = { short: -Infinity, frames: 0 });
     h.game.events.on('postrender', () => {
+      if (!h.scene.isActive() || !h.cameras.main) return;
       const cam = h.cameras.main, v = cam.worldView, t = h.terrain.tile, sx = Math.abs(cam.trauma.ox), sy = Math.abs(cam.trauma.oy);
-      if (!h.scene.isActive() || !h.terrain.decor.length || !v.width) return;
+      if (!h.terrain.decor.length || !v.width) return;
       g.short = Math.max(g.short, t.x - v.x + sx, t.y - v.y + sy, v.right + sx - t.x - t.width, v.bottom + sy - t.y - t.height); g.frames++;
     });
   });
