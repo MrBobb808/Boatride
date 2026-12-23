@@ -839,6 +839,13 @@ export class Player {
   }
 
   /** The move of Barak's under way, or nothing (the Thunder Drop from where it lands). */
+  /** Free, or in a plain blow another may take over. A vial, an ability, a super, a dash or a fire still gathering is
+   *  paid for, and is never cut off. */
+  get takesOver() {
+    const s = this.state, k = this.barakMove, f = this.flame.cast;
+    return s === 'free' || s === 'attack' || (s === 'lightning' && k !== 'chain' && k !== 'thunderhead' && k !== 'drop')
+      || (s === 'flame' && (f === 'ball' || f === 'bolt' || f === 'ground' || f === 'palm' || f === 'wave' || f === 'comet'));
+  }
   get barakDoing(): BarakMoveId | '' { return this.state !== 'lightning' || (this.barakMove === 'drop' && !this.dropLanded) ? '' : this.barakMove; }
 
   /** A rank in Barak's own tree (game/heroKit.ts). */

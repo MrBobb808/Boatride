@@ -61,19 +61,22 @@ const film = async () => {
   const page = await stage(); await E(page, () => { const w = window.__remnant.world; w.player.mantleT = 60; w.classic.shapeOf = () => { throw Error('out of canvas memory'); }; window.hp0 = window.foe.hp; w.save.rally = 100; });
   await page.keyboard.press('KeyT'); await until(page, () => window.__remnant.world.player.powers.ult.done > 0); await free(page);
   assert.ok(await E(page, () => window.foe.hp < window.hp0), 'the blow lands without its film'); assert.deepEqual(page.errors, ['out of canvas memory'], 'and it is told once');
+  // Uri's own sheet, drawn while there is room and not yet lit; and a count of the world's steps that reach their end.
+  await E(page, () => { const w = window.__remnant.world, p = w.player, sync = w.hud.sync.bind(w.hud); window.whole = 0; w.hud.sync = (x) => { sync(x); window.whole++; }; w.visuals.lights.on = false; w.save.mantle = 0; p.mantleT = 0; w.save.flags.uri_joined = true; p.switchCd = 0; p.switchHero('uri'); });
+  await until(page, () => window.__remnant.game.textures.exists('action-uri')); await E(page, () => { const p = window.__remnant.world.player; p.switchCd = 0; p.switchHero('elior'); }); await free(page);
   // A sheet that cannot be drawn: once, not every frame.
-  page.errors.length = 0;
-  await E(page, () => { const w = window.__remnant.world; w.player.mantleT = 0; w.save.mantle = 0; window.tries = 0; const make = document.createElement.bind(document); document.createElement = (t, ...a) => { if (t === 'canvas') { window.tries++; throw Error('no more canvases'); } return make(t, ...a); }; w.d.family = 'spear'; });
-  await page.waitForTimeout(2500);
-  const s = await E(page, () => ({ tries: window.tries, tex: window.__remnant.world.player.sprite.texture.key, moving: window.__remnant.world.player.state })), frames = await E(page, () => window.__remnant.game.loop.frame);
-  await until(page, (n) => window.__remnant.game.loop.frame > n + 5, frames);
-  assert.ok(s.tries < 5 && s.tex.startsWith('action-elior-blade') && s.moving === 'free', `he fights on in a sheet he has (${JSON.stringify(s)})`);
-  // Uri's form cannot be drawn, nor anything lit: he keeps a sheet of his own, and the world goes on.
-  await E(page, () => { const w = window.__remnant.world, p = w.player; w.save.flags.uri_joined = true; p.switchCd = 0; p.switchHero('uri'); p.mantleT = 60; });
-  await page.waitForTimeout(1500);
-  const u = await E(page, () => ({ hero: window.__remnant.world.player.hero, tex: window.__remnant.world.player.sprite.texture.key, frame: window.__remnant.game.loop.frame }));
-  await until(page, (n) => window.__remnant.game.loop.frame > n + 5, u.frame);
-  assert.ok(u.hero === 'uri' && !u.tex.includes('uri-crown'), `Uri's form is stood in for (${JSON.stringify(u)})`);
+  page.errors.length = 0; const lost = await E(page, () => window.__remnant.guard.caught);
+  await E(page, () => { const w = window.__remnant.world; w.visuals.lights.on = true; window.tries = 0; const make = document.createElement.bind(document); document.createElement = (t, ...a) => { if (t === 'canvas') { window.tries++; throw Error('no more canvases'); } return make(t, ...a); }; w.d.family = 'spear'; });
+  const steps = async (n) => { const from = await E(page, () => window.whole); await page.waitForFunction((n) => window.whole > n || window.__remnant.guard.caught > 40, from + n, { timeout: 90000 }); return E(page, () => ({ tries: window.tries, hero: window.__remnant.world.player.hero, tex: window.__remnant.world.player.sprite.texture.key, state: window.__remnant.world.player.state })); };
+  await steps(8); const s = await steps(8);
+  assert.ok(s.tries < 5 && s.tex.startsWith('action-elior-blade') && s.state === 'free', `he fights on in a sheet he has (${JSON.stringify(s)})`);
+  // Uri: his sheet cannot be lit, then his form cannot be drawn. Each is tried once, and he keeps the sheet that is his own.
+  await E(page, () => { const p = window.__remnant.world.player; p.switchCd = 0; p.switchHero('uri'); }); const unlit = await steps(8);
+  await E(page, () => { window.__remnant.world.player.mantleT = 60; }); await steps(8); const u = await steps(1), v = await steps(16);
+  assert.ok(unlit.tries > s.tries && unlit.tex === 'action-uri' && !(await exists(page, 'action-uri~L')), `Uri goes without his own light (${JSON.stringify(unlit)})`);
+  assert.ok(u.hero === 'uri' && u.tex === 'action-uri' && u.tries > unlit.tries && v.tries - u.tries < 6, `his form is stood in for by his own sheet, and nothing is tried again every frame (${JSON.stringify([unlit, u, v])})`);
+  assert.equal(await E(page, () => window.__remnant.guard.caught), lost, 'no step of the world was lost to it');
+  assert.ok(page.errors.length >= 3 && page.errors.every((e) => e === 'no more canvases'), `each is told (${page.errors})`);
   console.log(`A film or a sheet that cannot be made: the blow lands, he fights on; Uri's form as ${u.tex}`); await page.close();
 };
 const execution = async () => {
@@ -96,9 +99,16 @@ const execution = async () => {
   assert.ok(caught > 0, 'an execution began with the weapon out');
   // Taken out of one some other way (a trade of places with an Echo): he is seen again.
   assert.equal(await E(page, () => { const p = window.__remnant.world.player; p.powers.fin = { hidden: true }; p.powers.render(); return p.sprite.visible; }), false); await free(page);
-  // Barak's string and Uri's cast are blows like any other: the weapon coming home still takes them in after it.
+  // Barak's string and Uri's cast are blows like any other: the weapon coming home still takes them in after it. What is
+  // paid for (a vial, an ability, a super, a dash, a fire gathering) is never cut off by it.
+  const stay = await E(page, () => { const w = window.__remnant.world, p = w.player, f = window.foe, at = window.home, V = w.classic.playerView, was = p.state, out = []; p.mantleT = 60; p.formT = 0; f.body.x = at.x; f.body.y = at.y; p.placeAt(at.x - 60, at.y, 1); if (!V.blinkSpot(f)) return ['he cannot reach the foe'];
+    for (const s of ['heal', 'cast', 'storm', 'bolt', 'dodge', 'hurt', 'charge', 'scripted', 'transform']) { p.state = s; p.powers.weaponImpact(f); if (p.state !== s) out.push(s); }
+    for (const c of ['skill', 'charge', 'great', 'nova', 'dash', 'meteor', 'geyser']) { p.state = 'flame'; p.flame.cast = c; p.powers.weaponImpact(f); if (p.state !== 'flame') out.push('fire: ' + c); }
+    for (const m of ['chain', 'thunderhead', 'drop']) { p.state = 'lightning'; p.barakMove = m; p.powers.weaponImpact(f); if (p.state !== 'lightning') out.push('storm: ' + m); }
+    p.flame.cast = null; p.state = was; return out; });
+  assert.deepEqual(stay, [], 'nothing paid for is cut off by the weapon coming home');
   for (const [hero, state] of [['barak', 'lightning'], ['uri', 'flame']]) {
-    const s = await E(page, ([hero, state]) => { const w = window.__remnant.world, p = w.player; p.switchCd = 0; p.switchHero(hero); p.mantleT = 60; p.formT = 0; const f = window.foe, at = window.home; f.body.x = at.x; f.body.y = at.y; f.body.vx = f.body.vy = 0; p.placeAt(at.x - 60, at.y, 1); p.state = state; const x = p.x; p.powers.weaponImpact(window.foe); return { hero: p.hero, state: p.state, moved: Math.abs(p.x - x), foe: Math.round(f.x - at.x) }; }, [hero, state]);
+    const s = await E(page, ([hero, state]) => { const w = window.__remnant.world, p = w.player; p.switchCd = 0; p.switchHero(hero); p.mantleT = 60; p.formT = 0; const f = window.foe, at = window.home; f.body.x = at.x; f.body.y = at.y; f.body.vx = f.body.vy = 0; p.placeAt(at.x - 60, at.y, 1); p.state = state; p.barakMove = 'jab1'; p.flame.cast = state === 'flame' ? 'ball' : null; const x = p.x; p.powers.weaponImpact(window.foe); return { hero: p.hero, state: p.state, moved: Math.abs(p.x - x), foe: Math.round(f.x - at.x) }; }, [hero, state]);
     assert.ok(s.hero === hero && s.state === 'attack' && s.moved > 40, `${hero} goes in after his weapon from the middle of a blow (${JSON.stringify(s)})`); await free(page);
   }
   assert.deepEqual(page.errors, []); console.log(`Executions with the weapon out (${caught}) and one cut short: he is always given back`); await page.close();

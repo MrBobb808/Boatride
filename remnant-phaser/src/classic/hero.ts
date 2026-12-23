@@ -348,8 +348,7 @@ export class HeroPowers {
   }
   weaponImpact(t: Entity) {
     this.weaponFlight = null;
-    // He goes in after it, unless he is in the middle of an execution, a super or a change.
-    if (!t.dying && this.p.formed && !['execute', 'scripted', 'transform'].includes(this.p.state) && this.L.playerView.blinkToFoe(t)) { this.p.flame.cancel(); this.p.grantInvuln(0.3); this.p.startTechnique(this.p.moves.combo[1]); }
+    if (!t.dying && this.p.formed && this.p.takesOver && this.L.playerView.blinkToFoe(t)) { this.p.flame.cancel(); this.p.grantInvuln(0.3); this.p.startTechnique(this.p.moves.combo[1]); }
   }
   private render() {
     const p = this.p, g = this.g.clear(), tier = powerTier(), el = weaponElement();

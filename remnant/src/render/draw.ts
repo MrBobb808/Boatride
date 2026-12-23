@@ -246,6 +246,8 @@ export function roundRect(ctx: Ctx, x: number, y: number, w: number, h: number, 
 
 /** Sprites by colour, then by size and falloff: no key strings built per glow (hundreds a frame). */
 const glowCache = new Map<string, Map<number, HTMLCanvasElement>>();
+/** Nothing at all, for a glow that cannot be made. */
+const noGlow = makeCanvas(1, 1).c;
 
 /** Radial glow sprite: drawn with drawImage, cheap and pretty. size = diameter in px. */
 export function glowSprite(color: string, size = 128, falloff = 2): HTMLCanvasElement {
@@ -257,18 +259,24 @@ export function glowSprite(color: string, size = 128, falloff = 2): HTMLCanvasEl
   const key = size * 1024 + Math.round(falloff * 100);
   let c = byShape.get(key);
   if (c) return c;
-  const m = makeCanvas(size, size);
-  const g = m.ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-  const [r, gg, b] = parseColor(color);
-  const steps = 8;
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps;
-    const a = Math.pow(1 - t, falloff);
-    g.addColorStop(t, `rgba(${r},${gg},${b},${a.toFixed(3)})`);
+  try {
+    const m = makeCanvas(size, size);
+    const g = m.ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    const [r, gg, b] = parseColor(color);
+    const steps = 8;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const a = Math.pow(1 - t, falloff);
+      g.addColorStop(t, `rgba(${r},${gg},${b},${a.toFixed(3)})`);
+    }
+    m.ctx.fillStyle = g;
+    m.ctx.fillRect(0, 0, size, size);
+    c = m.c;
+  } catch (e) {
+    // A phone out of canvas memory: told once, and this glow is gone without. Thrown at every draw, it would stop the game.
+    c = noGlow;
+    setTimeout(() => { throw e; }, 0);
   }
-  m.ctx.fillStyle = g;
-  m.ctx.fillRect(0, 0, size, size);
-  c = m.c;
   byShape.set(key, c);
   return c;
 }

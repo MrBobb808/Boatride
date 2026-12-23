@@ -210,7 +210,8 @@ function* frames(made:HTMLCanvasElement[],textures:Phaser.Textures.TextureManage
     Object.assign(from,pose('run',(q+.5)/RUN_PHASES).p);
     for(let i=0;i<SETTLE_STEPS;i++){const {p,t}=pose('idle',0);blendPose(from,p,smooth((i+1)/(SETTLE_STEPS+1)),p);shot(`run${q}>idle:${i}`,'idle',p,t,0);yield;}
   }
-  const tex=textures.createCanvas(key,1024,py+row+2)!,out=tex.getContext();
+  // An even height: its normals are kept at half size, row for row.
+  const tex=textures.createCanvas(key,1024,(py+row+3)&~1)!,out=tex.getContext();
   for(const p of pages){out.drawImage(p.c,0,p.y);releaseCanvas(p.c);}
   for(const f of packed){
     const {w,h}=f;
