@@ -44,10 +44,11 @@ export function readFilm(buf: ArrayBuffer): Film {
   if (head.ends[head.ends.length - 1] !== buf.byteLength - 8 - n) throw Error('The film is cut short');
   return { head, body: new Uint8Array(buf, 8 + n) };
 }
-/** Fetch these and let the others go: the two the hero in play may use. A failed one is asked for again next time. */
+/** Fetch these and let the others go: those the hero in play may use. A failed one is asked for again next time; one still
+ *  on its way is let go only when it has come (the service worker keeps it), so a switch and back does not fetch it twice. */
 export function warmFilms(ids: readonly UltimateId[]) {
   if (filmsOff()) return;
-  for (const id of reel.keys()) if (!ids.includes(id)) reel.delete(id);
+  for (const [id, r] of reel) if (!ids.includes(id) && (r.film || r.bad)) reel.delete(id);
   for (const id of ids) {
     if (reel.has(id) && !reel.get(id)!.bad) continue;
     const r: { film?: Film; wait: Promise<Film | null>; bad?: boolean } = { wait: Promise.resolve(null) };
@@ -60,10 +61,12 @@ export const filmWaiting = (id: UltimateId) => !!reel.get(id) && !reel.get(id)!.
 
 /** The page is painted finer than the drawings, so a slow push of the camera does not crawl. */
 const FINE = 1.25;
+/** A foe that moves further than this in one frame, in the film's pixels, has been cut to, not carried. */
+const LEAP = 160;
 const AHEAD = 6, HOLD = 0.55, HOLDS: Action[] = ['confirm', 'attack', 'jump', 'interact'];
 
 /** What the checks read. */
-export const filmLog = { shown: 0, frame: -1, playing: '' as UltimateId | '', skipped: 0, missed: 0, foe: 0 };
+export const filmLog = { shown: 0, frame: -1, playing: '' as UltimateId | '', skipped: 0, missed: 0, foe: 0, x: 0, zoom: 0 };
 
 /** A long name in two lines, broken nearest its middle: each is its own strip. */
 function strips(name: string) {
@@ -159,23 +162,24 @@ export class FilmShow {
     this.draw(f, Math.min(1, Math.max(0, this.t * head.fps - f)));
   };
 
-  /** Frame f, k of the way to the next: the camera and the foe between the two, unless a new shot begins there. */
+  /** Frame f, k of the way to the next: the camera and the foe between the two, unless a new shot begins there or the foe
+   *  stands somewhere else in it (the cuts of a montage). The still picture's camera stands too. */
   private draw(f: number, k: number) {
-    const c = this.c, { head } = this.film, p = this.shape, a = head.cam[f], n = Math.min(f + 1, this.to - 1), next = head.cam[n], still = this.root.classList.contains('still');
+    const c = this.c, { head } = this.film, p = this.shape, still = this.root.classList.contains('still'), a = head.cam[still ? head.still : f], n = Math.min(f + 1, this.to - 1), next = head.cam[n], s = head.foe[f], to = head.foe[n];
     if (!this.now) return;
-    const b = next[6] || still ? a : next, mix = (i: number) => a[i] + (b[i] - a[i]) * k, W = head.w, H = head.h;
+    const cut = !!next[6] || (!!s && !!to && Math.hypot(to[0] - s[0], to[1] - s[1]) > LEAP);
+    const b = cut || still ? a : next, mix = (i: number) => a[i] + (b[i] - a[i]) * k, W = head.w, H = head.h;
     // Never past the drawing's edge, whatever the shake.
     const calm = settings.reduceFlashes ? 0 : 1, turn = mix(3) * Math.PI / 180, sx = mix(4) * calm, sy = mix(5) * calm, lean = Math.abs(Math.sin(turn));
     const z = Math.max(mix(0), 1 + lean * (W / H) + 2 * Math.max(Math.abs(sx) / W, Math.abs(sy) / H));
     const mx = (0.5 + lean * H / W / 2) / z + Math.abs(sx) / W / z, my = (0.5 + lean * W / H / 2) / z + Math.abs(sy) / H / z;
     const x = Math.min(Math.max(mix(1), Math.min(0.5, mx)), Math.max(0.5, 1 - mx)), y = Math.min(Math.max(mix(2), Math.min(0.5, my)), Math.max(0.5, 1 - my));
     c.setTransform(FINE, 0, 0, FINE, 0, 0); c.translate(W / 2 + sx, H / 2 + sy); c.rotate(turn); c.scale(z, z); c.translate(-W * x, -H * y);
-    c.drawImage(this.now, 0, 0, W, H);
+    c.drawImage(this.now, 0, 0, W, H); filmLog.zoom = z;
     if (!this.on) { this.on = true; this.root.classList.add('on'); }
-    const s = head.foe[f];
     if (s && p && !still) {
-      const e = !next[6] && head.foe[n] || s, g = (i: 0 | 1 | 2 | 3) => s[i] + (e[i] - s[i]) * k, size = g(2) * p.size / p.tall, img = s[4] && calm ? p.lit : p.ink;
-      c.translate(g(0), g(1)); c.rotate(g(3) * Math.PI / 180); c.scale(size, size); c.drawImage(img, -img.width / 2, -p.feet);
+      const e = !cut && to || s, g = (i: 0 | 1 | 2 | 3) => s[i] + (e[i] - s[i]) * k, size = g(2) * p.size / p.tall, img = s[4] && calm ? p.lit : p.ink;
+      filmLog.x = g(0); c.translate(g(0), g(1)); c.rotate(g(3) * Math.PI / 180); c.scale(size, size); c.drawImage(img, -img.width / 2, -p.feet);
       if (f !== this.foeAt) { this.foeAt = f; filmLog.foe++; }
     }
     const w = head.wash[f];

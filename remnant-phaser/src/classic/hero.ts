@@ -208,12 +208,12 @@ export class HeroPowers {
   trySuper() {
     const s = this.L.host.save;
     if (!s.flags.relic_taken || s.rally < 100 || this.L.duel) { this.L.host.toast('Your super charges through battle after the relic awakens.'); return false; }
-    const auto = !!(this.L.host as unknown as World).auto?.on, c = this.L.host.controls, ways = superWays(s, this.p.hero);
+    const c = this.L.host.controls, auto = !!(this.L.host as unknown as World).auto?.on && !c.pressedByHand('ultimate'), ways = superWays(s, this.p.hero);
     let way: SuperWay = c.down('down') ? 'down' : c.down('up') ? 'up' : c.down('left') || c.down('right') ? 'side' : 'still';
-    // AUTO takes the hero's four in turn, unless the player has put an older super on the button.
+    // AUTO's own press takes the hero's four in turn, unless the player has put an older super on the button.
     if (auto) way = 'still';
-    // On the run with nobody in sight, an older super on the button still answers: it needs no foe.
-    else if (way === 'side' && !isUltimate(ways.still) && !this.ult.target()) way = 'still';
+    // Up with nobody in sight: an older super on the button still answers, for it needs no foe.
+    else if (way === 'up' && !isUltimate(ways.still) && !this.ult.target()) way = 'still';
     let id = ways[way];
     if (auto && isUltimate(id)) id = ULTIMATES_OF[this.p.hero][this.autoTurn % 4];
     if (isUltimate(id)) { const went = this.ult.begin(id); if (went && auto) this.autoTurn++; return went; }

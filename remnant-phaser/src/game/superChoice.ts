@@ -25,10 +25,10 @@ export function superOf(s: PhaserSave, hero: PlayableHero): SuperChoice {
   return id && supersOf(hero).includes(id) ? id : ULTIMATES_OF[hero][0];
 }
 /** What each way of holding the stick gives. An ultimate moved onto the button trades places with the one that was there;
- *  an older super takes the button, and the ultimate it displaced goes to Down. */
+ *  an older super takes the button, standing or running, and the ultimate it displaced goes to Down. */
 export function superWays(s: PhaserSave, hero: PlayableHero): Record<SuperWay, SuperChoice> {
   const all = ULTIMATES_OF[hero], on = superOf(s, hero), at = (all as readonly SuperChoice[]).indexOf(on);
-  const give = (way: SuperWay, i: number): SuperChoice => (way === 'still' ? on : i === at || (at < 0 && way === 'down') ? all[0] : all[i]);
+  const give = (way: SuperWay, i: number): SuperChoice => (way === 'still' || (at < 0 && way === 'side') ? on : i === at || (at < 0 && way === 'down') ? all[0] : all[i]);
   return Object.fromEntries(WAYS.map((w, i) => [w, give(w, i)])) as Record<SuperWay, SuperChoice>;
 }
 /** The way that gives this one, if any does. */

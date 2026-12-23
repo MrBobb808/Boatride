@@ -50,9 +50,9 @@ const wingJump = (s: PhaserSave): MoveInfo => (s.keyItems.includes('eagle_wings'
 /** The moves the kit's own data lists, as the page shows them. */
 export const kitMoves = (hero: MovesHero): MoveInfo[] => [...Object.values(hero === 'barak' ? BARAK_MOVES : hero === 'uri' ? URI_MOVES : BOW_MOVES) as MoveInfo[], ...MORE[hero]];
 
-/** The four supers as he has them now: name, controls, what it does. */
+/** The supers as he has them now: name, controls, what it does. An older one, given standing or running, has one row. */
 const KEYS: Record<SuperWay, string> = { still: '{ultimate}', side: 'Forward + {ultimate}', up: '{up} + {ultimate}', down: '{down} + {ultimate}' };
-const superMoves = (s: PhaserSave, hero: PlayableHero) => { const w = superWays(s, hero); return (Object.keys(KEYS) as SuperWay[]).map((k) => { const r = superRow(w[k]); return [r.name, KEYS[k], r.desc] as const; }); };
+const superMoves = (s: PhaserSave, hero: PlayableHero) => { const w = superWays(s, hero); return (Object.keys(KEYS) as SuperWay[]).filter((k) => k === 'still' || w[k] !== w.still).map((k) => { const r = superRow(w[k]); return [r.name, KEYS[k], r.desc] as const; }); };
 
 export function movesFor(hero: MovesHero, host: { save: PhaserSave }): ReturnType<HeroDef['moves']> {
   const s = host.save, heavy = heavyInReach(hero), how = (t: string) => caps(t, (a) => calm(controlName(a, hero)));

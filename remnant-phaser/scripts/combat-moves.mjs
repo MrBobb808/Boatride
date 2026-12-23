@@ -190,9 +190,10 @@ try {
     };
     watch();
     const key = (code, down) => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, bubbles: true }));
-    key('KeyS', true); key('KeyJ', true); setTimeout(() => { key('KeyJ', false); key('KeyS', false); }, 400);
+    window.pogoUp = false; key('KeyS', true); key('KeyJ', true); setTimeout(() => { key('KeyJ', false); key('KeyS', false); window.pogoUp = true; }, 400);
   });
-  await until(p, () => window.pogo);
+  // Both keys up again too: on a fast machine the bounce comes first, and the next J, still held, would be no press at all.
+  await until(p, () => window.pogo && window.pogoUp);
   const pogo = await E(p, () => window.pogo);
   // Rising is the proof: a plunge that lands slams instead. (On a slow runner the bounce and the floor can share a physics frame.)
   assert.ok(pogo.struck && pogo.state === 'free' && pogo.airDash === 1 && pogo.vy < -150, `a plunge onto a foe bounces back up (${JSON.stringify(pogo)})`);

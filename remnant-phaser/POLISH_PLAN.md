@@ -1467,7 +1467,9 @@ beside it, which keeps the hero on model and makes the drawings move. The finish
 struck foe move at the screen's own rate (`ultimateFilm.ts`).
 
 **The four ways.** Super alone, Down, Up, Forward. On the Abilities page any of them can be moved onto the button and
-trades places with the one there. AUTO takes the four in turn. Verified by `scripts/ultimates.mjs`.
+trades places with the one there. An older super on the button answers standing or running (it may be the heal a player
+runs to use), and Up falls back to it with no foe in sight. AUTO takes the four in turn; a press by hand is still the
+player's own. Verified by `scripts/ultimates.mjs`.
 
 ## 10. Questions for the owner
 

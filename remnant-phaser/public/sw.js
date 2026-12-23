@@ -8,6 +8,11 @@ const MUSIC = 'remnant-phaser-music';
 const REEL = 'remnant-phaser-ultimates';
 const CORE = __CORE__;
 const FILMS = __FILMS__;
+// Films this build no longer has go when a page is next opened, not before: one from the build before may still be playing them.
+const trimFilms = async () => {
+  const c = await caches.open(REEL), keep = new Set(FILMS.map((p) => new URL(p, root).href));
+  for (const r of await c.keys()) if (!keep.has(r.url)) await c.delete(r);
+};
 const isGameDocument = (text) => /<meta\b[^>]*name=["']remnant-phaser-build["']/i.test(text);
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then(async (c) => {
@@ -19,8 +24,6 @@ self.addEventListener('install', (e) => {
 });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith(PREFIX) && k !== CACHE).map((k) => caches.delete(k)))).then(async () => {
-    const c = await caches.open(REEL), keep = new Set(FILMS.map((p) => new URL(p, root).href));
-    for (const r of await c.keys()) if (!keep.has(r.url)) await c.delete(r);
     await self.clients.claim();
   }));
 });
@@ -61,6 +64,7 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   if (req.mode === 'navigate') {
+    e.waitUntil(trimFilms().catch(() => {}));
     e.respondWith(fetch(req, { cache: 'no-store' }).then(async (res) => {
       if (!res.ok || !res.headers.get('content-type')?.includes('text/html')) throw Error('Unavailable');
       if (!isGameDocument(await res.clone().text())) throw Error('Wrong game document');

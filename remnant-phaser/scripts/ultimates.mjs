@@ -35,7 +35,8 @@ for (const f of files) {
 assert.deepEqual(Object.keys(heads).sort(), Object.keys(VERSES).sort(), 'sixteen films');
 const plain = (s) => s.replace(/[’']/g, "'").replace(/[.,;:]$/, '');
 for (const [id, [ref, verse]] of Object.entries(VERSES)) { assert.equal(heads[id].ref, ref); assert.ok(plain(verse).toLowerCase().includes(plain(heads[id].verse).toLowerCase()) || plain(heads[id].verse).toLowerCase().includes(plain(verse).toLowerCase()), `${id}: “${heads[id].verse}”`); }
-const sw = readFileSync('dist/sw.js', 'utf8');
+const sw = readFileSync('dist/sw.js', 'utf8'), act = sw.slice(sw.indexOf("addEventListener('activate'"), sw.indexOf("addEventListener('message'"));
+assert.ok(act.includes('clients.claim') && !act.includes('REEL') && !act.includes('trimFilms') && sw.includes('waitUntil(trimFilms()'), 'an update leaves the films of a page still open');
 assert.ok(!/const CORE = [^\n]*\.ult/.test(sw) && files.every((f) => sw.includes(f)), 'the films are kept when first fetched, never with the app');
 console.log(`Films: sixteen whole files, ${(files.reduce((n, f) => n + readFileSync(`dist/assets/${f}`).length, 0) / 1e6).toFixed(1)} MB together, each with its verse and sounds the game has`);
 
@@ -100,6 +101,27 @@ try {
   await stage(page, 'elior'); await page.evaluate(() => { for (const f of window.near) f.remove = true; }); await page.waitForTimeout(200); await page.keyboard.press('KeyT'); await page.waitForTimeout(400);
   s = await state(page); assert.equal(s.rally, 100); assert.equal(s.phase, ''); assert.equal(s.hero, 'free');
 
+  // ---- an older super on the button: the same standing or running, and on Up when there is nobody to go in on
+  const HEAL = { elior: 'renewal' }, healed = () => page.waitForFunction(() => { const p = window.__remnant.world.player; return p.powers.superId === 'renewal' && p.powers.superT > 0; }, null, { timeout: 8000 });
+  for (const [key, foes] of [['KeyA', true], ['KeyW', false]]) {
+    await stage(page, 'elior', HEAL); if (!foes) { await page.evaluate(() => { for (const f of window.near) f.remove = true; }); await page.waitForTimeout(200); }
+    await page.evaluate(() => { window.__remnant.world.player.powers.superId = 'rally'; });
+    await page.keyboard.down(key); await page.keyboard.press('KeyT'); await healed(); await page.keyboard.up(key);
+    s = await state(page); assert.ok(s.rally === 0 && s.phase === '', `${key}: the older super, not an ultimate`);
+    await page.waitForFunction(() => window.__remnant.world.player.state === 'free' && !window.__remnant.G.inCutscene, null, { timeout: 15000 });
+  }
+  // ---- AUTO on: a press by hand still goes by the stick
+  await stage(page, 'elior'); await page.evaluate(() => { const a = window.__remnant.world.auto; window.wasOn = Object.getOwnPropertyDescriptor(a, 'on'); Object.defineProperty(a, 'on', { value: true, configurable: true, writable: true }); });
+  await page.keyboard.down('KeyS'); await page.keyboard.press('KeyT'); await page.keyboard.up('KeyS'); await page.waitForFunction(() => window.__remnant.world.player.powers.ult.phase, null, { timeout: 8000 });
+  assert.equal(await page.evaluate(() => { const w = window.__remnant.world, a = w.auto; delete a.on; if (window.wasOn) Object.defineProperty(a, 'on', window.wasOn); return w.player.powers.ult.id; }), 'army', 'Down and Super by hand, with AUTO on'); await over(page);
+  console.log('Buttons: an older super standing, running and with nobody in sight; a press by hand with AUTO on');
+
+  // ---- a montage: where the foe is cut from place to place he is never carried across the page
+  await stage(page, 'elior'); await page.evaluate(() => { const l = window.__remnant.world.player.powers.ult.film, go = () => { if (l.playing && l.foe) (window.path ??= []).push([l.frame, l.x]); if (!window.stopPath) requestAnimationFrame(go); }; go(); });
+  await page.keyboard.press('KeyT'); await over(page); const path = await page.evaluate(() => { window.stopPath = true; return window.path; }), leaps = heads.sun.foe.filter((a, i, all) => a && all[i + 1] && Math.hypot(all[i + 1][0] - a[0], all[i + 1][1] - a[1]) > 160).length;
+  for (const [f, x] of path) { const a = heads.sun.foe[f]; if (a) assert.ok(Math.abs(x - a[0]) <= 160, `frame ${f}: the foe at ${Math.round(x)}, between two places`); }
+  assert.ok(path.length > 30 && leaps >= 6, `${leaps} cuts in ${path.length} looks`); console.log(`Montage: ${leaps} cuts of place, and the foe never between two of them`);
+
   // ---- short, and off
   await page.evaluate(() => { window.__remnant.settings.films = 'short'; }); await stage(page, 'elior'); await page.keyboard.press('KeyT'); await page.waitForFunction(() => window.__remnant.world.player.powers.ult.film.shown > 0 && window.__remnant.world.player.powers.ult.film.playing, null, { timeout: 20000 });
   assert.ok((await state(page)).film.frame >= heads.sun.short, 'the short film begins near its end'); await over(page);
@@ -132,7 +154,8 @@ try {
 
   // ---- reduced motion: one picture, its name, and on
   const calm = await open({ reducedMotion: 'reduce' }); await calm.evaluate(() => { window.__remnant.settings.reduceFlashes = true; });
-  await stage(calm, 'elior'); await calm.keyboard.press('KeyT'); await over(calm); s = await state(calm);
+  await stage(calm, 'elior'); await calm.evaluate(() => { const l = window.__remnant.world.player.powers.ult.film; window.zooms = new Set(); window.eye = setInterval(() => { if (l.playing && l.frame >= 0) window.zooms.add(l.zoom); }, 8); });
+  await calm.keyboard.press('KeyT'); await over(calm); s = await state(calm); assert.equal(await calm.evaluate(() => window.zooms.size), 1, 'and the camera stands');
   assert.ok(s.named === heads.sun.name && s.film.foe === 0 && s.near[0] > 0, 'one still picture with its name'); await calm.close();
 
   // ---- a phone held upright: the page covers its width and the skip is a finger's
