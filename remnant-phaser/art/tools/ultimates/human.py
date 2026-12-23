@@ -1,10 +1,10 @@
 """The body every hero is built on: Blender Studio's CC0 human base mesh, its joints read from the mesh's own regions,
 a skeleton with fingers, and a pose solver that is told where the hands and feet are and works the limbs out."""
-import bpy, math
+import bpy, math, os
 import numpy as np
 from mathutils import Vector, Matrix, Quaternion, Euler
 
-BUNDLE = '/root/tools/hbm/human-base-meshes-bundle-v1.4.1/human_base_meshes_bundle.blend'
+BUNDLE = os.path.expanduser('~') + '/tools/hbm/human-base-meshes-bundle-v1.4.1/human_base_meshes_bundle.blend'
 # The base mesh's face sets (the male and the female share one topology): its regions, on the figure's left (+x).
 TORSO, HIPS, BELLY = 1, 18, 19
 L = dict(upper=21, fore=12, hand=9, thigh=24, shin=15, foot=14, ball=25, eye=2, ear=4)

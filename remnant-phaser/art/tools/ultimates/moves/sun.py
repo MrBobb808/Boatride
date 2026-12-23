@@ -1,6 +1,7 @@
 """Elior: The Sun Stood Still. "And the sun stood still, and the moon stayed, until the people had avenged themselves upon
 their enemies." Joshua 10:13 (KJV)"""
 from play import *
+LENGTH = 116
 import heroes
 LOW = dict(hipsAt=(0, 0, -0.24), hips=(-18, 12, 0), spine=(-10, 10, 0), chest=(-22, 12, 0), neck=(15, -8, 0), head=(26, -10, 0), footL=(0.16, -0.46, 0), footR=(-0.2, 0.42, 0), toesR=(-40, 0, 0),
            handR=(0.20, -0.20, -0.46), bladeR=(0.35, 0.95, -0.05), gripR=92.0, elbowR=(-0.5, 0.1, -0.6), handL=(0.30, -0.16, -0.44), gripL=80.0, elbowL=(0.7, 0.5, 0))

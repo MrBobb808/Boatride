@@ -14,4 +14,8 @@ OpenGameArt page on 6 November 2026. CC0 needs no credit; we give it anyway. The
 | `parallax-forest/` | Forest Background | Luis Zuno (ansimuz) | https://opengameart.org/content/forest-background | the autumn wood |
 | `swords-and-staffs/` | Swords and Staffs | SnoopethDuckDuck | https://opengameart.org/content/swords-and-staffs | the Watch's eight blades |
 
+The ultimates' films (`src/assets/ultimates/`, made by `art/tools/ultimates/`) pose and redraw one mesh that is not kept
+here: Blender's **Human Base Meshes** 1.4.1 by the Blender Studio and community, CC0 1.0,
+https://www.blender.org/download/demo-files/#assets. The faces, hair, clothes, horses, acting and painting are our own.
+
 Left out on purpose: the church pack's "Angel" (in this game angels are not foes to be cut down).

@@ -61,6 +61,7 @@ import { prepareWater } from '../../../remnant/src/game/water';
 import type { Loot, EntDef } from '../../../remnant/src/game/tiles';
 import { BASE_POSE } from '../../../remnant/src/render/skeleton';
 import type { Visuals } from '../game/visuals';
+import type { Shape } from '../game/ultimateFilm';
 
 /** Phaser blow force to the original's poise (a light strike is ~10, a full heavy ~34). */
 const POISE_PER_FORCE = 14;
@@ -738,6 +739,44 @@ export class ClassicLayer {
     e.takeHit({ dmg: damage, poise: 0, kx: p.face * 300, ky: -260, dir: p.face, kind: 'melee', src: p as unknown as Entity, heavy: true, crit: true, stop: 0.12 });
     this.host.save.ce = Math.min(d.maxCe, this.host.save.ce + 10);
     this.addRally(12); this.host.shake(0.01, 220); fx.holyBurst(e.cx, e.cy, 26, 1.4);
+  }
+  /** A foe as it stands, for an ultimate's film: a dark shape and one struck white, each lined with `rim`. */
+  shapeOf(e: Entity, rim: string): Shape | null {
+    // Drawn small, near its own pixels, then grown soft and cut hard again: its steps turn into a drawn edge.
+    const n = (e as Partial<NativeTarget>).native as (FoeLike & { sprite?: Phaser.GameObjects.Sprite }) | undefined, tall = Math.max(20, e.body.h);
+    const W = Math.ceil(Math.max(e.body.w, tall) * 1.6 + 90), up = Math.ceil(tall * 1.5 + 40), H = up + 14, k = Math.min(4, 520 / H, 760 / W);
+    const make = (w: number, hh: number) => { const c = document.createElement('canvas'); c.width = Math.ceil(w); c.height = Math.ceil(hh); return c; };
+    const small = make(W, H), sc = small.getContext('2d')!;
+    sc.translate(Math.round(W / 2 - e.x), Math.round(up - e.y));
+    const flash = (e as Enemy).flash; (e as Enemy).flash = 0;
+    try {
+      if (n) {
+        const s = n.sprite, f = s?.frame; if (!s || !f) return null;
+        sc.translate(s.x, s.y); sc.scale(s.scaleX * (s.flipX ? -1 : 1), s.scaleY);
+        sc.drawImage(f.source.image as CanvasImageSource, f.cutX, f.cutY, f.cutWidth, f.cutHeight, f.x - s.displayOriginX, f.y - s.displayOriginY, f.cutWidth, f.cutHeight);
+      } else if (!(e instanceof Enemy && drawFoeSprite(sc, e)) && !((e as { pixelShade?: boolean }).pixelShade && drawPixelBody(sc, e as unknown as Parameters<typeof drawPixelBody>[1]))) e.draw(sc);
+    } catch (err) { this.fault(e, err); return null; } finally { (e as Enemy).flash = flash; }
+    const big = make(W * k, H * k), bc = big.getContext('2d', { willReadFrequently: true })!;
+    bc.imageSmoothingQuality = 'high'; bc.drawImage(small, 0, 0, big.width, big.height);
+    const img = bc.getImageData(0, 0, big.width, big.height), d = img.data, white = new ImageData(new Uint8ClampedArray(d), big.width, big.height), w = white.data;
+    let top = big.height;
+    for (let i = 0; i < d.length; i += 4) {
+      const a = Math.max(0, Math.min(255, (d[i + 3] - 96) * 5)), l = (d[i] + d[i + 1] + d[i + 2]) / 3;
+      if (a > 128 && top === big.height) top = Math.floor(i / 4 / big.width);
+      // What is bright in it (eyes, an edge of steel) still shows a little in the dark.
+      const g = l > 150 ? (l - 150) / 105 : 0;
+      for (let j = 0; j < 3; j++) { d[i + j] = 12 + d[i + j] * 0.07 + (d[i + j] - 12) * g * 0.75; w[i + j] = 255 - (255 - w[i + j]) * 0.16; }
+      d[i + 3] = w[i + 3] = a;
+    }
+    if (top === big.height) return null;
+    const feet = up * k, lined = (px: ImageData) => {
+      bc.putImageData(px, 0, 0);
+      const edge = make(big.width, big.height), g = edge.getContext('2d')!; g.drawImage(big, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = rim; g.fillRect(0, 0, edge.width, edge.height);
+      const out = make(big.width, big.height), o = out.getContext('2d')!;
+      for (let i = 0; i < 12; i++) o.drawImage(edge, Math.cos(i * Math.PI / 6) * 3.2, Math.sin(i * Math.PI / 6) * 3.2);
+      o.drawImage(big, 0, 0); return out;
+    };
+    return { ink: lined(img), lit: lined(white), feet, tall: feet - top, size: Math.max(1, Math.min(1.5, tall / 44)) };
   }
   entityFor(f: FoeLike) { return (f as FoeView).e ?? this.nativeViews.get(f); }
   /** A foe's target: Elior or the nearest Echo (a defensive sentinel draws it), as in the original. */

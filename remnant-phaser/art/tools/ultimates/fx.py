@@ -9,7 +9,7 @@ from PIL import Image
 W, H = 1152, 520
 A = skia.Paint(AntiAlias=True)
 PLUS, SCREEN, MULT, OVER = skia.BlendMode.kPlus, skia.BlendMode.kScreen, skia.BlendMode.kMultiply, skia.BlendMode.kSrcOver
-R = np.random.default_rng
+def R(seed): return np.random.default_rng(abs(int(seed)))
 
 
 def col(c, a=1.0):

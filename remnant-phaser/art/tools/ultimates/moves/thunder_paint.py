@@ -4,7 +4,7 @@ LENGTH = 120
 NAME, REF, VERSE = 'The Thunder of His Power', 'Job 26:14', 'but the thunder of his power who can understand?'
 INK = dict(shade=(0.24, 0.24, 0.50), rim=(0.6, 0.92, 1), dark=0.35, width=2.4)
 DRAW = sorted({f for f in range(LENGTH) if f < 20 or 48 <= f < 100 or f >= 116 or f % 2 == 0})
-CUES = [(0, 'swing', 0.5), (6, 'charge', 0.8), (13, 'execute', 0.9), (24, 'jump', 0.6), (38, 'charge', 1.0), (48, 'dash', 1.0), (66, 'dash', 0.8), (76, 'execute', 1.0), (77, 'bossSlam', 1.0), (92, 'bossSlam', 0.6)]
+CUES = [(0, 'swing', 0.5), (6, 'charge', 0.8), (13, 'thunder', 0.9), (24, 'jump', 0.6), (38, 'galeCharge', 1.0), (48, 'dash', 1.0), (66, 'dash', 0.8), (76, 'execute', 1.0), (77, 'thunder', 1.0), (92, 'rumble', 0.8)]
 
 
 def foe(f):

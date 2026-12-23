@@ -5,7 +5,7 @@ INK = dict(shade=(0.44, 0.16, 0.24), rim=(1, 0.72, 0.30), dark=0.35, width=2.4)
 BLACK, CRIM, OR, YEL, PALE = '#14060a', '#8e1420', '#ff7a1e', '#ffc83a', '#fff6d0'
 HOT = ('#a01a14', '#f2541a', '#ffb02e', '#fff3b8'); WHITE = ('#ff8a1e', '#ffc83a', '#fff0a0', '#ffffff')
 DRAW = sorted({f for f in range(LENGTH) if 14 <= f < 32 or 60 <= f < 92 or f >= 114 or f % 2 == 0})
-CUES = [(0, 'fire', 0.6), (14, 'parry', 0.6), (27, 'swingHeavy', 1.0), *[(28 + 3 * i, 'fire', 0.45 + 0.08 * i) for i in range(7)], (50, 'charge', 0.8), (67, 'parry', 1.0), (72, 'charge', 0.5), (82, 'execute', 1.0), (82, 'bossSlam', 1.0), (90, 'fire', 1.0)]
+CUES = [(0, 'flame', 0.8), (14, 'parry', 0.6), (27, 'swingHeavy', 1.0), *[(28 + 3 * i, 'fireBurst', 0.4 + 0.08 * i) for i in range(7)], (50, 'charge', 0.8), (67, 'parry', 1.0), (72, 'charge', 0.5), (82, 'execute', 1.0), (82, 'bossSlam', 1.0), (90, 'furnaceBlast', 0.9)]
 
 
 def foe(f):

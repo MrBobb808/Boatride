@@ -4,7 +4,7 @@ NAME, REF, VERSE = 'The Stars in Their Courses', 'Judges 5:20', 'They fought fro
 INK = dict(shade=(0.34, 0.26, 0.56), rim=(1, 0.90, 0.62), dark=0.35, width=2.4)
 NIGHT, VIO, TEAL, GOLD, PALE, INKD = '#0c0a2a', '#3a1f6e', '#1f8f92', '#ffd36a', '#fff8dc', '#08061a'
 DRAW = sorted({f for f in range(LENGTH) if 11 <= f < 17 or 20 <= f < 42 or 68 <= f < 102 or f >= 116 or f % 2 == 0})
-CUES = [(0, 'charge', 0.5), (13, 'parry', 0.5), (20, 'jump', 1.0), (37, 'bow', 1.0), (38, 'dash', 0.8), (46, 'rally', 0.8), (70, 'swingHeavy', 1.0), *[(79 + 2 * i, 'hitHeavy', 0.7) for i in range(7)], (94, 'execute', 1.0), (96, 'bossSlam', 1.0)]
+CUES = [(0, 'charge', 0.5), (13, 'parry', 0.5), (20, 'jump', 1.0), (30, 'bowDraw', 0.8), (37, 'bowRelease', 1.0), (38, 'dash', 0.8), (46, 'markLock', 0.8), (68, 'arrowRain', 0.9), (70, 'swingHeavy', 1.0), *[(79 + 2 * i, 'hitHeavy', 0.7) for i in range(7)], (94, 'execute', 1.0), (96, 'bossSlam', 1.0)]
 
 
 def foe(f):

@@ -197,7 +197,7 @@ try {
   }
   await page.evaluate(() => {
     const w = window.__remnant.world;
-    w.player.placeAt(...window.barakStart, 1); w.save.rally = 100;
+    w.player.placeAt(...window.barakStart, 1); w.save.rally = 100; w.save.supers = { barak: 'skybreaker' };
   });
   const sky = await hit('KeyT');
   assert.equal(sky.filter(([x]) => x === 28).length, 3);

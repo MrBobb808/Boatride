@@ -40,7 +40,7 @@ try {
   }
   console.log('Sub-weapons: all five launch through U and spend their heart costs');
   for (const id of ['rally', 'tempest', 'dawnfall', 'renewal']) {
-    await setup(); await page.evaluate(id => { const w = window.__remnant.world; w.save.equippedSuper = id; w.save.rally = 100; w.player.hp = 20; w.save.ce = 0; }, id);
+    await setup(); await page.evaluate(id => { const w = window.__remnant.world; w.save.supers = { elior: id }; w.save.rally = 100; w.player.hp = 20; w.save.ce = 0; }, id);
     await page.keyboard.press('KeyT'); await until(() => window.__remnant.world.save.rally < 100);
     await until(() => !window.__remnant.G.inCutscene && window.__remnant.world.player.state === 'free');
     if (id === 'renewal') assert.ok(await page.evaluate(() => window.__remnant.world.player.hp > 20 && window.__remnant.world.save.ce > 90), 'Renewal heals the native hero and restores Energy');

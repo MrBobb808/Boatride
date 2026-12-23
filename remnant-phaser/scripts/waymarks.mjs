@@ -175,7 +175,7 @@ try {
   const taken = await E(() => {
     const w = T.w, out = {}, M = w.waymarks; let p = w.player;
     for (const how of ['transform', 'ultimate', 'exchange']) {
-      T.go(); T.hero('elior'); p = w.player; p.mantleT = p.formT = 0; w.save.mantle = 100; w.save.rally = 100; w.classic.duel = false;
+      T.go(); T.hero('elior'); p = w.player; p.mantleT = p.formT = 0; w.save.mantle = 100; w.save.rally = 100; w.save.supers = { elior: 'rally' }; w.classic.duel = false;
       T.put(14, 34); T.tap('chain'); T.until(() => p.hook.phase === 'reel', 40); T.step(4); const on = p.onRing?.id;
       if (how === 'exchange') p.placeAt(12 * 16 + 8, 34 * 16); else T.tap(how);
       const state = p.state, ring = p.onRing?.id ?? null; T.step(40); T.until(() => p.state === 'free' && p.onGround, 400); T.step(12);

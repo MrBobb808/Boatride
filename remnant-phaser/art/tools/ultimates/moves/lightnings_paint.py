@@ -4,7 +4,7 @@ NAME, REF, VERSE = 'Run Like the Lightnings', 'Nahum 2:4', 'they shall run like 
 INK = dict(shade=(0.22, 0.24, 0.50), rim=(0.55, 0.92, 1), dark=0.35, width=2.4)
 NIGHT, NAVY, BLUE, VIO, EL, PALE, AMB = '#050818', '#0d1440', '#1c3a9e', '#5b3fd0', '#4fd0ff', '#eafcff', '#ffb52e'
 DRAW = sorted({f for f in range(LENGTH) if 14 <= f < 18 or 24 <= f < 100 or f >= 114 or f % 2 == 0})
-CUES = [(0, 'charge', 0.6), (14, 'parry', 0.7), (26, 'dash', 1.0), *[(32 + 5 * i, 'dash', 0.6) for i in range(6)], *[(34 + 5 * i, 'hitHeavy', 0.8) for i in range(6)], (64, 'dash', 0.9), (78, 'execute', 1.0), (86, 'dash', 0.5), (100, 'bossSlam', 1.0)]
+CUES = [(0, 'galeCharge', 0.8), (14, 'parry', 0.7), (26, 'dash', 1.0), *[(32 + 5 * i, 'dash', 0.6) for i in range(6)], *[(34 + 5 * i, 'galeBolt', 0.8) for i in range(6)], (64, 'dash', 0.9), (78, 'execute', 1.0), (86, 'dash', 0.5), (79, 'thunder', 1.0), (100, 'bossSlam', 0.8)]
 C = (576, 300)
 # Where he comes from at each blow, on the page.
 FROM = [(-60, 300), (1210, 60), (250, 580), (1210, 330), (-60, 210), (800, -40)]

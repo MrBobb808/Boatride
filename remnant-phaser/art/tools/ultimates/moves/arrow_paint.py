@@ -4,7 +4,7 @@ NAME, REF, VERSE = 'The Arrow of Deliverance', '2 Kings 13:17', "The arrow of th
 INK = dict(shade=(0.24, 0.36, 0.48), rim=(1, 0.95, 0.70), dark=0.35, width=2.4)
 DEEP, TEAL, MINT, GOLD, PALE, INKD = '#0a2a3a', '#17827e', '#7fe0c0', '#ffd36a', '#fffbe0', '#061620'
 DRAW = sorted({f for f in range(LENGTH) if f < 14 or 56 <= f < 96 or f >= 114 or f % 2 == 0})
-CUES = [(0, 'dash', 0.9), (12, 'bow', 0.5), (24, 'rally', 0.9), (34, 'charge', 0.8), (58, 'bow', 1.0), (59, 'execute', 0.8), (64, 'dash', 1.0), (70, 'swingHeavy', 0.8), (76, 'swingHeavy', 0.9), (84, 'hitHeavy', 1.0), (86, 'bossSlam', 1.0), (92, 'execute', 0.9)]
+CUES = [(0, 'dash', 0.9), (12, 'bowDraw', 0.8), (24, 'rally', 0.9), (34, 'bowCreak', 0.8), (36, 'charge', 0.8), (58, 'bowRelease', 1.0), (58, 'deliverance', 0.8), (59, 'execute', 0.8), (64, 'dash', 1.0), (70, 'swingHeavy', 0.8), (76, 'swingHeavy', 0.9), (84, 'hitHeavy', 1.0), (86, 'bossSlam', 1.0), (92, 'execute', 0.9)]
 
 
 def foe(f):

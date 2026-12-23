@@ -4,7 +4,7 @@ LENGTH = 120
 NAME, REF, VERSE = 'Chariot of Fire', '2 Kings 2:11', 'behold, there appeared a chariot of fire, and horses of fire'
 INK = dict(shade=(0.46, 0.18, 0.26), rim=(1, 0.76, 0.34), dark=0.35, width=2.4)
 DRAW = sorted({f for f in range(LENGTH) if 10 <= f < 20 or 24 <= f < 98 or f >= 116 or f % 2 == 0})
-CUES = [(0, 'fire', 0.6), (13, 'fire', 1.0), (24, 'execute', 0.9), (28, 'dash', 0.9), *[(46 + 5 * i, 'hoof', 0.8) for i in range(6)], (58, 'swing', 0.6), (74, 'swingHeavy', 1.0), (78, 'execute', 1.0), (79, 'bossSlam', 1.0), (92, 'fire', 1.0)]
+CUES = [(0, 'flame', 0.8), (13, 'fireBurst', 1.0), (24, 'execute', 0.9), (28, 'horn', 0.7), *[(46 + 5 * i, 'bossStomp', 0.5) for i in range(6)], (58, 'swing', 0.6), (74, 'swingHeavy', 1.0), (78, 'execute', 1.0), (79, 'bossSlam', 1.0), (92, 'furnaceBlast', 0.9)]
 
 
 def foe(f):

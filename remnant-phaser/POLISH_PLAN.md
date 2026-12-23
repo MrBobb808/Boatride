@@ -1401,6 +1401,31 @@ room, manna, Strands, Psalms, gift and heat) so a closed app resumes it from the
 room, or abandons it as a fall would; a ranked daily run stays ranked only on its own date. Nothing earned in the
 journey is taken by a run. Done 21 December 2026; verified by `scripts/wilderness.mjs`.
 
+## 23. The ultimates: eight cinematic moves (the owner's ask of 23 December 2026) · BUILT
+
+"In like the Naruto game, where when you do an ultimate move, there's like a animation that plays … where you dash in and
+attack, and then there's like a whole like cinematic animation … each character has like two unique moves, so 8 unique
+moves in total that fits the character and the theme … with a whole new art style."
+
+| Hero | Super | Down + Super |
+|---|---|---|
+| Elior | *The Sun Stood Still* (Joshua 10:13): six cuts while time stands, then all of them at once | *An Exceeding Great Army* (Ezekiel 37:10): the host stands up out of the valley and charges with him |
+| Tirzah | *The Stars in Their Courses* (Judges 5:20): one arrow into heaven, and the stars come down | *The Arrow of Deliverance* (2 Kings 13:17): the wind itself drawn into one arrow |
+| Uri | *Seven Times Heated* (Daniel 3:19): seven rings of fire close on one foe | *Chariot of Fire* (2 Kings 2:11): horses of fire through the whole crowd |
+| Barak | *Run Like the Lightnings* (Nahum 2:4): six blows from six sides, the seventh through the middle | *The Thunder of His Power* (Job 26:14): up through the clouds, down with the storm in one fist |
+
+**How one plays.** The full gauge and a foe in sight. He gathers himself, dashes in and lands one blow; the world holds
+still and the film runs, five seconds of it, with *the foe he actually struck* drawn into it as a dark shape; its name and
+verse stand over the last pose; then the damage falls in the world. One of each pair is for a single foe, the other for a
+crowd. The older four supers and Skybreaker are kept: Heroes → Abilities → Super sets what is on the button.
+
+**The art style.** Ink and light: real 3D acting, drawn with two hard tones, a drawn outline, halftone dots, painted
+skies and struck two-colour impact frames, unlike anything else in the game. `art/tools/ultimates/` makes it (README).
+
+**For everyone.** Hold to skip; Settings → Display → Ultimate films (Full, Short, Off); AUTO takes the short one; reduced
+motion shows one still picture; Reduce flashes drops the struck frames. A film is fetched when the gauge passes a quarter
+and kept offline. Verified by `scripts/ultimates.mjs`.
+
 ## 10. Questions for the owner
 
 Answered: the archer stays **Tirzah**, and Wings of the Morning **shares** the Mantle's gauge.

@@ -7,9 +7,10 @@ import { ELIOR, abilityIcon, setAbilityPictures } from '../../../remnant/src/ui/
 import type { HeroDef, HoneLine } from '../../../remnant/src/ui/heroPages';
 import { h } from '../../../remnant/src/ui/dom';
 import type { Derived } from '../../../remnant/src/game/state';
-import { SLOTS, ARCHER_SLOTS, SUPER_MOVES, type ArcherSlot, type Slot } from '../../../remnant/src/game/data';
+import { SLOTS, ARCHER_SLOTS, type ArcherSlot, type Slot } from '../../../remnant/src/game/data';
 import { HONE_IDS, HONE_MAX, honed, type HoneId } from '../../../remnant/src/game/state';
-import { selectedSuper } from '../../../remnant/src/game/supers';
+import { otherSuper, supersOf, superOf, type SuperChoice } from './superChoice';
+import { superRow } from './ultimateData';
 import { ARCHER_NODES, ARCHER_TREES, trank, canLearnArcher, learnArcher, allocateArcher, archerStats } from './archer';
 import { KIT_NODES, KIT_TREES, KIT_NAME, kitOf, kitStats, krank, canLearnKit, learnKit, allocateKit, equipKit, kitWearer, type KitHero } from './heroKit';
 import { ARCHER, ARCHER_IDS, SKILLS, STORM_IDS, URI_SKILLS, URI_SKILL_IDS, archerUnlocked, uriSkillOpen, type AnySkillId, type ArcherSkillId } from './abilities';
@@ -39,7 +40,12 @@ function honing(host: Host, id: PlayableHero, name: string): HeroDef['hone'] {
   };
 }
 const shared = (who: string) => () => [h('h3', null, 'How it grows'), h('p', null, who), h('p', null, 'The Echoes, the Super gauge, Balm, silver and materials belong to the whole covenant. The pack is shared too, but one hero at a time wears a piece.')];
-const superRow = (id: keyof typeof SUPER_MOVES) => ({ id, name: SUPER_MOVES[id].name, icon: SUPER_MOVES[id].icon, desc: SUPER_MOVES[id].desc });
+const supers = (host: Host, hero: PlayableHero) => () => ({
+  on: superOf(host.save, hero),
+  list: supersOf(hero).map((id) => ({ ...superRow(id), open: !!host.save.flags.relic_taken, why: 'after the covenant relic' })),
+  how: (id: string) => (id === superOf(host.save, hero) ? 'On Super, for the whole gauge' : id === otherSuper(host.save, hero) ? 'Down and Super, for the whole gauge' : 'Not on a button'),
+  put: (id: string) => { (host.save.supers ??= {})[hero] = id as SuperChoice; host.persist(); },
+});
 
 function tirzah(host: Host): HeroDef {
   const a = () => host.save.archer!, of = (over: object) => archerStats({ ...host.save, archer: { ...a(), ...over } }, host.eliorD);
@@ -63,7 +69,7 @@ function tirzah(host: Host): HeroDef {
         slots[slot] = id as ArcherSkillId | null;
         host.persist();
       },
-      supers: () => ({ on: selectedSuper(), list: [{ ...superRow(selectedSuper()), open: !!host.save.flags.relic_taken, why: 'after the covenant relic' }] }),
+      supers: supers(host, 'tirzah'),
     },
     moves: () => movesFor('tirzah', host), changed: () => { host.refreshStats(); host.persist(); },
   };
@@ -90,7 +96,7 @@ function kitHero(host: Host, id: KitHero): HeroDef {
       fixed: `${name}'s three are his own, each always on its button.`,
       slots: () => [...ids],
       list: () => ids.map((x) => ({ ...SKILLS[x], icon: () => abilityIcon(x, SKILLS[x].icon), open: uri ? uriSkillOpen(host.save, x as (typeof URI_SKILL_IDS)[number]) : true, why: uri ? `at his level ${URI_SKILLS[x as (typeof URI_SKILL_IDS)[number]].level}` : undefined })),
-      supers: () => ({ on: uri ? selectedSuper() : 'skybreaker', list: [uri ? { ...superRow(selectedSuper()), open: !!host.save.flags.relic_taken, why: 'after the covenant relic' } : { id: 'skybreaker', name: 'Skybreaker', icon: 'arc', desc: 'The sky falls on every foe near him.', open: true }] }),
+      supers: supers(host, id),
     },
     moves: () => movesFor(id, host), changed: () => { host.refreshStats(); host.persist(); },
   };
@@ -111,6 +117,7 @@ export function addHeroMenus(host: Host) {
   const wear = ELIOR.wear;
   ELIOR.wear = (slot, uid) => { const w = uid ? kitWearer(host.save, uid) : null; if (w) equipKit(host.save, w, slot, null); return wear(slot, uid); };
   ELIOR.hone = honing(host, 'elior', 'Elior');
+  ELIOR.abilities.supers = supers(host, 'elior');
   addHero(tirzah(host)); addHero(kitHero(host, 'uri')); addHero(kitHero(host, 'barak'));
   setHeroInPlay(() => host.save.playableHero ?? 'elior');
 }

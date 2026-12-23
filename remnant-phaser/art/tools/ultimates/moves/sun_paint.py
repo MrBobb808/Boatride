@@ -4,8 +4,8 @@ INK = dict(shade=(0.40, 0.26, 0.42), rim=(1, 0.86, 0.5), dark=0.35, width=2.4)
 GOLD, CREAM, RED, NIGHT, INKD = '#ffc24a', '#fff4d2', '#b01c2c', '#1a0a1e', '#0d0610'
 LINES = [((90, 70), (1080, 430)), ((1090, 90), (60, 400)), ((560, -20), (640, 540)), ((40, 250), (1120, 290)), ((250, -20), (880, 540)), ((960, -20), (300, 540)), ((20, 480), (1130, 160)), ((150, 540), (1000, -20)), ((30, 130), (1130, 230))]
 
-NAME, REF = 'The Sun Stood Still', 'Joshua 10:13'
-CUES = [(0, 'charge', 0.5), (12, 'parry', 0.8), (28, 'rally', 0.6), (38, 'dash', 0.9), *[(42 + 4 * i, 'swingHeavy' if i % 2 else 'swing', 0.8) for i in range(6)], *[(43 + 4 * i, 'hitHeavy', 0.6) for i in range(6)], (92, 'parry', 1.0), (94, 'execute', 1.0), (95, 'bossSlam', 0.9)]
+NAME, REF, VERSE = 'The Sun Stood Still', 'Joshua 10:13', 'And the sun stood still, and the moon stayed'
+CUES = [(0, 'charge', 0.5), (12, 'parry', 0.8), (28, 'rally', 0.6), (38, 'dash', 0.9), *[(42 + 4 * i, 'swingHeavy' if i % 2 else 'swing', 0.8) for i in range(6)], *[(43 + 4 * i, 'hitHeavy', 0.6) for i in range(6)], (92, 'parry', 1.0), (94, 'execute', 1.0), (94, 'shatter', 0.7), (95, 'bossSlam', 0.9)]
 
 
 def foe(f):
