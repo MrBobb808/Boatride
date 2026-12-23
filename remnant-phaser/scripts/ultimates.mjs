@@ -79,7 +79,8 @@ try {
     const [key, said] = HELD[way];
     await stage(page, hero);
     if (key) await page.keyboard.down(key);
-    await page.keyboard.press('KeyT'); if (key) await page.keyboard.up(key);
+    // The stick is held until he has gone in: down and up again inside one slow frame, it was never seen held.
+    await page.keyboard.press('KeyT'); await page.waitForFunction(() => window.__remnant.world.player.powers.ult.phase, null, { timeout: 20000 }); if (key) await page.keyboard.up(key);
     await page.waitForFunction(() => window.__remnant.world.player.powers.ult.film.playing, null, { timeout: 20000 });
     const mid = await state(page);
     assert.equal(mid.film.playing, id, `${hero}: ${said} plays ${id}`); assert.equal(mid.rally, 0, 'the gauge is spent');

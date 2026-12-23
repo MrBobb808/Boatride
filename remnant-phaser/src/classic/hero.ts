@@ -24,10 +24,13 @@ import type { ClassicLayer } from './layer';
 import type { Player } from '../game/player';
 /** How long a third form takes to break open the first time. */
 const WAKE = 2.8;
+/** What a frame gives to drawing the next form's sheets ahead, in ms. */
+const WARM_MS = 2.5;
 /** Each hero's form from the same gauge. */
 const FORM_NAME = { elior: 'Shadow Mantle', tirzah: 'Wings of the Morning', uri: 'Fusion of Flame', barak: 'Tempest Beast' } as const;
 import { formLevel, trank } from '../game/archer';
 import { krank } from '../game/heroKit';
+import { actionAtlas, risenAtlas, warmAtlas } from '../game/actionArt';
 import { gaugePay } from '../game/style';
 import { THIRD, THIRD_LEVEL, THIRD_KEY, FORM_LIGHT } from '../game/forms';
 import { UltimateMove } from '../game/ultimates';
@@ -93,9 +96,25 @@ export class HeroPowers {
     s.rally = Math.min(100, s.rally + n * this.L.host.d.rallyMult);
 
   }
+  /** The forms he can take from here are drawn ahead, a little each frame: at the press itself, or at the first throw,
+   *  a whole sheet at once held the game still. */
+  private warmForms() {
+    const p = this.p, w = this.w, s = w.save, level = formLevel(s), formed = p.mantleT > 0;
+    if (level < 25 || !formed && (s.mantle ?? 0) < 60 || p.dead) return;
+    const third = !!s.flags[THIRD[p.hero].flag] || formed && p.hero !== 'elior' && level >= THIRD_LEVEL, want = `${p.hero}/${w.d.family}/${formed}/${third}`;
+    if (want === this.warmed) return;
+    const until = performance.now() + WARM_MS, sheet = (draw: () => string) => warmAtlas(w, until, draw) && w.visuals.lights.warm(draw(), until);
+    if (p.hero !== 'barak' && !sheet(() => actionAtlas(w, p.hero as 'elior', w.d.family, true))) return;
+    if (p.hero === 'elior' && formed && !sheet(() => actionAtlas(w, 'elior', w.d.family, true, false))) return;
+    if (third && !sheet(() => p.hero === 'elior' ? actionAtlas(w, 'elior', 'fists') : risenAtlas(w, p.hero as 'uri'))) return;
+    this.warmed = want;
+  }
+  private warmed = '';
+  private get w() { return this.L.host as unknown as World; }
   /** Called once before the hero's ordinary state machine. */
   update(dt: number) {
     const p = this.p, w = this.L.host, c = w.controls, s = w.save;
+    this.warmForms();
     this.clipTime+=dt*this.clipSpeed;
     this.subCd = Math.max(0, this.subCd - dt); const recharge = dt * runBlessings.recharge * w.d.pursuitRecharge; this.throwCd = Math.max(0, this.throwCd - recharge); this.pursuitCd = Math.max(0, this.pursuitCd - recharge);
     if (formLevel(s) >= 25 && !s.flags.mantle_known) { s.flags.mantle_known = true; s.mantle = 100; w.toast(`${FORM_NAME[p.hero]} awakened · G / the Mantle button`); }
@@ -122,6 +141,8 @@ export class HeroPowers {
     if (this.ghosts.length > 16) this.ghosts.splice(0, this.ghosts.length - 16);
     if (this.waking && p.state !== 'transform') this.endWake();
     if (p.dead) { this.fin = null; this.superT = -1; this.ult.stop(); this.render(); return false; }
+    // Taken out of an execution (a door, a trade of places): what it hid of him comes back.
+    if (this.fin && p.state !== 'execute') { this.fin = null; this.clip = ''; G.camera.zoomTarget = 1; }
     if (p.state === 'execute' && this.fin) {
       p.body.setGravityY(0);
       if (updateFinisher(this.actor, this.fin, dt)) { this.fin = null; this.clip = ''; G.camera.zoomTarget = 1; p.releaseState(); }
@@ -326,7 +347,8 @@ export class HeroPowers {
   }
   weaponImpact(t: Entity) {
     this.weaponFlight = null;
-    if (!t.dying && this.p.formed && this.L.playerView.blinkToFoe(t)) { this.p.grantInvuln(0.3); this.p.startTechnique(this.p.moves.combo[1]); }
+    // He goes in after it, unless he is in the middle of an execution, a super or a change.
+    if (!t.dying && this.p.formed && (this.p.state === 'free' || this.p.state === 'attack') && this.L.playerView.blinkToFoe(t)) { this.p.grantInvuln(0.3); this.p.startTechnique(this.p.moves.combo[1]); }
   }
   private render() {
     const p = this.p, g = this.g.clear(), tier = powerTier(), el = weaponElement();

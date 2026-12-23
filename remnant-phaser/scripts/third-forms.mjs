@@ -81,7 +81,8 @@ const superPlays = async (page, hero, id, films, held) => {
   await E(page, (films) => { const w = window.__remnant.world, p = w.player, f = window.foe; window.__remnant.settings.films = films; w.save.rally = 100; p.mantleT &&= 60; p.formT &&= 60; f.body.vx = 0; p.placeAt(f.x - 90, f.y, 1); p.powers.ult.done = 0; window.hp0 = f.hp; }, films);
   await until(page, () => window.__remnant.world.player.onGround);
   if (held) await page.keyboard.down(held);
-  await page.keyboard.press('KeyT'); if (held) await page.keyboard.up(held);
+  // The stick is held until he has gone in: down and up again inside one slow frame, it was never seen held.
+  await page.keyboard.press('KeyT'); await until(page, () => window.__remnant.world.player.powers.ult.phase, null, 20000); if (held) await page.keyboard.up(held);
   await until(page, () => window.__remnant.world.player.powers.ult.film.playing, null, 20000);
   assert.equal(await E(page, () => window.__remnant.world.player.powers.ult.film.playing), id, `${hero}: ${held ? 'Down and Super' : 'Super'} plays ${id}`);
   await until(page, () => window.__remnant.world.player.powers.ult.done > 0 && window.__remnant.world.player.state === 'free', null, 45000);

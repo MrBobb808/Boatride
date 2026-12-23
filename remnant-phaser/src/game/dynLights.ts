@@ -53,6 +53,9 @@ export class DynLights {
     this.stats.figures++;
   }
 
+  /** Work out a figure's normals ahead of its first use, until `until`; true once they are whole (or not wanted). */
+  warm(key: string, until: number) { return !this.on || lightTexture(this.w, key, until); }
+
   private color(c: string) {
     let v = this.colors.get(c);
     if (v === undefined) { v = Phaser.Display.Color.HexStringToColor(c).color; this.colors.set(c, v); }
