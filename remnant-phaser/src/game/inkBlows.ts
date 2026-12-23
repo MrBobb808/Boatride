@@ -104,13 +104,14 @@ export class CutIn {
     if (this.t < 0) return;
     this.t += Math.min(dt, 0.05);
     if (this.t >= CUT_T) { this.t = -1; this.img.setVisible(false); return; }
-    const W = this.sc.scale.width, H = this.sc.scale.height, up = H > W, w = up ? W * 0.72 : Math.min(W * 0.36, H * 0.95), s = w / 512;
+    const W = this.sc.scale.width, H = this.sc.scale.height, up = H > W, w = up ? Math.min(W * 0.72, this.view * 0.6) : Math.min(W * 0.36, H * 0.95), s = w / 512;
     // In fast, a slow drift while it is read, out fast; under reduced motion it stands where it is and fades.
     const u = this.t / CUT_T, inn = Math.min(1, u / 0.16), out = Math.max(0, (u - 0.8) / 0.2), calm = calmMotion();
     const slide = calm ? 0 : (1 - inn) * (1 - inn) * -W * 0.4 + (u - 0.5) * W * 0.02 + out * out * W * 0.04;
     const x = this.from < 0 ? W * (up ? 0.4 : 0.24) + slide : W * (up ? 0.6 : 0.76) - slide;
-    // Upright, the camera brings the foe to the middle of the view above the buttons: the panel stands over his head.
-    this.img.setPosition(x, up ? this.view * 0.27 : H * 0.44).setScale(s, calm ? s : s * (1 - out * 0.85)).setAlpha(calm ? Math.min(inn, 1 - out) : 1).setVisible(true);
+    // Upright, the camera brings the foe to the middle of the view and a finisher may throw him to the top of it: the panel
+    // lies over the ground at its foot, just above the buttons.
+    this.img.setPosition(x, up ? this.view - 84 * s : H * 0.44).setScale(s, calm ? s : s * (1 - out * 0.85)).setAlpha(calm ? Math.min(inn, 1 - out) : 1).setVisible(true);
   }
   clear() { this.t = -1; this.img.setVisible(false); }
 }

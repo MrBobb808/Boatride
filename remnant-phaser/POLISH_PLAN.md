@@ -1440,7 +1440,8 @@ The ultimates' ink and light, on every blow of the journey and its modes (`src/g
   once in 1.6 s, and never with Reduce flashes.
 - **Smears and weight.** The body stretches long and low into each blow, with one flat smear of itself behind.
 - **Cut-ins.** A finisher strikes the hero's eyes across one side of the screen for half a second, from the films' own
-  frames; once in six seconds, on the stick's side on a phone, and off with Ultimate films.
+  frames; once in six seconds, on the stick's side on a phone, over the ground at the
+  foot of the view when it is held upright, and off with Ultimate films.
 
 The Unshorn keeps his own bursts and impact frames. The Horde and the Watch keep their own effects for now. Verified by
 `scripts/ink-blows.mjs`.

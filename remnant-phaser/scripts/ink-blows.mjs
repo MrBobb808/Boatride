@@ -18,7 +18,7 @@ const open = async (options, saved) => {
   await page.goto(base + '?debug&nostory&autostart&fixedstep&fresh');
   await page.waitForFunction(() => window.__remnant?.world?.player?.onGround && !window.__remnant.world.transitioning, null, { timeout: 60000 });
   await page.evaluate(() => {
-    const r = window.__remnant, w = r.world, g = w.game; g.loop.stop();
+    const r = window.__remnant, w = r.world, g = w.game; g.loop.stop(); g.loop.delta = 1000 / 60;
     let now = g.loop.time; window.step = (n) => { for (let i = 0; i < n; i++) g.step(now += 1000 / 60, 1000 / 60); };
     // Played without the renderer: what is read here is the game's own state, and drawing thousands of frames in software is slow.
     window.play = (n) => { for (let i = 0; i < n; i++) g.headlessStep(now += 1000 / 60, 1000 / 60); };
@@ -131,7 +131,7 @@ try {
   const phase = await fight.evaluate(() => {
     const w = window.__remnant.world, b = w.cboss, ink = w.visuals.ink, n = ink.drawn.fell; let dark = 0; w.visuals.impactFrame = () => { dark++; };
     for (let i = 0; i < 80; i++) {
-      const f = w.foes.find((f) => f.alive && w.classic.entityFor(f) === b); if (!f) { window.play(5); continue; }
+      const f = w.foes().find((f) => f.alive && w.classic.entityFor(f) === b); if (!f) { window.play(5); continue; }
       f.hit(b.maxHp * 0.02, 1, 0); w.heroHit(f, 1, true, true);
       if (!f.alive && b.hp > 0) return { crossed: true, left: +(b.hp / b.maxHp).toFixed(2), fell: ink.drawn.fell - n, dark };
       window.play(3);
@@ -142,27 +142,29 @@ try {
   await fight.context().close();
   console.log(`Told apart: a held charge, a mirrored cut, a boss between phases (at ${Math.round(phase.left * 100)}%), the dark frame under a card`);
 
-  // ---- upright, the finisher's foe is in the middle of the view: the eyes stand clear of him
+  // ---- upright, the finisher's foe is in the middle of the view: the eyes stand clear of him, at its foot
   for (const [width, height] of [[393, 852], [375, 667], [820, 1180]]) {
     const up = await open({ viewport: { width, height }, hasTouch: true, isMobile: true }, {});
     const seen = await up.evaluate(() => {
       const w = window.__remnant.world, hud = w.hud, c = hud.cutIn; w.loadRoom('village_square', 'left'); window.play(80);
       w.controls.setTouch('jump', true); window.play(1); w.controls.setTouch('jump', false); window.play(50);
-      window.stage('elior', 26); c.next = 0; window.foe.executable = () => true; const began = w.classic.hero.tryExecution(); let over = 0, frames = 0, box = null;
+      window.stage('elior', 26); window.step(40); c.next = 0; window.foe.executable = () => true; const began = w.classic.hero.tryExecution(); let over = 0, frames = 0, inView = 0, box = null, hid = null;
+      // (Drawn: the camera goes to the foe on drawn frames alone.)
       for (let i = 0; i < 45; i++) {
-        window.play(1); if (!c.img.visible) continue;
-        const cam = w.cameras.main, v = cam.worldView, b = c.img.getBounds(), k = cam.zoom, f = window.foe, r = hud.scale.width / w.scale.width;
-        const l = (f.x - f.w / 2 - v.x) * k * r, t = (f.y - f.h - v.y) * k * r, rr = l + f.w * k * r, bb = t + f.h * k * r; frames++;
-        if (b.x < rr && b.right > l && b.y < bb && b.bottom > t) over++;
+        window.step(1); if (!c.img.visible) continue;
+        const cam = w.cameras.main, v = cam.worldView, b = c.img.getBounds(), k = cam.zoom, f = window.foe.hurtbox();
+        const l = (f.x - v.x) * k, t = (f.y - v.y) * k, rr = l + f.w * k, bb = t + f.h * k; frames++;
+        if (b.x < rr && b.right > l && b.y < bb && b.bottom > t) { over++; hid ??= [b.x, b.y, b.right, b.bottom, l, t, rr, bb].map(Math.round); }
+        if (rr > 0 && l < cam.width && t > 0 && bb < cam.height) inView++;
         box = { eyes: [b.x, b.y, b.right, b.bottom].map(Math.round), foe: [l, t, rr, bb].map(Math.round) };
       }
-      return { began, device: w.controls.device, deck: hud.scale.height - hud.worldH, over, frames, box };
+      return { began, device: w.controls.device, deck: hud.scale.height - hud.worldH, over, frames, inView, box, hid };
     });
-    assert.ok(seen.began && seen.deck > 100 && seen.frames > 20 && seen.over === 0, `${width}x${height}: the finisher's foe is seen under the eyes (${JSON.stringify(seen)})`);
+    assert.ok(seen.began && seen.deck > 100 && seen.frames > 30 && seen.inView === seen.frames && seen.over === 0, `${width}x${height}: the finisher's foe is never under the eyes (${JSON.stringify(seen)})`);
     if (shots) { await up.evaluate(() => { const w = window.__remnant.world; window.stage('elior', 26); w.hud.cutIn.next = 0; window.foe.executable = () => true; w.classic.hero.tryExecution(); window.step(16); }); await up.screenshot({ path: `${shots}/ink-up-${width}.png` }); }
     await up.context().close();
   }
-  console.log('Upright: the eyes stand over the finisher, on three screens');
+  console.log('Upright: the eyes lie at the foot of the view, clear of the finisher, on three screens');
 
   // ---- Reduce flashes
   const calm = await open({ viewport: { width: 852, height: 393 } }, { reduceFlashes: true });
