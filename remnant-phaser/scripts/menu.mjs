@@ -52,7 +52,7 @@ try {
   await page.waitForTimeout(400);
   assert.equal(await E(page, () => window.__remnant.G.time), t0, 'the world waits while the menu is up');
   const look = await E(page, () => { const m = document.querySelector('#ui .menu'), r = m.getBoundingClientRect(), cs = getComputedStyle(m); return { w: r.width, h: r.height, bg: cs.backgroundColor, font: cs.fontFamily }; });
-  assert.ok(look.w > 600 && look.h > 300 && /Cormorant|Baskerville|Palatino|Georgia/.test(look.font), `the menu wears the original's stylesheet (${JSON.stringify(look)})`);
+  assert.ok(look.w > 600 && look.h > 300 && look.bg === 'rgb(16, 15, 22)' && /system-ui/.test(look.font), `the menu wears its own stylesheet (${JSON.stringify(look)})`);
   await page.screenshot({ path: 'qa/menu-character.png' });
   console.log(`Open: Escape held the world and opened the menu (${Math.round(look.w)}×${Math.round(look.h)})`);
 
@@ -76,8 +76,7 @@ try {
 
   // ---- Skills: learn the first that can be learned
   await click(page, 'tab_skills');
-  await click(page, 'skills_training');
-  const node = await E(page, () => document.querySelector('.node.avail')?.dataset.k);
+  const node = await E(page, () => document.querySelector('.nd.avail')?.dataset.k);
   assert.ok(node, 'a skill can be learned');
   await click(page, node);
   const sp0 = await E(page, () => window.__remnant.world.save.skillPoints);
@@ -89,11 +88,14 @@ try {
   // ---- Echoes: the Archer steps back, joins the squad pick, and returns
   await click(page, 'sec_echoes');
   await click(page, 'ec_e_archer');
-  await click(page, 'ec_act');
+  await click(page, 'ec_out_e_archer');
   assert.deepEqual(await E(page, () => window.__remnant.world.save.active), ['e_sentinel'], 'the Archer moved to the reserve');
+  await click(page, 'ec_more');
   await click(page, 'ec_squad');
+  assert.match(await E(page, () => document.querySelector('[data-k=ec_squad]').textContent), /^Remove/, 'the open card says what is so now');
+  await click(page, 'ec_more_card_close');
   assert.deepEqual(await E(page, () => window.__remnant.world.save.squadPick), ['e_archer'], 'the Archer is in the squad pick');
-  await click(page, 'ec_act');
+  await click(page, 'ec_out_e_archer');
   assert.deepEqual((await E(page, () => window.__remnant.world.save.active)).sort(), ['e_archer', 'e_sentinel'], 'the Archer is active again');
   await page.screenshot({ path: 'qa/menu-echoes.png' });
   console.log('Echoes: reserve, squad pick and back to active');

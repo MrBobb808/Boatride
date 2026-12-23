@@ -129,6 +129,9 @@ try {
   assert.deepEqual(back, ['eagle_wings', 'bearing_wings'], 'a fourth cycle that was there before has them at once, in Chapter I');
   assert.ok(c1 && c1.text.includes(VERSE) && c1.text.includes('Deuteronomy 32:11 (KJV)') && c1.text.includes('Jump a third time') && c1.in && Math.min(...c1.close) >= 44, `the card (${JSON.stringify(c1)})`);
   await E(() => T.show()); await page.screenshot({ path: 'qa/wings-card.png' });
+  // A banner takes the middle of the screen: the card stands aside for it and comes back after.
+  const aside = await E(() => { const seen = () => getComputedStyle(document.querySelector('[data-k=gift_wings]')).visibility; T.w.banner('THE SUNDERED CHAINS', 'forged'); T.step(); const under = seen(); for (const b of document.querySelectorAll('.banner')) b.remove(); T.step(); return [under, seen()]; });
+  assert.deepEqual(aside, ['hidden', 'visible'], 'the card and a banner are never on screen together');
   await page.click('[data-k=gift_close]');
   await E(() => { T.room('gog_hub'); T.step(200); });
   assert.equal(await card(), null, 'and never again');
@@ -157,7 +160,8 @@ try {
   await phone.evaluate(() => document.querySelector('[data-k=gift_close]').click());
   await phone.evaluate(() => window.__remnant.G.ui.openMenu('system'));
   await phone.waitForSelector('[data-k=ngp]', { state: 'attached' });
-  await phone.evaluate(() => document.querySelector('[data-k=ngp]').click());
+  // It asks: the first press arms it, the second begins the cycle.
+  await phone.click('[data-k=ngp]'); await phone.waitForFunction(() => document.querySelector('[data-k=ngp]')?.classList.contains('warn')); await phone.click('[data-k=ngp]');
   await phone.waitForFunction(() => { const w = window.__remnant.world; return w.save.ng === 1 && w.room.id === 'sanctuary' && !w.transitioning; }, null, { timeout: 60000 });
   await phone.waitForTimeout(4000);
   const ng = await phone.evaluate(() => ({ wings: window.__remnant.world.save.keyItems.includes('bearing_wings'), told: window.__remnant.world.save.lore.includes('deu3211'), card: !!document.querySelector('[data-k=gift_wings]') }));
@@ -194,7 +198,7 @@ try {
     assert.deepEqual(page, [true, false], 'the Inscriptions pass over one this edition does not know');
     assert.ok(await se.evaluate(() => !!document.querySelector('[data-k=gift_wings]')), 'the card waits under the menu');
     await se.evaluate(() => { window.__remnant.G.ui.closeMenu?.(); window.__remnant.world.quitToTitle(); });
-    await se.waitForSelector('[data-k=home], .hm-rise', { state: 'attached', timeout: 60000 });
+    await se.waitForSelector('.hm-card', { state: 'attached', timeout: 60000 });
     assert.equal(await se.evaluate(() => !!document.querySelector('[data-k=gift_wings]')), false, 'and goes when he leaves for the title');
     await se.context().close();
   }

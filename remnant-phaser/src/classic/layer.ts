@@ -418,13 +418,13 @@ export class ClassicLayer {
   private fired = new Set<string>();
   deathHandled = false;
   get rallyT() { return (this.hero as any)?.superT ?? -1; }
-  offlineMenu() { return el('div', { class: 'box' }, el('h3', null, 'Offline play'), el('p', { class: 'muted', 'data-phaser-offline': '' }, offlineStatusText())); }
-  /** Save & system → Keep your journey safe: one file out, one file back (game/backup.ts). */
+  offlineMenu() { return el('div', null, el('h2', null, 'Offline play'), el('p', { class: 'note', 'data-phaser-offline': '' }, offlineStatusText())); }
+  /** Settings, Save: one file out, one file back (game/backup.ts). */
   backupMenu() {
     const say = (msg: string) => G.ui.toast(msg, 'info');
-    return el('div', { class: 'box' }, el('h3', null, 'Keep your journey safe'),
-      el('p', { class: 'muted', style: 'margin:0 0 8px' }, 'Your journeys live in this browser on this device. A backup file holds all three slots, the Watch, the Horde and your settings, so a new or cleared phone can have them back. ', el('span', { 'data-k': 'backup_last' }, backupLine())),
-      el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, backupButton('btn primary', () => this.host.persist(), say), restoreButton('btn', say), undoButton('btn')));
+    return el('div', null, el('h2', null, 'Backup'),
+      el('p', { class: 'note' }, 'Your journeys live in this browser on this device. One file holds all three slots, the Watch, the Horde and your settings, so a new or cleared phone can have them back. ', el('b', { 'data-k': 'backup_last' }, backupLine())),
+      el('div', { class: 'also' }, [backupButton('btn', () => this.host.persist(), say), restoreButton('btn', say), undoButton('btn')].map((b) => { b?.setAttribute('data-nav', ''); return b; })));
   }
   recoveryMenu(): HTMLElement | null {
     const rows: HTMLElement[] = [];
@@ -432,17 +432,17 @@ export class ClassicLayer {
       try {
         const raw = localStorage.getItem(`remnant-phaser.before-cutover.slot${slot}`); if (!raw) continue;
         const save = JSON.parse(raw); if (save.version !== 1) continue;
-        rows.push(btn(`Restore preview slot ${slot + 1} · level ${save.level}`, () => {
+        rows.push(btn(`Restore preview slot ${slot + 1}, level ${save.level}`, () => {
           void G.ui.choice('Restore the earlier Phaser journey?', `Slot ${slot + 1} will load its preview progress. Its current Phaser progress is backed up first. Original-edition saves stay separate.`, [{ label: 'Keep current journey' }, { label: 'Restore preview journey' }]).then((choice: number) => {
             if (choice !== 1) return;
             this.host.persist(); const key = slot === 0 ? 'remnant-phaser.save.v2' : `remnant-phaser.save.slot${slot}`;
             try { const old = localStorage.getItem(key); if (old) localStorage.setItem(`remnant-phaser.before-preview-restore.slot${slot}`, old); localStorage.setItem(key, raw); } catch { G.ui.toast('Storage is unavailable. Your current journey is kept.'); return; }
             closeMenu(); selectSlot(slot); G.slot = slot; settle(save); this.host.save = save; G.save = save; this.host.refreshStats(); this.host.loadRoom(save.room, save.spawn);
           });
-        }, 'btn small', { 'data-k': `recover_preview_${slot}` }));
+        }, 'btn', { 'data-k': `recover_preview_${slot}` }));
       } catch {}
     }
-    return rows.length ? el('div', { class: 'box' }, el('h3', null, 'Earlier Phaser journeys'), el('p', { class: 'muted' }, 'Backups made when the main app switched over.'), rows) : null;
+    return rows.length ? el('div', null, el('h2', null, 'Earlier Phaser journeys'), el('p', { class: 'note' }, 'Backups made when the main app switched over.'), el('div', { class: 'also' }, rows)) : null;
   }
   configureTrial(wave: number) { return (this.host as any).configureTrial(wave); }
   async afterRun(choice: "again" | "leave") {
@@ -524,7 +524,7 @@ export class ClassicLayer {
       // A scene being skipped (game/skipScene.ts) shows no scripture card (its words are in the Inscriptions) and fades at once.
       lore: (id: string) => (sceneSkip.on ? Promise.resolve() : hooks.lore(id)),
       fade: (to: number, dur: number) => hooks.fade(to, sceneSkip.on ? 0.04 : dur),
-      cinematicBars: (on: boolean) => { hooks.cinematicBars(on); h.hud.cinematicBars(on); },
+      cinematicBars: (on: boolean) => h.hud.cinematicBars(on),
       refreshHud: () => h.refreshStats(),
       echoWheel: (on: boolean) => { if (on) (h.hud as any).openWheel(); else (h.hud as any).closeWheel(); },
     };
@@ -634,7 +634,7 @@ export class ClassicLayer {
   get gateClosed() { return this.host.gateClosed; }
   solid = (t: T) => (t === T.Gate ? this.host.gateClosed : isSolid(t));
   solidAt(x: number, y: number) { return this.solid(this.grid.get(Math.floor(x / TILE), Math.floor(y / TILE))); }
-  keyLabel(a: string) { return ({ attack: 'J / STRIKE', sub: 'U / SUB', transform: 'G / MANTLE', ultimate: 'T / SUPER' } as Record<string, string>)[a] ?? a; }
+  keyLabel(a: string) { return ({ attack: 'J / Strike', sub: 'U / Sub', transform: 'G / Mantle', ultimate: 'T / Super' } as Record<string, string>)[a] ?? a; }
 
   add<E extends Entity>(e: E) {
     this.ents.push(e);

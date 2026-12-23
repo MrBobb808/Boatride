@@ -6,7 +6,7 @@
 // curios (silver plus Relic Shards), supplies, elixirs, the classic gear,
 // tomes once per chapter, dyed capes and a sealed satchel. Prices follow the
 // chapter curve, so nothing is trivial or out of reach. The UI is in
-// ui/menus.ts (Ilan's stall and the pause menu's Store tab).
+// ui/trade.ts (Ilan's stall and the pause menu's Store tab).
 
 import { G, flag } from './ctx';
 import { ITEMS, AFFIX_POOL, RARITY_AFFIX_COUNT, type ItemInst, type Rarity, type Slot } from './data';
@@ -115,7 +115,7 @@ export function salvageOf(it: ItemInst, dismantle = false): Record<string, numbe
 
 interface Sale { it: ItemInst; silver: number; mats: Record<string, number> }
 /** The last ten sales, newest first. Not saved: buyback lasts the session. */
-export const buyback: Sale[] = [];
+export const buyback: Sale[] = [], BUYBACK = 10;
 
 function removeItem(s: SaveData, it: ItemInst) {
   s.inventory = s.inventory.filter((x) => x !== it);
@@ -130,7 +130,7 @@ export function sellItem(s: SaveData, it: ItemInst): Sale | null {
   for (const [k, n] of Object.entries(sale.mats)) addMaterial(s, k, n);
   removeItem(s, it);
   buyback.unshift(sale);
-  buyback.length = Math.min(buyback.length, 10);
+  buyback.length = Math.min(buyback.length, BUYBACK);
   return sale;
 }
 
@@ -344,13 +344,13 @@ export function storeOffers(s: SaveData, extra: { id: string; price: number; mat
   // Capes: worn from Journey → Valor.
   for (const id of ['saffron', 'indigo', 'cedar', 'pearl', 'ash']) {
     const owned = s.store?.capes?.includes(id);
-    out.push({ key: 'cape_' + id, kind: 'cape', name: CAPES[id].name, why: 'A cape colour for Elior. Wear it from Journey → Valor.', icon: 'armor', color: CAPES[id].c, rarity: 2,
+    out.push({ key: 'cape_' + id, kind: 'cape', name: CAPES[id].name, why: 'A cape colour for Elior. Wear it from Collection, Valor.', icon: 'armor', color: CAPES[id].c, rarity: 2,
       silver: discount(600), closed: owned ? 'Yours.' : undefined,
       give: (sv) => {
         (today(sv).capes ??= []).push(id);
         if (sv.valor) sv.valor.cape = id;
         if (G.world?.player) G.world.player.styleKey = '';
-        return CAPES[id].name + ' · worn';
+        return CAPES[id].name + ', worn';
       } });
   }
 
@@ -404,7 +404,7 @@ export const packCount = (s: SaveData, id: string) => Math.max(0, Math.floor(s.p
 export function stow(s: SaveData, id: string, n = 1) {
   const p = (s.pack ??= {});
   p[id] = packCount(s, id) + n;
-  return `${PACK[id]?.name ?? id} · in your pack (Menu → Pack)`;
+  return `${PACK[id]?.name ?? id}, in your pack`;
 }
 /** Who can read a tome: Elior, Tirzah where she has her own points, and a host build's others (Uri and Barak). */
 export const readers = (s: SaveData) => [{ id: 'elior', name: 'Elior' }, ...(s.archer ? [{ id: 'tirzah', name: 'Tirzah' }] : []), ...readerHooks];

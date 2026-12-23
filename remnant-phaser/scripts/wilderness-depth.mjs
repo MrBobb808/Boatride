@@ -37,11 +37,13 @@ try {
       window.begin = (seed, o) => { if (W.state()) { w.goTo('sanctuary', 'start'); window.step(60); } W.start(seed, o); window.step(60); return W.state(); };
       window.seed = (ok, from = 1) => { for (let s = from; ; s++) { const p = W.plan(s, 'q_'); if (ok(p, s)) return s; } };
       window.fell = (n = 99) => { for (const e of window.foes().slice(0, n)) for (let k = 0; k < 2 && !e.dying; k++) { e.invuln = 0; e.takeHit({ dmg: 1e9, poise: 0, kx: 0, ky: 0, dir: 0, kind: 'ability', noKnock: true }); } };
-      window.gather = () => { for (const d of w.classic.ents.filter((e) => e.loot && !e.remove)) { d.remove = true; w.collect(d.loot); } for (let k = 0; k < 8; k++) { window.step(8); document.querySelector('[data-k=wild_grade] button:not(:disabled)')?.click(); } };
+      /** Press a card's button by script. A layer lets any press by for its first 150 ms (ui/dom.ts ghostClick). */
+      window.tap = (sel) => { if (!document.querySelector(sel)) return false; const t = performance.now(); while (performance.now() - t < 160); document.querySelector(sel).click(); return true; };
+      window.gather = () => { for (const d of w.classic.ents.filter((e) => e.loot && !e.remove)) { d.remove = true; w.collect(d.loot); } for (let k = 0; k < 8; k++) { window.step(8); window.tap('[data-k=wild_grade] button:not(:disabled)'); } };
       window.strands = () => { const s = W.state().strands; return s.zeal + s.wisdom + s.endurance; };
       window.press = (b, n = 2) => { w.controls.setTouch(b, true); window.step(n); w.controls.setTouch(b, false); window.step(2); };
       window.hero = (h) => { window.step(60); if (w.player.hero !== h) w.player.switchHero(h); window.step(60); return w.player.hero; };
-      window.click = (k) => { const b = document.querySelector(`[data-k=${k}]`); b?.click(); window.step(4); return !!b; };
+      window.click = (k) => { const b = window.tap(`[data-k=${k}]`); window.step(4); return b; };
     });
   };
   /** Close the app and take the run up again from the save. */
@@ -144,11 +146,11 @@ try {
     const max = w.player.maxHp, inv = w.save.inventory.length, codex = JSON.stringify(w.save.codex ?? []);
     out.plain = blow(max * 0.1); window.step(60);
     window.route(() => Math.abs(w.player.x - (st.hoard.x * 16 + 8)) < 10, { x: st.hoard.x, y: 17, w: 1, h: 1 });
-    window.press('interact'); out.text = document.querySelector('[data-k=wild_hoard]')?.textContent; out.focus = document.activeElement?.dataset?.k; out.tall = [...document.querySelectorAll('[data-k=wild_hoard] button')].every((b) => b.getBoundingClientRect().height >= 44);
+    window.press('interact'); out.text = document.querySelector('[data-k=wild_hoard]')?.textContent; out.focus = document.querySelector('[data-k=wild_hoard] [data-autofocus]')?.dataset.k; out.tall = [...document.querySelectorAll('[data-k=wild_hoard] button')].every((b) => b.getBoundingClientRect().height >= 44);
     window.click('wild_hoard_leave'); out.left = s().hex === 0 && w.save.inventory.length === inv;
     window.press('interact'); window.click('wild_hoard_open');
     const it = w.save.inventory.at(-1); out.piece = { n: w.save.inventory.length - inv, id: it.id, legend: it.legend, rarity: it.rarity, codex: JSON.stringify(w.save.codex ?? []) === codex }; out.hex = s().hex;
-    window.step(60); out.hud = w.hud.guideText?.text; out.again = w.interactables.some((i) => i.label === 'Look on the chest');
+    window.step(60); out.hud = w.hud.roundText?.text; out.again = w.interactables.some((i) => i.label === 'Look on the chest');
     out.bitten = blow(max * 0.1); window.step(60); out.spikes = blow(max * 0.1, max, { hazard: true }); window.step(60);
     // The Ward line past a full tree takes its share off the bite as off all else.
     w.save.honed = { ward: 10 }; w.refreshStats(); out.warded = blow(max * 0.1); out.ward = w.d.ward; delete w.save.honed; w.refreshStats(); window.step(60);
@@ -156,7 +158,7 @@ try {
     return out;
   }, seedH);
   assert.ok(/35%/.test(chest.text) && /8 foes/.test(chest.text) && /KJV/.test(chest.text) && chest.focus === 'wild_hoard_leave' && chest.tall && chest.left, `its card says what it costs, opens on Leave it, and leaving costs nothing (${JSON.stringify(chest)})`);
-  assert.ok(chest.piece.n === 1 && chest.piece.legend && chest.piece.rarity >= 4 && chest.piece.codex && chest.hex === 8 && !chest.again && /ACCURSED · 8 foes/.test(chest.hud), `opened, it gives one legendary piece, and the count stands on the screen (${JSON.stringify(chest)})`);
+  assert.ok(chest.piece.n === 1 && chest.piece.legend && chest.piece.rarity >= 4 && chest.piece.codex && chest.hex === 8 && !chest.again && /Accursed, 8 foes/.test(chest.hud), `opened, it gives one legendary piece, and the count stands on the screen (${JSON.stringify(chest)})`);
   assert.ok(Math.abs(chest.bitten - chest.plain - chest.max * 0.35) <= 2 && chest.spikes < chest.plain * 1.5 && chest.alive && chest.full === chest.max - 1, `each foe's blow bites 35% of a whole health deeper, not a trap's, and from full health it never kills (${JSON.stringify(chest)})`);
   assert.ok(chest.ward < 0.91 && Math.abs(chest.warded - chest.bitten * chest.ward) <= 3, `Ward takes a tenth off the bite too (${JSON.stringify(chest)})`);
   // Closed and taken up again: the piece is not given twice, and the whole count is borne again with the foes.
@@ -235,8 +237,8 @@ try {
     out.slot = list.indexOf('pillar'); out.before = w.legends.has('pillar');
     // Known to the Codex at rank II: the well says so, and it strikes at that rank.
     w.save.codex = ['pillar']; w.save.codexRank = { pillar: 2 }; seen.codex = JSON.stringify(w.save.codex);
-    list = at(seed); out.ranked = [document.querySelector('[data-k=wild_power_pillar]').textContent, w.legends.rank('pillar')];
-    window.click('wild_power_pillar'); out.none = buttons().length; out.line = document.querySelector('[data-k=wild_well]').textContent; window.click('wild_go_on');
+    list = at(seed); out.ranked = [...['.nm', '.sub'].map((x) => document.querySelector('[data-k=wild_power_pillar] ' + x).textContent), w.legends.rank('pillar')];
+    window.click('wild_power_pillar'); out.none = buttons().length; out.line = document.querySelector('[data-k=wild_well]').textContent; out.told = [...document.querySelectorAll('[data-k=wild_well] .offer.on')].map((o) => ['.nm', '.sub'].map((x) => o.querySelector(x)?.textContent)); window.click('wild_go_on');
     out.on = w.legends.has('pillar'); out.rank = [w.legends.rank('pillar'), w.legends.mults.pillar]; out.kept = { inv: w.save.inventory.length === seen.inv, codex: JSON.stringify(w.save.codex ?? []) === seen.codex };
     // It works: his heavy blow raises it.
     const st = s(); window.enter(st.ids[8]);
@@ -253,7 +255,7 @@ try {
   assert.equal(lent.first, 0, 'the first well lends none');
   for (const h of HEROES) assert.ok(lent.offers[h][0].length === 3 && lent.offers[h][0].every((id) => HIS[h].test(id)) && lent.offers[h][0].join() === lent.offers[h][1].join(), `${h} is offered three that act for him, the same for the same seed (${lent.offers[h][0]})`);
   assert.ok(!lent.before && lent.on && lent.none === 0 && /Pillar of Fire/.test(lent.line) && lent.kept.inv && lent.kept.codex && lent.fired > 0, `the Pillar taken works at once, on no gear and in no Codex (${JSON.stringify(lent)})`);
-  assert.ok(/^Pillar of Fire II: /.test(lent.ranked[0]) && /\+15% damage\.$/.test(lent.ranked[0]) && lent.ranked[1] === 0 && lent.rank[0] === 2 && Math.abs(lent.rank[1] - 1.15) < 1e-6 && /Pillar of Fire II\. .*\+15% damage\./.test(lent.line) && /Pillar of Fire II/.test(lent.card), `it is offered, told and struck at its rank in the Codex (${JSON.stringify({ ranked: lent.ranked, rank: lent.rank, line: lent.line })})`);
+  assert.ok(lent.ranked[0] === 'Pillar of Fire II' && /\+15% damage\.$/.test(lent.ranked[1]) && lent.ranked[2] === 0 && lent.rank[0] === 2 && Math.abs(lent.rank[1] - 1.15) < 1e-6 && lent.told.some((o) => o[0] === 'Pillar of Fire II' && /\+15% damage\.$/.test(o[1])) && /Pillar of Fire II/.test(lent.card), `it is offered, told and struck at its rank in the Codex (${JSON.stringify({ ranked: lent.ranked, rank: lent.rank, told: lent.told, card: lent.card })})`);
   assert.ok(lent.uri === 'pillar' && lent.barak === 'pillar' && lent.elior === 'pillar' && HIS.tirzah.test(lent.tirzah) && lent.tirzah !== 'pillar' && HEROES.every((h) => lent[h + 'On']), `it stays with whoever can wield it, and Tirzah's own takes its part for her (${JSON.stringify({ uri: lent.uri, tirzah: lent.tirzah, barak: lent.barak })})`);
   assert.ok(/Pillar of Fire/.test(lent.card) && lent.fits, 'the run card names it, and fits at the largest text');
   await page.screenshot({ path: 'qa/wilderness-depth-card.png' });

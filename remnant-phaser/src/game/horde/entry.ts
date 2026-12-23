@@ -1,21 +1,13 @@
-// The way into the Horde from a journey: a row in the pause menu's Game modes (the shared list's host hook).
-import { extraModes } from '../../../../remnant/src/ui/chapters';
-import { h, btn } from '../../../../remnant/src/ui/dom';
+// The way into the Horde from a journey: its line in the pause menu's Journey, Modes (the shared list's host hook).
+import { addMode } from '../../../../remnant/src/ui/modes';
+import { int } from '../../../../remnant/src/core/fmt';
+import { notNow } from '../watch/entry';
 import type { PhaserSave } from '../save';
 
-let added = false;
-
-/** Adds the Horde's row once; `enter` leaves the journey (saved) for the Horde. */
+/** `enter` leaves the journey (saved) for the Horde. */
 export function addHordeMode(save: () => PhaserSave, enter: () => void) {
-  if (added) return;
-  added = true;
-  extraModes.push((close, busy) => {
-    const best = save().horde?.best;
-    return h('div', null,
-      h('b', null, 'The Horde'),
-      h('p', { class: 'muted' }, `Top-down, endless stages: the horde from every side, weapons that strike on their own, a monarch at each stage's end.${best ? ` Best: stage ${best}.` : ''} Hold the phone upright or sideways.`),
-      h('div', { class: 'ch-waves' }, btn('Enter the Horde', () => { close(); enter(); }, 'btn small primary', { disabled: busy, 'data-k': 'settings_horde' })),
-      h('hr', { class: 'rule' }),
-    );
-  });
+  addMode({ id: 'horde', name: 'The Horde', icon: 'horde',
+    best: () => { const best = save().horde?.best; return best ? `Stage ${int(best)}` : 'Not yet faced'; },
+    says: () => 'Seen from above: the horde comes from every side, your weapons strike on their own, and a monarch ends each stage.',
+    start: { text: () => 'Enter the Horde', k: 'settings_horde', go: enter, off: notNow } });
 }

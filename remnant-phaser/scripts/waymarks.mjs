@@ -85,7 +85,7 @@ const open = async (ctx, quality = 'low') => {
 /** The keepsakes' names and lines (src/game/secrets.ts), and a find's. */
 const KEPT = [...(await readFile(new URL('../src/game/secrets.ts', import.meta.url), 'utf8')).matchAll(/id: 'keep_\w+', name: '((?:\\'|[^'])+)', desc: '((?:\\'|[^'])+)'/g)].map((m) => [m[1], m[2]].map((x) => x.replace(/\\'/g, "'")));
 assert.equal(KEPT.length, 4);
-KEPT.push([KEPT[0][0], "Hidden room 3 of 3 in this chapter · It has a place in Remnant's Rest"]);
+KEPT.push([KEPT[0][0], "Hidden room 3 of 3 in this chapter. It has a place in Remnant's Rest."]);
 const shot = async (page, path) => { await page.evaluate(() => T.show()); await page.screenshot({ path }); };
 
 try {
@@ -268,9 +268,9 @@ try {
     const phone = await open(await browser.newContext({ ...devices['iPhone 13'], viewport: view }), 'medium');
     const btn = await phone.evaluate(() => {
       const w = T.w, hud = window.__remnant.game.scene.getScene('hud'), b = hud.btns.find((x) => x.a === 'chain'), scale = devicePixelRatio > 1 ? window.__remnant.game.scale.width / innerWidth : 1;
-      w.controls.setTouchAxis(0, 0); T.put(36, 34); T.step(240); const away = b.live; T.put(14, 34); T.step(30); return { away, live: b.live, label: b.t.text, stroke: b.g.lineWidth / hud.k, px: (b.r * 2) / scale, x: b.x, y: b.y };
+      w.controls.setTouchAxis(0, 0); T.put(36, 34); T.step(240); const away = b.live; T.put(14, 34); T.step(30); return { away, live: b.live, label: b.t.text, stroke: hud.ring.visible && Math.hypot(hud.ring.x - b.x, hud.ring.y - b.y) < 1 ? hud.ring.lineWidth / hud.k : 0, px: (b.r * 2) / scale, x: b.x, y: b.y };
     });
-    assert.ok(!btn.away && btn.live && btn.label === 'HOOK' && btn.stroke > 3 && btn.px >= 44, `${name}: the chain button comes up by a ring, lit round, 44 px or more (${JSON.stringify(btn)})`);
+    assert.ok(!btn.away && btn.live && btn.label === 'Hook' && btn.stroke > 3 && btn.px >= 44, `${name}: the chain button comes up by a ring, lit round, 44 px or more (${JSON.stringify(btn)})`);
     await shot(phone, `qa/waymarks-phone-${name}.png`);
     const done = await phone.evaluate(() => { const hud = window.__remnant.game.scene.getScene('hud'), b = hud.btns.find((x) => x.a === 'chain'); const pt = { id: 7, x: b.x, y: b.y, wasTouch: true }; hud.onDown(pt); T.step(2); hud.onUp(pt); T.until(() => !T.w.player.onRing); T.until(() => T.w.player.onGround, 60); return T.at(); });
     assert.equal(done.row, 25, `${name}: a thumb on it carries him up (${JSON.stringify(done)})`);
@@ -391,16 +391,16 @@ try {
       open() { const before = w.save.opened.length; w.controls.setTouch('interact', true); T.step(2); w.controls.setTouch('interact', false); T.step(200); return w.save.opened.length > before; },
       /** A page of the menu, read, and shut again. */
       async page(tab, read) { const wait = () => new Promise((r) => setTimeout(r, 60)), up = () => document.querySelector('[data-k=menu_resume]'); window.__remnant.G.ui.openMenu(tab); await wait(); const out = read(); for (let i = 0; i < 40 && up(); i++) { up().click(); await wait(); } return out; },
-      note(ch) { return this.page('chapters', () => document.querySelector(`[data-k=ch_${ch}]`).closest('.ch-row').querySelector('small').textContent); },
+      note(ch) { return this.page('chapters', () => document.querySelector(`[data-k=ch_${ch}]`).querySelector('.plain')?.textContent ?? 'none'); },
       /** How many rooms the map draws, and what it says is explored. */
-      async map() { const P = CanvasRenderingContext2D.prototype, s = P.strokeRect; let n = 0; P.strokeRect = function (...a) { if (this.canvas.closest('.map-wrap')) n++; return s.apply(this, a); }; const text = await this.page('map', () => document.querySelector('[data-k=explored]').textContent); P.strokeRect = s; return { n, text }; },
+      async map() { const P = CanvasRenderingContext2D.prototype, s = P.strokeRect, clear = P.clearRect; let n = 0; P.clearRect = function (...a) { if (this.canvas.closest?.('.map-wrap')) n = 0; return clear.apply(this, a); }; P.strokeRect = function (...a) { if (this.canvas.closest?.('.map-wrap')) n++; return s.apply(this, a); }; const text = await this.page('map', () => document.querySelector('[data-k=explored]').textContent); P.strokeRect = s; P.clearRect = clear; return { n, text }; },
     });
     w.goTo = T.goTo; T.plume(true); w.save.gold = 0;
   });
   const names = { 2: 'II', 10: 'X', 14: 'XIV' }, FROM = { hid_kiln: [26, 27], hid_gallery: [66, 15], hid_lookout: [92, 18], hid_scrolls: [10, 24], hid_cleft: [57, 24], hid_ember: [59, 35], hid_names: [46, 32], hid_cellar: [3, 20], hid_press: [48, 22] };
   const seen = { 2: 0, 10: 0, 14: 0 };
-  assert.match(await H(() => T.note(2)), /Hidden rooms 0\/3/, 'the Chapters page counts them from nothing');
-  assert.doesNotMatch(await H(() => T.note(3)), /Hidden rooms/, 'a chapter without them says nothing of it');
+  assert.match(await H(() => T.note(2)), /^0 of 3$/, 'the Chapters page counts them from nothing');
+  assert.equal(await H(() => T.note(3)), 'none', 'a chapter without them says nothing of it');
   for (const s of plan) {
     const before = await H(async (s) => { const w = T.w; w.goTo = T.goTo; w.loadRoom(s.parent, 'start'); T.calm(); return { map: await T.map(), mouth: w.waymarks.mouths.map((m) => m.img.visible), sealed: w.room.rows[s.m.y + 1][s.m.x] === '#' }; }, s);
     assert.deepEqual([before.mouth, before.sealed], [[s.mark !== 'crack'], s.mark === 'crack'], `${s.id}: ${s.mark === 'crack' ? 'nothing shows but the cracks' : 'its mouth stands open'}`);
@@ -426,9 +426,9 @@ try {
     seen[s.ch]++;
     assert.ok(paid.opened && paid.found.includes(s.id), `${s.id}: opened and found (${JSON.stringify(paid)})`);
     assert.deepEqual([paid.now[0] - inside.was[0], paid.now[1] - inside.was[1], paid.slots - inside.slots0], [s.gift === 'legend' ? 1 : 0, s.gift === 'legend' ? 0 : 1, s.gift === 'page' ? 1 : 0], `${s.id}: its ${s.gift} is in the pack (${JSON.stringify(paid)})`);
-    assert.match(paid.note, new RegExp(`Hidden rooms ${seen[s.ch]}/3`), `the Chapters page counts it (${paid.note})`);
+    assert.match(paid.note, new RegExp(`^${seen[s.ch]} of 3$`), `the Chapters page counts it (${paid.note})`);
     assert.equal(inside.mapped.n, before.map.n + 1, `${s.id}: on the map once entered, and not before (${JSON.stringify([before.map, inside.mapped])})`);
-    assert.equal(inside.mapped.text.match(/Explored: (\d+)%/)[1] * 1 >= before.map.text.match(/Explored: (\d+)%/)[1] * 1, true, 'and never counted against the chapter\'s rooms');
+    assert.equal(inside.mapped.text.match(/(\d+)% explored/)[1] * 1 >= before.map.text.match(/(\d+)% explored/)[1] * 1, true, 'and never counted against the chapter\'s rooms');
     // Out by the door he came in by, onto the parent's floor, and not straight back in.
     const out = await H((s) => { const w = T.w, r = window.__remnant.rooms[s.id], e = r.exits[0]; const p = w.player; T.put(r.spawns.start.x, r.spawns.start.y, -s.m.dir); w.controls.setTouchAxis(-s.m.dir, 0); T.until(() => w.transitioning, 200); w.controls.setTouchAxis(0, 0); const ok = T.arrive(s.parent); T.step(60); return { ok, ...T.at(), room: w.room.id, stuck: T.stuck }; }, s);
     assert.ok(out.ok && out.room === s.parent && out.ground && out.stuck === 0, `${s.id}: and out again (${JSON.stringify(out)})`);
@@ -510,13 +510,14 @@ try {
     const phone = await open(await browser.newContext({ ...devices['iPhone 13'], viewport: view }), 'medium');
     await phone.evaluate(() => { const w = T.w, f = w.save.flags; for (const k of ['ending_done', 'ch2_intro', 'ch2_done', 'ch10_intro', 'ch10_done', 'ch14_intro', 'ch14_done']) f[k] = true; w.save.defeated = ['marshal', 'grecia_prince', 'gog_prince']; });
     // What the stone and the finds say fits the screen, whichever way up.
-    const wide = await phone.evaluate((names) => { const w = T.w, hud = window.__remnant.game.scene.getScene('hud'); return names.map(([t, d]) => { w.banner(t.toUpperCase(), d); const b = hud.bannerBox.getBounds(); return [t, +(b.left / hud.scale.width).toFixed(3), +(b.right / hud.scale.width).toFixed(3)]; }); }, KEPT);
+    const wide = await phone.evaluate((names) => { const w = T.w; return names.map(([t, d]) => { w.banner(t.toUpperCase(), d); const b = document.querySelector('#ui .banner').getBoundingClientRect(); return [t, +(b.left / innerWidth).toFixed(3), +(b.right / innerWidth).toFixed(3)]; }); }, KEPT);
     for (const [t, l, r] of wide) assert.ok(l >= 0.02 && r <= 0.98, `${name}: "${t}" fits (${l} to ${r} of the width)`);
-    // Upright, a phone shows four tiles to a side: a leap off the ledge brings each ring into view, and the chain takes it.
+    // Upright, a phone shows about six tiles to a side: from its ledge a ring is lit, with the chain button up, or he is told
+    // of it; either way a leap toward it lights it, and the chain takes it.
     if (name === 'up') for (const [id, room, col, row, floor] of [['hid_gallery', 'hall_of_tongues', 69, 15, 9], ['hid_lookout', 'stormwall_cliffs', 94, 18, 12], ['hid_cleft', 'steep_places', 61, 24, 19]]) {
-      // Off the screen from the ledge itself: he is told, and told what to press; the others are told whose it is.
-      const told = await phone.evaluate(([room, col, row]) => { const w = T.w; w.loadRoom(room, 'start'); for (const e of w.classic.ents) if (e.isFoe) e.remove = true; T.hero('elior'); T.put(col, row, 1); T.step(60); const hud = window.__remnant.game.scene.getScene('hud'), out = { lit: w.waymarks.aimed?.id ?? null, hint: w.waymarks.hint, text: hud.hintText.text }; T.hero('tirzah'); T.step(10); out.hers = w.waymarks.hint; T.hero('elior'); return out; }, [room, col, row]);
-      assert.ok(told.lit === null && /out of sight/.test(told.hint) && /then HOOK/.test(told.text) && /Elior's chains/.test(told.hers), `upright: ${id}'s ring is told of from its ledge (${JSON.stringify(told)})`);
+      // Off the screen from the ledge: he is told, and told what to press. The others are told whose it is.
+      const told = await phone.evaluate(([room, col, row]) => { const w = T.w; w.loadRoom(room, 'start'); for (const e of w.classic.ents) if (e.isFoe) e.remove = true; T.hero('elior'); T.put(col, row, 1); T.step(60); const hud = window.__remnant.game.scene.getScene('hud'), out = { lit: w.waymarks.aimed?.id ?? null, live: hud.btns.find((x) => x.a === 'chain').live, hint: w.waymarks.hint, text: hud.hintText.text }; T.hero('tirzah'); T.step(10); out.hers = w.waymarks.hint; T.hero('elior'); return out; }, [room, col, row]);
+      assert.ok((told.lit ? told.lit === id && told.live : /out of sight/.test(told.hint) && /then HOOK/i.test(told.text)) && /Elior's chains/.test(told.hers), `upright: ${id}'s ring is lit or told of from its ledge (${JSON.stringify(told)})`);
       const got = await phone.evaluate(([room, col, row]) => { const w = T.w, c = w.controls; w.loadRoom(room, 'start'); for (const e of w.classic.ents) if (e.isFoe) e.remove = true; T.hero('elior'); T.put(col - 1, row, 1); T.step(60); c.setTouchAxis(1, 0); T.until(() => w.player.x >= col * 16 + 8, 60); c.setTouch('jump', true); T.step(3); T.until(() => w.waymarks.ready || w.player.onGround, 60); const lit = w.waymarks.aimed?.id ?? null; c.setTouch('jump', false); c.setTouchAxis(0, 0); T.tap('chain'); T.until(() => !w.player.onRing, 120); T.until(() => w.player.onGround, 60); return { lit, row: w.player.feet / 16 }; }, [room, col, row]);
       assert.deepEqual(got, { lit: id, row: floor }, `upright: a leap lights ${id}'s ring, and the chain lands him by its mouth`);
     }
@@ -528,7 +529,7 @@ try {
     }
     await phone.context().close();
   }
-  console.log('Phone: every banner fits; sideways each ring is in view from its footing; upright a leap toward it brings it in, and the chain takes it');
+  console.log('Phone: every banner fits; sideways each ring is in view from its footing; upright it is lit or told of there, and after a leap toward it the chain takes it');
 
   assert.deepEqual(errors, [], 'no page errors');
   console.log('phaser waymarks: all checks passed');

@@ -15,7 +15,7 @@ const errors = [];
 const p = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
 p.on('pageerror', (e) => errors.push(e.stack ?? e.message));
 p.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('404')) errors.push(m.text()); });
-// High by choice: Auto steps down on a slow runner, and the braziers' haze is High's.
+// High by choice: Auto steps down on a slow runner before the Supernova, and the haze and the bending are High's.
 await p.addInitScript(() => localStorage.setItem('remnant-phaser.settings.v1', JSON.stringify({ quality: 'high', v: 5 })));
 const E = (fn, a) => p.evaluate(fn, a);
 const until = (fn, a, timeout = 30000) => p.waitForFunction(fn, a, { timeout });

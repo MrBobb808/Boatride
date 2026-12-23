@@ -38,7 +38,7 @@ export class Awakening {
     const s = this.w.save;
     if (!s.flags.unshorn) {
       s.flags.unshorn = true;
-      this.w.time.delayedCall(2600, () => this.w.toast('The Unshorn is yours: in the Shadow Mantle, press Transform again to ascend.'));
+      this.w.time.delayedCall(2600, () => this.w.toast('The Unshorn is yours. In the Shadow Mantle, press Transform again to ascend.'));
     }
   }
 
@@ -66,7 +66,7 @@ export class Awakening {
           if (p.mantleT > 0) { this.stage = 'beaten'; break; }
           s.mantle = 100;
           sfx('mantleReady');
-          w.banner('HE IS TOO STRONG', 'Take up the Shadow Mantle · G / the MANTLE button');
+          w.banner('HE IS TOO STRONG', 'Take up the Shadow Mantle · G / the Mantle button');
         }
         break;
       case 'prompt':

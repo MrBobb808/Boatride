@@ -9,8 +9,7 @@
 import { G, flag } from './ctx';
 import type { SaveData } from './state';
 import { masteryRank, WEAPON_FAMILIES, CONTRACT_IDS, contractWins } from './progression';
-import { ROOMS } from './rooms';
-import { FALLEN_CHAPTERS } from './fallenChapters';
+import { CH1_ROOMS, CROWN_CACHES, ch1Finds } from './roomFacts';
 
 export type Tally = 'parry' | 'finisher' | 'lamp' | 'daily';
 
@@ -124,19 +123,6 @@ const FLAWLESS_REWARD: Record<string, { title?: string; cape?: string }> = {
 };
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
-const CH1_ROOMS = ['sanctuary', 'ashen_road', 'village_square', 'cistern', 'temple_steps', 'temple_hall', 'covenant_chamber', 'crypt', 'upper_gallery', 'archive_vault', 'idol_antechamber', 'idol_sanctum'];
-let ch1Finds: { chests: string[]; lore: string[] } | null = null;
-/** Chapter I's chests and lore stones, read from the room data once. */
-function ch1Secrets() {
-  if (ch1Finds) return ch1Finds;
-  const chests: string[] = [], lore: string[] = [];
-  for (const id of CH1_ROOMS) for (const e of ROOMS[id]?.ents ?? []) {
-    if (e.t === 'chest') chests.push(e.id);
-    else if (e.t === 'lore') lore.push(e.id);
-  }
-  return (ch1Finds = { chests, lore });
-}
-const CROWN_CACHES = () => FALLEN_CHAPTERS.filter((c) => c.n <= 9).flatMap((c) => c.caches);
 
 const tally = (s: SaveData, k: Tally) => s.valor?.n[k] ?? 0;
 const count = (s: SaveData, k: Tally, max: number) => [Math.min(max, tally(s, k)), max] as const;
@@ -177,9 +163,9 @@ export const TROPHIES: Trophy[] = [
   { id: 'lamps_ch1', name: 'Lamplighter', desc: 'Break every lamp in Chapter I (they need not fall on the same visit).', cat: 'Journey', icon: 'lamp', title: 'Lamplighter', cape: 'lamp', prog: (s) => lampProgress(s) },
   { id: 'lamps_200', name: 'Oil and Ember', desc: 'Break 200 lamps.', cat: 'Journey', icon: 'lamp', tally: 'lamp', prog: (s) => count(s, 'lamp', 200) },
   { id: 'ch1_secrets', name: 'Hearthward\'s Secrets', desc: 'Open every chest and read every lore stone in Chapter I.', cat: 'Journey', icon: 'book', title: 'the Seeker', cape: 'linen',
-    prog: (s) => { const f = ch1Secrets(); return [f.chests.filter((id) => s.opened.includes(id)).length + f.lore.filter((id) => s.lore.includes(id)).length, f.chests.length + f.lore.length]; } },
+    prog: (s) => { const f = ch1Finds(); return [f.chests.filter((id) => s.opened.includes(id)).length + f.lore.filter((id) => s.lore.includes(id)).length, f.chests.length + f.lore.length]; } },
   { id: 'crown_caches', name: 'Crown Hoards', desc: 'Find all nine hidden caches of Chapters VII, VIII and IX.', cat: 'Journey', icon: 'fragment', title: 'Treasure-Finder',
-    prog: (s) => { const c = CROWN_CACHES(); return [c.filter((id) => s.secrets.includes(id)).length, c.length]; } },
+    prog: (s) => { const c = CROWN_CACHES; return [c.filter((id) => s.secrets.includes(id)).length, c.length]; } },
   { id: 'swift_ch1', name: 'Pilgrim\'s Pace', desc: 'Finish Chapter I within 25 minutes of a new journey.', cat: 'Journey', icon: 'dodge', hidden: true },
   { id: 'low_ch9', name: 'The Few', desc: 'Finish Chapter IX below level 120.', cat: 'Journey', icon: 'heart', hidden: true },
   { id: 'ng_plus', name: 'Called Again', desc: 'Begin New Game+.', cat: 'Journey', icon: 'chapters', title: 'Twice-Called', prog: (s) => [Math.min(1, s.ng), 1] },

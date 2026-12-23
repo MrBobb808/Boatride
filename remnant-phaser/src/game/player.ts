@@ -1364,7 +1364,7 @@ export class Player {
     this.placeAt(spot.x, spot.y, Math.sign(f.x - spot.x) || this.face);
     this.w.spark(this.x, this.y, 0xffe6a8, 16);
     this.startMove({ ...this.moves.pstrike, dmg: this.moves.pstrike.dmg * (1 + Math.min(5, this.phantomN - 1) * 0.15) });
-    if (this.phantomN === 3) this.w.toast('Judgment Cross ready · STRIKE');
+    if (this.phantomN === 3) this.w.toast('Judgment Cross ready · Strike');
   }
   private startCross() {
     this.w.save.ce -= 10;

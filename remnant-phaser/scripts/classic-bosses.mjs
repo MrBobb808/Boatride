@@ -70,7 +70,7 @@ try {
     await warp(page, ROOMS.idol);
     await enter(page, 'idol');
     await fighting(page);
-    await page.waitForTimeout(400);
+    await until(page, () => window.__remnant.hud.boss[2] > 0); // the HUD comes back as the opening shot's bars leave
     const { column: c, boss: b } = await E(page, () => window.__remnant.hud);
     assert.ok(b[2] > 0, 'the boss bar shows');
     assert.ok(!(b[0] < c[0] + c[2] && c[0] < b[0] + b[2] && b[1] < c[1] + c[3] && c[1] < b[1] + b[3]), `the boss bar (${b}) keeps clear of Elior's column (${c})`);

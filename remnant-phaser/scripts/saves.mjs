@@ -78,10 +78,10 @@ try {
   await page.waitForFunction(() => window.__remnant?.game?.scene.isActive('title'));
   const btn = () => E(page, () => document.querySelector('[data-k=title_live_0]')?.textContent);
   let b = await btn();
-  assert.ok(b && /live slot 2 · level 12/.test(b), `the title offers the live slot (${b})`);
+  assert.ok(b && /live slot 2, level 12/.test(b), `the title offers the live slot (${b})`);
   await page.click('[data-k=title_live_0]');
   b = await btn();
-  assert.ok(/Tap again/.test(b), 'replacing a Phaser journey asks for a second tap');
+  assert.ok(/Press again/.test(b), 'replacing a Phaser journey asks for a second tap');
   await page.screenshot({ path: 'qa/saves-title.png' });
   await page.click('[data-k=title_live_0]');
   await inWorld(page);

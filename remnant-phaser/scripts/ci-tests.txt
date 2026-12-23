@@ -1,6 +1,14 @@
 # The Phaser build's browser checks, one per line, run by CI in shards (scripts/ci-shard.mjs). Run after `npm run build`.
 smoke.mjs
 menu.mjs
+menu-fit.mjs
+menu-care.mjs
+menu-pad.mjs
+menu-cost.mjs
+hud-layout.mjs
+hero-gear.mjs
+fmt.test.mjs
+room-index.mjs
 journey.mjs
 story-flow.mjs
 modes-water.mjs
@@ -95,4 +103,5 @@ ch14-walls.mjs
 wings.mjs
 numbers.mjs
 marks.mjs
+sudden.mjs
 frame-guard.mjs

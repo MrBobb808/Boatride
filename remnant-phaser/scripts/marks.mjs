@@ -268,8 +268,8 @@ try {
   await story.evaluate(() => { const w = window.__remnant.world; Object.assign(w.save.flags, { intro_done: true, relic_taken: true, ch10_intro: true, ch1_done: true, ending_done: true }); w.save.level = 40; w.persist(); });
   await story.goto(base + '?debug&autostart');
   await story.waitForFunction(() => window.__remnant?.world?.player && !window.__remnant.G.inCutscene, null, { timeout: 60000 });
-  await story.evaluate(() => window.__remnant.G.ui.openMenu('chapters'));
-  await story.click('[data-k=extreme_start]');
+  await story.evaluate(() => window.__remnant.G.ui.openMenu('modes'));
+  await story.click('[data-k=mode_extreme]'); await story.click('[data-k=extreme_start]');
   await story.waitForFunction(() => { const w = window.__remnant.world, r = w.classic.story.ch3.rounds; return w.room.id === 'trial_arena' && r.active && r.extreme && r.round === 1 && w.canUseKit; }, null, { timeout: 60000 });
   const S = (fn, arg) => story.evaluate(fn, arg);
   const extreme = await S(() => {
@@ -352,10 +352,10 @@ try {
   });
   const enter = async (marked) => {
     await fire.evaluate(() => window.__remnant.G.ui.openMenu('chapters'));
-    await fire.click('[data-k=ch_replay_7]'); await fire.waitForSelector('[data-k=fire_go]');
+    await fire.click('[data-k=ch_7]'); await fire.click('[data-k=ch_replay]'); await fire.waitForSelector('[data-k=fire_go]');
     if (marked) {
       await fire.click('[data-k=fire_marked]');
-      assert.match(await fire.textContent('[data-k=fire_sum]'), /Heat 1 · Refined I /, 'it is worth heat like the others');
+      assert.match(await fire.textContent('[data-k=fire_sum]'), /Heat 1\. Refined I /, 'it is worth heat like the others');
       await fire.locator('[data-k=fire_marked]').scrollIntoViewIfNeeded();
       const box = await fire.locator('[data-k=fire_marked]').boundingBox();
       assert.ok(box.height >= 44, `a finger's height (${box.height})`);

@@ -4,10 +4,11 @@ import Phaser from 'phaser';
 import { settings } from '../classic/shim/settings';
 import { G } from '../classic/shim/ctx';
 import { h, btn, layerCount } from '../../../remnant/src/ui/dom';
-import { iconUrl } from '../../../remnant/src/ui/icons';
+import { ic } from '../../../remnant/src/ui/kit';
 import { LESSONS } from '../../../remnant/src/ui/coach';
 import { LORE, ITEMS } from '../../../remnant/src/game/data';
 import { haptic } from '../../../remnant/src/core/haptics';
+import { heavyButtonFor } from './moveInfo';
 import type { WorldApi } from './types';
 import type { World } from '../scenes/World';
 import { hasWings, WINGS, WINGS_LORE } from './wings';
@@ -80,7 +81,8 @@ function busy(w: World) {
 /** Every frame of the World: once he has the wings and the moment is quiet, the card says so, once for good. */
 export function tickWingsCard(w: World, dt: number) {
   if (card) {
-    const hush = busy(w);
+    // A banner takes the middle of the screen: the card stands aside for it, and has its time after.
+    const hush = busy(w) || !!document.querySelector('.banner');
     card.classList.toggle('hush', hush);
     if (!hush && (upFor += dt) > 16) shut();
     return;
@@ -92,17 +94,19 @@ export function tickWingsCard(w: World, dt: number) {
   calm = upFor = 0;
   s.lore.push(WINGS_LORE);
   const L = LORE[WINGS_LORE], both = s.keyItems.includes('eagle_wings'), how = both ? 'Jump a third time in the air' : 'Jump again in the air', host = document.getElementById('ui')!;
-  const says = h('p', { style: 'grid-column:1 / -1;margin:0' }, how + (both ? ': the wings bear every hero up once more, on every journey.' : ': the wings bear every hero up, on every journey.'));
-  const verse = h('p', { class: 'muted', style: 'grid-column:1 / -1;font-style:italic;font-size:0.82em;line-height:1.35;margin:0' }, `“${L.text}” ${L.ref}`);
+  const says = h('p', null, how + (both ? ': the wings bear every hero up once more, on every journey.' : ': the wings bear every hero up, on every journey.'));
+  const words = h('p', { class: 'verse' }, `“${L.text}”`, h('cite', null, L.ref));
   // Play goes on under it, so only Close takes a touch.
-  card = h('div', { class: 'coach gift', role: 'status', 'data-k': 'gift_wings', style: 'width:min(480px, calc(100vw - 32px));display:grid;grid-template-columns:auto minmax(0, 1fr) auto;gap:4px 12px;pointer-events:none' },
-    h('div', { class: 'coach-key', style: 'animation:none;width:40px;height:40px', 'aria-hidden': 'true' }, h('img', { src: iconUrl('eagle', '#f6dea0'), alt: '', style: 'width:28px;height:28px' })),
-    h('div', { class: 'eyebrow' }, ITEMS[WINGS].name),
-    btn('Close', shut, 'btn small coach-skip', { 'data-k': 'gift_close', style: 'min-width:44px;min-height:44px;pointer-events:auto' }),
-    says, verse);
+  card = h('div', { class: 'coach gift', role: 'status', 'data-k': 'gift_wings' },
+    h('div', { class: 'coach-key' }, ic('eagle')), h('div', { class: 'eyebrow' }, ITEMS[WINGS].name),
+    btn('Close', shut, 'btn small coach-skip', { 'data-k': 'gift_close' }), says, words);
   host.appendChild(card);
-  // Large text on a small phone: the lesson alone, clear of the hero and the buttons. The verse is kept in the Inscriptions.
-  if (card.offsetHeight > host.clientHeight * 0.36) { says.textContent = how + '.'; verse.remove(); }
+  // Large text on a phone: clear of the hero and of the buttons that stand highest beside it, without the verse (it is kept in the
+  // Inscriptions), and on a small one with the lesson alone.
+  const cam = w.cameras.main, z = host.clientWidth / w.scale.width, touch = w.controls.device === 'touch', low = (w.player.feet - 48 - cam.worldView.y) * cam.zoom * z;
+  const end = Math.min(low, ...w.hud.btns.filter((b) => touch && (b.a === 'transform' || (b.a === 'heavy' && heavyButtonFor(w.player.hero)))).map((b) => (b.y - b.r) * z - 4)), over = () => card!.getBoundingClientRect().bottom > end;
+  if (over()) words.remove();
+  if (over()) says.textContent = how + '.';
   w.events.once('shutdown', shut);
   w.playEffect('wingBeat');
   w.persist();

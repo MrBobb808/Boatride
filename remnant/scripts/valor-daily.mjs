@@ -89,7 +89,7 @@ try {
   for (const id of ['defeat_idol', 'defeat_gatekeeper', 'kills_1000', 'trial_10', 'stage3', 'level_50']) assert.equal(g[id], 0, `${id} credited from the older save`);
   for (const id of ['flawless_idol', 'parry_25', 'rush_done', 'defeat_marshal', 'trial_30', 'lamps_200', 'swift_ch1']) assert.equal(g[id], undefined, `${id} is not provable from the save`);
   await step(page, 260);
-  assert.match(await page.locator('.toast').allInnerTexts().then(t => t.join('|')), /Trials of Valor: \d+ trophies recognised/);
+  assert.match(await page.locator('.toast').allInnerTexts().then(t => t.join('|')), /Trials of Valor \d+ trophies recognised/);
   console.log('Retroactive credit from an older save:', Object.keys(g).join(', '));
 
   // Parries through Elior's real parry path.
@@ -129,7 +129,8 @@ try {
   console.log(`Lamplighter won after ${lampTotal} lamps in 12 rooms, broken over two visits each`);
 
   // A boss without a scratch and a parry-kill, then a boss with a hit taken: the Boss Rush, driven like boss-rush.mjs.
-  await page.evaluate(() => { const { G } = window.__remnant; G.world.load('sanctuary', 'start'); G.inCutscene = false; G.ui.openMenu('chapters'); });
+  await page.evaluate(() => { const { G } = window.__remnant; G.world.load('sanctuary', 'start'); G.inCutscene = false; G.ui.openMenu('modes'); });
+  await page.locator('[data-k=mode_rush]').click();
   await page.locator('[data-k=rush_start]').click();
   await page.waitForFunction(() => { const W = window.__remnant.G.world, R = W.story.ch3.rounds; return W.room.id === 'trial_arena' && R.active && R.rush && !W.transitioning; }, null, { timeout: 15000 });
   const fight = (merciless) => page.evaluate((merciless) => {
@@ -166,10 +167,11 @@ try {
   console.log('Rush fights:', JSON.stringify(rush1), '→ flawless Idol, parry-kill and rush finish won; the struck Gatekeeper fight was not flawless');
   await page.locator('[data-k=go_leave]').click();
   await page.waitForFunction(() => { const W = window.__remnant.G.world; return W.room.id !== 'trial_arena' && !W.transitioning; }, null, { timeout: 15000 });
-  await page.evaluate(() => window.__remnant.G.ui.openMenu('settings'));
+  await page.evaluate(() => window.__remnant.G.ui.openMenu('set_game'));
   await page.locator('[data-k=bdmerciless]').click();
   await page.keyboard.press('Escape');
-  await page.evaluate(() => window.__remnant.G.ui.openMenu('chapters'));
+  await page.evaluate(() => window.__remnant.G.ui.openMenu('modes'));
+  await page.locator('[data-k=mode_rush]').click();
   await page.locator('[data-k=rush_start]').click();
   await page.waitForFunction(() => { const W = window.__remnant.G.world, R = W.story.ch3.rounds; return W.room.id === 'trial_arena' && R.active && R.rush && !W.transitioning; }, null, { timeout: 15000 });
   await fight(true);
@@ -178,19 +180,19 @@ try {
   assert.ok(g.flawless_gatekeeper > 0, 'A clean Gatekeeper fight now counts');
   await page.locator('[data-k=go_leave]').click();
   await page.waitForFunction(() => { const W = window.__remnant.G.world; return W.room.id !== 'trial_arena' && !W.transitioning; }, null, { timeout: 15000 });
-  await page.evaluate(() => window.__remnant.G.ui.openMenu('settings'));
+  await page.evaluate(() => window.__remnant.G.ui.openMenu('set_game'));
   await page.locator('[data-k=bdhard]').click();
   await page.keyboard.press('Escape');
   console.log('Merciless rush won Without Mercy');
 
   // The menu: grid, hidden trophies, title and cape; the title shows on the Character tab; the cape draws.
   await page.evaluate(() => { document.querySelectorAll('.valor-toast,.toast').forEach(e => e.remove()); window.__remnant.G.ui.openMenu('valor'); });
-  await page.locator('.trophy[data-trophy=parry_25].won').waitFor();
-  assert.equal(await page.locator('.trophy[data-trophy=low_ch9] b').innerText(), '???', 'Hidden trophies stay hidden');
-  assert.equal(await page.locator('.trophy[data-trophy=riposte] b').innerText(), 'Answer in Kind', 'A won hidden trophy is revealed');
-  assert.match(await page.locator('.trophy[data-trophy=parry_100] .trophy-bar').innerText(), /26\/100/); // 25 parries and the one before the kill
-  await page.locator('[data-k=title_riposte]').click();
-  await page.locator('[data-k=cape_royal]').click();
+  await page.locator('[data-trophy=parry_25][data-won=true]').waitFor();
+  assert.equal(await page.locator('[data-trophy=low_ch9] .nm').innerText(), '???', 'Hidden trophies stay hidden');
+  assert.equal(await page.locator('[data-trophy=riposte] .nm').innerText(), 'Answer in Kind', 'A won hidden trophy is revealed');
+  assert.match(await page.locator('[data-trophy=parry_100] .sub').innerText(), /26 of 100/); // 25 parries and the one before the kill
+  await page.locator('[data-k=valor_title]').click(); await page.locator('[data-k=title_riposte]').click();
+  await page.locator('[data-k=valor_cape]').click(); await page.locator('[data-k=cape_royal]').click();
   await page.screenshot({ path: 'qa/valor-menu-desktop.png' });
   await page.evaluate(() => window.__remnant.G.ui.openMenu('character'));
   assert.equal(await page.locator('[data-k=worn_title]').innerText(), 'the Answerer');
@@ -226,9 +228,10 @@ try {
   assert.ok(days.a.mods.length >= 1 && days.a.mods.length <= 2);
   console.log(`Today ${days.a.key}: ${days.a.mods.join(' + ')}; tomorrow ${days.c.key}: ${days.c.mods.join(' + ')}`);
 
-  await dp.evaluate(() => window.__remnant.G.ui.openMenu('chapters'));
-  await dp.locator('[data-daily="2026-10-22"]').scrollIntoViewIfNeeded();
-  assert.equal(await dp.locator('[data-daily] .daily-rule').count(), days.a.mods.length);
+  await dp.evaluate(() => window.__remnant.G.ui.openMenu('modes'));
+  await dp.locator('[data-k=mode_daily]').tap();
+  await dp.locator('[data-daily="2026-10-22"]').waitFor();
+  assert.equal(await dp.locator('.dock [data-mod]').count(), days.a.mods.length);
   await dp.screenshot({ path: 'qa/daily-chapters-phone.png' });
   const snap = await dp.evaluate(campaign), before = await dp.evaluate(purse);
   const start = await dp.evaluate(() => { const s = window.__remnant.G.save; s.hp = 40; return { hp: s.hp, room: window.__remnant.G.world.room.id }; });
@@ -246,7 +249,7 @@ try {
   const ranked = await dp.evaluate(playDaily, 10);
   assert.equal(ranked.completed, 10, 'All ten waves cleared');
   await dp.locator('[data-k=go_again]').waitFor({ timeout: 15000 });
-  assert.ok(await dp.getByText('TRIAL WON', { exact: true }).isVisible());
+  assert.ok(await dp.getByText('The trial is won', { exact: true }).isVisible());
   assert.ok(await dp.locator('[data-k=daily_reward]').isVisible(), 'First clear pays the reward');
   const fit = await dp.evaluate(() => { const r = document.querySelector('.gameover').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 1 && r.top >= 0 && r.bottom <= innerHeight + 1; });
   assert.ok(fit, 'Daily card fits a landscape iPhone');
@@ -276,13 +279,13 @@ try {
   await dp.waitForFunction((room) => { const W = window.__remnant.G.world; return W.room.id === room && !W.transitioning && !W.story.ch3.rounds.daily; }, start.room, { timeout: 15000 });
   assert.equal(await dp.evaluate(() => window.__remnant.G.save.hp), start.hp, 'Health is handed back on leaving');
   assert.equal(await dp.evaluate(campaign), snap);
-  await dp.evaluate(() => window.__remnant.G.ui.openMenu('chapters'));
+  await dp.evaluate(() => window.__remnant.G.ui.openMenu('modes'));
   assert.ok(await dp.locator('[data-k=daily_ranked]').isDisabled(), 'Ranked attempt used for today');
   assert.match(await dp.locator('[data-k=daily_status]').innerText(), /reward claimed/i);
   await dp.locator('[data-k=daily_board]').tap();
-  assert.equal(await dp.locator('.daily-board .b-row:not(.b-head)').count(), 1);
+  assert.equal(await dp.locator('.board .b-row').count(), 1);
   await dp.screenshot({ path: 'qa/daily-board-phone.png' });
-  await dp.locator('[data-k=daily_close]').tap();
+  await dp.locator('[data-k=daily_board_card_close]').tap();
   await dp.keyboard.press('Escape');
   console.log('Practice run: same foes, unranked, no second reward; health returned; ranked button locked');
 
@@ -336,7 +339,7 @@ try {
 
   // The next day: a new key, the ranked attempt is back.
   await dp.clock.setFixedTime(tomorrow);
-  await dp.evaluate(() => { const { G } = window.__remnant; G.world.load('sanctuary', 'start'); G.inCutscene = false; G.ui.openMenu('chapters'); });
+  await dp.evaluate(() => { const { G } = window.__remnant; G.world.load('sanctuary', 'start'); G.inCutscene = false; G.ui.openMenu('modes'); });
   assert.equal(await dp.locator('[data-daily]').getAttribute('data-daily'), '2026-10-23');
   assert.ok(!(await dp.locator('[data-k=daily_ranked]').isDisabled()), 'A new day brings a new ranked attempt');
   assert.match(await dp.locator('[data-k=daily_status]').innerText(), /First full clear today/);
@@ -345,11 +348,11 @@ try {
 
   // Valor at phone size.
   await dp.evaluate(() => { document.querySelectorAll('.valor-toast,.toast').forEach(e => e.remove()); window.__remnant.G.ui.openMenu('valor'); });
-  await dp.locator('.trophy[data-trophy=daily_1].won').waitFor();
-  const grid = await dp.evaluate(() => { const r = document.querySelector('.trophy-grid').getBoundingClientRect(); return { w: r.width, scroll: document.documentElement.scrollWidth <= innerWidth + 1 }; });
+  await dp.locator('[data-trophy=daily_1][data-won=true]').waitFor();
+  const grid = await dp.evaluate(() => { const r = document.querySelector('.lst .rows').getBoundingClientRect(); return { w: r.width, scroll: document.documentElement.scrollWidth <= innerWidth + 1 }; });
   assert.ok(grid.scroll, 'No sideways scroll on the phone');
   await dp.screenshot({ path: 'qa/valor-menu-phone.png' });
-  await dp.locator('.valor').evaluate((el) => { el.scrollTop = 420; });
+  await dp.locator('.lst .rows').evaluate((el) => { el.scrollTop = 420; });
   await dp.screenshot({ path: 'qa/valor-menu-phone-2.png' });
   await dctx.close();
   assert.deepEqual(errors, []);

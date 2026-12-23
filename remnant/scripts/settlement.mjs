@@ -96,10 +96,10 @@ try {
   await flags(page, STAGES.ch1);
   await page.evaluate(() => { const { G } = window.__remnant; G.world.restAtAltar(G.world.ents.find(e => e.idKey === 'sanctuary')); });
   await page.locator('[data-k=altar_travel]').click();
-  assert.match(await page.locator('.travel-group .eyebrow').first().textContent(), /Remnant's Rest/);
+  assert.match(await page.locator('[data-k^=travel_ch_]').first().textContent(), /Remnant's Rest/);
   await page.locator('[data-k=travel_remnant_rest]').click();
   await page.waitForFunction(() => window.__remnant.G.world.room.id === 'remnant_rest' && !window.__remnant.G.world.transitioning);
-  await banner(page, 'REMNANT\'S REST');
+  await banner(page, 'Remnant\'s Rest');
   await idle(page);
   const fresh = await restState(page);
   assert.equal(fresh.tier, 0, 'fresh after Chapter I: a camp of tents');
@@ -148,14 +148,14 @@ try {
   // ---------------------------------------------------------------- tier 1: the locket
   await flags(page, STAGES.ch2);
   await arrive(page);
-  await banner(page, 'THE SETTLEMENT GROWS');
+  await banner(page, 'The Settlement Grows');
   const t1 = await restState(page);
   assert.equal(t1.tier, 1);
   assert.ok(t1.npcs.includes('ilan') && !t1.npcs.includes('dov'), 'the market opens at tier 1, not the smithy');
   const stock1 = await page.evaluate(async () => {
     const { G } = window.__remnant, W = G.world;
     await W.story.talk(W.ents.find(e => e.kind === 'ilan'));
-    return [...document.querySelectorAll('[data-k^=buy_]')].map(b => b.dataset.k);
+    return [...document.querySelectorAll('[data-offer]')].map(b => 'buy_' + b.dataset.offer);
   });
   assert.ok(stock1.includes('buy_covenant_fragment') && !stock1.includes('buy_pilgrim_boots'), 'tier 1 stock');
   await page.getByRole('button', { name: 'Leave', exact: true }).click();
@@ -181,19 +181,20 @@ try {
   // ---------------------------------------------------------------- mid save: tier 2 services
   await flags(page, STAGES.mid);
   await arrive(page);
-  await banner(page, 'THE SETTLEMENT GROWS');
+  await banner(page, 'The Settlement Grows');
   await idle(page);
   const t2 = await restState(page);
   assert.equal(t2.tier, 2, 'mid (Chapter IV with the captives): a village');
   for (const k of ['ilan', 'dov', 'ezra', 'talia', 'barak']) assert.ok(t2.npcs.includes(k), `${k} lives here at tier 2`);
   assert.ok(!t2.npcs.includes('hanan') && !t2.npcs.includes('arshan'));
   await page.evaluate(async () => { const { G } = window.__remnant, W = G.world; await W.story.talk(W.ents.find(e => e.kind === 'dov')); });
-  await page.getByRole('button', { name: 'Forge', exact: true }).click();
-  assert.equal(await page.locator('[data-k=cr_settlers_ward]').count(), 1, 'the settlement-only recipe at the Rest\'s forge');
-  assert.equal(await page.locator('[data-k=cr_rest_standard]').count(), 0, 'the festival standard waits for tier 4');
+  await page.locator('[data-k=shop_forge]').click();
+  assert.equal(await page.locator('[data-k=recipe_settlers_ward]').count(), 1, 'the settlement-only recipe at the Rest\'s forge');
+  assert.equal(await page.locator('[data-k=recipe_rest_standard]').count(), 0, 'the festival standard waits for tier 4');
   const forged = await page.evaluate(() => { const s = window.__remnant.G.save; s.materials.iron_scrap = 8; s.materials.covenant_fragment = 4; s.silver += 500; });
   void forged;
-  await page.getByRole('button', { name: 'Forge', exact: true }).click();
+  await page.locator('[data-k=shop_forge]').click();
+  await page.locator('[data-k=recipe_settlers_ward]').click();
   await page.locator('[data-k=cr_settlers_ward]').click();
   assert.equal(await page.evaluate(() => window.__remnant.G.save.inventory.filter(i => i.id === 'settlers_ward').length), 1, 'Settler\'s Ward forged');
   await page.getByRole('button', { name: 'Leave', exact: true }).click();
@@ -209,7 +210,7 @@ try {
   });
   assert.deepEqual(healer, { first: { hp: true, balm: true }, again: true }, 'the healer mends once per visit');
   // Elsewhere the old stall and forge are unchanged.
-  const elsewhere = await page.evaluate(() => { const { G } = window.__remnant; G.world.load('sanctuary', 'altar'); G.ui.openShop('merchant'); return [...document.querySelectorAll('[data-k^=buy_]')].map(b => b.dataset.k); });
+  const elsewhere = await page.evaluate(() => { const { G } = window.__remnant; G.world.load('sanctuary', 'altar'); G.ui.openShop('merchant'); return [...document.querySelectorAll('[data-offer]')].map(b => 'buy_' + b.dataset.offer); });
   assert.ok(!elsewhere.includes('buy_covenant_fragment'), 'the Rest\'s stock stays at the Rest');
   await page.getByRole('button', { name: 'Leave', exact: true }).click();
   await arrive(page);
@@ -220,7 +221,7 @@ try {
   // ---------------------------------------------------------------- tier 3, then the late save: tier 4
   await flags(page, STAGES.ch6);
   await arrive(page);
-  await banner(page, 'THE SETTLEMENT GROWS');
+  await banner(page, 'The Settlement Grows');
   await idle(page);
   const t3 = await restState(page);
   assert.equal(t3.tier, 3);
@@ -228,7 +229,7 @@ try {
   await shoot(page, 'rest-t3-phone', [88, 108]);
   await flags(page, STAGES.late);
   await arrive(page);
-  await banner(page, 'THE SETTLEMENT GROWS');
+  await banner(page, 'The Settlement Grows');
   await idle(page);
   const t4 = await restState(page);
   assert.equal(t4.tier, 4, 'late (VII–IX rescues): the town at festival');
@@ -263,7 +264,7 @@ try {
   const late = await boot(desk, [...STAGES.ch1, ...STAGES.ch2, ...STAGES.mid, ...STAGES.ch6, ...STAGES.late]);
   await late.evaluate(() => { const { G } = window.__remnant; G.world.load('sanctuary', 'altar'); void G.world.transition('remnant_rest', 'altar'); });
   await late.waitForFunction(() => window.__remnant.G.world.room.id === 'remnant_rest' && !window.__remnant.G.world.transitioning);
-  await banner(late, 'REMNANT\'S REST');
+  await banner(late, 'Remnant\'s Rest');
   const direct = await restState(late);
   assert.equal(direct.tier, 4, 'an old late-game save sees the full town on its first visit');
   await idle(late);

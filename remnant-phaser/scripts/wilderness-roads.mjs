@@ -38,7 +38,9 @@ try {
       /** Fell what stands in the room, as a blow would; an Undying is struck again as it kneels. */
       window.fell = () => { for (const e of window.foes()) { e.invuln = 0; e.takeHit({ dmg: 1e9, poise: 0, kx: 0, ky: 0, dir: 0, kind: 'ability', noKnock: true }); if (!e.dying) { e.invuln = 0; e.takeHit({ dmg: 1e9, poise: 0, kx: 0, ky: 0, dir: 0, kind: 'ability', noKnock: true }); } } };
       /** Take up what lies on the floor, and close a grade card by its first Strand. */
-      window.gather = () => { for (const d of w.classic.ents.filter((e) => e.loot && !e.remove)) { d.remove = true; w.collect(d.loot); } for (let k = 0; k < 8; k++) { window.step(8); document.querySelector('[data-k=wild_grade] button:not(:disabled)')?.click(); } };
+      /** Press a card's button by script. A layer lets any press by for its first 150 ms (ui/dom.ts ghostClick). */
+      window.tap = (sel) => { if (!document.querySelector(sel)) return false; const t = performance.now(); while (performance.now() - t < 160); document.querySelector(sel).click(); return true; };
+      window.gather = () => { for (const d of w.classic.ents.filter((e) => e.loot && !e.remove)) { d.remove = true; w.collect(d.loot); } for (let k = 0; k < 8; k++) { window.step(8); window.tap('[data-k=wild_grade] button:not(:disabled)'); } };
       window.strands = () => { const s = W.state().strands; return s.zeal + s.wisdom + s.endurance; };
       window.use = (label) => { const i = w.interactables.find((i) => i.label === label); w.player.placeAt(i.x, i.y, 1); window.step(3); w.controls.setTouch('interact', true); window.step(2); w.controls.setTouch('interact', false); window.step(2); };
     });
@@ -197,29 +199,29 @@ try {
     window.fell(); window.gather();
     window.use('Look on the altar');
     out.offer = W.state().curseOffer; out.text = document.querySelector('[data-k=wild_altar]')?.textContent ?? '';
-    out.focus = document.activeElement?.dataset?.k; out.tall = [...document.querySelectorAll('[data-k=wild_altar] button')].every((b) => b.getBoundingClientRect().height >= 44);
+    out.focus = document.querySelector('[data-k=wild_altar] [data-autofocus]')?.dataset.k; out.tall = [...document.querySelectorAll('[data-k=wild_altar] button')].every((b) => b.getBoundingClientRect().height >= 44);
     const m0 = W.state().manna, s0 = window.strands();
-    document.querySelector('[data-k=wild_curse_leave]').click(); window.step(4);
+    window.tap('[data-k=wild_curse_leave]'); window.step(4);
     out.left = { same: W.state().manna === m0 && window.strands() === s0 && !W.state().curses.length, mult: W.state().mannaMult, still: w.interactables.includes(at) };
     window.use('Look on the altar');
-    document.querySelector('[data-k=wild_curse_take]').click(); window.step(4);
+    window.tap('[data-k=wild_curse_take]'); window.step(4);
     out.taken = { curses: W.state().curses, mult: W.state().mannaMult, gone: !w.interactables.includes(at), saved: W.saved().curses };
     // The next foes' manna, against the same foes without the curse.
     window.enter(st.ids[4]); out.cursed = (() => { const e = window.foes()[0]; return { hp: e.maxHp, dmg: e.dmg }; })();
     const drops = () => { const a = W.state().manna; window.fell(); window.gather(); return W.state().manna - a; };
     out.manna = drops();
     window.enter(altar(5)); window.fell(); window.gather();
-    out.second = W.state().curseOffer; window.use('Look on the altar'); document.querySelector('[data-k=wild_curse_take]').click(); window.step(4);
+    out.second = W.state().curseOffer; window.use('Look on the altar'); window.tap('[data-k=wild_curse_take]'); window.step(4);
     out.two = { curses: W.state().curses, mult: W.state().mannaMult };
     // A third is never offered, even were another altar met.
     window.enter(altar(1)); out.third = W.state().curseOffer;
     const dry = W.state().curses.includes('cisterns');
-    w.save.balm = 0; window.enter(st.ids[7]); window.step(60); out.balm = { dry, balm: w.save.balm, max: w.save.balmMax }; document.querySelector('[data-k=wild_go_on]')?.click();
+    w.save.balm = 0; window.enter(st.ids[7]); window.step(60); out.balm = { dry, balm: w.save.balm, max: w.save.balmMax }; window.tap('[data-k=wild_go_on]');
     // The same room of the same seed without a curse.
     const again = window.begin(seed); window.enter(again.ids[4]); out.mannaPlain = drops();
     return out;
   }, altarSeed);
-  assert.ok(!bargain.early && bargain.offer && /For the rest of the run/.test(bargain.text) && /double manna/.test(bargain.text) && /KJV/.test(bargain.text) && bargain.tall && bargain.focus === 'wild_curse_leave', `once the room is clear the altar's card names its curse and its price, and opens on Leave it (${JSON.stringify(bargain)})`);
+  assert.ok(!bargain.early && bargain.offer && /for the rest of the run/i.test(bargain.text) && /double manna/i.test(bargain.text) && /KJV/.test(bargain.text) && bargain.tall && bargain.focus === 'wild_curse_leave', `once the room is clear the altar's card names its curse and its price, and opens on Leave it (${JSON.stringify(bargain)})`);
   assert.ok(bargain.left.same && bargain.left.mult === 1 && bargain.left.still, `leaving it costs nothing, and it may be looked on again (${JSON.stringify(bargain.left)})`);
   assert.ok(bargain.taken.curses.length === 1 && bargain.taken.curses[0] === bargain.offer && bargain.taken.mult === 2 && bargain.taken.gone && bargain.taken.saved.length === 1, `taken, it is borne and kept, and the altar is spent (${JSON.stringify(bargain.taken)})`);
   assert.equal(bargain.manna, bargain.mannaPlain * 2, `the same foes leave double the manna (${bargain.manna} against ${bargain.mannaPlain})`);
@@ -236,9 +238,9 @@ try {
         const st = window.begin(s), id = st.forks[slot].find((d) => d.stop === 'altar').id;
         window.enter(id); if (W.state().curseOffer !== c) continue;
         window.enter(st.ids[slot + 3]); const a = window.foes()[0], x = { hp: a.maxHp, dmg: a.dmg };
-        window.enter(id); window.fell(); window.gather(); window.use('Look on the altar'); document.querySelector('[data-k=wild_curse_take]').click(); window.step(4);
+        window.enter(id); window.fell(); window.gather(); window.use('Look on the altar'); window.tap('[data-k=wild_curse_take]'); window.step(4);
         window.enter(st.ids[slot + 3]); const b = window.foes()[0];
-        w.save.balm = 0; window.enter(st.ids[slot + 2]); window.step(60); document.querySelector('[data-k=wild_go_on]')?.click();
+        w.save.balm = 0; window.enter(st.ids[slot + 2]); window.step(60); window.tap('[data-k=wild_go_on]');
         out[c] = { hp: +(b.maxHp / x.hp).toFixed(2), dmg: +(b.dmg / x.dmg).toFixed(2), balm: w.save.balm > 0 };
         break;
       }
@@ -395,7 +397,7 @@ try {
     const g = () => W.guide()?.target.label;
     out.fork = g(); out.at = W.guide().point.x < w.room.exits[0].x * 16;
     window.enter(st.forks[1][1].id); window.fell(); window.gather(); out.altar = g();
-    window.use('Look on the altar'); document.querySelector('[data-k=wild_curse_take]').click(); window.step(4); out.on = g();
+    window.use('Look on the altar'); window.tap('[data-k=wild_curse_take]'); window.step(4); out.on = g();
     window.G = window.__remnant.G; window.G.ui.openMenu('map'); 
     const card = document.querySelector('[data-k=run_card]');
     out.card = card?.textContent ?? ''; out.rooms = card?.querySelectorAll('[data-k=run_room],[data-k=run_here]').length;

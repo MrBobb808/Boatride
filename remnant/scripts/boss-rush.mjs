@@ -51,9 +51,10 @@ try {
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 } }), page = await boot(context);
 
   // Locked with one boss beaten.
-  await page.evaluate(() => { const { G } = window.__remnant; G.save.defeated = ['idol']; G.ui.openMenu('chapters'); });
-  assert.equal(await page.locator('[data-k=rush_start]').count(), 0);
-  assert.match(await page.locator('[data-k=rush_locked]').innerText(), /defeat 2 bosses.*1\/2/i);
+  await page.evaluate(() => { const { G } = window.__remnant; G.save.defeated = ['idol']; G.ui.openMenu('modes'); });
+  await page.locator('[data-k=mode_rush]').click();
+  assert.ok(await page.locator('[data-k=rush_start]').isDisabled());
+  assert.match(await page.locator('[data-k=rush_locked]').innerText(), /defeat 2 bosses.*1 so far/i);
   await page.keyboard.press('Escape');
 
   // Five beaten, listed out of story order on purpose.
@@ -62,11 +63,12 @@ try {
     s.defeated = ['beast_monarch', 'storm_prince', 'idol', 'marshal', 'gatekeeper'];
     s.silver = 1234; s.balm = 1; s.hp = Math.floor(G.d.maxHp * 0.5);
     localStorage.setItem('remnant.board.v1', '[]'); localStorage.setItem('remnant.boss-board.v1', '[]'); localStorage.removeItem('remnant.rush-board.v1');
-    G.ui.openMenu('chapters');
+    G.ui.openMenu('modes');
     return { hp: s.hp, ce: s.ce, balm: s.balm, room: G.world.room.id };
   });
   const snap = await page.evaluate(campaign);
-  assert.match(await page.locator('[data-k=rush_start]').innerText(), /5 bosses/i);
+  await page.locator('[data-k=mode_rush]').click();
+  assert.match(await page.locator('.dock').innerText(), /5 of them/i);
   await page.locator('[data-k=rush_start]').click();
   await page.waitForFunction(inRush, null, { timeout: 15000 });
   const entry = await page.evaluate(() => { const { G } = window.__remnant, R = G.world.story.ch3.rounds; return { keys: R.rushKeys, full: G.save.hp === G.d.maxHp, balm: G.save.balm === G.save.balmMax, bossOnly: R.bossOnly }; });
@@ -110,16 +112,16 @@ try {
     assert.ok(b.after.balm, 'Breather refills Balm');
     assert.ok(b.after.breakT > 2.5 && b.after.breakT <= 3, 'Short breather');
   }
-  for (let i = 0; i < run.out.length - 1; i++) assert.ok(run.out[i].after.banner.includes(`BOSS ${i + 2}/5`), run.out[i].after.banner);
+  for (let i = 0; i < run.out.length - 1; i++) assert.ok(run.out[i].after.banner.includes(`Boss ${i + 2}/5`), run.out[i].after.banner);
   assert.ok(run.out.every((b, i) => i === 0 || b.clock > run.out[i - 1].clock), 'Clock runs through the breathers');
   assert.ok(run.frozen && run.time > 10, 'Clock stops at the finish');
   console.log('All five bosses fell in order with 35% heals, Balm refills, banners and a running clock:', run.out.map(b => b.name).join(' → '));
 
   // The result card and the board.
   await page.locator('[data-k=go_again]').waitFor();
-  assert.ok(await page.getByText('RUSH COMPLETE', { exact: true }).isVisible());
-  assert.ok(await page.getByText('5/5', { exact: true }).first().isVisible());
-  assert.ok(await page.getByText('NEW BEST', { exact: true }).isVisible());
+  assert.ok(await page.getByText('The rush is run', { exact: true }).isVisible());
+  assert.match(await page.locator('.gameover .big').innerText(), /^5\s+of 5 bosses beaten/);
+  assert.ok(await page.getByText('New best', { exact: true }).isVisible());
   await page.screenshot({ path: 'qa/boss-rush-result.png' });
   const boards = await page.evaluate(() => ({ rush: JSON.parse(localStorage.getItem('remnant.rush-board.v1')), boss: localStorage.getItem('remnant.boss-board.v1'), survival: localStorage.getItem('remnant.board.v1') }));
   assert.equal(boards.rush.length, 1);
@@ -135,11 +137,11 @@ try {
   console.log('Result card, rush board (separate from both Trial boards) and untouched campaign passed');
 
   // Merciless makes the same bosses bigger; a death ends the run as unfinished.
-  await page.evaluate(() => window.__remnant.G.ui.openMenu('settings'));
+  await page.evaluate(() => window.__remnant.G.ui.openMenu('set_game'));
   await page.locator('[data-k=bdmerciless]').click();
   await page.keyboard.press('Escape');
-  await page.evaluate(() => window.__remnant.G.ui.openMenu('chapters'));
-  assert.match(await page.locator('.boss-rush small').innerText(), /Best: 5\/5 in \d+:\d\d\.\d/);
+  await page.evaluate(() => window.__remnant.G.ui.openMenu('modes'));
+  assert.match(await page.locator('[data-k=mode_rush]').innerText(), /5 of 5 in \d+:\d\d\.\d/);
   await page.locator('[data-k=rush_start]').click();
   await page.waitForFunction(inRush, null, { timeout: 15000 });
   const death = await page.evaluate(() => {
@@ -157,8 +159,8 @@ try {
   });
   assert.ok(Math.abs(death.hp / run.out[0].hp - 1.7 / 1.3) < 0.02, `Difficulty scales boss health (${death.hp} vs ${run.out[0].hp})`);
   await page.locator('[data-k=go_again]').waitFor({ timeout: 15000 });
-  assert.ok(await page.getByText('THE RUSH ENDS', { exact: true }).isVisible());
-  assert.ok(await page.getByText('1/5', { exact: true }).first().isVisible());
+  assert.ok(await page.getByText('The rush ends', { exact: true }).isVisible());
+  assert.match(await page.locator('.gameover .big').innerText(), /^1\s+of 5 bosses beaten/);
   const rushBoard = await page.evaluate(() => JSON.parse(localStorage.getItem('remnant.rush-board.v1')));
   assert.equal(rushBoard.length, 2); assert.equal(rushBoard[0].done, true); assert.equal(rushBoard[1].rounds, 1); assert.equal(rushBoard[1].done, false);
   await page.locator('[data-k=go_again]').click();
@@ -170,17 +172,17 @@ try {
   await page.waitForFunction((room) => { const W = window.__remnant.G.world; return W.room.id === room && !W.transitioning && W.player.state !== 'dead'; }, before.room, { timeout: 15000 });
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('remnant.rush-board.v1')).length), 2);
   assert.equal(await page.evaluate(campaign), snap);
-  await page.evaluate(() => window.__remnant.G.ui.openMenu('chapters'));
+  await page.evaluate(() => window.__remnant.G.ui.openMenu('modes'));
   await page.locator('[data-k=rush_board]').click();
-  assert.equal(await page.locator('.board .b-row:not(.b-head)').count(), 2);
+  assert.equal(await page.locator('.board .b-row').count(), 2);
   await page.locator('[data-k=lb_close]').click();
   console.log('Merciless scaling, unfinished run on death, retry, unranked empty run, leaderboard and isolation passed');
   await context.close();
 
   // iPhone landscape: touch the menu, read the HUD clock, and the card fits.
   const phone = await browser.newContext({ viewport: { width: 956, height: 440 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3 }), mobile = await boot(phone);
-  await mobile.evaluate(() => { const { G } = window.__remnant; G.save.defeated = ['idol', 'gatekeeper', 'weigher']; G.ui.openMenu('chapters'); });
-  await mobile.locator('[data-k=rush_start]').scrollIntoViewIfNeeded();
+  await mobile.evaluate(() => { const { G } = window.__remnant; G.save.defeated = ['idol', 'gatekeeper', 'weigher']; G.ui.openMenu('modes'); });
+  await mobile.locator('[data-k=mode_rush]').tap();
   await mobile.locator('[data-k=rush_start]').tap();
   await mobile.waitForFunction(inRush, null, { timeout: 15000 });
   await mobile.evaluate(() => { const { G } = window.__remnant, W = G.world, R = W.story.ch3.rounds; G.paused = true; W.player.invuln = 999; for (let i = 0; i < 3600 && !(R.round === 1 && W.boss?.phase === 1 && !G.inCutscene); i++) W.update(1 / 120); G.paused = false; document.querySelectorAll('.banner,.toast,.hint').forEach(el => el.remove()); });

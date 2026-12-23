@@ -120,7 +120,7 @@ try {
   const won = await E(() => ({ text: document.querySelector('[data-k=wild_end]').textContent, silver: window.__remnant.world.save.silver, wins: window.__remnant.world.save.flags.wild_wins, defeated: window.__remnant.world.save.defeated.includes(window.__remnant.wilds.state().bossKey) }));
   assert.ok(/Morning Gate is passed/.test(won.text) && won.silver > silver0 && won.wins === 1, `the gate passed pays silver (${JSON.stringify(won)})`);
   assert.equal(await E(() => window.__remnant.world.save.wild?.learned.length), 1, 'the gate teaches its own Pattern');
-  assert.match(won.text, /learned /, 'and the end card names it');
+  assert.match(won.text, /Learned\S/, 'and the end card names it');
   await page.screenshot({ path: 'qa/wilderness-gate.png' });
   await page.click('[data-k=wild_leave]');
   await settled(start.room);
@@ -193,6 +193,9 @@ try {
   await page.waitForFunction(() => document.querySelector('[data-k=wild_start]'), null, { timeout: 10000 });
   const heats = await E(() => ({ h1: !!document.querySelector('[data-k=wild_run_1]'), h2: !!document.querySelector('[data-k=wild_run_2]'), daily: document.querySelector('[data-k=wild_daily]')?.textContent ?? '' }));
   assert.ok(heats.h1 && !heats.h2 && /ranked/.test(heats.daily), `the card offers heat 1 alone and Today's Wilderness (${JSON.stringify(heats)})`);
+  await page.click('[data-k=wild_run_1]');
+  const chosen = await E(() => ({ heat: document.querySelector('[data-k=wild_run_1]').getAttribute('aria-pressed'), open: document.querySelector('[data-k=wild_run_0]').getAttribute('aria-pressed'), note: document.querySelector('[data-k=wild_start] .note').textContent, begin: !!document.querySelector('[data-k=wild_begin]') }));
+  assert.deepEqual(chosen, { heat: 'true', open: 'false', note: 'Heat 1', begin: true }, 'a heat is chosen first, and one button begins it');
   await page.screenshot({ path: 'qa/wilderness-heat-card.png' });
   await page.click('[data-k=wild_not_now]');
   const foeHp = async (heat) => {
@@ -212,7 +215,7 @@ try {
   await E(() => { const c = window.__remnant.world.classic; c.onBossDefeated(c.boss); });
   await card('wild_end');
   const sealed = await E(() => ({ text: document.querySelector('[data-k=wild_end]').textContent, heat: window.__remnant.world.save.wild.heat, capes: window.__remnant.world.save.store?.capes ?? [], again: document.querySelector('[data-k=wild_again]').textContent }));
-  assert.ok(sealed.heat === 1 && sealed.capes.includes('wild_sand') && /first time/.test(sealed.text) && /heat 1/.test(sealed.again), `heat 1 passed is kept and pays its cape (${JSON.stringify(sealed)})`);
+  assert.ok(sealed.heat === 1 && sealed.capes.includes('wild_sand') && /Heat 1, first pass/.test(sealed.text) && /heat 1/.test(sealed.again), `heat 1 passed is kept and pays its cape (${JSON.stringify(sealed)})`);
   await page.click('[data-k=wild_leave]');
   await settled(start.room);
   await E(() => window.__remnant.wilds.card());
@@ -242,7 +245,7 @@ try {
   await E(() => { const p = window.__remnant.world.player; p.invuln = 0; p.hurt({ dmg: 1e6, dir: 1 }); });
   await card('wild_end');
   const ranked = await E(() => ({ text: document.querySelector('[data-k=wild_end]').textContent, board: JSON.parse(localStorage.getItem('remnant.wilds-board.v1') ?? 'null'), runs: window.__remnant.world.save.flags.wild_day_runs }));
-  assert.ok(/ranked: place 1/.test(ranked.text) && ranked.board?.length === 1 && ranked.runs === 1, `the ranked run is on the board (${JSON.stringify(ranked)})`);
+  assert.ok(/Ranked: place 1/.test(ranked.text) && ranked.board?.length === 1 && ranked.runs === 1, `the ranked run is on the board (${JSON.stringify(ranked)})`);
   await page.click('[data-k=wild_leave]');
   await settled(start.room);
   await E(() => window.__remnant.wilds.start(2, { daily: true }));
@@ -289,8 +292,8 @@ try {
   assert.ok(woke.stored?.seed === 5150 && woke.stored.i === 3, 'the run is in the journey\'s own save (and so in every backup)');
   await E(() => window.__remnant.wilds.card());
   await page.waitForFunction(() => document.querySelector('[data-k=wild_resume]'), null, { timeout: 10000 });
-  const offer = await E(() => ({ first: document.querySelector('[data-k=wild_start] button').dataset.k, text: document.querySelector('[data-k=wild_resume]').textContent, abandon: !!document.querySelector('[data-k=wild_abandon]'), fresh: !!document.querySelector('[data-k=wild_run_0]') }));
-  assert.ok(offer.first === 'wild_resume' && /the well · heat 1/.test(offer.text) && offer.abandon && !offer.fresh, `the card offers the run first, with its land, room and heat (${JSON.stringify(offer)})`);
+  const offer = await E(() => ({ first: document.querySelector('[data-k=wild_start] [data-autofocus]').dataset.k, text: document.querySelector('[data-k=wild_start]').textContent, abandon: !!document.querySelector('[data-k=wild_abandon]'), fresh: !!document.querySelector('[data-k=wild_run_0]') }));
+  assert.ok(offer.first === 'wild_resume' && /the well, heat 1/.test(offer.text) && offer.abandon && !offer.fresh, `the card offers the run first, with its land, room and heat (${JSON.stringify(offer)})`);
   await page.screenshot({ path: 'qa/wilderness-resume.png' });
   await page.click('[data-k=wild_resume]');
   await page.waitForFunction((id) => window.__remnant.world.room.id === id && !window.__remnant.world.transitioning, was.s.ids[3], { timeout: 20000 });
@@ -362,6 +365,8 @@ try {
   const board0 = await E(() => (JSON.parse(localStorage.getItem('remnant.wilds-board.v1') ?? '[]') ?? []).length);
   await E(() => window.__remnant.wilds.card());
   await page.waitForFunction(() => document.querySelector('[data-k=wild_abandon]'), null, { timeout: 10000 });
+  await page.click('[data-k=wild_abandon]');
+  assert.ok(await E(() => document.querySelector('[data-k=wild_abandon]')?.textContent === 'Press again: end it' && !!window.__remnant.wilds.saved()), 'one press on Abandon only asks');
   await page.click('[data-k=wild_abandon]');
   await page.waitForFunction(() => document.querySelector('[data-k=wild_run_0]'), null, { timeout: 10000 });
   const gone = await E(() => ({ saved: window.__remnant.wilds.saved(), stored: JSON.parse(localStorage.getItem('remnant-phaser.save.v2')).wild?.run ?? null, st: window.__remnant.wilds.state(), board: (JSON.parse(localStorage.getItem('remnant.wilds-board.v1') ?? '[]') ?? []).length }));

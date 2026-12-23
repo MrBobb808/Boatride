@@ -36,7 +36,9 @@ try {
     w.save.level = 25; w.save.flags.wild_fork = true; w.refreshStats(); w.player.hp = w.player.maxHp;
     window.foes = () => w.classic.ents.filter((e) => e.isFoe && e.kind && !e.remove && !e.dying);
     window.fell = () => { for (const e of window.foes()) for (let k = 0; k < 2 && !e.dying; k++) { e.invuln = 0; e.takeHit({ dmg: 1e9, poise: 0, kx: 0, ky: 0, dir: 0, kind: 'ability', noKnock: true }); } };
-    window.shut = () => { for (let k = 0; k < 6; k++) { const b = document.querySelector('[data-k=wild_go_on],[data-k=wild_gift_none],[data-k=wild_grade] button:not(:disabled)'); if (!b) return; b.click(); window.step(3); } };
+    /** Press a card's button by script. A layer lets any press by for its first 150 ms (ui/dom.ts ghostClick). */
+    window.tap = (sel) => { if (!document.querySelector(sel)) return false; const t = performance.now(); while (performance.now() - t < 160); document.querySelector(sel).click(); return true; };
+    window.shut = () => { for (let k = 0; k < 6; k++) { if (!window.tap('[data-k=wild_go_on],[data-k=wild_gift_none],[data-k=wild_grade] button:not(:disabled)')) return; window.step(3); } };
     window.wildKeys = () => w.textures.getTextureKeys().filter((k) => k.startsWith('wild-'));
     window.things = (key) => w.children.list.filter((o) => o.texture?.key && (key instanceof RegExp ? key.test(o.texture.key) : o.texture.key === key));
     window.enter = (id) => { w.goTo(id, 'left'); window.step(70); window.shut(); w.player.hp = w.player.maxHp; };
@@ -123,7 +125,7 @@ try {
   // ---- the altar burns until its bargain is made; the chests open
   const altar = await E(() => { const s = window.begin(`p.forks[1].some((d) => d.stop === 'altar')`); window.enter(s.forks[1].find((d) => d.stop === 'altar').id); const w = window.__remnant.world, q = w.interactables[0]; for (const e of window.foes()) e.remove = true; window.stand(q.x - 46, q.y); return q.x; });
   await drawn('^wild-altar$', 700); await drawn('^wild-altar-flame', 150);
-  await E((id) => { window.enter(id); window.fell(); window.step(90); window.shut(); const w = window.__remnant.world, q = w.interactables[0]; window.stand(q.x - 46, q.y); q.use(); window.step(3); document.querySelector('[data-k=wild_curse_take]').click(); window.step(60); }, await E(() => window.__remnant.world.room.id));
+  await E((id) => { window.enter(id); window.fell(); window.step(90); window.shut(); const w = window.__remnant.world, q = w.interactables[0]; window.stand(q.x - 46, q.y); q.use(); window.step(3); window.tap('[data-k=wild_curse_take]'); window.step(60); }, await E(() => window.__remnant.world.room.id));
   await drawn('^wild-altar-spent', 700);
   assert.ok(await E(() => window.things('wild-altar').length === 0 && window.things('wild-altar-flame').every((f) => !f.visible)), 'the bargain made, its fire is out');
   await E(() => { const s = window.begin(`p.forks[1].some((d) => d.stop === 'den')`); window.enter(s.forks[1].find((d) => d.stop === 'den').id); window.fell(); window.step(90); window.shut(); const w = window.__remnant.world, q = w.interactables[0]; window.stand(q.x - 46, q.y); });
@@ -132,7 +134,7 @@ try {
   await drawn('^wild-chest-open', 500);
   const h = await E(() => { const s = window.begin('p.hoard.slot === 4'); window.enter(s.ids[4]); for (const e of window.foes()) e.remove = true; window.stand(s.hoard.x * 16 - 40, 18 * 16); return s.hoard; });
   await drawn('^wild-hoard$', 600);
-  await E(() => { window.__remnant.world.interactables[0].use(); window.step(3); document.querySelector('[data-k=wild_hoard_open]').click(); window.step(420); });
+  await E(() => { window.__remnant.world.interactables[0].use(); window.step(3); window.tap('[data-k=wild_hoard_open]'); window.step(420); });
   await drawn('^wild-hoard-open', 600);
   // A Passage's two lines, and the guardian's bar.
   await E(() => { const s = window.begin(`p.forks[1].some((d) => d.stop === 'passage')`); window.enter(s.forks[1].find((d) => d.stop === 'passage').id); const l = window.things('wild-line')[0]; window.stand(l.x - 30, l.y); });
@@ -181,7 +183,7 @@ try {
     const s = window.begin(`p.stops[0] === 'fight'`);
     for (let k = 0; k < 90 && !document.querySelector('[data-k=wild_gift]'); k++) window.step(1);
     out.gift = icons('wild_gift'); out.giftFits = fits('wild_gift');
-    document.querySelector('[data-k^=wild_gift_]').click();
+    window.tap('[data-k^=wild_gift_]');
     w.goTo(s.ids[2], 'left'); window.step(70); w.player.styleMeter.peak = 6; for (const e of window.foes()) for (let k = 0; k < 3 && !e.dying; k++) { e.invuln = 0; w.player.styleMeter.peak = 6; e.takeHit({ dmg: 1e9, poise: 0, kx: 0, ky: 0, dir: 0, kind: 'ability', noKnock: true }); }
     for (let k = 0; k < 120 && !document.querySelector('[data-k=wild_grade]'); k++) window.step(1);
     out.grade = icons('wild_grade'); out.gradeFits = fits('wild_grade'); window.shut();
@@ -262,10 +264,12 @@ try {
     /** Nothing off the sides, no button's words cut, each at least 44 px, and the first and last lines both scrolled to. */
     const fits = (k) => {
       const r = document.querySelector(`[data-k=${k}]`); if (!r) return 'not open';
-      const kids = [...r.firstElementChild.children], seen = (e) => { const b = e.getBoundingClientRect(); return b.top >= -1 && b.bottom <= innerHeight + 1; };
+      // Its head and buttons stay; what is between them scrolls.
+      const mid = r.querySelector('.in'), kids = [...mid.querySelectorAll('h3, p, button')], seen = (e) => { const b = e.getBoundingClientRect(); return b.top >= -1 && b.bottom <= innerHeight + 1; };
+      if (![...r.querySelectorAll('header, footer, footer button')].every(seen)) return 'its head or its buttons are out of view';
       for (const e of r.querySelectorAll('*')) { const b = e.getBoundingClientRect(); if (b.width && (b.left < -1 || b.right > innerWidth + 1)) return `${e.dataset.k ?? e.tagName} past the side`; }
       for (const b of r.querySelectorAll('button')) if (b.scrollWidth > b.clientWidth + 1 || b.getBoundingClientRect().height < 44) return `${b.dataset.k} cut or small`;
-      r.scrollTop = 0; const top = seen(kids[0]); r.scrollTop = 1e5; const end = seen(kids.at(-1)); r.scrollTop = 0;
+      const box = mid.getBoundingClientRect(); mid.scrollTop = 0; const top = kids[0].getBoundingClientRect().top >= box.top - 1; mid.scrollTop = 1e5; const end = kids.at(-1).getBoundingClientRect().bottom <= box.bottom + 1; mid.scrollTop = 0;
       return top && end ? 'fits' : `top ${top}, end ${end}`;
     };
     const open = (k, n = 150) => { for (let i = 0; i < n && !document.querySelector(`[data-k=${k}]`); i++) window.step(1); };
@@ -273,13 +277,13 @@ try {
     const go = (id) => { w.goTo(id, 'left'); window.step(70); w.player.hp = w.player.maxHp; };
     w.save.wild = { learned: ['gift:rock', 'gift:quail', 'gift:serpent', 'gift:rod', 'gift:cloud'], vial: 0, strand: 0, reroll: 1 };
     const s = window.begin("p.hoard.slot === 4 && p.forks[1].some((d) => d.stop === 'altar') && p.forks[5].some((d) => d.stop === 'altar')");
-    open('wild_gift'); out.gift = fits('wild_gift'); document.querySelector('[data-k^=wild_gift_]').click();
-    const altar = (slot) => { go(s.forks[slot].find((d) => d.stop === 'altar').id); fell(); open('wild_grade'); if (slot === 1) out.grade = fits('wild_grade'); window.shut(); w.interactables.find((i) => i.label === 'Look on the altar').use(); if (slot === 5 || slot === 1) out[`altar${slot}`] = fits('wild_altar'); document.querySelector('[data-k=wild_curse_take]').click(); window.step(3); };
+    open('wild_gift'); out.gift = fits('wild_gift'); window.tap('[data-k^=wild_gift_]');
+    const altar = (slot) => { go(s.forks[slot].find((d) => d.stop === 'altar').id); fell(); open('wild_grade'); if (slot === 1) out.grade = fits('wild_grade'); window.shut(); w.interactables.find((i) => i.label === 'Look on the altar').use(); if (slot === 5 || slot === 1) out[`altar${slot}`] = fits('wild_altar'); window.tap('[data-k=wild_curse_take]'); window.step(3); };
     altar(1);
     w.collect({ pattern: 'psalm:hunt' }); w.collect({ pattern: 'gift:quail' });
-    go(s.ids[4]); w.interactables.find((i) => i.label === 'Look on the chest').use(); out.hoard = fits('wild_hoard'); document.querySelector('[data-k=wild_hoard_open]').click(); window.step(3);
+    go(s.ids[4]); w.interactables.find((i) => i.label === 'Look on the chest').use(); out.hoard = fits('wild_hoard'); window.tap('[data-k=wild_hoard_open]'); window.step(3);
     altar(5);
-    go(s.ids[7]); open('wild_well'); out.well = fits('wild_well'); document.querySelector('[data-k^=wild_power_]').click(); window.shut();
+    go(s.ids[7]); open('wild_well'); out.well = fits('wild_well'); window.tap('[data-k^=wild_power_]'); window.shut();
     return { fs, out };
   });
   assert.ok(small.fs === 1.5 && Object.keys(small.out).length === 6 && Object.values(small.out).every((v) => v === 'fits'), `the gift, grade, altar, accursed chest and well cards on an iPhone SE at the largest text (${JSON.stringify(small)})`);
@@ -294,7 +298,7 @@ try {
   for (let k = 0; k < 40; k++) await se.keyboard.press('ArrowUp');
   assert.ok(await se.evaluate(() => { const c = document.querySelector('[data-k=run_card]'); return c.scrollTop < 60; }), 'and back to its beginning');
   await se.keyboard.press('Escape');
-  const end = await se.evaluate(() => { window.step(30); const p = window.__remnant.world.player; for (let k = 0; k < 2 && !p.dead; k++) { p.invuln = 0; p.hurt({ dmg: 1e7, dir: 1 }); } for (let i = 0; i < 200 && !document.querySelector('[data-k=wild_end]'); i++) window.step(1); const r = document.querySelector('[data-k=wild_end]'), b = [...r.querySelectorAll('button')]; r.scrollTop = 1e5; const e = b.at(-1).getBoundingClientRect(); return { last: e.bottom <= innerHeight + 1 && e.top >= 0, wide: r.scrollWidth <= r.clientWidth + 1, cut: b.some((x) => x.scrollWidth > x.clientWidth + 1 || x.getBoundingClientRect().height < 44), curses: /Borne to the end/.test(r.textContent) }; });
+  const end = await se.evaluate(() => { window.step(30); const p = window.__remnant.world.player; for (let k = 0; k < 2 && !p.dead; k++) { p.invuln = 0; p.hurt({ dmg: 1e7, dir: 1 }); } for (let i = 0; i < 200 && !document.querySelector('[data-k=wild_end]'); i++) window.step(1); const r = document.querySelector('[data-k=wild_end]'), b = [...r.querySelectorAll('button')]; r.querySelector('.in').scrollTop = 1e5; const e = b.at(-1).getBoundingClientRect(); return { last: e.bottom <= innerHeight + 1 && e.top >= 0, wide: r.scrollWidth <= r.clientWidth + 1, cut: b.some((x) => x.scrollWidth > x.clientWidth + 1 || x.getBoundingClientRect().height < 44), curses: /Borne to the end/.test(r.textContent) }; });
   assert.ok(end.last && end.wide && !end.cut && end.curses, `and the end card fits (${JSON.stringify(end)})`);
   await se.context().close();
   console.log(`Smallest phone, largest text: seven cards fit; the keys walk the run card's ${walked.tall} px in a window of ${walked.view}`);

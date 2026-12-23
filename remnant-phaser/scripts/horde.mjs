@@ -48,6 +48,18 @@ try {
   await until(page, () => window.__remnant?.horde?.hero?.sprite, null, 60000);
   await page.waitForTimeout(800);
 
+  // Every frame drawn from here on: how far the ground stops short of the view just drawn, shaken as far as it is
+  // (world px; below nought it reaches past every edge). A quick dash once showed the void along the leading edge.
+  await H(page, (h) => {
+    const g = (window.__ground = { short: -Infinity, frames: 0 });
+    h.game.events.on('postrender', () => {
+      if (!h.scene.isActive() || !h.cameras.main) return;
+      const cam = h.cameras.main, v = cam.worldView, t = h.terrain.tile, sx = Math.abs(cam.trauma.ox), sy = Math.abs(cam.trauma.oy);
+      if (!h.terrain.decor.length || !v.width) return;
+      g.short = Math.max(g.short, t.x - v.x + sx, t.y - v.y + sy, v.right + sx - t.x - t.width, v.bottom + sy - t.y - t.height); g.frames++;
+    });
+  });
+
   // ---- held upright: the stick walks the hero; the dash button dashes
   const cdp = await ctx.newCDPSession(page);
   const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
@@ -236,6 +248,12 @@ try {
   await page.waitForTimeout(600);
   const side = await H(page, (h) => h.ui.spots);
   for (const [k, s] of Object.entries(side)) assert.ok(s.x - s.r >= 0 && s.x + s.r <= 844 && s.y - s.r >= 0 && s.y + s.r <= 390, `${k} is on screen sideways`);
+  // One more dash this way up, and the ground has reached past every edge in every frame of the run, the turn with it.
+  await drain(page);
+  await H(page, (h) => { h.cds.dash = 0; h.ui.pressed.add('dash'); });
+  await page.waitForTimeout(400);
+  const ground = await E(page, () => window.__ground);
+  assert.ok(ground.frames > 200 && ground.short <= 0, `the ground covers the view in every frame drawn (${JSON.stringify(ground)})`);
   await page.screenshot({ path: 'qa/horde-landscape.png' });
   console.log('Sideways: the buttons reflow inside the screen');
 
@@ -399,7 +417,7 @@ try {
       });
     });
     phases.forEach((o, k) => {
-      const [last, said] = [['chase', 'THE LAST CHASE'], ['crown', 'THE CROWN OF EMBERS'], ['marsh', 'THE CLOSING MARSH']][k];
+      const [last, said] = [['chase', 'The Last Chase'], ['crown', 'The Crown of Embers'], ['marsh', 'The Closing Marsh']][k];
       assert.ok(o.floor2 === 0.5 && o.phase2[0] === 2 && o.phase2[1] === 'roar' && o.floor3 === 0.2 && o.phase3 === 3, `no blow skips a phase, however many land in one step; each turn is marked with a roar (${JSON.stringify(o)})`);
       assert.deepEqual([o.last, o.said], [last, said], 'the third phase opens with the last move, named on screen');
       assert.ok(o.open && Math.abs(o.dealt - 1.25) < 0.01 && Math.abs(o.took - 1.25) < 0.01, `spent after a move, it takes a quarter more (${JSON.stringify(o)})`);
@@ -461,7 +479,7 @@ try {
     for (let b = 0; b < 12; b += 3) assert.equal(new Set(deal.seen.slice(b, b + 3).map((x) => x[0])).size, 3, `three stages hold all three (${deal.seen})`);
     assert.ok(deal.seen.every(([id, at], i) => id !== deal.seen[i - 1]?.[0] && at >= 12 && at <= 18), 'never the same twice running, and early in the stage');
     assert.notDeepEqual(deal.other, deal.seen.map((x) => x[0]), 'another run, another order');
-    assert.ok(deal.began === 1 && Math.abs(deal.from - deal.at) < 0.1 && /ALTAR|CARAVAN|BRAZIER/.test(deal.said) && deal.monarch > 70 && !deal.live, `one event a stage, announced, over before the monarch (${JSON.stringify(deal)})`);
+    assert.ok(deal.began === 1 && Math.abs(deal.from - deal.at) < 0.1 && /altar|caravan|brazier/i.test(deal.said) && deal.monarch > 70 && !deal.live, `one event a stage, announced, over before the monarch (${JSON.stringify(deal)})`);
 
     // ---- its arrow: at the edge of the screen while it is out of view, gone when it is in view
     const arrow = await E(v, () => {
@@ -505,14 +523,14 @@ try {
       e = D.begin('shrine', 1, 0.3); const chains = h.arsenal.phantoms;
       D.onEvent(6, 16); const level = h.level, from = e.t;
       D.step(12, () => { h.xp = 0; return !h.overlay; }, true);
-      out.sec = e.t - from; out.title = document.querySelector('.hz-title')?.textContent; out.cards = document.querySelectorAll('.hz-card').length; out.levels = h.level - level; out.won = e.won.shrine; out.chains = h.arsenal.phantoms - chains;
+      out.sec = e.t - from; out.title = document.querySelector('[data-k=hz_level] h2')?.textContent; out.cards = document.querySelectorAll('.hz-card').length; out.levels = h.level - level; out.won = e.won.shrine; out.chains = h.arsenal.phantoms - chains;
       document.querySelector('.hz-card').click(); out.pending = h.pendingLevels;
       const n = D.begin('shrine', 1, 0.3, false); D.step(39); out.waits = n.state; D.step(1.5); out.dark = n.state; out.lostWon = n.won.shrine; out.gift = h.pendingLevels;
       return out;
     });
     assert.ok(altar.untouched === 0 && Math.abs(altar.half - 0.5) < 0.02 && altar.left < altar.half - 0.2 && altar.drained === 0, `holding the ring fills it and leaving drains it (${JSON.stringify(altar)})`);
     assert.ok(altar.came >= 4, `the horde presses in while it is held (${altar.came})`);
-    assert.ok(Math.abs(altar.sec - 8) < 0.2 && altar.title === 'A GIFT OF THE ALTAR' && altar.cards === 3 && altar.levels === 0 && altar.won === 1 && altar.pending === 0 && altar.chains > 0, `held for eight seconds it gives one card and no level (${JSON.stringify(altar)})`);
+    assert.ok(Math.abs(altar.sec - 8) < 0.2 && altar.title === 'A Gift of the Altar' && altar.cards === 3 && altar.levels === 0 && altar.won === 1 && altar.pending === 0 && altar.chains > 0, `held for eight seconds it gives one card and no level (${JSON.stringify(altar)})`);
     assert.ok(altar.waits === 'on' && altar.dark === 'lost' && altar.lostWon === 0 && altar.gift === 0, `left alone it goes dark, and costs nothing (${JSON.stringify(altar)})`);
 
     // ---- the caravan: with no one near it falls; guarded, it crosses and leaves a chest of embers and gear
@@ -573,7 +591,7 @@ try {
       return out;
     });
     assert.ok(fire.half > 0.4 && fire.half < 0.7 && fire.back[0] === 'on' && fire.back[1] === 0 && fire.passed.join() === 'true,0,false', `a step across it lights nothing, and passed by it sinks away (${JSON.stringify(fire)})`);
-    assert.deepEqual([fire.lit, fire.before, fire.during, fire.after], [['lit', 'THE BRAZIER BURNS'], 1, 2, 1], 'lit, every gem is worth double until it burns out');
+    assert.deepEqual([fire.lit, fire.before, fire.during, fire.after], [['lit', 'The Brazier Burns'], 1, 2, 1], 'lit, every gem is worth double until it burns out');
     assert.ok(fire.sent === 3 && fire.elite === 40 && !fire.chest && fire.end.join() === 'true,1', `three cursed elites come, worth double in gems and no chest (${JSON.stringify(fire)})`);
 
     // ---- AUTO: to the altar while it is well, not while it is hurt; never at the brazier; a thumb on the stick may

@@ -125,7 +125,7 @@ try {
     const after = await meter(page);
     assert.equal(after.room, 'sanctuary');
     assert.equal(after.felled, 3, 'the three husks fell before the talk');
-    assert.match(after.hint, /Strike with J/, `the fight names the control in use (${after.hint})`);
+    assert.match(after.hint, /Cut them down with J/, `the fight names the control in use (${after.hint})`);
     // Said once each: written again every frame, the words never faded in.
     // (The first may have come before the meter was in.)
     assert.ok(after.hints.length <= 2 && new Set(after.hints).size === after.hints.length && /Again as each blow lands/.test(after.hints.at(-1)), `the fight's hints, once each (${after.hints.length}: ${[...new Set(after.hints)]})`);
@@ -208,7 +208,7 @@ try {
           f++;
           const box = document.querySelector('.dialogue'), choices = box ? [...box.querySelectorAll('.choices button')] : [], lore = document.querySelector('.lore-card button');
           if (w.save.flags[scene.sets] && !box && !G.inCutscene) { if (down) send('Space', false); window.ran.done = true; window.ran.skips = w.skip.skipped - n0; window.ran.frames = f - (window.ran.from ?? 0); window.ran.secs = (performance.now() - window.ran.begun) / 1000; w.events.off('postupdate', tick); return; }
-          if (choices.length) { if (!choices[0].asked) { choices[0].asked = true; window.ran.asked++; if (down) { send('Space', false); down = false; } setTimeout(() => choices[scene.pick ?? 0].click(), 60); } return; }
+          if (choices.length) { if (!choices[0].asked) { choices[0].asked = true; window.ran.asked++; if (down) { send('Space', false); down = false; } /* past the 150 ms a new layer lets presses by (ui/dom.ts) */ setTimeout(() => choices[scene.pick ?? 0].click(), 220); } return; }
           // Held: one press, from the scene's first moments until it skips.
           if (skip) { if (!down && f > 3 && w.skip.skipped === n0) { send('Space', true); down = true; } else if (down && w.skip.skipped > n0) { send('Space', false); down = false; window.ran.from = f; } return; }
           if (lore) lore.click();
@@ -283,10 +283,13 @@ try {
     const coached = (h) => E(page, (h) => window.__remnant.world.save.coached[h] ?? 0, h);
     /** Take a hero with the key a player uses, and wait for the lesson. */
     const take = async (h) => {
+      // Every toast said from here on, for later news may push it out of the two that stand.
+      await E(page, () => { window.__news = []; window.__watch ??= new MutationObserver((l) => { for (const m of l) for (const n of m.addedNodes) if (n.classList?.contains('toast')) window.__news.push(n.textContent); }); window.__watch.observe(document.querySelector('.toasts'), { childList: true }); });
       await keys(page, [{ when: "a.state === 'free' && a.onGround && !(a.switchCd > 0)", press: ['KeyN'] }]);
       await until(page, (h) => window.__remnant.world.player.hero === h, h);
       // Another tip may stand beside it (the Chains', a moment after a finished Chapter I is entered): his own is the one read.
-      const toast = await E(page, (h) => window.__remnant.world.hud.toasts.map((t) => t.text).filter((t) => t.toLowerCase().startsWith(h)), h);
+      await until(page, (h) => window.__news.some((t) => t.toLowerCase().startsWith(h)), h);
+      const toast = await E(page, (h) => window.__news.filter((t) => t.toLowerCase().startsWith(h)), h);
       assert.ok(toast.length === 1 && toast[0].length < 40, `the toast only names who came (${toast})`);
       await page.waitForSelector(`[data-k=coach_${h}]`);
     };
@@ -336,7 +339,9 @@ try {
     for (const h of ['barak', 'tirzah', 'uri']) await E(page, (h) => { const p = window.__remnant.world.player; p.switchCd = 0; p.switchHero(h); }, h);
     await E(page, () => new Promise((r) => { let n = 0; const w = window.__remnant.world, t = () => { if (++n > 90) { w.events.off('postupdate', t); r(); } }; w.events.on('postupdate', t); }));
     assert.equal(await card(), null, 'no lesson comes twice');
-    await E(page, () => window.__remnant.G.ui.openMenu('settings')); await page.waitForSelector('[data-k=coach_replay]');
+    await E(page, () => window.__remnant.G.ui.openMenu('set_game')); await page.waitForSelector('[data-k=coach_replay]');
+    // (A press in the same instant as the menu opens is the press that opened it, and is dropped.)
+    await page.waitForTimeout(250);
     await E(page, () => { document.querySelector('[data-k=coach_replay]').click(); document.querySelector('[data-k=menu_resume]').click(); });
     await page.waitForSelector('[data-k=coach_uri]');
     // Beside the captain, F is his; clear of people and things it skips, and the card says so.
@@ -365,7 +370,7 @@ try {
     await phone.waitForSelector('[data-k=coach_barak]');
     const steps = await E(phone, () => [...document.querySelectorAll('.coach-steps li')].map((l) => l.textContent));
     assert.ok(steps.length === 4 && !steps.some((s) => /Chain Lightning/.test(s)) && steps.some((s) => /Thunder Drop/.test(s)), `no Heavy on this screen, no Heavy in the lesson (${steps})`);
-    assert.match(await E(phone, () => document.querySelector('.coach p').textContent), /Press JAB three times/);
+    assert.match(await E(phone, () => document.querySelector('.coach p').textContent), /Press Jab three times/);
     const fit = await E(phone, () => { const c = document.querySelector('.coach').getBoundingClientRect(), s = document.querySelector('[data-k=coach_skip]').getBoundingClientRect(), k = devicePixelRatio, h = window.__remnant.world.hud; return { on: c.left >= 0 && c.right <= innerWidth && c.top >= 0, skip: Math.min(s.width, s.height), over: h.btns.filter((b) => ['attack', 'jump', 'dodge'].includes(b.a) && b.x / k + b.r / k > c.left && b.x / k - b.r / k < c.right && b.y / k - b.r / k < c.bottom).map((b) => b.a) }; });
     assert.ok(fit.on && fit.skip >= 44 && !fit.over.length, `the card fits, its Skip is a thumb's size, and the buttons it names are clear of it (${JSON.stringify(fit)})`);
     await phone.screenshot({ path: 'qa/lesson-touch.png' });
@@ -417,7 +422,7 @@ try {
       await page.keyboard.press('Escape'); await until(page, () => !document.querySelector('.menu'));
     }
     // The jump the Bearing Wings lend is on every list once he has it, and on none before.
-    const third = () => E(page, async () => { const out = []; for (const t of ['moves', 'tz_moves', 'ur_moves', 'bk_moves']) { window.__remnant.G.ui.openMenu(t); await new Promise((r) => setTimeout(r, 60)); const row = [...document.querySelectorAll('.menu-body .row-item')].find((x) => /Bearing Wings/.test(x.textContent)); out.push(row?.querySelector('.nm').textContent ?? null); } return out; });
+    const third = () => E(page, async () => { const out = []; for (const t of ['moves', 'tz_moves', 'ur_moves', 'bk_moves']) { window.__remnant.G.ui.openMenu(t); await new Promise((r) => setTimeout(r, 60)); const row = [...document.querySelectorAll('.menu-body .mv')].find((x) => /Bearing Wings/.test(x.textContent)); out.push(row?.querySelector('.nm').textContent ?? null); } return out; });
     assert.deepEqual(await third(), [null, null, null, null], 'no third jump before it is given');
     await E(page, () => { window.__remnant.world.save.keyItems.push('eagle_wings', 'bearing_wings'); });
     assert.deepEqual(await third(), Array(4).fill('Third Jump'), 'and then on every hero\'s page');
@@ -442,7 +447,7 @@ try {
     for (const [pg, tabs] of [[page, ['moves', 'tz_moves', 'ur_moves', 'bk_moves', 'codex']], [small, ['bk_moves', 'codex']]]) for (const tab of tabs) {
       await E(pg, (t) => window.__remnant.G.ui.openMenu(t), tab);
       await pg.waitForTimeout(80);
-      const at = () => E(pg, () => { const s = [...document.querySelectorAll('.menu-body .scroll')].find((x) => x.scrollHeight > x.clientHeight + 40); return { in: s.contains(document.activeElement), top: s.scrollTop, end: s.scrollHeight - s.clientHeight, view: s.clientHeight, k: document.activeElement?.textContent.slice(0, 24) }; });
+      const at = () => E(pg, () => { const s = [...document.querySelectorAll('.menu-body .scroll, .menu-body .rows')].find((x) => x.scrollHeight > x.clientHeight + 40); return { in: s.contains(document.activeElement), top: s.scrollTop, end: s.scrollHeight - s.clientHeight, view: s.clientHeight, k: document.activeElement?.textContent.slice(0, 24) }; });
       // From the rail to the tabs above the page, and down into it.
       for (let i = 0; i < 6 && !(await at()).in; i++) await pg.keyboard.press(i % 2 ? 'ArrowDown' : 'ArrowRight');
       let a = await at(), most = a.top;
@@ -477,14 +482,17 @@ try {
       assert.ok(!(await live('tirzah')).live && !(await live('uri')).live && !(await live('barak')).live, `${name}: switched off, it stays off`);
       await page.screenshot({ path: `qa/heavy-off-${w}.png` });
       // Off, her Moves page says what Recall needs and gives it back.
-      const recall = () => E(page, () => { window.__remnant.G.ui.openMenu('tz_moves'); const r = [...document.querySelectorAll('[data-k=mv_row]')].find((x) => x.textContent.startsWith('Recall')); return { needs: /needs the Heavy button/.test(r.textContent), offer: !!document.querySelector('[data-k=moves_heavy_on]') }; });
+      const recall = () => E(page, () => { window.__remnant.G.ui.openMenu('tz_moves'); const r = [...document.querySelectorAll('[data-k=mv_row]')].find((x) => x.textContent.startsWith('Recall')); return { needs: /needs the Heavy button/i.test(r.textContent), offer: !!document.querySelector('[data-k=moves_heavy_on]') }; });
       assert.deepEqual(await recall(), { needs: true, offer: true }, `${name}: without the button Recall cannot be made, and the page offers it`);
       // (A menu lets the tap that opened it go by.)
       await page.waitForTimeout(500); await E(page, () => document.querySelector('[data-k=moves_heavy_on]').click());
       assert.deepEqual(await recall(), { needs: false, offer: false }, `${name}: and there it is`);
       await E(page, () => document.querySelector('[data-k=menu_resume]').click());
       await E(page, () => { delete window.__remnant.settings.heavyButton; }); assert.ok((await live('barak')).live, `${name}: and Auto brings it back`); await page.screenshot({ path: `qa/heavy-barak-${w}.png` }); await live('elior');
-      await E(page, () => window.__remnant.G.ui.openMenu('settings')); await page.waitForSelector('[data-k=heavy_btnon]');
+      await E(page, () => window.__remnant.G.ui.openMenu('set_controls')); await page.waitForSelector('[data-k=heavy_btnon]');
+      const picked = await E(page, () => [...document.querySelectorAll('[data-k^=heavy_btn]')].map((b) => [b.textContent, b.getAttribute('aria-pressed'), Math.min(b.offsetWidth, b.offsetHeight) >= 44]));
+      assert.deepEqual(picked, [['Auto', 'true', true], ['On', 'false', true], ['Off', 'false', true]], `${name}: Settings has the three choices, a thumb's size, on Auto until he chooses`);
+      await page.waitForTimeout(250);
       await E(page, () => { document.querySelector('[data-k=heavy_btnon]').click(); document.querySelector('[data-k=menu_resume]').click(); });
       await until(page, () => window.__remnant.world.hud.btns.find((b) => b.a === 'heavy').fade === 1);
       // Clear of every other control, at every button size and in either hand.
@@ -516,7 +524,7 @@ try {
       await E(page, () => { window.__remnant.settings.smartButtons = false; });
       await until(page, () => window.__remnant.world.hud.btns.find((x) => x.a === 'heavy').live);
       // The editor has it, and keeps where it is put.
-      await E(page, () => { window.__remnant.settings.smartButtons = true; window.__remnant.G.ui.openMenu('settings'); }); await page.waitForSelector('[data-k=tc_edit]');
+      await E(page, () => { window.__remnant.settings.smartButtons = true; window.__remnant.G.ui.openMenu('set_controls'); }); await page.waitForSelector('[data-k=tc_edit]'); await page.waitForTimeout(250);
       await E(page, () => document.querySelector('[data-k=tc_edit]').click()); await page.waitForSelector('[data-ctl=heavy]');
       await E(page, () => {
         const c = document.querySelector('[data-ctl=heavy]'), r = c.getBoundingClientRect(), st = document.querySelector('.tce-stage'), x = r.left + r.width / 2, y = r.top + r.height / 2;

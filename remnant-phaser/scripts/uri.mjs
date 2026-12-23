@@ -266,7 +266,8 @@ try {
   await tp.goto(base + '?debug&autostart');
   await until(tp, () => window.__remnant?.world?.player && !window.__remnant.world.transitioning);
   await E(tp, () => { const w = window.__remnant.world; w.save.flags.relic_taken = true; w.save.flags.intro_done = true; w.save.playableHero = 'uri'; w.refreshStats(); w.player.flame.cancel(); });
-  await E(tp, () => window.__remnant.G.ui.openMenu('chapters'));
+  await E(tp, () => window.__remnant.G.ui.openMenu('modes'));
+  await tp.click('[data-k="mode_trial"]');
   await tp.waitForSelector('[data-k="tw_1"]');
   await tp.click('[data-k="tw_1"]');
   await until(tp, () => window.__remnant.world.classic.story.ch3.rounds.active && window.__remnant.world.room.id === 'trial_arena');

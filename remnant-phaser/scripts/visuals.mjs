@@ -56,11 +56,11 @@ try {
   assert.notDeepEqual(await page.evaluate(() => Array.from(window.__remnant.world.visuals.pixels.data)), mapBefore, 'underwater displacement animates');
   assert.equal(await page.evaluate(() => window.__remnant.game.scene.getScene('hud').cameras.main.filters.internal.list.length), 0, 'world distortion never filters the HUD camera');
   await page.screenshot({ path: 'qa/visuals-water.png' });
-  await page.evaluate(() => window.__remnant.G.ui.openMenu('settings'));
+  await page.evaluate(() => window.__remnant.G.ui.openMenu('set_display'));
   await page.tap('[data-k="qlow"]'); await until(() => window.__remnant.world.visuals.tier === 0 && !window.__remnant.world.visuals.displacement.active);
-  await page.tap('[data-k="qhigh"]'); await page.tap('[data-k="rfon"]'); await page.tap('[data-k="menu_resume"]');
+  await page.tap('[data-k="qhigh"]'); await page.tap('[data-k="tab_set_access"]'); await page.tap('[data-k="rf"]'); assert.equal(await page.evaluate(() => window.__remnant.settings.reduceFlashes), true); await page.tap('[data-k="menu_resume"]');
   await until(() => !window.__remnant.world.visuals.displacement.active && window.__remnant.settings.reduceFlashes);
-  await page.evaluate(() => window.__remnant.G.ui.openMenu('settings')); await page.tap('[data-k="rfoff"]'); await page.tap('[data-k="menu_resume"]');
+  await page.evaluate(() => window.__remnant.G.ui.openMenu('set_access')); await page.tap('[data-k="rf"]'); assert.equal(await page.evaluate(() => window.__remnant.settings.reduceFlashes), false); await page.tap('[data-k="menu_resume"]');
   await until(() => window.__remnant.world.visuals.distortion === 'water');
   console.log('Water: animated displacement affects world pixels; HUD stays separate; Low and Reduce flashes disable distortion through visible controls');
 
@@ -70,7 +70,7 @@ try {
   await page.evaluate(() => window.__remnant.world.loadRoom('stormwall_cliffs', 'start'));
   await until(() => window.__remnant.world.visuals.weather.length === 2 && window.__remnant.world.visuals.weather.every(e => e.getAliveParticleCount() > 0));
   await page.screenshot({ path: 'qa/visuals-weather.png' });
-  await page.evaluate(() => window.__remnant.G.ui.openMenu('settings'));
+  await page.evaluate(() => window.__remnant.G.ui.openMenu('set_display'));
   assert.ok(await page.evaluate(() => window.__remnant.world.visuals.weather.every(e => !e.active)), 'weather pauses with the menu');
   await page.tap('[data-k="qlow"]'); await until(() => window.__remnant.world.visuals.weather.length === 1);
   await page.tap('[data-k="qhigh"]'); await page.tap('[data-k="menu_resume"]');
@@ -110,7 +110,9 @@ try {
   console.log('Boss cameras: intro, combat and phase framing; movement stays live; story focus and motion preference take priority; room changes clear the shot');
   await page.evaluate(() => { window.oldVisuals = window.__remnant.world.visuals; window.__remnant.G.ui.openMenu('system'); });
   await page.tap('[data-k="quit"]'); await page.tap('[data-k="quit"]');
-  await until(() => window.__remnant.game.scene.isActive('title'));
+  await until(() => window.__remnant.game.scene.isActive('title') && !!document.querySelector('.hm [data-k=title_first]'));
+  // A press within 150 ms of a screen's arrival is the one that brought it (ui/dom.ts, ghostClick), so it is not a press of its own.
+  await page.waitForTimeout(300);
   await page.keyboard.press('Enter');
   await until(() => window.__remnant.game.scene.isActive('world') && window.__remnant.world.visuals !== window.oldVisuals && window.__remnant.world.player.sprite.active);
   await page.keyboard.press('KeyD'); await page.waitForTimeout(150);

@@ -46,7 +46,7 @@ const say = (n: number) => {
   const f = fight!;
   if (f.said === n) return;
   f.said = n;
-  G.ui.hint(n === 0 ? withControls('Husks in the hall! Strike with {attack}.') : n === 1 ? withControls('Again as each blow lands: {attack} {attack} {attack}.') : null);
+  G.ui.hint(n === 0 ? withControls('Husks in the hall! Cut them down with {attack}.') : n === 1 ? withControls('Again as each blow lands: {attack} {attack} {attack}.') : null);
   document.dispatchEvent(new CustomEvent('remnant-coach', { detail: n < 2 ? 'attack' : null }));
 };
 

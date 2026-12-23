@@ -45,6 +45,8 @@ try {
   for(let n=1;n<=10;n++) {
     await p.evaluate(n=>{window.cardResult=null;window.__remnant.G.ui.chapterEnd(n).then(v=>window.cardResult=v);},n);
     await p.waitForSelector('.chapter h2'); const time=await p.evaluate(()=>window.__remnant.G.time);await p.waitForTimeout(100);assert.equal(await p.evaluate(()=>window.__remnant.G.time),time);
+    // It opens by itself, so it answers once the hands have settled (the shared sheet's `sudden`).
+    await until(()=>!document.querySelector('.chapter.settling'));
     await p.keyboard.press('Escape');await until(()=>window.cardResult==='stay');
   }
   console.log('All ten chapter-end screens show their shared chapter text and hold/resume the Phaser world');
@@ -59,7 +61,7 @@ try {
   await until(()=>(window.__remnant.world.hud.guideChip?.text??'').includes('Morvane: the throne is open'));
   console.log(`Crown guide: ${await guideText()}`);
   // Guided: the trail of light streams toward the objective, the chip names it, and O opens the card with the steps to the boss.
-  await p.evaluate(()=>{const w=window.__remnant.world;w.player.placeAt(60,w.player.feet,1);});
+  await p.evaluate(()=>{const w=window.__remnant.world;for(const e of w.classic.ents)if(e.isFoe)e.remove=true;w.player.placeAt(60,w.player.feet,1);}); // the chip stands aside in a fight
   await until(()=>window.__remnant.world.guideTrail.active&&window.__remnant.world.hud.guideChip?.visible);
   assert.ok((await p.evaluate(()=>window.__remnant.world.hud.guideChip.text)).includes('Morvane: the throne is open'),'the chip names the objective');
   await p.keyboard.press('KeyO');await p.waitForSelector('[data-k=guide_card]');
@@ -71,6 +73,7 @@ try {
   await p.evaluate(()=>{const w=window.__remnant.world;w.save.flags.ch7_intro=true;w.save.flags.ch6_done=true;w.loadRoom('hunt_throne','start');w.classic.onBossDefeated(w.classic.boss);});
   await drain(()=>window.__remnant.world.save.flags.ch7_done&&!window.__remnant.G.inCutscene&&!!document.querySelector('.chapter h2'));
   const reward=await p.evaluate(()=>({silver:window.__remnant.world.save.silver,inventory:window.__remnant.world.save.inventory.length}));
+  await until(()=>!document.querySelector('.chapter.settling'));
   await p.keyboard.press('Escape');await until(()=>window.__remnant.world.room.id==='thaw_outpost'&&!window.__remnant.world.transitioning);
   await p.evaluate(()=>window.__remnant.world.classic.onBossDefeated({key:'beast_monarch',hp:0,remove:true}));
   assert.deepEqual(await p.evaluate(()=>({silver:window.__remnant.world.save.silver,inventory:window.__remnant.world.save.inventory.length})),reward,'chapter rewards cannot be duplicated');

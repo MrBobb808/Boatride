@@ -4,8 +4,7 @@
 import { G } from '../classic/shim/ctx';
 import { addLesson, type CoachPrompt } from '../../../remnant/src/ui/coach';
 import type { Action } from '../../../remnant/src/core/input';
-import { heavyInReach, withControls, type MoveInfo } from './moveInfo';
-import { actionIconKey } from './actionIcons';
+import { HERO_ICON, heavyInReach, withControls, type MoveInfo } from './moveInfo';
 import { BARAK_MOVES } from './barak';
 import { URI_MOVES } from './uriKit';
 import { BOW_MOVES } from './bow';
@@ -26,9 +25,7 @@ const on = (h: Taught) => {
 };
 /** A count that has gone up since the prompt came (a new room starts the kit's counts again). */
 const more = (count: () => number) => { let from = -1; return () => { const n = count(); if (from < 0 || n < from) from = n; return n > from; }; };
-/** The picture on the touch button itself, where it has one of its own (`icon` is the line icon otherwise). */
-const picture = (h: Taught, act: Action) => { const key = actionIconKey(act, h); return (key && world!.textures.exists(key) && world!.textures.getBase64(key)) || ''; };
-const prompt = (h: Taught, act: Action, icon: string, m: MoveInfo, text: string, did: () => boolean): CoachPrompt => ({ act, icon: picture(h, act) || icon, step: m.name, text: () => withControls(text, h), did });
+const prompt = (h: Taught, act: Action, icon: string, m: MoveInfo, text: string, did: () => boolean): CoachPrompt => ({ act, icon: HERO_ICON[act]?.[h] ?? icon, step: m.name, text: () => withControls(text, h), did });
 
 const PROMPTS: Record<Taught, () => CoachPrompt[]> = {
   tirzah: () => {

@@ -1,8 +1,10 @@
 // The Moves pages of the pause menu: Tirzah's, Uri's and Barak's, each made from the kit's own rows (moveInfo.ts) and
 // ability catalog, and the rows Elior's Move list gains in this build. Controls show as the device in use has them.
-import { addTechniques, type MenuPageKit } from '../../../remnant/src/ui/menus';
-import { h, btn } from '../../../remnant/src/ui/dom';
-import { num } from '../../../remnant/src/core/fmt';
+import { addTechniques, openMenu, menuTab } from '../../../remnant/src/ui/menus';
+import { caps } from '../../../remnant/src/ui/eliorHero';
+import type { HeroDef, MoveRow } from '../../../remnant/src/ui/heroPages';
+import { h } from '../../../remnant/src/ui/dom';
+import { button } from '../../../remnant/src/ui/kit';
 import { SUPER_MOVES } from '../../../remnant/src/game/data';
 import { selectedSuper } from '../../../remnant/src/game/supers';
 import { archerLevel, formLevel } from './archer';
@@ -14,12 +16,12 @@ import { URI_MOVES } from './uriKit';
 import { BOW_MOVES } from './bow';
 import { hasChains } from './chains';
 import { hasWings } from './wings';
+import { calm, dec, int } from '../../../remnant/src/core/fmt';
 import { CRASH_COST } from './itemCrash';
 import { controlName, heavyInReach, withControls, type MoveInfo } from './moveInfo';
 import type { PhaserSave } from './save';
 
 type MovesHero = 'tirzah' | 'uri' | 'barak';
-const NAME: Record<MovesHero, string> = { tirzah: 'Tirzah', uri: 'Uri', barak: 'Barak' };
 /** Moves a kit makes from others, which have no row of their own. */
 const MORE: Record<MovesHero, MoveInfo[]> = {
   tirzah: [{ name: 'Dawnstep', how: '{dodge} just after an arrow lands', says: 'She steps behind the foe it struck.' }],
@@ -39,10 +41,6 @@ const FORM: Record<MovesHero, [string, string]> = {
   barak: ['Tempest Beast', 'A third harder, longer reach, and every jab and chain leaps once more. Dodge is the Lightning Step.'],
 };
 
-const KEY = 'display:inline-block;border:1px solid var(--gold);border-radius:5px;padding:0 6px;margin:1px 1px;color:var(--gold-hi);font-family:var(--font-display);font-size:0.86em;white-space:nowrap';
-/** "hold {heavy}, then let go" with each control as a key cap. */
-const how = (text: string, hero: MovesHero) => h('span', { class: 'mv-how' }, text.split(/(\{\w+\})/).filter(Boolean).map((t) => (/^\{\w+\}$/.test(t) ? h('span', { class: 'mv-key', style: KEY }, controlName(t.slice(1, -1) as Action, hero)) : t)));
-
 /** The jump the Bearing Wings lend every hero (wings.ts): after the Eagle Plume's, or in its place for one without it. */
 const wingJump = (s: PhaserSave): MoveInfo => (s.keyItems.includes('eagle_wings')
   ? { name: 'Third Jump', how: '{jump} {jump} {jump}', says: 'The Bearing Wings: once more in the air after the second jump, a little higher.' }
@@ -51,45 +49,45 @@ const wingJump = (s: PhaserSave): MoveInfo => (s.keyItems.includes('eagle_wings'
 /** The moves the kit's own data lists, as the page shows them. */
 export const kitMoves = (hero: MovesHero): MoveInfo[] => [...Object.values(hero === 'barak' ? BARAK_MOVES : hero === 'uri' ? URI_MOVES : BOW_MOVES) as MoveInfo[], ...MORE[hero]];
 
-export function movesPage(hero: MovesHero, host: { save: PhaserSave }, kit: MenuPageKit) {
-  // A row is a stop for the keys and the pad, which scroll a page by moving through it.
-  const s = host.save, row = (name: string, control: HTMLElement | string, says: string, k: string, ok = true, note = '') => h('div', { class: 'row-item', 'data-k': k, 'data-nav': '', tabindex: 0, style: 'grid-template-columns:1fr' + (ok ? '' : ';opacity:0.55') },
-    h('div', null, h('div', { style: 'display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;justify-content:space-between' }, h('div', { class: 'nm' }, name + (ok ? '' : note)), h('div', null, control)), h('div', { class: 'sub' }, withControls(says, hero))));
-  const heavy = heavyInReach(hero);
+export function movesFor(hero: MovesHero, host: { save: PhaserSave }): ReturnType<HeroDef['moves']> {
+  const s = host.save, heavy = heavyInReach(hero), how = (t: string) => caps(t, (a) => calm(controlName(a, hero)));
   const skills: (SkillDef & { level?: number })[] = hero === 'barak' ? STORM_IDS.map((id) => SKILLS[id]) : hero === 'uri' ? URI_SKILL_IDS.map((id) => URI_SKILLS[id]) : ARCHER_IDS.map((id) => ARCHER[id]);
   // Tirzah chooses three of six; the others keep each in its own slot.
   const slotOf = (id: string, i: number) => (hero === 'tirzah' ? (s.archerSkills ?? []).indexOf(id as never) : i);
   const level = hero === 'tirzah' ? archerLevel(s) : hero === 'uri' ? s.uri?.level ?? 1 : 99;
   const sup = SUPER_MOVES[selectedSuper()], form = FORM[hero], open = formLevel({ ...s, playableHero: hero } as PhaserSave) >= 25;
-  return h('div', { class: 'col scroll', style: 'flex:1', 'data-k': `moves_${hero}` },
-    !heavy ? h('div', { class: 'box' },
-      h('p', { style: 'margin:0 0 8px' }, `${withControls('{heavy}', hero)} is a button of its own on a touch screen, and you have it switched off. It shows in fights, beside Parry.`),
-      btn('Show the Heavy button', () => { delete settings.heavyButton; saveSettings(); kit.rerender(); }, 'btn primary', { 'data-k': 'moves_heavy_on' })) : null,
-    h('div', { class: 'box' }, h('h3', null, `${NAME[hero]}'s moves`),
-      h('div', { class: 'list' }, [...kitMoves(hero), ...(hasWings(s) ? [wingJump(s)] : [])].map((m) => row(m.name, how(m.how, hero), m.says, 'mv_row', heavy || !m.how.includes('{heavy}'), ' (needs the Heavy button)')))),
-    h('div', { class: 'box' }, h('h3', null, 'Abilities'),
-      h('div', { class: 'list' }, skills.map((d, i) => {
+  const air = (m: MoveInfo) => /in the air|falling|jump\}/i.test(m.how), guard = (m: MoveInfo) => !air(m) && /^\{dodge\}|^\{parry\}/.test(m.how);
+  const all = kitMoves(hero), row = (m: MoveInfo): MoveRow => ({ name: m.name, how: how(m.how), says: withControls(m.says, hero), ok: heavy || !m.how.includes('{heavy}'), why: 'needs the Heavy button' });
+  const face = calm(controlName('heavy', hero)), name = hero[0].toUpperCase() + hero.slice(1);
+  return {
+    lead: !heavy ? h('div', { class: 'moved' },
+      h('span', null, `The Heavy button${face === 'Heavy' ? '' : ` (${face}, for ${name})`} is switched off. On, it shows in fights, beside Parry.`),
+      button('Show it', () => { delete settings.heavyButton; saveSettings(); openMenu(menuTab()); }, { k: 'moves_heavy_on' })) : null,
+    groups: [
+      { title: 'Strikes', rows: all.filter((m) => !air(m) && !guard(m)).map(row) },
+      { title: 'In the air', rows: [...all.filter(air).map(row), ...(hasWings(s) ? [{ ...row(wingJump(s)), k: 'mv_wings' }] : [])] },
+      { title: 'Dodge and parry', rows: all.filter(guard).map(row) },
+      { title: 'Abilities', rows: skills.map((d, i): MoveRow => {
         const at = slotOf(d.id, i), learned = level >= (d.level ?? 0);
-        return row(d.name, at >= 0 ? how(`{skill${at + 1}}`, hero) : h('span', { class: 'muted' }, learned ? 'Not in a slot' : `Level ${d.level}`), `${d.desc} ${num(d.cost)} Energy, ${num(d.cd, 1)} s.`, 'mv_skill', learned && at >= 0, learned ? ' (not equipped)' : ' (not yet learned)');
-      }))),
-    h('div', { class: 'box' }, h('h3', null, 'When the gauges are full'),
-      h('div', { class: 'list' },
-        row(form[0], how('{transform}', hero), form[1], 'mv_form', open, ' (level 25)'),
-        hero === 'barak' ? row('Skybreaker', how('{ultimate}', hero), 'The sky falls on every foe near him.', 'mv_super') : row(sup.name, how('{ultimate}', hero), sup.desc, 'mv_super'))),
-  );
+        return { name: d.name, how: at >= 0 ? how(`{skill${at + 1}}`) : null, says: `${d.desc} ${int(d.cost)} energy, ${dec(d.cd)} s.`, ok: learned && at >= 0, why: learned ? 'not on a button' : `level ${d.level}`, k: 'mv_skill' };
+      }) },
+      { title: 'When the gauges are full', rows: [
+        { name: form[0], how: how('{transform}'), says: form[1], ok: open, why: 'level 25', k: 'mv_form' },
+        hero === 'barak' ? { name: 'Skybreaker', how: how('{ultimate}'), says: 'The sky falls on every foe near him.', k: 'mv_super' } : { name: sup.name, how: how('{ultimate}'), says: sup.desc, k: 'mv_super' }] },
+    ].filter((g) => g.rows.length),
+  };
 }
 
 /** Elior's Move list is the shared one; what this build adds to him joins it. */
 export function addEliorMoves(host: { save: PhaserSave }) {
-  const c = (t: string) => withControls(t);
   addTechniques(() => {
-    const wings = wingJump(host.save), rows: ReturnType<Parameters<typeof addTechniques>[0]> = [
-    ['The Sundered Chains', `${c('{chain}')} ×3${heavyInReach('elior') ? c(', or {down} + {heavy}') : ''}`, 'Two long lashes and a slam through every foe in reach; once more, the cyclone.', hasChains(host.save)],
-    ['Hook', c('{chain} at a far foe'), 'A light foe is dragged to him; a heavy one carries him to it, into a strike.', hasChains(host.save)],
-    ['Item Crash', c('{up} + {sub}'), `The sub-weapon made great, for ${num(CRASH_COST)} hearts.`, !!host.save.sub],
-    ['Close Call', c('{dodge} through a blow'), 'The next strike within a moment lands half again harder.', true],
+    const s = host.save, wing = wingJump(s);
+    return [
+      ['The Sundered Chains', `{chain} ×3${heavyInReach('elior') ? ', or {down} + {heavy}' : ''}`, 'Two long lashes and a slam through every foe in reach; once more, the cyclone.', hasChains(s), 'strikes'],
+      ['Hook', '{chain} at a far foe', 'A light foe is dragged to him; a heavy one carries him to it, into a strike.', hasChains(s), 'strikes'],
+      ['Item Crash', '{up} + {sub}', `The sub-weapon made great, for ${int(CRASH_COST)} hearts.`, !!s.sub, 'strikes'],
+      ...(hasWings(s) ? [[wing.name, wing.how, wing.says, true, 'air']] as ReturnType<Parameters<typeof addTechniques>[0]> : []),
+      ['Close Call', '{dodge} through a blow', 'The next strike within a moment lands half again harder.', true, 'guard'],
     ];
-    if (hasWings(host.save)) rows.unshift([wings.name, c(wings.how), wings.says, true]);
-    return rows;
   });
 }

@@ -3,7 +3,9 @@
 // stage, a gate's boss every tenth stage on a timer; levels open his skills, his shadows and the Shadow Mantle; the
 // Ascension trades a run for Seals. Away, the wall keeps paying (half rate, eight hours at most). Its numbers are in
 // game/watch/defs.ts, its panel in game/watch/ui.ts; its progress is the save's optional `watch`.
-import { num } from '../../../remnant/src/core/fmt';
+import '../../../remnant/src/ui/styles.css';
+import { READ } from '../game/hud/kit';
+import { int } from '../../../remnant/src/core/fmt';
 import Phaser from 'phaser';
 import { loadSave, newSave, writeSave, type PhaserSave } from '../game/save';
 import { settleDay } from '../game/day';
@@ -119,6 +121,8 @@ export class Watch extends Phaser.Scene {
   private cuts: { img: Phaser.GameObjects.Image; t: number; base: number }[] = [];
   private dim!: Phaser.GameObjects.Rectangle;
   private baseZoom = 1;
+  /** The middle of what is seen of the wall, from its top: lower where the sky is cut. */
+  private midY = SH / 2;
   /** Balm's softening, in seconds left. */
   private balmT = 0;
   private tapCd = 0;
@@ -194,7 +198,7 @@ export class Watch extends Phaser.Scene {
     }, GROUND);
     this.events.once('shutdown', () => this.uri.destroy());
     this.nums = [];
-    for (let i = 0; i < 20; i++) this.nums.push({ t: this.add.text(0, 0, '', { fontFamily: 'ui-rounded, "SF Pro Rounded", system-ui, -apple-system, sans-serif', fontStyle: '900', fontSize: '22px', color: '#ffffff', stroke: '#0e0d27', strokeThickness: 5 }).setOrigin(0.5).setScale(0.4).setDepth(20).setVisible(false), life: 0, vy: 0 });
+    for (let i = 0; i < 20; i++) this.nums.push({ t: this.add.text(0, 0, '', { fontFamily: READ, fontStyle: '700', fontSize: '22px', color: '#ffffff', stroke: '#0e0d27', strokeThickness: 5 }).setOrigin(0.5).setScale(0.4).setDepth(20).setVisible(false), life: 0, vy: 0 });
     this.bursts = [];
     for (let i = 0; i < 8; i++) this.bursts.push({ img: this.add.image(0, 0, 'vfx-impacts', 0).setBlendMode(Phaser.BlendModes.ADD).setVisible(false).setDepth(9), t: -1, base: 0, n: 6, dur: 0.27 });
     // Afterimages left where he stepped from, and the cuts on the foes.
@@ -251,16 +255,17 @@ export class Watch extends Phaser.Scene {
     measureSafe();
     const W = this.scale.width, H = this.scale.height, landscape = W > H * 1.1;
     const top = Math.max(safe.top, 6);
-    let vw = landscape ? Math.round(W * 0.52) : W, vh = Math.round((vw * SH) / SW);
     const cssScale = W / window.innerWidth;
+    // Sideways the panel keeps the width its seven tabs need.
+    const vw = landscape ? Math.round(Math.min(W * 0.52, W - (safe.right + 334) * cssScale)) : W;
     // The bar of coins, the stage and his numbers sits over the wall: the wall starts where it ends, however tall it
     // is on this phone, so nothing of either is hidden behind the other. Sideways, a wall too tall for what is left
-    // narrows to fit.
-    const hudBottom = this.ui.placeHud(top, landscape, vw / cssScale), under = Math.round((hudBottom + 4) * cssScale);
-    const y = landscape ? Math.max(under, Math.round((H - vh) / 2)) : under;
-    if (landscape && y + vh > H) { vh = H - y; vw = Math.round((vh * SW) / SH); }
-    this.baseZoom = vw / SW;
-    this.cameras.main.setViewport(0, y, vw, vh).setZoom(this.baseZoom * (this.cine ? 1.14 : 1)).centerOn(SW / 2, SH / 2);
+    // loses some of its sky.
+    let vh = Math.round((vw * SH) / SW);
+    const under = Math.round((this.ui.placeHud(top, landscape, vw / cssScale) + 4) * cssScale), y = landscape ? Math.max(under, Math.round((H - vh) / 2)) : under;
+    if (landscape && y + vh > H) vh = Math.max(1, H - y);
+    this.baseZoom = vw / SW; this.midY = SH - vh / this.baseZoom / 2;
+    this.cameras.main.setViewport(0, y, vw, vh).setZoom(this.baseZoom * (this.cine ? 1.14 : 1)).centerOn(SW / 2, this.midY);
     this.ui.layout(y / cssScale, (y + vh) / cssScale, landscape, vw / cssScale);
   }
   /** Fit again (the bar over the wall changed height). */
@@ -588,7 +593,7 @@ export class Watch extends Phaser.Scene {
     const cape = D.CAPE_AT[gate];
     if (cape) { const st = (this.save.store ??= {}); (st.capes ??= []).includes(cape) || st.capes.push(cape); }
     const blade = D.BLADES[gate - 1];
-    if (!quiet) this.ui.toast(`Gate ${gate} holds · +${num(silver)} silver for the journey${cape ? ' · and a cape' : ''}${blade ? ` · a new blade: ${blade.name} (Hero → armoury)` : ''}`, 3.6);
+    if (!quiet) this.ui.toast(`Gate ${gate} holds · +${int(silver)} silver for the journey${cape ? ' · and a cape' : ''}${blade ? ` · a new blade: ${blade.name} (Hero → armoury)` : ''}`, 3.6);
   }
 
   /** A new day (or the first): the streak's news, as a toast. `quiet` on opening (the welcome card speaks first). */
@@ -813,7 +818,7 @@ export class Watch extends Phaser.Scene {
       this.hx = c.home; this.face = 1; this.cine = null; this.shot = null;
       this.tweens.add({ targets: this.dim, alpha: 0, duration: 260 });
       this.cameras.main.zoomTo(this.baseZoom, 260, 'Sine.easeInOut');
-      this.cameras.main.pan(SW / 2, SH / 2, 260, 'Sine.easeInOut', true);
+      this.cameras.main.pan(SW / 2, this.midY, 260, 'Sine.easeInOut', true);
       sfx('finisher', { vol: 0.5 });
       return;
     }
@@ -823,7 +828,7 @@ export class Watch extends Phaser.Scene {
     if (s.clip === 'heavy') this.closingFx(s.foe, phantom);
     // The drawn-in view follows him from mark to mark (kept inside the place).
     const half = SW / 2 / 1.14;
-    this.cameras.main.pan(Phaser.Math.Clamp(s.x, half, SW - half), SH / 2, 140, 'Sine.easeOut', true);
+    this.cameras.main.pan(Phaser.Math.Clamp(s.x, half, SW - half), this.midY, 140, 'Sine.easeOut', true);
     this.shot = { clip: s.clip, t: 0, dur: STEP * 0.95, hitAt: 0.42, hit: false, mult: s.mult, target: s.foe.alive ? s.foe : null };
     sfx(s.clip === 'heavy' ? 'execute' : 'slice', { vol: 0.45, pitch: 0.9 + c.i * 0.04 });
     if (s.clip === 'heavy') this.land('medium');

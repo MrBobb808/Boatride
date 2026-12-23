@@ -6,7 +6,7 @@
 // live game's slots are in this browser's storage.
 
 import { newGame, migrateSave, derive, gainXp as stateGainXp, absorbEcho, type SaveData, type Derived } from '../../../remnant/src/game/state';
-import { ROOMS } from '../shared';
+import { hasRoom } from './roomFacts';
 import { settleArcher } from './archer';
 import { settleKits } from './heroKit';
 import { guardedRead, guardedWrite } from './saveGuard';
@@ -117,7 +117,7 @@ export function settle(d: SaveData): SaveData {
   if(kit.quiver!==undefined)kit.quiver=Array.isArray(kit.quiver)?kit.quiver.filter(t=>t in ARROW_LEVELS):undefined;
   if(kit.arrowType!==undefined&&!(kit.quiver??['standard']).includes(kit.arrowType))delete kit.arrowType;
   if(kit.partnerOut!==undefined&&typeof kit.partnerOut!=='boolean')delete kit.partnerOut;
-  if (!ROOMS[d.room]) { d.room = 'sanctuary'; d.spawn = 'start'; }
+  if (!hasRoom(d.room)) { d.room = 'sanctuary'; d.spawn = 'start'; }
   return d;
 }
 

@@ -3,6 +3,8 @@
 // dissolve when a foe falls. Everything advances on the world's update, so it
 // freezes with hit-stop and menus like the fight itself.
 import Phaser from 'phaser';
+import { calm } from '../../../remnant/src/core/fmt';
+import { READ } from './hud/kit';
 import { settings } from '../classic/shim/settings';
 
 const NUMBERS = 28;
@@ -38,7 +40,7 @@ export class Feedback {
       c.fillStyle = '#ffffff'; c.fillRect(1, 0, 2, 4); c.fillRect(0, 1, 4, 2); t.refresh();
     }
     this.nums = Array.from({ length: NUMBERS }, () => ({
-      t: sc.add.text(0, 0, '', { fontFamily: 'Cinzel, Georgia, serif', fontSize: '9px', color: '#ffe6a8', stroke: '#07050a', strokeThickness: 2, fontStyle: 'bold' })
+      t: sc.add.text(0, 0, '', { fontFamily: READ, fontSize: '9px', color: '#ffe6a8', stroke: '#07050a', strokeThickness: 2, fontStyle: 'bold' })
         .setOrigin(0.5).setResolution(4).setDepth(20).setVisible(false),
       life: 0, max: 1, x: 0, y: 0, vy: 0, kind: 'hit' as Kind, scale: 1, jitter: 0,
     }));
@@ -59,7 +61,7 @@ export class Feedback {
     slot.kind = kind; slot.x = x + (stack ? (stack % 2 ? 5 : -5) : 0); slot.y = y - Math.min(4, stack) * 9;
     slot.life = slot.max = st.life; slot.vy = -st.rise / st.life;
     slot.scale = kind === 'crit' ? 1.5 : 1; slot.jitter = kind === 'hurt' ? 2 : 0;
-    slot.t.setText(kind === 'crit' ? text + '!' : text).setColor(color).setFontSize(st.size).setPosition(slot.x, slot.y).setAlpha(1).setScale(slot.scale).setVisible(true);
+    slot.t.setText(/^[\d+]/.test(text) ? (kind === 'crit' ? text + '!' : text) : calm(text)).setColor(color).setFontSize(st.size).setPosition(slot.x, slot.y).setAlpha(1).setScale(slot.scale).setVisible(true);
   }
 
   spark(x: number, y: number, color: number, n = 6) {

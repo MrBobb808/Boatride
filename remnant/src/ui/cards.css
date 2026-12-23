@@ -1,0 +1,161 @@
+/* What stands outside the pause menu: the lanes for news over the game, dialogue, the pages and cards over a run, how a
+   run went, lessons, titles. The page's shell and its parts are kit.css, the colours and faces tokens.css. A host build
+   that draws its own HUD says where its lanes are (`.laned`, --lane-*; the Phaser build's scenes/Hud.ts). */
+
+/* ---- news: toasts, hints, banners, what is said */
+.toasts { position: absolute; z-index: 5; left: var(--lane-l, max(14px, var(--sal))); top: var(--lane-t, calc(118px + var(--sat))); display: flex; flex-direction: column; gap: 6px; align-items: flex-start; pointer-events: none; width: 300px; max-width: calc(100vw - 32px); }
+.lh .toasts { left: auto; right: calc(var(--sar) + 14px); top: calc(var(--sat) + 86px); align-items: flex-end; }
+.toast { max-width: 100%; padding: 7px 12px; background: rgba(16,15,22,0.9); color: var(--soft); font: 400 calc(14px * min(var(--fs-k), 1.25))/1.3 var(--read); overflow-wrap: break-word; border-radius: 4px; animation: laneIn .16s ease-out; transition: opacity .3s; }
+.toast b { font-weight: 600; color: var(--bone); }
+.toast.warn b { color: var(--down); }
+.toast.out { opacity: 0; }
+.in-scene .toast { visibility: hidden; }
+@keyframes laneIn { from { opacity: 0; transform: translateY(4px); } }
+/* The world's own hint: the top of the screen sideways, over the toasts upright. */
+.hint { padding: 8px 14px; background: rgba(16,15,22,0.9); border-radius: 4px; color: var(--bone); font: 400 var(--f16)/1.35 var(--read); pointer-events: none; text-align: center; text-wrap: balance; animation: laneIn .16s ease-out; }
+#ui:not(.up) .hint { position: fixed; left: 50%; top: var(--hint-t, calc(64px + var(--sat))); transform: translateX(-50%); width: max-content; max-width: min(400px, calc(100vw - 2 * (var(--sal) + 330px)), 60vw); min-width: min(220px, 60vw); animation: none; }
+.up .hint { order: -1; width: 100%; font-size: var(--f14); }
+/* Large text on a small screen held sideways: between the status and the room's name there is no room for it, so it
+   stands at the head of the news. */
+@media (max-height: 400px) and (orientation: landscape) { html:is(.text-xl, .text-xxl) #ui.laned .hint { position: static; order: -1; transform: none; width: 100%; min-width: 0; max-width: none; padding: 7px 12px; font-size: calc(14px * 1.25); line-height: 1.3; text-align: left; } }
+/* The command wheel is up: only what it says, beside it (above it, upright). */
+#ui.at-wheel > .toasts > :not(.over), #ui.at-wheel > .banner { display: none; } #ui.at-wheel:not(.up) > .toasts { top: calc(var(--sat) + 14px); left: calc(var(--sal) + 14px); right: auto; width: calc(50vw - var(--sal) - var(--wheel-r) - 28px); align-items: flex-start; }
+.banner { position: absolute; z-index: 6; left: 50%; top: 30%; transform: translateX(-50%); width: max-content; max-width: min(560px, calc(100vw - 32px)); text-align: center; pointer-events: none; animation: bannerIn .3s ease-out; transition: opacity .6s; text-shadow: 0 0 2px #07060a, 0 1px 3px #07060a; }
+#ui { --news-w: min(256px, 31vw); } .laned:not(.up) .toasts { width: var(--news-w); } .laned:not(.up) .banner { top: 27%; left: calc(var(--lane-l) + var(--news-w) + 10px); right: calc(100vw - var(--ban-r, 72vw)); width: auto; max-width: none; transform: none; } .laned.lh:not(.up) .banner { left: 38vw; right: calc(var(--sar) + var(--news-w) + 24px); }
+#ui:has(> .layer.dim) > .toasts { z-index: 9; top: calc(var(--sat) + 8px); left: 0; right: 0; width: auto; max-width: none; align-items: center; } #ui:has(> .layer.dim) > .toasts .toast:not(.over) { display: none; } .toast.over { border: 1px solid var(--edge); background: var(--ground); }
+@media (min-width: 1200px) { #ui { --news-w: 330px; } .laned .toast { font-size: calc(17px * min(var(--fs-k), 1.25)); } }
+.up .toasts { width: min(420px, calc(100vw - 2 * var(--lane-l, 14px))); } .toasts > .banner { position: static; order: 9; transform: none; width: 100%; max-width: none; margin-top: 26px; }
+.banner .b-title { font: 400 calc(28px * min(var(--fs-k), 1.2))/1.1 var(--title); color: var(--bone); text-wrap: balance; overflow-wrap: break-word; }
+.banner .b-sub { margin-top: 4px; font: 400 calc(16px * min(var(--fs-k), 1.2))/1.3 var(--read); color: var(--soft); text-wrap: balance; }
+.banner.out { opacity: 0; }
+@keyframes bannerIn { from { opacity: 0; } }
+.prompt { position: absolute; left: 50%; bottom: calc(26% + var(--sab)); transform: translateX(-50%); padding: 7px 14px; background: rgba(16,15,22,0.9); border-radius: 4px; font: 600 var(--f14)/1.3 var(--read); color: var(--bone); pointer-events: none; width: max-content; max-width: min(70vw, calc(100% - 32px - var(--sal) - var(--sar))); text-align: center; }
+/* A boss's words, or a verse in the middle of a scene: on a plate over the floor, clear of the buttons, no wider than its
+   words (ui.ts, caption). */
+.caption { position: absolute; left: calc((var(--sal) + var(--say-r, 100vw)) / 2); bottom: calc(max(13%, var(--deck, 0px) + 14px)); transform: translateX(-50%); width: max-content; max-width: min(620px, calc(var(--say-r, 100vw) - var(--sal) - 28px)); padding: 8px 16px; background: rgba(16,15,22,0.86); border-radius: 4px; text-align: center; font: 400 calc(16px * min(var(--fs-k), 1.2))/1.35 var(--word); color: var(--bone); pointer-events: none; animation: bannerIn .3s; text-wrap: balance; white-space: pre-line; }
+/* On a phone held sideways it lies in the ground under the hero's feet. */
+@media (max-height: 480px) and (orientation: landscape) { .caption { bottom: max(5px, var(--sab)); padding: 6px 16px; } }
+.in-scene .caption { left: 50%; max-width: min(720px, calc(100vw - 32px)); }
+.caption .ref { display: block; margin-top: 2px; color: var(--soft); font-size: calc(14px * min(var(--fs-k), 1.2)); }
+/* A scene can be skipped: the one thing left on screen while it plays, out of the way of a card that asks something. */
+.skip-scene { position: absolute; z-index: 8; pointer-events: none; top: max(10px, var(--sat)); right: max(12px, var(--sar)); display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 14px; border-radius: 4px; background: rgba(16,15,22,0.9); color: var(--bone); font: 600 var(--f14)/1.2 var(--read); }
+#ui:has(> .layer.full, > .menu, > .layer.dim:not(:has(.lore-card))) > .skip-scene { visibility: hidden; }
+/* What arrives while a page or a card is open waits under it. */
+#ui:has(> .menu, > .layer.dim, > .layer.full) > :is(.prompt, .caption), #ui:has(> .menu, > .layer.dim, > .layer.full) :is(.hint, .banner), #ui:has(> .layer.full) > .toasts { visibility: hidden; }
+.bars::before, .bars::after { content: ""; position: absolute; left: 0; right: 0; height: 0; background: #000; transition: height 0.5s ease; z-index: 1; pointer-events: none; }
+.bars::before { top: 0; } .bars::after { bottom: 0; }
+.bars.on::before, .bars.on::after { height: 9vh; }
+.title-card { position: absolute; z-index: 6; left: max(16px, var(--sal)); right: max(16px, var(--sar)); top: 34%; text-align: center; pointer-events: none; animation: bannerIn .8s ease-out; transition: opacity .6s; text-shadow: 0 0 2px #07060a, 0 1px 4px #07060a; }
+.title-card .t-title { font: 400 calc(36px * min(var(--fs-k), 1.2))/1.1 var(--title); color: var(--bone); text-wrap: balance; } .title-card .t-sub { margin-top: 6px; font: 400 var(--f17)/1.35 var(--word); color: var(--soft); text-wrap: balance; }
+  .title-card.out { opacity: 0; }
+
+/* ---- dialogue */
+.panel.dialogue { position: absolute; left: 50%; bottom: max(12px, var(--sab)); transform: translateX(-50%); width: min(780px, calc(100% - 2 * max(12px, var(--sal), var(--sar)))); max-height: calc(100% - max(12px, var(--sab)) - max(12px, var(--sat)));
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; padding: 14px 18px; cursor: pointer; }
+/* The chip that skips the scene keeps its corner. */
+#ui:has(> .skip-scene) .panel.dialogue { max-height: calc(100% - max(12px, var(--sab)) - max(10px, var(--sat)) - 56px); }
+/* Long lines with many choices scroll inside the box instead of leaving the screen. */
+.dialogue .dl-body { min-height: 0; overflow-y: auto; scrollbar-width: none; } .dialogue .dl-body::-webkit-scrollbar { display: none; }
+.dialogue canvas { width: 72px; height: 72px; background: var(--raise); border-radius: 4px; }
+.dialogue .who { font: 400 var(--f17)/1.2 var(--title); color: var(--bone); } .dialogue .who small { color: var(--dim); font: 400 var(--f14) var(--read); margin-left: 10px; }
+.dialogue .text { margin-top: 4px; font: 400 var(--f17)/1.4 var(--word); color: var(--bone); min-height: 2.8em; }
+.dialogue .next { position: absolute; right: 12px; bottom: 10px; width: 9px; height: 9px; background: var(--gold); transform: rotate(45deg); font-size: 0; }
+.choices { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; } .choices .btn { justify-content: flex-start; text-align: left; font-weight: 400; }
+
+/* ---- a page over a run, a card over the scene */
+.layer.full ~ .layer.dim { z-index: 7; } .layer.full { padding: 0; background: var(--ground); z-index: 6; animation: bannerIn .12s ease-out; }
+.fpage { width: 100%; height: 100%; display: flex; flex-direction: column; color: var(--soft); font: 400 var(--f16)/1.35 var(--read); --gut: max(20px, calc((100vw - 1080px) / 2)); padding: max(12px, var(--sat), calc((100vh - 760px) / 2)) max(var(--gut), var(--sar)) max(12px, var(--sab), calc((100vh - 760px) / 2)) max(var(--gut), var(--sal)); }
+/* A sheet that opened by itself takes no touch until the hands have settled (runPage.ts). */
+.layer.settling :is(button, input) { pointer-events: none; }
+.fpage > header, .fpage > footer { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.fpage h2 { margin: 0; font: 400 var(--f24)/1.1 var(--title); color: var(--bone); } .fpage header p, .fpage .note, .kcard header p, .kcard .note { margin: 2px 0 0; font-size: var(--f14); line-height: 1.3; }
+.fpage > .in { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; margin-top: 6px; padding: 2px 4px 8px; margin-left: -4px; margin-right: -4px; }
+.fpage > footer { padding-top: 10px; } .fpage > footer .btn { min-width: 84px; } .fpage > footer .go { min-width: 168px; } :is(.fpage, .kcard) > footer .note { flex: 1; min-width: 0; margin: 0; }
+.kcard > footer { display: flex; align-items: center; gap: 12px; padding: 10px 16px 12px 24px; border-top: 1px solid var(--rule); } .kcard > footer .note:empty { display: none; } .kcard > footer .act { flex: 1; } .kcard > footer .act .btn { flex: 1; }
+.kcard.small { width: min(520px, 100%); } .kcard.choice-card { width: min(720px, 100%); } .kcard.blessing-choice { width: min(860px, 100%); } .kcard.fire .kr { min-height: 44px; padding: 2px 8px; } .kcard.fire .in > p { font-size: var(--f14); margin: 0; } .kcard .ti { min-width: 0; }
+.have { display: flex; align-items: center; gap: 8px; white-space: nowrap; } .have b { font: 600 var(--f24)/1 var(--read); color: var(--gold); } .have .ic { color: var(--gold); }
+.gh { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 10px 0 0; padding-bottom: 5px; border-bottom: 1px solid var(--edge); font: 400 var(--f20)/1.15 var(--title); color: var(--bone); } .gh small { font: 400 var(--f14)/1.2 var(--read); color: var(--dim); }
+.cols3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 22px; } .cols2 { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 0 28px; }
+.offer .sub { color: var(--soft); } .offer { padding: 7px 8px; } .offer[disabled] { cursor: default; } .offer .r small.loss { color: var(--down); }
+.offer > .pick { width: 22px; display: grid; place-items: center; flex: none; } .offer > .pick .loz { width: 14px; height: 14px; color: var(--edge); } .offer > .pick .loz.got { color: var(--gold); outline: 1.5px solid var(--gold); outline-offset: 2px; width: 9px; height: 9px; }
+.price { display: inline-flex; align-items: center; justify-content: flex-end; gap: 5px; } .price .ic { width: 16px; height: 16px; color: var(--gold); } .offer.off .price { color: var(--dim); }
+/* Three ways to choose from, as cards. */
+.three { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px; }
+.way { appearance: none; display: flex; flex-direction: column; gap: 10px; text-align: left; background: var(--ground); border: 1px solid var(--edge); border-radius: 4px; padding: 14px 16px; color: var(--soft); font: 400 var(--f14)/1.35 var(--read); cursor: pointer; min-width: 0; }
+.way:active { background: var(--press); } .way .hd { display: flex; gap: 12px; align-items: center; } .way .hd b { display: block; font: 400 var(--f20)/1.1 var(--title); color: var(--bone); } .way .does { font: 600 var(--f16)/1.3 var(--read); color: var(--bone); } .way .last { margin-top: auto; color: var(--dim); }
+.way .tile { width: 48px; height: 48px; } .way .tile img, .way .tile canvas { width: 34px; height: 34px; image-rendering: pixelated; } .way.risk { border-color: var(--down); } .way.risk .does { color: var(--down); }
+@media (hover: hover) { .way:hover { background: var(--raise); } }
+
+/* The Horde's level: three cards on the held scene, with nothing round them. */
+.kcard.bare { width: min(832px, 100%); border: 0; background: none; } .kcard.bare::before { display: none; } .kcard.bare > header { border: 0; justify-content: center; padding: 0 0 14px; } .kcard.bare .ti { display: flex; align-items: baseline; gap: 16px; } .kcard.bare h2 { font-size: calc(28px * var(--fs-k)); } .kcard.bare header p { margin: 0; font-size: var(--f16); }
+.kcard.bare > .in { padding: 4px; -webkit-mask-image: none; mask-image: none; } html:not(.text-xl, .text-xxl) .kcard.bare .way { min-height: 176px; } .kcard.bare > footer { border: 0; justify-content: center; padding: 14px 0 0; } .kcard.bare > footer .act { flex: 0 1 auto; flex-wrap: wrap; justify-content: center; } .kcard.bare > footer .note { display: none; } .kcard.bare > footer .btn { flex: none; background: var(--ground); } .kcard.bare > footer small { font: 600 var(--f16)/1 var(--read); color: var(--dim); }
+.way.hz-banish { border-color: var(--down); } .way.hz-banish .hd b { text-decoration: line-through; } .way .hd > span:last-child { min-width: 0; }
+@media (max-width: 760px) and (orientation: landscape) { .camp .cols2 { grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); gap: 0 20px; } .camp .offer:has(> .cells) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 3px 10px; } .camp .offer > .cells { grid-area: 2 / 2; margin-bottom: 4px; } .camp .offer:has(> .cells) > :is(.tile, .r) { grid-row: 1 / 3; } .camp .offer:has(> .cells) > .r { grid-column: 3; } }
+.camp .offer { min-height: 50px; padding: 4px 8px; } .camp .offer .r { min-width: 62px; } .camp .kv2 b.gold, .res b.gold { color: var(--gold); }
+.stats .kv2 b { white-space: normal; text-align: right; }
+
+/* ---- how it went */
+.fpage.res > .in { -webkit-mask-image: none; mask-image: none; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 400px); gap: 12px 48px; align-content: safe center; align-items: center; }
+.res h2 { font-size: calc(30px * min(var(--fs-k), 1.2)); margin-top: 4px; } .res .over { margin: 0; }
+.res .big { display: flex; align-items: center; gap: 16px; margin: 16px 0; } .res .big > b { font: 600 72px/.9 var(--read); letter-spacing: -.02em; color: var(--bone); } .res .big.long > b { font-size: 48px; } .res .big span { font-size: var(--f20); color: var(--bone); } .res .big p { margin: 2px 0 0; font-size: var(--f14); }
+.res .kv2 { min-height: 33px; font-size: var(--f16); } .res .kv2 small { font-size: var(--f14); } .res .kv2 b { white-space: normal; text-align: right; }
+.res-act { margin-top: 14px; } .res-act > .go { width: 100%; min-height: 48px; } .res-act .act { margin-top: 10px; flex-wrap: wrap; } .res-act .act .btn { flex: 1; padding: 4px 10px; }
+.res .verse { max-width: 30em; } .res p.dim, .res .lose { font-size: var(--f14); color: var(--dim); margin: 8px 0 0; } .res table.board { margin-top: 8px; }
+.go-name { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: var(--f14); } .go-name input { flex: 1; min-width: 0; font: 600 16px var(--read); color: var(--bone); background: var(--raise); border: 1px solid var(--edge); border-radius: 4px; padding: 4px 12px; min-height: 44px; }
+/* Held sideways on a phone the buttons are one line that stays in view, however long the takings. */
+@media (max-height: 480px) and (orientation: landscape) { .fpage.res > .in { padding-bottom: 0; } .res-act { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; padding: 8px 0 2px; background: var(--ground); } .res-act > .go { flex: 1 1 auto; width: auto; } .res-act .act { margin: 0; } }
+.new-best { color: var(--gold); font-weight: 600; }
+.told { max-width: 34em; }
+
+/* ---- a verse found, a choice made, the end of a chapter */
+.lore-card .verse { font-size: var(--f20); line-height: 1.5; color: var(--bone); margin: 4px 0 10px; } .lore-card .verse cite { font-size: var(--f14); margin-top: 4px; }
+.fall { flex-direction: column; } .fall .fpage { justify-content: center; }
+.fall h2 { font-size: calc(34px * min(var(--fs-k), 1.3)); } .fall .in { flex: 0 1 auto; max-width: 620px; } .fall .verse { font-size: var(--f20); color: var(--bone); } .fall footer { justify-content: flex-start; } .fall footer .note { display: none; }
+
+/* ---- a lesson: the top of the screen, never over the status; the button it teaches has its own ring */
+.coach { position: absolute; left: 50%; top: max(12px, calc(var(--sat) + 8px)); transform: translateX(-50%); width: min(430px, calc(100vw - 32px)); display: flex; align-items: center; gap: 14px; padding: 10px 14px; /* A lesson's buttons may lie under it. */ pointer-events: none; z-index: 6; background: rgba(16,15,22,0.96); border: 1px solid var(--edge); color: var(--soft); font: 400 var(--f14)/1.35 var(--read); animation: bannerIn .2s ease-out; }
+.laned:not(.up) .coach { left: calc(var(--sal) + 330px); right: calc(var(--sar) + var(--act-w, 62px)); transform: none; width: auto; max-width: 520px; }
+.laned.lh:not(.up) .coach { left: calc(var(--sal) + var(--act-w, 62px)); right: calc(var(--sar) + 330px); }
+@media (max-height: 520px) and (orientation: landscape) {
+  /* A lesson beside the status: its button, its title and Skip in a line, and the words under them at the card's width. */
+  html:is(.text-xl, .text-xxl) .laned:not(.up) .coach { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 4px 10px; padding: 8px 12px; line-height: 1.25; }
+  html:is(.text-xl, .text-xxl) .laned:not(.up) .coach-body { display: contents; } html:is(.text-xl, .text-xxl) .laned:not(.up) :is(.coach-body p, .coach-steps) { grid-column: 1 / 4; margin: 0; order: 3; } html:is(.text-xl, .text-xxl) .laned:not(.up) .coach-key { width: 40px; height: 40px; } html:is(.text-xl, .text-xxl) .laned:not(.up) .coach .eyebrow { align-self: center; font-size: calc(17px * 1.2); line-height: 1.1; }
+}
+@media (max-height: 400px) and (orientation: landscape) { .laned:not(.up) .coach { left: calc(var(--sal) + 280px); } .laned.lh:not(.up) .coach { left: calc(var(--sal) + var(--act-w, 62px)); right: calc(var(--sar) + 280px); }
+  /* And its words end above the transformation's button. */
+  html:is(.text-xl, .text-xxl) .laned:not(.up) .coach { padding: 6px 12px; } html:is(.text-xl, .text-xxl) .laned:not(.up) :is(.coach-body p, .coach-steps) { font-size: calc(14px * 1.25); line-height: 1.25; } }
+.up .coach { top: var(--lane-t, calc(var(--sat) + 120px)); }
+/* A hint gives a lesson the top of the screen sideways, and heads the news. */
+#ui.laned:not(.up):has(> .coach:not(.hush)) .hint { position: static; order: -1; transform: none; width: 100%; min-width: 0; max-width: none; text-align: left; }
+/* It has the news' own lane upright: the news stands over the floor meanwhile. */
+#ui.up:has(> .coach:not(.hush)) > .toasts { top: auto; bottom: calc(var(--deck, 0px) + 8px); }
+.coach.hush { visibility: hidden; } .coach .eyebrow { font: 400 var(--f17)/1.2 var(--title); color: var(--bone); }
+.coach-body { flex: 1; min-width: 0; } .coach-body p { margin: 2px 0 4px; } .coach-steps { list-style: none; margin: 0; padding: 0; color: var(--dim); } .coach-steps .ok { color: var(--up); } .coach-steps.row { display: flex; flex-wrap: wrap; gap: 0 12px; } .coach-steps .on { color: var(--bone); font-weight: 600; }
+.coach-key { flex: none; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; border: 3px solid var(--gold); color: var(--bone); font: 600 var(--f12)/1 var(--read); text-align: center; } .coach-key span { max-width: 44px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .coach-key img { width: 26px; height: 26px; }
+/* Something given in play (the Bearing Wings): its picture, its name, what it does and its verse. */
+.coach.gift { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 4px 12px; } .gift .coach-key { width: 40px; height: 40px; border: 0; color: var(--gold); } .gift .coach-key .ic { width: 34px; height: 34px; } .gift .eyebrow { align-self: center; } .gift p { grid-column: 1 / -1; margin: 0; font-size: calc(14px * min(var(--fs-k), 1.2)); } .gift .verse { line-height: 1.35; } .gift .verse cite { display: inline; margin-left: 6px; }
+.coach.done, .coach.done .coach-key { border-color: var(--up); } .btn.coach-skip { pointer-events: auto; flex: none; align-self: center; min-width: 52px; max-width: 8.5em; font-size: var(--f14); padding: 4px 10px; }
+/* The card stays above the buttons it asks for, at the largest text too: only the step under way is named, and on a narrow
+   screen the words have its whole width. */
+@media (max-width: 480px), (max-height: 480px) { .coach-steps.row li:not(.on) span { font-size: 0; } }
+@media (max-width: 480px) { html:is(.text-xl, .text-xxl) .coach :is(p, .coach-steps) { font-size: calc(14px * 1.25); line-height: 1.3; } .coach { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 2px 10px; } .coach-key { width: 44px; height: 44px; } .btn.coach-skip { grid-area: 1 / 3; } .coach-body { display: contents; } .coach .eyebrow { align-self: center; font-size: calc(17px * min(var(--fs-k), 1.15)); line-height: 1.15; } .coach-steps.row { gap: 0 8px; } .coach-body p, .coach-steps { grid-column: 1 / -1; margin: 0; } }
+#touch .tc.coach-hl { outline: 3px solid var(--gold); outline-offset: 2px; opacity: 1; }
+.valor-toast { position: absolute; z-index: 7; top: calc(12px + var(--sat)); left: 50%; transform: translateX(-50%); display: flex; gap: 12px; align-items: center; max-width: min(46vw, 340px); padding: 8px 16px 8px 12px; background: rgba(16,15,22,0.96); border: 1px solid var(--gold); border-radius: 4px; color: var(--soft); pointer-events: none; font: 400 var(--f14)/1.3 var(--read); animation: bannerIn .2s ease-out; transition: opacity .45s; }
+.up .valor-toast { max-width: calc(100vw - 150px); } .valor-toast img { width: 28px; height: 28px; flex: none; } .valor-toast b { display: block; font: 400 var(--f17)/1.2 var(--title); color: var(--bone); } .valor-toast small { display: block; font-size: var(--f14); } .valor-toast.out { opacity: 0; }
+
+@media (max-width: 599px), (orientation: portrait) {
+  .three { grid-template-columns: minmax(0, 1fr); gap: 8px; } html .kcard.bare .way { min-height: 0; } .way { gap: 6px; padding: 10px 14px; }
+  .fpage { --gut: 16px; padding-top: max(12px, var(--sat)); padding-bottom: max(12px, var(--sab)); } .cols3, .cols2 { grid-template-columns: minmax(0, 1fr); } .fpage > footer { flex-wrap: wrap; gap: 8px; } .fpage > footer .note { flex: 1 1 100%; } .fpage > footer .act { flex: 1; } .fpage > footer .btn { min-width: 0; } .fpage > footer .go { flex: 1; min-width: 0; }
+  .fpage.camp > header { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; } .camp > header .ti { display: contents; } .camp > header .have { grid-area: 1 / 2; } .camp > header p { grid-column: 1 / 3; }
+  .fpage.res > .in { grid-template-columns: minmax(0, 1fr); align-content: safe center; } html:is(.text-xl, .text-xxl) .res-act { position: sticky; bottom: 0; background: var(--ground); padding: 8px 0 2px; } html:is(.text-xl, .text-xxl) .kcard > footer:has(> .note) { flex-wrap: wrap; } html:is(.text-xl, .text-xxl) .kcard > footer > .note { flex: 1 0 100%; } .panel.dialogue { grid-template-columns: minmax(0, 1fr); } .dialogue canvas { width: 56px; height: 56px; }
+}
+@media (max-height: 400px) and (orientation: landscape) { .fpage { --gut: 12px; } .fpage > .in { margin-top: 2px; } .res .big { margin: 8px 0; } .res .big > b { font-size: 48px; } .fpage.res > .in { gap: 8px 20px; } html:is(.text-xl, .text-xxl) :is(.cols3, .cols2) { grid-template-columns: minmax(0, 1fr); } .res .kv2 { min-height: 28px; }
+  /* One column that scrolls, with the buttons always in view in a line at its foot. */
+  html:is(.text-xl, .text-xxl) .fpage.res > .in { display: block; padding-bottom: 0; } html:is(.text-xl, .text-xxl) .fpage.res > .in > div { display: contents; } html:is(.text-xl, .text-xxl) .res .big { margin: 6px 0; }
+  html:is(.text-xl, .text-xxl) .res-act { position: sticky; bottom: 0; display: flex; gap: 8px; margin: 10px 0 0; padding: 8px 0 2px; background: var(--ground); } html:is(.text-xl, .text-xxl) .res-act > .go { flex: 1 1 auto; width: auto; } html:is(.text-xl, .text-xxl) .res-act .act { margin: 0; flex-wrap: nowrap; }
+  /* Large text on a small screen: each way a row, its name at the left and what it does at the right. */
+  html:is(.text-xl, .text-xxl) .three { grid-template-columns: minmax(0, 1fr); gap: 6px; } html:is(.text-xl, .text-xxl) .way { display: grid; grid-template-columns: 38% minmax(0, 1fr); gap: 0 12px; align-items: center; padding: 5px 12px; min-height: 60px; } html:is(.text-xl, .text-xxl) .way .hd b { font-size: calc(20px * 1.15); } html:is(.text-xl, .text-xxl) .way .does { font-size: calc(16px * 1.2); line-height: 1.2; } html:is(.text-xl, .text-xxl) .way .last { font-size: calc(14px * 1.2); line-height: 1.2; } html:is(.text-xl, .text-xxl) .way .hd { grid-row: 1 / 3; } html:is(.text-xl, .text-xxl) .way .cells { display: none; } html:is(.text-xl, .text-xxl) .way .tile { width: 36px; height: 36px; } html:is(.text-xl, .text-xxl) .kcard.bare > header { padding-bottom: 2px; } html:is(.text-xl, .text-xxl) .kcard.bare h2 { font-size: calc(28px * 1.1); } html:is(.text-xl, .text-xxl) .kcard.bare .three { gap: 5px; } html:is(.text-xl, .text-xxl) .way .hd { font-size: calc(14px * 1.2); line-height: 1.15; } html:is(.text-xl, .text-xxl) .kcard.bare > footer { padding-top: 6px; } .dialogue canvas { width: 56px; height: 56px; } }
+@media (prefers-reduced-motion: reduce) { .banner, .toast, .hint, .caption, .layer.full, .coach, .title-card, .valor-toast { animation: none; } }
+.cols2.even { grid-template-columns: 1fr 1fr; } .ahead { margin: 4px 0 0; padding-left: 20px; } .ahead li { margin: 4px 0; } @media (max-width: 599px) { html:is(.text-xl, .text-xxl) .kcard.guide > footer .act { display: grid; grid-template-columns: 1fr 1fr; } } .kcard.guide .ln > span { flex: none; } .kcard.guide .ln > b { white-space: normal; text-align: right; min-width: 0; } .kcard.guide > footer .btn { padding: 4px 8px; font-size: var(--f14); } .kcard.guide > footer .act { flex-wrap: wrap; }
+.way .verse { margin: 0; } .res .kv2 { gap: 16px; }
+@media (max-width: 599px), (orientation: portrait) { .cols2.even { grid-template-columns: minmax(0, 1fr); } }

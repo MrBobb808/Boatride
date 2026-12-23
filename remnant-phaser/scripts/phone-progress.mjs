@@ -13,10 +13,11 @@ try {
   await p.goto(base + '?debug&nostory&island=compact&autostart&fresh'); await until(() => window.__remnant?.world?.player);
   await until(() => !!window.__remnant.game.scene.getScene('hud').islandTex);
   assert.ok(await p.evaluate(() => window.__remnant.game.scene.getScene('hud').islandImg.visible));
-  await p.evaluate(() => window.__remnant.G.ui.openMenu('settings'));
+  await p.evaluate(() => window.__remnant.G.ui.openMenu('set_display'));
   await p.tap('[data-k="fpsauto"]'); await until(() => window.__remnant.game.loop.fpsLimit === 0 && !window.__remnant.game.loop.hasFpsLimit);
   await p.tap('[data-k="fps60"]'); await until(() => window.__remnant.game.loop.fpsLimit === 60 && window.__remnant.game.loop.hasFpsLimit);
   console.log('Frame pacing: visible Auto/60 FPS controls reconfigure the running Phaser loop');
+  await p.tap('[data-k="tab_set_controls"]');
   await p.click('[data-k="tc_edit"]'); await p.waitForSelector('[data-ctl="attack"]');
   const before = await p.locator('[data-ctl="attack"]').boundingBox();
   await p.mouse.move(before.x + before.width / 2, before.y + before.height / 2); await p.mouse.down(); await p.mouse.move(before.x + before.width / 2 - 55, before.y + before.height / 2 - 18); await p.mouse.up();
@@ -39,7 +40,7 @@ try {
   await p.goto(base + '?debug&nostory&island=compact&autostart'); await until(() => window.__remnant?.world?.player);
   assert.equal(await p.evaluate(() => window.__remnant.G.slot),2); assert.equal(await p.evaluate(() => window.__remnant.world.save.silver),7654);
   assert.notEqual(await p.evaluate(() => JSON.parse(localStorage.getItem('remnant-phaser.save.v2')).silver),7654,'slot 0 stayed independent');
-  await p.evaluate(() => window.__remnant.G.ui.openMenu('system')); await p.click('[data-k="ngp"]'); await until(() => window.__remnant.world.save.ng === 1);
+  await p.evaluate(() => window.__remnant.G.ui.openMenu('system')); await p.click('[data-k="ngp"]'); assert.equal(await p.evaluate(() => window.__remnant.world.save.ng), 0, 'the first press only asks'); await p.click('[data-k="ngp"]'); await until(() => window.__remnant.world.save.ng === 1);
   assert.equal(await p.evaluate(() => window.__remnant.world.save.level),37); assert.equal(await p.evaluate(() => window.__remnant.world.save.silver),7654);
   console.log('Progress: independent slot copy/load survives reload; New Game+ carries level, silver, skills and gear into a fresh journey');
   const scaling = await p.evaluate(() => {

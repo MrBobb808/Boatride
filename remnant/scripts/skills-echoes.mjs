@@ -45,20 +45,24 @@ try {
   assert.equal(migrated.super, 'rally'); assert.deepEqual(migrated.slots, ['sword_word', 'trumpet', null]);
   for (const id of ['chain_snare', 'mending_light', 'blink_strike', 'frost_ring']) assert.ok(migrated.abilities.includes(id));
   assert.deepEqual(migrated.imprints, {});
-  await page.evaluate(() => window.__remnant.G.ui.openMenu('skills'));
-  assert.equal(await page.locator('.ability-card').count(), 12);
-  await page.locator('[data-k=ab_blink_strike]').click();
-  await page.locator('[data-k=ls_1]').click(); await page.locator('[data-k=ab_blink_strike]').click();
+  await page.evaluate(() => window.__remnant.G.ui.openMenu('abilities'));
+  assert.equal(await page.locator('[data-k^=ab_]').count(), 12);
+  const put = async (id) => { await page.locator(`[data-k=ab_${id}]`).click(); await page.locator('[data-k=ability_put]').click(); };
+  await put('blink_strike');
+  await page.locator('[data-k=ls_1]').click(); await put('blink_strike');
   assert.deepEqual(await page.evaluate(() => window.__remnant.G.save.equippedSkills), ['trumpet', 'blink_strike', null]);
-  await page.locator('[data-k=ls_2]').click(); await page.locator('[data-k=ab_mending_light]').click();
-  for (let rank = 0; rank < 10; rank++) await page.locator('[data-k=learn_regen]').click();
-  assert.ok(await page.locator('[data-k=learn_regen]').isDisabled());
+  await page.locator('[data-k=ls_2]').click(); await put('mending_light');
   await page.screenshot({ path: 'qa/skills-catalog-desktop.png' });
-  await page.locator('[data-k=skills_supers]').click();
-  assert.equal(await page.locator('.ability-card').count(), 4);
-  await page.locator('[data-k=super_tempest]').click();
+  await page.locator('[data-k=ls_super]').click();
+  assert.equal(await page.locator('[data-k^=super_]:not([data-k=super_put])').count(), 4);
+  await page.locator('[data-k=super_tempest]').click(); await page.locator('[data-k=super_put]').click();
   assert.equal(await page.evaluate(() => window.__remnant.G.save.equippedSuper), 'tempest');
   await page.screenshot({ path: 'qa/super-loadout-desktop.png' });
+  // Regeneration is a skill, learned on the tree: ten ranks and no more.
+  await page.locator('[data-k=tab_skills]').click();
+  await page.locator('[data-k=br_guardian]').click(); await page.locator('[data-k=sk_g_regen]').click();
+  for (let rank = 0; rank < 10; rank++) await page.locator('[data-k=learn]').click();
+  assert.ok(await page.locator('[data-k=learn]').isDisabled());
   await page.keyboard.press('Escape');
   console.log('Legacy save migration, 12-skill catalog, unique slot swapping, regeneration training and four-super selection passed');
 
@@ -159,6 +163,7 @@ try {
   await page.locator('[data-k=role_mage]').click();
   assert.equal(await page.evaluate(() => window.__remnant.G.save.echoes[0].role), 'mage');
   await page.screenshot({ path: 'qa/echo-specializations-desktop.png' });
+  await page.locator('[data-k=ec_more]').click();
   await page.locator('[data-k=echo_rematch]').click();
   await page.waitForFunction(() => window.__remnant.G.world.story.ch3.rounds.rematchSpecies === 'knight' && !window.__remnant.G.world.transitioning);
   const rematch = await page.evaluate(() => {
@@ -180,12 +185,12 @@ try {
 
   const phone = await browser.newContext({ viewport: { width: 874, height: 402 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
   const mobile = await boot(phone);
-  await mobile.evaluate(() => window.__remnant.G.ui.openMenu('skills'));
-  await mobile.locator('[data-k=ls_0]').tap(); await mobile.locator('[data-k=ab_chain_snare]').tap();
+  await mobile.evaluate(() => window.__remnant.G.ui.openMenu('abilities'));
+  await mobile.locator('[data-k=ls_0]').tap(); await mobile.locator('[data-k=ab_chain_snare]').tap(); await mobile.locator('[data-k=ability_put]').tap();
   await mobile.screenshot({ path: 'qa/skills-catalog-phone.png' });
-  await mobile.locator('[data-k=skills_supers]').tap(); await mobile.locator('[data-k=super_renewal]').tap();
+  await mobile.locator('[data-k=ls_super]').tap(); await mobile.locator('[data-k=super_renewal]').tap(); await mobile.locator('[data-k=super_put]').tap();
   await mobile.screenshot({ path: 'qa/super-loadout-phone.png' });
-  const fits = await mobile.evaluate(() => [...document.querySelectorAll('.ability-card')].every(el => { const r = el.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; }));
+  const fits = await mobile.evaluate(() => [...document.querySelectorAll('.abl .kr, .abl .ab')].every(el => { const r = el.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; }));
   assert.ok(fits);
   await mobile.keyboard.press('Escape');
   await mobile.touchscreen.tap(440, 180);

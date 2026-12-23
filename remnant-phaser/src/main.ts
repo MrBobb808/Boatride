@@ -4,24 +4,12 @@
 
 import './game/migration';
 import Phaser from 'phaser';
-import '../../remnant/src/ui/styles.css';
+import '../../remnant/src/ui/tokens.css';
 import { measureSafe } from '../../remnant/src/ui/safe';
 import { initHaptics } from '../../remnant/src/core/haptics';
 measureSafe(); initHaptics();
 import { Boot } from './scenes/Boot';
 import { Title } from './scenes/Title';
-import { patchChapterOne } from './game/pilot';
-import { registerPsalms } from './game/psalms';
-import { patchSecrets } from './game/secrets';
-import { registerWings } from './game/wings';
-// The Chapter I pilot reshapes the shared rooms for this build only (POLISH_PLAN §12c).
-patchChapterOne();
-// Chapters II, X and XIV hide three rooms each behind the waymarks (game/secrets.ts).
-patchSecrets();
-// Psalter Pages are key items, and two chests hold one (POLISH_PLAN §12d).
-registerPsalms();
-// The Bearing Wings, Chapter XIV's gift: a third jump (game/wings.ts).
-registerWings();
 
 import { dpr, appHeight, applyAppHeight } from './game/screen';
 import { audio } from './classic/shim/audio';
@@ -37,6 +25,7 @@ import { applyColorVision } from '../../remnant/src/ui/colorVision';
 import { installColorVision, colorVisionState } from './game/colorVision';
 import * as backup from './game/backup';
 import * as day from './game/day';
+import { installStill } from './game/still';
 import { installShare } from './game/shareCard';
 // Ask the browser to keep this site's storage, so space running short does not clear a journey (NEXT_PLAN.md A1).
 backup.keepStorage();
@@ -102,6 +91,7 @@ const fit = () => {
   game.scale.resize(n.w, n.h);
   game.scale.setZoom(1 / dpr());
 };
+installStill(game);
 addEventListener('resize', fit);
 addEventListener('orientationchange', () => setTimeout(fit, 250));
 

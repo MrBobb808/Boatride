@@ -22,7 +22,7 @@ interface Card { icon: keyof typeof ICON; head: string; title: string; text: () 
 const touch = () => input.lastDevice === 'touch';
 const CARDS: Record<CardMode, { name: string; cards: Card[] }> = {
   horde: { name: 'The Horde', cards: [
-    { icon: 'step', head: 'What you do', title: 'Keep moving', text: () => `Your weapons strike by themselves. You steer ${touch() ? 'with your left thumb' : 'with the arrows or the stick'}, and dash (${touch() ? 'DASH' : input.label('dodge')}) out of a closing ring.` },
+    { icon: 'step', head: 'What you do', title: 'Keep moving', text: () => `Your weapons strike by themselves. You steer ${touch() ? 'with your left thumb' : 'with the arrows or the stick'}, and press ${touch() ? 'Dash' : input.label('dodge')} to slip out of a closing ring.` },
     { icon: 'shard', head: 'What grows', title: 'Gather what falls', text: () => 'Every foe leaves a shard of light. Enough of them is a level, and each level is a choice of three: a weapon, a gift, or a stronger one.' },
     { icon: 'crown', head: 'What ends it', title: 'Until you fall', text: () => 'A monarch closes each stage, and the next is harder. The run ends when your health does. The silver, experience and gear you found go home with you.' },
   ] },
@@ -43,9 +43,8 @@ export function firstCards(s: PhaserSave, mode: CardMode, done: () => void) {
   let i = 0, last = performance.now();
   // Straight from the home screen nothing has been pressed in play yet: a phone's words are touch words.
   if (input.lastDevice === 'keyboard' && matchMedia('(pointer: coarse)').matches) input.setDevice('touch');
-  const icon = h('div', { class: 'fc-icon', 'aria-hidden': 'true', html: '<svg width="48" height="48" viewBox="0 0 40 40"><path fill="#f6dea0"/></svg>' }), head = h('div', { class: 'eyebrow' }), title = h('h2', { class: 'title-text', style: 'margin:4px 0 6px;font-size:calc(22px*var(--fs-k,1))' });
-  const text = h('p', { class: 'scroll', style: 'font-size:calc(17px*var(--fs-k,1))' }), dots = h('div', { style: 'letter-spacing:0.3em;color:var(--gold)' });
-  const go = h('span', { class: 'muted', style: 'font-size:calc(14px*var(--fs-k,1))' });
+  const icon = h('div', { class: 'fc-icon', 'aria-hidden': 'true', html: '<svg width="48" height="48" viewBox="0 0 40 40"><path fill="#F2ECDF"/></svg>' }), head = h('div', { class: 'eyebrow' }), title = h('h2', { class: 'title-text' });
+  const text = h('p', { class: 'scroll' }), dots = h('div', { class: 'fc-dots' }), go = h('span', { class: 'muted' });
   const card = h('div', { class: 'panel first-card', role: 'dialog', 'aria-modal': 'true', 'aria-label': `${name}: how it goes` },
     h('div', { class: 'fc-top' }, h('div', { class: 'eyebrow' }, name), icon, head), title, text, h('div', { class: 'fc-foot' }, dots, go));
   const layer = h('div', { class: 'layer dim', 'data-k': `first_${mode}`, style: 'position:fixed;inset:0;z-index:70;pointer-events:auto' }, card);

@@ -7,7 +7,7 @@
 import { h, btn, pushLayer, popLayer } from './dom';
 import { iconUrl } from './icons';
 import { settings, saveSettings, TOUCH_DEFAULTS, type TouchSpot } from '../core/settings';
-import { CONTROL_SPECS, controlSpot, STICK_R } from './touch';
+import { CONTROL_SPECS, controlSpot, hasTouchPlan, STICK_R } from './touch';
 import { islandKeepOut } from './island';
 
 const NAMES: Record<string, string> = {
@@ -26,7 +26,8 @@ export function openTouchEditor(onClose?: () => void) {
   let scale = settings.touchScale, opacity = settings.touchOpacity;
   const lh = settings.leftHanded;
   let sel = 'attack';
-  const ids = ['stick', ...CONTROL_SPECS.filter((c) => c.when?.() ?? true).map((c) => c.id)];
+  // The corner's menu, map and voice are the original edition's own; a host build draws its pause where it stands.
+  const ids = ['stick', ...CONTROL_SPECS.filter((c) => (c.when?.() ?? true) && !(c.corner && hasTouchPlan())).map((c) => c.id)];
   const els: Record<string, HTMLDivElement> = {};
   const stage = h('div', { class: 'tce-stage' });
   const island = h('div', { class: 'tce-island' });
@@ -34,7 +35,7 @@ export function openTouchEditor(onClose?: () => void) {
   for (const id of ids) {
     const spec = CONTROL_SPECS.find((c) => c.id === id);
     const el = h('div', { class: id === 'stick' ? 'tce-ctl tce-stick' : 'tc tce-ctl' + (spec?.corner ? ' sq' : ''), 'data-ctl': id, 'aria-label': NAMES[id] ?? id },
-      id === 'stick' ? h('div', { class: 'stick-knob' }) : h('img', { src: iconUrl(spec!.icon, id === 'mantle' ? '#d4d0ff' : '#f6dea0'), alt: '', draggable: 'false' }),
+      id === 'stick' ? h('div', { class: 'stick-knob' }) : h('img', { src: iconUrl(spec!.icon, '#F2ECDF'), alt: '', draggable: 'false' }),
       h('div', { class: 'lbl' }, NAMES[id] ?? id));
     els[id] = el;
     stage.appendChild(el);
@@ -43,17 +44,20 @@ export function openTouchEditor(onClose?: () => void) {
   const size = h('input', { type: 'range', min: String(S_MIN), max: String(S_MAX), step: '0.05', 'data-nav': '', 'data-k': 'ed_size', 'aria-label': 'Size of the selected control' }) as HTMLInputElement;
   const all = h('input', { type: 'range', min: '0.8', max: '1.3', step: '0.05', 'data-nav': '', 'data-k': 'ed_all', 'aria-label': 'Size of every control' }) as HTMLInputElement;
   const fade = h('input', { type: 'range', min: '0.3', max: '1', step: '0.05', 'data-nav': '', 'data-k': 'ed_op', 'aria-label': 'Opacity' }) as HTMLInputElement;
+  const placesName = () => (settings.touchPlan === 'classic' ? 'New places' : 'Old places'), places = () => panel.querySelector('[data-k=ed_places]') as HTMLElement;
   // A slim bar: what is selected and the three actions, then the sliders side by side,
   // so most of a 390 px tall screen stays free for dragging.
   const panel = h('div', { class: 'tce-panel' },
     h('div', { class: 'tce-head' },
-      h('div', { class: 'tce-sel' }, selName, h('span', null, 'Drag to move · pinch to resize')),
+      h('div', { class: 'tce-sel' }, selName, h('span', null, 'Drag to move, pinch to resize')),
       btn('Reset', () => {
         for (const k of Object.keys(work)) delete work[k];
         scale = TOUCH_DEFAULTS.touchScale;
         opacity = TOUCH_DEFAULTS.touchOpacity;
         place();
       }, 'btn small', { 'data-k': 'ed_reset', 'aria-label': 'Reset to default' }),
+      // A host build with places of its own offers both: the new ones, and the ones from before.
+      hasTouchPlan() ? btn(placesName(), () => { settings.touchPlan = settings.touchPlan === 'classic' ? 'new' : 'classic'; for (const k of Object.keys(work)) delete work[k]; places().textContent = placesName(); place(); }, 'btn small', { 'data-k': 'ed_places' }) : null,
       btn('Move bar', () => panel.classList.toggle('low'), 'btn small', { 'data-k': 'ed_panel' }),
       btn('Done', () => done(), 'btn small primary', { 'data-k': 'ed_done' }),
     ),
@@ -103,7 +107,7 @@ export function openTouchEditor(onClose?: () => void) {
       island.style.width = k.x1 - k.x0 + 'px';
       island.style.height = k.y1 - k.y0 + 'px';
     }
-    selName.textContent = `${NAMES[sel] ?? sel} · ${Math.round(sizeOf(sel) * 100)}%`;
+    selName.textContent = `${NAMES[sel] ?? sel}, ${Math.round(sizeOf(sel) * 100)}%`;
     size.value = String(sizeOf(sel));
     all.value = String(scale);
     fade.value = String(opacity);

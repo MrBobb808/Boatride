@@ -312,7 +312,7 @@ export class StageEvents {
     this.fill = Phaser.Math.Clamp(this.fill + (this.inside ? dt / BRAZIER.light : -dt / BRAZIER.light), 0, 1);
     if (this.fill >= 1) {
       this.state = 'lit'; this.burn = BRAZIER.burn; this.sent = 0;
-      h.ui.banners('THE BRAZIER BURNS', 'Every gem is worth double · elites come', 2.4);
+      h.ui.banners('THE BRAZIER BURNS', 'Every gem is worth double, and elites come', 2.4);
       sfx('fireBurst'); sfx('roar', { vol: 0.5 }); haptic('heavy'); h.shake(0.008, 300);
     } else if (this.t > BRAZIER.wait && !this.inside) { this.end('lost'); h.ui.toast('The brazier sinks into the ground'); }
   }
@@ -347,10 +347,10 @@ export class StageEvents {
     }
     if (this.live) this.point();
     if (!this.live) this.say(-1);
-    else if (this.id === 'shrine') { const p = Math.round(this.fill * 20) * 5; this.say(p, 'THE ALTAR ', p, '%'); }
-    else if (this.id === 'caravan') { const p = Math.ceil(this.life * 20) * 5; this.say(1000 + p, 'THE CARAVAN ', p, '%'); }
-    else if (this.state === 'lit') { const s = Math.ceil(this.burn); this.say(2000 + s, 'GEMS ×2 · ', s); }
-    else this.say(3000, 'A CURSED BRAZIER');
+    else if (this.id === 'shrine') { const p = Math.round(this.fill * 20) * 5; this.say(p, 'The altar, ', p, '%'); }
+    else if (this.id === 'caravan') { const p = Math.ceil(this.life * 20) * 5; this.say(1000 + p, 'The caravan, ', p, '%'); }
+    else if (this.state === 'lit') { const s = Math.ceil(this.burn); this.say(2000 + s, 'Gems ×2, ', s, ' s'); }
+    else this.say(3000, 'A cursed brazier');
   }
 
   /** The altar's ring: twelve stones that light one by one as it is held, and the ground within filling with light. */

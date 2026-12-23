@@ -4,7 +4,6 @@
 // entering any room of the chapter, and to any journey that has already been there, in this cycle or an earlier one;
 // New Game+ carries it with the key items. A hero without the Plume has the wings' leap in its place, so nobody comes to
 // the chapter with one jump. The rooms never ask for it: ch14-walls.mjs walks them on a plain jump.
-// Kept light: main.ts reads it before the first screen.
 import { ITEMS, LORE } from '../../../remnant/src/game/data';
 import { CH14_ROOM_IDS } from '../../../remnant/src/game/rooms14';
 import type { PhaserSave } from './save';

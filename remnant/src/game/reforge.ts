@@ -1,6 +1,6 @@
 // Reforging (NEXT_PLAN C3): Dov re-rolls one rolled line of a piece of gear within that line's own range, for silver
 // and Relic Shards. He never makes a line worse: the better of the old value and the new is kept, and the chance of a
-// better one is shown before the player pays. Pure numbers and the save; the pane is in ui/menus.ts.
+// better one is shown before the player pays. Pure numbers and the save; the page is in ui/forge.ts.
 import { AFFIX_POOL, type ItemInst, type ModKey } from './data';
 import type { SaveData } from './state';
 

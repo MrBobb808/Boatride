@@ -79,8 +79,19 @@ function ghostClick(e: MouseEvent, born: number) {
   return performance.now() - lastLayerAt < 150;
 }
 
+/** What the open layers do to the scene: a page covers all of it, a card stands over it dimmed, or neither. */
+let onCover: ((c: 'page' | 'card' | null) => void) | null = null;
+export function setCoverHook(fn: typeof onCover) { onCover = fn; }
+function tellCover() {
+  if (!onCover) return;
+  const top = stack[stack.length - 1]?.el;
+  // The touch layout's editor shows the scene again.
+  onCover(!top || top.matches('.tc-editor') ? null : stack.some((l) => l.el.matches('.menu, .full, .hm-page')) ? 'page' : stack.some((l) => l.el.matches('.dim')) ? 'card' : null);
+}
+
 export function pushLayer(l: Layer) {
   stack.push(l);
+  tellCover();
   lastLayerAt = performance.now();
   setTimeout(() => focusFirst(l.el, l.nav), 30);
 }
@@ -88,8 +99,15 @@ export function popLayer(el: HTMLElement) {
   const i = stack.findIndex((l) => l.el === el);
   if (i >= 0) stack.splice(i, 1);
   el.remove();
+  tellCover();
   const top = stack[stack.length - 1];
   if (top && !top.el.contains(document.activeElement)) focusFirst(top.el, top.nav);
+}
+/** Drops every layer that stands on this one (a card of details, when the page under it goes). */
+export function popAbove(el: HTMLElement) {
+  const i = stack.findIndex((l) => l.el === el);
+  if (i >= 0) for (const l of stack.splice(i + 1)) l.el.remove();
+  tellCover();
 }
 export function topLayer() {
   return stack[stack.length - 1] ?? null;
@@ -111,7 +129,41 @@ function navCandidates(root: HTMLElement, sel = NAV) {
   return Array.from(root.querySelectorAll<HTMLElement>(navOf(sel))).filter((e) => e.offsetParent !== null && e.getAttribute('aria-disabled') !== 'true');
 }
 
-function move(dir: 'left' | 'right' | 'up' | 'down') {
+type Dir = 'left' | 'right' | 'up' | 'down';
+/** The control a step that way leads to: the nearest by the gap between their edges, those level with it first, so a
+ * wide row beside a button is nearer than a small one past a corner. Where nothing lies squarely that way, the nearest
+ * by the middle. */
+function beside(r: DOMRect, els: HTMLElement[], dir: Dir) {
+  const flat = dir === 'left' || dir === 'right', way = dir === 'right' || dir === 'down' ? 1 : -1;
+  // [near edge, far edge] along the step, then across it.
+  const span = (q: DOMRect) => (flat ? [q.left, q.right, q.top, q.bottom] : [q.top, q.bottom, q.left, q.right]);
+  const [a0, a1, c0, c1] = span(r), mid = (a0 + a1) / 2, cmid = (c0 + c1) / 2;
+  let best: HTMLElement | null = null, bs = Infinity, second: HTMLElement | null = null, ss = Infinity;
+  for (const e of els) {
+    const [b0, b1, d0, d1] = span(e.getBoundingClientRect()), ahead = ((b0 + b1) / 2 - mid) * way, off = Math.abs((d0 + d1) / 2 - cmid);
+    if (ahead <= 4) continue;
+    if (ahead + off * 2.2 < ss) { ss = ahead + off * 2.2; second = e; }
+    const gap = way > 0 ? b0 - a1 : a0 - b1, aside = Math.max(0, d0 - c1, c0 - d1);
+    if (gap < -4 && aside > 0) continue;
+    const score = Math.max(0, gap) + (aside > 0 ? 24 : 0) + aside * 2.2 + off * 0.15 + ahead * 0.02;
+    if (score < bs) { bs = score; best = e; }
+  }
+  return best ?? second;
+}
+
+/** On a page of a list and its dock (page.ts): right of a row is what can be done with it, however far down that stands,
+ * and left of that the row again; a button level with the control on that side still comes first. */
+function acrossDock(cur: HTMLElement, els: HTMLElement[], dir: Dir) {
+  if (dir !== 'left' && dir !== 'right') return null;
+  const rows = cur.closest('.rows'), dock = cur.closest('.dock'), home = dir === 'right' ? rows : dock, r = cur.getBoundingClientRect();
+  if (!home || !cur.closest('.pg')) return null;
+  const there = home.parentElement!.closest('.pg')!.querySelector<HTMLElement>(dir === 'right' ? '.dock' : '.rows');
+  if (!there || els.some((e) => { if (e === cur || !home.contains(e)) return false; const q = e.getBoundingClientRect(); return q.top < r.bottom - 4 && r.top < q.bottom - 4 && (dir === 'right' ? q.left >= r.right - 4 : q.right <= r.left + 4); })) return null;
+  const to = els.filter((e) => there.contains(e));
+  return to.find((e) => (dir === 'right' ? e.hasAttribute('data-autofocus') : e.classList.contains('on'))) ?? to[0] ?? null;
+}
+
+function move(dir: Dir) {
   const top = topLayer();
   if (!top) return;
   const els = navCandidates(top.el, top.nav);
@@ -121,35 +173,13 @@ function move(dir: 'left' | 'right' | 'up' | 'down') {
     els[0].focus();
     return;
   }
-  const r = cur.getBoundingClientRect();
   // A card taller than its page's view is read to its end before the focus leaves it.
-  const page = dir === 'up' || dir === 'down' ? cur.closest<HTMLElement>('.scroll') : null, view = page?.getBoundingClientRect();
+  const page = dir === 'up' || dir === 'down' ? cur.closest<HTMLElement>('.scroll, .rows') : null, r = cur.getBoundingClientRect(), view = page?.getBoundingClientRect();
   const turn = () => { const at = page!.scrollTop; page!.scrollBy(0, (dir === 'down' ? 0.7 : -0.7) * page!.clientHeight); return page!.scrollTop !== at; };
   if (view && (dir === 'down' ? r.bottom > view.bottom + 8 : r.top < view.top - 8) && turn()) return;
-  const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-  let best: HTMLElement | null = null;
-  let bs = Infinity;
-  for (const e of els) {
-    if (e === cur) continue;
-    const q = e.getBoundingClientRect();
-    const ex = q.left + q.width / 2, ey = q.top + q.height / 2;
-    const dx = ex - cx, dy = ey - cy;
-    let main = 0, cross = 0;
-    if (dir === 'right') { if (dx <= 4) continue; main = dx; cross = Math.abs(dy); }
-    if (dir === 'left') { if (dx >= -4) continue; main = -dx; cross = Math.abs(dy); }
-    if (dir === 'down') { if (dy <= 4) continue; main = dy; cross = Math.abs(dx); }
-    if (dir === 'up') { if (dy >= -4) continue; main = -dy; cross = Math.abs(dx); }
-    // A row that only says something (it carries its own tabindex) is as wide as its page: facing it is enough, however
-    // far off its middle.
-    if (e.hasAttribute('tabindex') && (dir === 'left' || dir === 'right' ? q.top <= cy && q.bottom >= cy : q.left <= cx && q.right >= cx)) {
-      main = Math.max(0, dir === 'right' ? q.left - r.right : dir === 'left' ? r.left - q.right : dir === 'down' ? q.top - r.bottom : r.top - q.bottom);
-      cross *= 0.05;
-    }
-    const score = main + cross * 2.2;
-    if (score < bs) { bs = score; best = e; }
-  }
-  // Nor does it leave the page while a heading or a last line, which takes no focus, is still out of view.
-  if (best && view && !page!.contains(best) && turn()) return;
+  const best = acrossDock(cur, els, dir) ?? beside(r, els.filter((e) => e !== cur), dir);
+  // What stands before a page's first control, or after its last, is read too before the focus leaves the page.
+  if (page && best && !page.contains(best) && (dir === 'up' ? page.scrollTop : page.scrollHeight - page.clientHeight - page.scrollTop) > 24 && turn()) return;
   if (best) {
     best.focus();
     best.scrollIntoView({ block: 'nearest', inline: 'nearest' });

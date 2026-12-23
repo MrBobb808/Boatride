@@ -3,7 +3,7 @@
  * below it. A heat opens once the one below it has been passed (the Morning Gate fallen under it); the first pass at
  * each pays silver, and heats 1, 3 and 5 a cape. The best heat passed is `PhaserSave.wild.heat`.
  */
-import { num } from '../../../../remnant/src/core/fmt';
+import { int } from '../../../../remnant/src/core/fmt';
 import type { PhaserSave } from '../save';
 import { wildSave } from './patterns';
 import { CAPES } from '../../../../remnant/src/game/valor';
@@ -40,7 +40,7 @@ export function sealHeat(s: PhaserSave, h: number): string[] {
   for (let t = before + 1; t <= h; t++) {
     const silver = 300 * t;
     s.silver += silver;
-    gifts.push(`${num(silver)} silver`);
+    gifts.push(`${int(silver)} silver`);
     const cape = HEAT_CAPES[t];
     if (cape) { const st = (s.store ??= {}); if (!(st.capes ??= []).includes(cape)) st.capes.push(cape); gifts.push(`the cape ${CAPES[cape]?.name ?? cape} (worn from Valor)`); }
   }

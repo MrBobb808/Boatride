@@ -8,12 +8,12 @@ export type Action =
   | 'skill1' | 'skill2' | 'skill3'
   | 'interact' | 'heal' | 'echo' | 'ultimate' | 'switch' | 'transform' | 'sub' | 'chain'
   | 'menu' | 'map' | 'voice'
-  | 'confirm' | 'back' | 'tabL' | 'tabR';
+  | 'confirm' | 'back' | 'tabL' | 'tabR' | 'heroL' | 'heroR';
 
 export const ACTIONS: Action[] = [
   'left', 'right', 'up', 'down', 'jump', 'attack', 'heavy', 'dodge', 'parry',
   'skill1', 'skill2', 'skill3', 'interact', 'heal', 'echo', 'ultimate', 'switch', 'transform', 'sub', 'chain', 'menu', 'map', 'voice',
-  'confirm', 'back', 'tabL', 'tabR',
+  'confirm', 'back', 'tabL', 'tabR', 'heroL', 'heroR',
 ];
 
 export const ACTION_LABELS: Partial<Record<Action, string>> = {
@@ -54,6 +54,8 @@ export const DEFAULT_KEYS: Record<Action, string[]> = {
   back: ['Escape', 'Backspace'],
   tabL: ['KeyQ', 'BracketLeft'],
   tabR: ['KeyE', 'BracketRight'],
+  heroL: ['KeyZ'],
+  heroR: ['KeyX'],
 };
 
 // Standard gamepad mapping. Button indices are the same on Xbox and
@@ -70,8 +72,8 @@ export const DEFAULT_PAD: Partial<Record<Action, number[]>> = {
   // No button of their own by default: Down + Heavy lashes the chains on any device.
   chain: [],
 };
-// Menus always navigate the same way: ✕/A confirm, ○/B back, L1/R1 tabs.
-const PAD_FIXED: Partial<Record<Action, number[]>> = { confirm: [0], back: [1], tabL: [4], tabR: [5] };
+// Menus always navigate the same way: ✕/A confirm, ○/B back, L1/R1 tabs, L2/R2 the hero whose pages are open.
+const PAD_FIXED: Partial<Record<Action, number[]>> = { confirm: [0], back: [1], tabL: [4], tabR: [5], heroL: [6], heroR: [7] };
 /** Actions a player may move to other controller buttons. */
 export const PAD_REMAPPABLE: Action[] = ['jump', 'attack', 'heavy', 'dodge', 'parry', 'skill1', 'skill2', 'skill3', 'interact', 'heal', 'echo', 'ultimate', 'switch', 'transform', 'sub', 'chain', 'map', 'menu'];
 
@@ -188,7 +190,7 @@ export class Input {
     this.deviceCbs.push(cb);
   }
 
-  captureNextKey(cb: (code: string) => void) {
+  captureNextKey(cb: ((code: string) => void) | null) {
     this.rebindCb = cb;
   }
 

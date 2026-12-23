@@ -116,14 +116,14 @@ try {
   await page.evaluate(() => { window.__remnant.settings.soundtrack = 'songs'; });
 
   // The settings rows.
-  await page.evaluate(() => { const { G } = window.__remnant; G.inCutscene = false; for (const l of document.querySelectorAll('.layer')) l.remove(); G.ui.openMenu('settings'); });
+  await page.evaluate(() => { const { G } = window.__remnant; G.inCutscene = false; for (const l of document.querySelectorAll('.layer')) l.remove(); G.ui.openMenu('set_sound'); });
   await page.locator('[data-k=soundtrackscore]').click();
   assert.equal(await page.evaluate(() => window.__remnant.settings.soundtrack), 'score');
-  assert.equal(await page.locator('[data-k=vocalson]').count(), 0, 'Sung songs hides with Score only');
+  assert.equal(await page.locator('[data-k=vocals]').count(), 0, 'Sung songs hides with Score only');
   await page.locator('[data-k=soundtracksongs]').click();
-  await page.locator('[data-k=vocalsoff]').click();
+  await page.locator('[data-k=vocals]').click();
   assert.equal(await page.evaluate(() => window.__remnant.settings.vocals), false);
-  await page.locator('[data-k=vocalson]').click();
+  await page.locator('[data-k=vocals]').click();
   await page.keyboard.press('Escape');
   console.log('Vocal once then instrumental, shared songs carry on, score held and handed back, ducking, missing songs, Sung songs and Score only passed');
 

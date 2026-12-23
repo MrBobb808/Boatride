@@ -138,17 +138,22 @@ try {
   // ---- the home screen: the card, its ticks, the Chronicle page, and the button that starts the next call
   await page.goto(base + '?debug');
   await until(page, () => window.__remnant?.game?.scene?.isActive('title') && document.querySelector('[data-k=title_today]'));
+  const lead = await E(page, () => ({ answer: document.querySelector('[data-k=title_answer]').textContent, says: document.querySelector('[data-k=title_answer]').getAttribute('aria-label') }));
+  await page.click('[data-k=title_calls]');
+  await page.waitForSelector('[data-k=calls]');
   const card = await E(page, () => ({
     calls: [...document.querySelectorAll('[data-k=title_call]')].map((li) => ({ text: li.textContent, done: li.classList.contains('done') })),
     streak: document.querySelector('[data-k=title_streak]').textContent, chron: document.querySelector('[data-k=title_chronicle]').textContent,
-    answer: document.querySelector('[data-k=title_answer]').textContent, fits: document.querySelector('.hm').scrollWidth <= document.querySelector('.hm').clientWidth + 1,
+    go: [...document.querySelectorAll('[data-k=calls] [data-k^=go_]')].length, open: [...document.querySelectorAll('[data-k=calls] li:not(.done)')].length, fits: document.querySelector('.hm').scrollWidth <= document.querySelector('.hm').clientWidth + 1,
   }));
-  assert.ok(card.calls.length >= 2 && card.calls.some((c) => c.done) && card.calls.some((c) => !c.done), `the card lists today's calls with a tick on the one answered (${JSON.stringify(card.calls)})`);
-  assert.ok(/1 day in a row/.test(card.streak) && /Chronicle of .* step 1 of 30/.test(card.chron) && /^Answer: /.test(card.answer) && card.fits, `the streak, the Chronicle's next step and the button are there (${card.streak}; ${card.chron})`);
+  assert.ok(card.calls.length >= 2 && card.calls.some((c) => c.done) && card.calls.some((c) => !c.done), `All calls lists today's calls with a tick on the one answered (${JSON.stringify(card.calls)})`);
+  assert.ok(/ done, day 1 in a row$/.test(card.streak) && /Chronicle of .* step 1 of 30/.test(card.chron) && lead.answer === 'Go' && /^Go: /.test(lead.says) && card.go === card.open && card.fits, `the streak, the Chronicle's next step and the button are there (${card.streak}; ${card.chron})`);
+  await page.click('[data-k=calls_back]');
   await page.click('[data-k=title_chron_open]');
   await page.waitForSelector('[data-k=chronicle]');
   const steps = await E(page, () => document.querySelectorAll('[data-k=chronicle] li').length);
   assert.equal(steps, 30, 'the Chronicle page lists thirty steps');
+  assert.ok(await E(page, () => { const on = (e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }; return on(document.querySelector('[data-k=chronicle] .next')) && on(document.querySelector('[data-k=chron_back]')); }), 'it opens at the next step, with Back in view');
   await page.screenshot({ path: 'qa/day-chronicle.png' });
   await page.click('[data-k=chron_back]');
   await page.screenshot({ path: 'qa/day-home.png' });

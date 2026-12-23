@@ -121,11 +121,7 @@ him. Atlas frames are picked the way they were baked: loops wrap at sixteen
 steps, one-shot moves land on their last pose. Coasting out of a lunge no longer
 flashes a running frame.
 
-The HUD keeps the fight clear: on keyboard and pad the skills sit in the
-bottom-right corner (hidden in story scenes and until one is equipped); the
-hero tag and action style are small chips under Elior's column, labelled with
-their keys (N, B) on a keyboard; toasts stack below them; and the boss bar takes
-the top lane on every device.
+The HUD keeps the fight clear: see "The HUD" at the end.
 
 Boss introductions and phase changes receive gentle framing; combat framing
 keeps Elior visible and responsive. Shared story pans, finishers and supers take
@@ -241,7 +237,7 @@ Tirzah levels, spends points and wears gear of her own (`src/game/archer.ts`, sa
 | Huntress | Keen Dagger (dagger and bash +10% a rank), Fleet-Footed (speed), Dawn Wings (+1.5 s a rank), Shadowstep (a shot just after a dodge crits), Dawn Jab (×1.4, fells below 55%), Night Huntress (Wings crit +15%, a jab kill returns 15% of the gauge) |
 | Warden | Vigor (health), Tanned Hide (damage taken), Swift Recall (+60%, mends 1% an arrow), Quiet Focus (ability power and energy), Deep Quiver (abilities recharge 15% faster), Elemental Fletching (+25%), Covenant Archer (abilities cost 25% less, their arrows +30%) |
 
-- **The pause menu** gains a Tirzah section (Character, Equipment, Skill tree, Abilities), added through the shared menu's `addMenuSection` hook (`src/game/tirzahMenu.ts`); the original edition adds none.
+- **The pause menu** shows her pages (Character, Equipment, Skills, Abilities, Moves) under Heroes, beside the other three (see "The menus").
 
 Verified by `scripts/tirzah-progression.mjs`.
 
@@ -254,12 +250,7 @@ Verified by `scripts/tirzah-progression.mjs`.
   - Her tree's Keen Dagger strengthens all three. The bow rides on her back while the dagger works (`FighterRig.draw`).
 - **The Wings' back-stab** (`Dawn.stepJab`): a critical arrow under the Wings carries her behind the foe. Her dagger goes into its back (the guard-breaking, finishing blow described above, now with her dagger pose and a V01 cut), then she looses an arrow on through it (`Bow.backShot`) and carries on.
 - **Motion, both heroes** (`Player.draw`): a spring of squash and stretch (stretch on take-off, squash on landing scaled by the fall, a stretch into a dodge or dash), a lean into ground speed, and a slight tip with the rise and fall. All of it is per-frame arithmetic, with no allocation.
-- **Button art** (`src/game/actionIcons.ts`): every touch action button wears a 16x16 pixel picture, painted like the ability icons:
-  - Strike is his sword or her drawn bow, by who fights;
-  - Jump is a winged boot, Dodge a dash, Parry a shield turning a blade, Balm the flask;
-  - Echoes is a cleansed imprint, Switch two heroes turning about;
-  - the transformation is the Mantle's hood or the Wings of the Morning;
-  - Super is a burst of light, and the sub-weapon a thrown axe.
+- **Button art:** moves wear the line icons of `ui/iconPaths.ts` (Strike by who fights, the transformation by whose it is), abilities their own pixel pictures (`src/game/abilityIcons.ts`); `src/game/actionIcons.ts` paints the Horde's skills.
 
 Verified by `scripts/tirzah-dagger.mjs`.
 
@@ -397,7 +388,7 @@ Verified by `scripts/partner.mjs`.
 
 - **No uncalled shadow Echoes:** kills in the Shadow Mantle or the Sovereign form, and the Arise finisher, raised slain foes as 30-second shadow Echoes. `riseAsShadow` now does that only with Settings → Shadow allies on (`settings.shadowAllies`, off by default).
 - **The dagger, reliably:** a Strike pressed during a shot's follow-through used to queue another arrow even with a foe at arm's length. Now it draws the dagger. The dagger reaches 40 px past a foe's edge (`REACH`), with a quicker step in, and its blows land over the same reach.
-- **Version:** `postbuild.mjs` stamps a readable version (UTC build time, YYYY.MM.DD.HHMM) beside the build id, in the page and in `version.json`. The title screen shows it and checks the site: up to date, offline, or the newer version ready under Settings → Check for updates. Settings → Save & system shows it above the build id.
+- **Version:** `postbuild.mjs` stamps a readable version (UTC build time, YYYY.MM.DD.HHMM) beside the build id, in the page and in `version.json`. The title screen shows it and checks the site: up to date, offline, or the newer version ready under Settings → Check for updates. Settings → Game shows it above the build id.
 
 Verified by `scripts/tirzah-dagger.mjs` (the queued and longer-reach dagger).
 
@@ -407,7 +398,7 @@ Whatever Ilan's store sells to be used later now waits in the pack (`SaveData.pa
 
 - **Pack → Items** drinks, uses, reads or opens them. A tome can be read by any of the four heroes, for that hero's own points (`readers`; Uri and Barak join through `readerHooks`). Materials and keepsakes are listed below.
 - **Pack → Gear** lists every piece for Elior or Tirzah, with Equip; it opens on the hero in play.
-- **Opening the menu while Tirzah fights** turns Elior's Character, Equipment and Skills into hers (`Hud.togglePause`, `menuTab`).
+- **Opening the menu** shows the hero in play, on the kind of page last open (`setHeroInPlay`, `openMenu()` with no page named).
 - **The Balm cap** counts vials waiting in the pack, and so does the next vial's price.
 
 Verified by `scripts/economy.mjs` and `scripts/tirzah-progression.mjs`.
@@ -415,7 +406,7 @@ Verified by `scripts/economy.mjs` and `scripts/tirzah-progression.mjs`.
 ## Choosing an Echo, and the bond
 
 - **Called, never automatic:** Echoes appear only when called. Once out (`flags.army_out === true`) they follow through doors until dismissed. A new purification, a story banner or a level-up never summons them.
-- **Choosing:** the command wheel's Summon page has Choose one… (`Hud.openWheel('choose')`): every Echo, strongest first, eight to a page. The Echoes page has Fight beside me. Either one calls `leadEcho` (shared `game/state.ts`): the chosen Echo heads the lineup and the "One" summon calls it out alone (`Squad.choose`).
+- **Choosing:** the command wheel's Summon page has Choose one… (`Hud.openWheel('choose')`): every Echo, strongest first, with its face. The Echoes page has Fight beside me. Either one calls `leadEcho` (shared `game/state.ts`): the chosen Echo heads the lineup and the "One" summon calls it out alone (`Squad.choose`).
 - **The bond** (`echoBond`): one Echo alone fights with the covenant's whole bond, +80% attack and +50% health. As one of two it has half that; in a larger line, none. The Echo page shows it.
 - **Stronger Echoes overall** (`echoAtk`, `echoMaxHp`, shared): more of the hero's attack carries over, they grow more per level and per stage, and their base health and damage are higher. `scripts/power-walls.test.mjs` still holds.
 
@@ -450,9 +441,9 @@ Verified by `scripts/sound-pass.mjs`, which records every effect asked of the en
 
 ## Store and economy
 
-The store is the original's own shop, rebuilt in shared code (`remnant/src/game/economy.ts`, `game/elixirs.ts` and the shop screens in `ui/menus.ts`), so both editions have it.
+The store is the original's own shop, rebuilt in shared code (`remnant/src/game/economy.ts`, `game/elixirs.ts` and the shop screens in `ui/stall.ts`, `ui/trade.ts` and `ui/forge.ts`), so both editions have it.
 
-- **Where:** Ilan's stall, plus a Store tab under Elior in the pause menu. The tab works anywhere except mid-fight, during a boss, a cutscene or the Trial.
+- **Where:** Ilan's stall, plus the pause menu's Pack → Store. The tab works anywhere except mid-fight, during a boss, a cutscene or the Trial.
 - **What's for sale:** the stock turns over at local midnight.
   - Three featured curios, bought with silver plus Relic Shards and scaled to the chapter.
   - Supplies and Balm vials (up to six).
@@ -546,18 +537,18 @@ check Pages' actual version after a successful run before calling a release live
 
 POLISH_PLAN §12a.
 
-- **Smart buttons** (`settings.smartButtons`, on by default; Settings → Touch controls). `Hud.updateInteractBtn` decides each frame which touch buttons apply:
+- **Smart buttons** (`settings.smartButtons`, on by default; Settings → Controls). `Hud.updateInteractBtn` decides each frame which touch buttons apply:
   - strike, jump and dodge always;
   - parry, the skills, Switch and Sub during a fight and for 3 s after (`Hud.fighting`: a boss, a foe within three quarters of a screen, or a recent blow);
   - Balm when hurt and carried;
-  - the Mantle and Super when ready;
+  - the Mantle and Super when ready, and while they fill in a fight;
   - Echoes once there are Echoes;
   - interact when there is something to use.
 
-  Buttons fade in and out where they stand (`Btn.fade`); only `live` ones take touches, and a held button stays until let go. A button with a foe or the hero behind it drops to 40% (`Btn.behind`). With the setting off, every button shows as before.
+  Buttons fade in and out where they stand (`Btn.fade`); only `live` ones take touches, and a held button stays until let go. A button with a foe or the hero behind it turns see-through (`Btn.behind`). With the setting off, every button shows as before.
 - **Look-ahead** (`settings.lookAhead`, on by default; Settings → Display). `World.leadCamera` sets the follow offset to lead the way the hero faces, by up to 72 world px (16% of the view), easing at 2.4/s. It switches sides only after the facing has held for 0.22 s, and it is off in story shots and boss framing. A new room starts already leading.
-- **HEAVY** (`heavyButtonFor(hero)` in `moveInfo.ts`; Settings → Touch controls → Heavy button: Auto, On, Off). `settings.heavyButton` is absent until the player chooses: Auto shows it for all but Elior, and a choice of On or Off holds for all four. Elior's Heavy moves can be made with a held Strike and CHAINS, and Tirzah's draw with a held Strike, but on a phone the button is the one way to her Recall, to Uri's Flame Wave, Great Fireball, Supernova and Geyser, and to Barak's Chain Lightning and Thunderhead. It follows the rules for Parry (fights only, with Smart buttons on) and sits between Parry, Dodge and Balm, clear of every control at every size on an iPhone SE and an 18 Pro. It is a host control with a `when` (`addHostControl`): the layout editor shows it unless it is off.
-- **Zoom:** on touch, the normal camera distance shows 270 world px of height instead of 300.
+- **HEAVY** (`heavyButtonFor(hero)` in `moveInfo.ts`; Settings → Controls → Heavy button: Auto, On, Off). `settings.heavyButton` is absent until the player chooses: Auto shows it for all but Elior, and a choice of On or Off holds for all four. Elior's Heavy moves can be made with a held Strike and CHAINS, and Tirzah's draw with a held Strike, but on a phone the button is the one way to her Recall, to Uri's Flame Wave, Great Fireball, Supernova and Geyser, and to Barak's Chain Lightning and Thunderhead. It follows the rules for Parry (fights only, with Smart buttons on) and sits between Parry, Dodge and Balm, clear of every control at every size on an iPhone SE and an 18 Pro. It is a host control with a `when` (`addHostControl`): the layout editor shows it unless it is off.
+- **Zoom:** on touch, the normal camera distance shows 270 world px of height instead of 300, sideways and upright alike: upright that is above the deck, so the same things are in view (a hook-ring lights only where it can be seen) and half as much again of the way ahead.
 
 Verified by `scripts/phone-controls.mjs`, and the Heavy button by `scripts/first-session.mjs`.
 
@@ -579,12 +570,12 @@ Measured by `scripts/first-session.mjs`, reading the talk at 200 words a minute:
   the scene's ten-second limit, twice.
 - **A lesson for each hero** (`src/game/lessons.ts`), the first time Tirzah, Uri or Barak is taken: three or four prompts
   on the coaching card, one at a time, each cleared by the move itself (`Lesson.prompts` in the shared `ui/coach.ts`).
-  With the Heavy button switched off none asks for Heavy. The card lets touches through but for Skip, and on a small
+  With the Heavy button switched off none asks for Heavy; his Moves page then offers it back (which returns it to Auto). The card lets touches through but for Skip, and on a small
   screen names only the step under way, so it stands above the buttons it asks for at every text size. Leaving the hero before trying anything keeps it for next time.
 - **Moves pages** (`src/game/movesMenu.ts`) for Tirzah, Uri and Barak, made from rows kept beside each kit's own moves
   (`BOW_MOVES`, `URI_MOVES`, `BARAK_MOVES`; the shape and the names of controls in `moveInfo.ts`) and their ability
-  catalogs. They show the key, pad button or touch button in use, moved bindings included. Elior's Move list is the
-  shared page with this build's own rows (`addTechniques`).
+  catalogs. They show the key, pad button or touch button in use, moved bindings included. All four are drawn by the
+  shared `movesPage`; Elior's rows are in `ui/eliorHero.ts` with this build's own added (`addTechniques`).
 - **First cards** (`src/game/firstCards.ts`): three for the Horde and three for the Watch (what you do, what grows, what
   ends it), put away by a tap, a key or a pad button, before the first foe. On a short screen they lie wide, and words
   that still run past the card are read on by the next press.
@@ -652,7 +643,7 @@ The roadmap's Big swing B, in two steps: the mechanics here, and the hidden room
 
 - **Placing one:** a plain jump rises about 3.9 rows (4.7 with the vault onto a ledge) and the Plume's two about 7 (7.8). Keep a mouth's floor at least six rows over any footing under it, or the gap past seven tiles. Where higher ground stands over a mouth, give it an eave four tiles wide, or a hero falling past steers in. A window under an eave wants to be four rows high (the Cleft's), or the second way asks too fine a timing. Upright, a phone sees four tiles to a side: a ring must come into view within a leap of its ledge.
 - **Off the chapters' lists:** `chapterOf` knows them (`CH2_ROOM_IDS`, `CH14_ROOM_IDS`, `FallenChapter.hidden`), so foes, gear, replays and the fall's altar follow the chapter. `RoomDef.secret` keeps them off the map until entered, and out of "Explored" always.
-- **Counted apart:** "Hidden rooms n/3" on the Chapters page and in the find's banner. These chapters have "hidden caches" of their own (`CH2_SECRETS`, Chapter X's `caches`, `CH14_SECRETS`), in chests of the same look, so the rooms are never called secrets or caches in the game's text.
+- **Counted apart:** "Hidden rooms", "n of 3", on the Chapters page (`chapterReplay.hidden`), and "Hidden room n of 3 in this chapter" in the find's banner. These chapters have "hidden caches" of their own (`CH2_SECRETS`, Chapter X's `caches`, `CH14_SECRETS`), in chests of the same look, so the rooms are never called secrets or caches in the game's text.
 - **Paid once a cycle:** New Game+ fills the hidden rooms' chests like every other and starts the count over (a keepsake or a Page already his is not given or told again). Opening the cache adds its id to the optional `PhaserSave.secretsFound`; `settleSecrets` drops unknown ids and puts back any whose chest is in `opened`. The gift goes straight to the pack, not onto the floor.
 - The shaft Under the Cloud had no way out for a hero who fell to its foot (eleven rows); a one-way step at row 29 gives the Plume one.
 
@@ -695,12 +686,15 @@ ledge above it, since a third jump cleared nine tiles: the Regent, the temple st
 So do the arenas' gates (`World.raiseGates`), which were eight or nine tiles tall under open sky; and no door opens while
 one is shut (`checkExits`), as in the original.
 
-**Numbers** (`remnant/src/core/fmt.ts`): `num` and `pct` print every stat, bonus, Power and cost: whole, with thousands
-separators, one decimal at most. Verified by `scripts/numbers.mjs`; the wings by `scripts/wings.mjs`.
+It is the last row of In the air on every hero's Moves page (`movesMenu.ts`).
+
+**Numbers** (`remnant/src/core/fmt.ts`, the one formatter of both editions): `int`, `num`, `pct` and `dec` print every
+stat, bonus, Power and cost: whole, with thousands separators (three figures from ten million up), one decimal at most, a
+multiplier as a percent. Verified by `scripts/fmt.test.mjs` and `scripts/numbers.mjs`; the wings by `scripts/wings.mjs`.
 
 ## Psalms
 
-POLISH_PLAN §12d. The owner chose: 3 slots growing to 7, Psalms from bosses, and effects for combat, movement, and the Echoes and partner. Data and rules are in `src/game/psalms.ts`; the menu is `src/game/psalmsMenu.ts` (a Psalms section after Tirzah's, through `addMenuSection`).
+POLISH_PLAN §12d. The owner chose: 3 slots growing to 7, Psalms from bosses, and effects for combat, movement, and the Echoes and partner. Data and rules are in `src/game/psalms.ts`; the menu is `src/game/psalmsMenu.ts` (a page every hero has, through `addMenuTab`).
 
 - **One Psalm per boss**, granted with its spoils (`World.bossSpoils` → `grantForBoss`). Saves that beat bosses before Psalms existed receive them on load (`syncPsalms`: the spoils flag, `defeated_*`, or the story flag in `BEATEN`). Every hero wears the same Psalms: the stat ones are folded into each hero's own numbers (`psalmStats`, from `World.refreshStats` for Elior and `World.heroD` for the others), and the blow ones ride Tirzah's arrows and dagger, Uri's fire and Barak's lightning through `src/game/psalmBlows.ts` (`psalmEdge` before the blow, `psalmLanded` after). The Psalms page dims one that does nothing for the hero in play, with why (`psalmIdle`: for Uri, the Banner, the Cleansing and the Watch, since no Echo or partner comes out for him); the Wilderness wells do not offer those. They are saved as the optional `PhaserSave.psalms` (`owned`, `worn`).
 - **Slots:** 3, plus one per Psalter Page (key items `psalter_1`–`psalter_5`, registered at startup by `registerPsalms`), up to 7, so any four fill them; the one found last, wherever it was, has a legendary piece under it (`World.pieceUnder`). The Pages:
@@ -727,7 +721,7 @@ Verified by `scripts/psalms.mjs`.
 
 ## The Horde
 
-POLISH_PLAN §13a. A scene of its own (`src/scenes/Horde.ts`), entered from the title (`title_horde`), from the pause menu's Game modes (`addHordeMode` in `src/game/horde/entry.ts`, through the shared list's `extraModes` hook) and with `?horde`. It reads the journey's save and writes back only when a run ends.
+POLISH_PLAN §13a. A scene of its own (`src/scenes/Horde.ts`), entered from the title (`title_horde`), from the pause menu's Journey → Modes (`addHordeMode` in `src/game/horde/entry.ts`, through the shared page's `addMode`) and with `?horde`. It reads the journey's save and writes back only when a run ends.
 
 - **The view:** top-down. The camera shows 440 world px on the screen's shorter side, so it plays held upright or sideways; the world and the UI are separate layers with separate cameras (`Horde.wl` / `Horde.ul`).
   - The ground is a seamless generated tile per place, with rocks, bones and ruins wrapped around the camera (`ground.ts`).
@@ -877,11 +871,15 @@ The run mode of the fast roguelite overhaul (POLISH_PLAN §22 phases 2 to 5). It
   from being paid twice. What is gained in a room not yet won and is not to be lost on resume must also go into
   `run.entry` (the hidden manna, the curse's count). What a foe drops into the lasting save (silver, materials, gear) asks
   `host.foeSpoils` first (`wildSpoils`): a Den elite's once a run, a guardian's brood's never.
-- Cards that open by themselves (`overlay(key, true)`) let confirm, back and taps by until the hands at play have rested
-  (`SETTLE`), since jump is confirm and dodge is back; pass their layer `onAction: o.steady`. A check that presses one
-  waits 700 ms first.
-- The words by the doors stand before them (`doorProp`), never on the wall behind, where a phone's buttons are; the side
-  door's change sides while they would lie under the HUD (`place`). The run card's lines are `data-nav`: a page of the
+- The cards are the shared `sheet` and `resultPage` (`remnant/src/ui/runPage.ts`), opened through `show` in `run.ts` so
+  that the run's end closes them; the altar and the accursed chest are a `bargain` each. One that opens by itself is
+  `sudden`: it lets confirm, back and taps by until the hands at play have rested (`SETTLE`), since jump is confirm and
+  dodge is back. The journey's and the Horde's own such cards are `sudden` too (`scripts/sudden.mjs`). Until then the
+  layer is `.settling` and its controls take no touch, so a check that presses a key waits for the class to go (a
+  Playwright click does by itself; a scripted `.click()` waits 160 ms: `ghostClick` in `ui/dom.ts`).
+- The words by the doors stand before them (`doorProp`), never on the wall behind, where a phone's buttons are; they and
+  the side door's stand lower while they would lie under the HUD's column, pause button or objective chip (`clearHud`, `World.hudTop`).
+  A Passage's clock and the accursed chest's count are `wildClock`, in the HUD's line of rounds (`Hud.roundText`). The run card's lines are `data-nav`: a page of the
   menu with nothing to focus cannot be scrolled by a controller.
 - Saves: `WildRunSave.doors`, `curses` and `clock` (a Passage's seconds), all optional. `planOf(r)` rebuilds the road; a
   run without `doors` (kept before forks) at a fork's place goes back to the two doors, or stays if it had cleared it.
@@ -907,22 +905,28 @@ The run mode of the fast roguelite overhaul (POLISH_PLAN §22 phases 2 to 5). It
   answer it as they do the room's own lamps.
 - The side door's `tell(share, last)` sets its lamps, hourglass and floor light from the share of its time left.
 - A guardian's `Weight` (guardian.ts) draws its shadow and a pool of eight billows, one pair a stride or a landing.
-- Icons: `emblemIcon` (Strands, gifts) and `patternIcon` (a scroll) in `icons.ts`; an overlay's `button(..., icon)` and
-  `row(...)` place them. On the ground the same art is drawn through `dropArt.draw`, a hook of the shared `props.ts`
+- Icons: `emblemIcon` (Strands, gifts) and `patternIcon` (a scroll) in `icons.ts`; an `offer`'s `pic` and `iconRow`
+  place them. On the ground the same art is drawn through `dropArt.draw`, a hook of the shared `props.ts`
   that the original edition leaves null. Verified by `scripts/wilderness-look.mjs`, which renders the same frame with
   and without each piece.
 
+## The home screen
 
-`src/scenes/Title.ts` with `src/game/home.ts`. The canvas keeps the glow, rising embers and Elior idling behind the wordmark (his action atlas, placed on the DOM's `.hm-stage` box); the rest is DOM (`hm-` classes). The journey card shows the chapter, room, level, silver and chapters complete, with Continue and New journey (a second tap when every slot is full), or Begin, plus any live-game slots to bring over. Under it, **Game modes**: a card each for Chapters, the Watch, the Horde, the Trial of the Remnant, Extreme Survival, the Boss Gauntlet, the Boss Rush and the Daily Challenge, with its record, or, when locked, what opens it (the shared checks run against the save through `withSave`). A card for a journey mode starts the world with `{ mode }`; `World.startMode` waits for the room to settle, then enters the Trial, the Gauntlet, Extreme Survival or the Rush, or opens the Chapters page (Chapters, the Daily Challenge). Upright the cards sit two to a row under the journey; sideways the journey takes a left column and the cards four to a row, without their sentences, so all eight fit. `data-k` hooks: `title_first`, `title_second`, `title_live_<i>`, `title_<mode>`. Verified by `scripts/home.mjs`.
+`src/scenes/Title.ts` with `src/game/home.ts` (styles `home.css`, icons `ui/homeIcons.ts`: the first screen loads no other
+menu styles). The canvas keeps the night and Elior idling behind the wordmark (his action atlas, placed on the DOM's
+`.hm-stage` box); the rest is DOM (`hm-` classes). On one side the journey: where you are, level, New Game+, silver, a cell
+a chapter, Continue (or Begin), then New journey (a second press), Back up and Restore, and any live-game slots to bring
+over. On the other, or under it upright, today's next call and ten rows: the nine ways to play and the Chronicle, each with
+its record, or what opens it (the shared checks run against the save through `withSave`). A new save sees only what is open.
+A row for a journey mode starts the world with `{ mode }`; `World.startMode` waits for the room to settle, then enters it. All
+calls and the Chronicle are `homeCards.ts`, fetched when opened. `data-k` hooks: `title_first`, `title_second`,
+`title_live_<i>`, `title_<mode>`. A mode's start fades the page and the camera before the scene changes (`Home.leave`).
+Verified by `scripts/home.mjs`.
 
-The page is one design system: panels (`.hm-panel`), a stat-chip row on the journey card (`.hm-meta` spans), mode cards
-with an icon badge, a thin accent rule and a quiet NEW pill (a lock mark when locked), the streak as a chip on Today.
-The parts rise in reading order on arrival (`.hm-rise`, `--i` staggers them; off under `prefers-reduced-motion`), the
-wordmark carries a slow sheen, and a mode's start fades the page and the camera before the scene changes
-(`Home.leave`). Behind it, `src/game/homeBackdrop.ts` paints the night once into canvas textures (sky, stars, moon,
-light shafts, far ridge with a castle and lit windows, fog banks, the near ridge where Elior stands, a vignette) and
-only moves them: the layers lean with the pointer and follow the page's scroll by depth, fog drifts, ash falls, and
-lightning strikes far off every 7–16 s (not with Reduce flashes).
+Behind it, `src/game/homeBackdrop.ts` paints the night once into canvas textures (sky, stars, moon, light shafts, far ridge
+with a castle and lit windows, fog banks, the near ridge where Elior stands, a vignette) and only moves them: the layers
+lean with the pointer and follow the page's scroll by depth, fog drifts, ash falls, and lightning strikes far off every
+7–16 s (not with Reduce flashes).
 
 ## The Item Crash
 
@@ -971,7 +975,8 @@ air's next blow on the floor. Verified by `scripts/combat-moves.mjs`.
 asks `answers(this, habit)` (`remnant/src/game/counsel.ts`), and only a host that called `setCounsel` can say yes. The
 World makes the `Counsel`, feeds it (`Player.beginRoll`, `Player.noteStyle`, its own ten samples a second) and clears it
 with the room. A yes spends the cooldown, rings the boss and, the first time in a fight, speaks his line
-(`Hud.caption(text, secs)`: under his bar, clear of the touch buttons and the tips, at Settings → Text size).
+(`Hud.caption(text, secs)`: the shared caption, on its plate over the floor, clear of the touch buttons and the tips, at
+Settings → Text size; it goes by itself after `secs`, through a turn of the phone, and with the World).
 
 | Boss | Habit (Hard) | Answer | The way out |
 |---|---|---|---|
@@ -989,7 +994,7 @@ move's own. Verified by `scripts/counsel.mjs`.
 
 ## The Watch
 
-POLISH_PLAN §18. An idle game of its own (`src/scenes/Watch.ts`, scene key `watch`), entered from the title (`title_watch`) and from Settings → Game modes (`addWatchMode` in `src/game/watch/entry.ts`). A fresh Elior at Watch level 1 keeps a ruined wall: foes walk in from the right, he strikes on his own, every kill pays coins, and coins buy upgrades.
+POLISH_PLAN §18. An idle game of its own (`src/scenes/Watch.ts`, scene key `watch`), entered from the title (`title_watch`) and from Journey → Modes (`addWatchMode` in `src/game/watch/entry.ts`). A fresh Elior at Watch level 1 keeps a ruined wall: foes walk in from the right, he strikes on his own, every kill pays coins, and coins buy upgrades.
 
 - **Numbers** (`src/game/watch/defs.ts`, free of the scene so the test and offline pay read the same curves): eight tracks (`TRACKS`, cost `base · rate^level`, ×2 at 25, 50, 100…), foes ×1.10 a stage, ten kills a stage, a gate's boss every tenth stage on a 30 s timer (fail it and he falls back a stage with auto-push off until Challenge). `watchStats` folds the tracks, the Watch level (+3% each) and the Seals (+5% each).
 - **His levels** (`UNLOCKS`): Covenant Strike at 5, the Pillar of Fire at 10, a shadow at 8, 20, 40, 70, 110 and 150 (`SHADOW_LEVELS`), the Shadow Mantle at 25 (a gauge from kills; ×1.7 blows, ×1.2 swings for 15 s). Tirzah (150) and Uri (300) are listed for later phases.
@@ -1008,7 +1013,7 @@ POLISH_PLAN §18. An idle game of its own (`src/scenes/Watch.ts`, scene key `wat
 - **Feel** (POLISH_PLAN §19 phase 2, `src/game/feel.ts`): `smoothShake` puts a trauma shake inside a scene's camera (`camera.shake(ms, intensity)` still works and starts at the same strength, then rolls on a smooth two-wave path and settles; a second blow builds a little on the first; `shakeEffect.isRunning` still reports it). `frameFreeFollow` sets the follow's lerp each frame from real time (`1 − (1 − l)^(dt·60)`), so 60 and 120 Hz follow alike. `TIERS` / `impact` (none, small, medium, large, huge: shake, hit-stop, vibration) land the Watch's and the Horde's blows. The World, Horde and Watch install both in `create`. Checked in `scripts/feel.mjs`.
 - **Art direction and checks** (POLISH_PLAN §19 phase 7): `art/ART_DIRECTION.md` is the look every new image follows (palette roles, outline, light, sizes, pivots, families with their seeds); `art/tools/review.py` checks delivered art against `manifest.json` (now with `pivot`, `licence`, `approval`) and makes a contact sheet, through the create-game-assets skill's own scripts beside it.
 - **The Watch's own look and its feats** (POLISH_PLAN §18k–l): `src/game/watch/ui.ts`'s stylesheet sets the Watch's palette as tokens on `.wt-root` and `.wt-card-layer` (`--bg0`…`--aqua`, `--acc` per tab through `.wt-panel[data-tab]`), the rounded type in `--wf`, icons for the tabs (`TAB_LOOK`) and the upgrade tracks (`TRACK_LOOK`), and folds explanations into `tip()` (`<details>`, reachable by a controller: the layer's `nav` includes `summary`). Feats: `src/game/watch/feats.ts` (`FEATS`, `checkFeats` from `refresh`, `featBonus` folded into `watchStats`, `titleOf`); the Feats tab; `watchStats` on the debug API. Checked in `scripts/watch-feats.mjs`.
-- **Backup and restore** (NEXT_PLAN A1): `src/game/backup.ts` is pure storage (`collect`, `check`, `restore`, `undoRestore`, the reminder's rules, each taking a store so tests can pass a `Map`); `backupUi.ts` builds the three buttons used by the pause menu's System page (`ClassicLayer.backupMenu`, which the shared `systemTab` asks the world for, like `recoveryMenu`) and by the home screen (`Home.keeping`). `freezeSaves` (`save.ts`) stops every `writeSave` between a restore and the reload. The debug API keeps the boot's entries beside the world's (`__remnant.backup`). Checked in `scripts/backup.mjs`, with a second browser context as the new phone.
+- **Backup and restore** (NEXT_PLAN A1): `src/game/backup.ts` is pure storage (`collect`, `check`, `restore`, `undoRestore`, the reminder's rules, each taking a store so tests can pass a `Map`); `backupUi.ts` builds the three buttons used by the pause menu's Settings, Save page (`ClassicLayer.backupMenu`, which the shared `savePage` in `remnant/src/ui/savePage.ts` asks the world for, like `recoveryMenu`) and by the home screen (`Home.keeping`). `freezeSaves` (`save.ts`) stops every `writeSave` between a restore and the reload. The debug API keeps the boot's entries beside the world's (`__remnant.backup`). Checked in `scripts/backup.mjs`, with a second browser context as the new phone.
 - **The Sundered Chains** (POLISH_PLAN §20): `src/game/chains.ts` holds the moves (`CHAINS`, `isChainMove`), the body clips baked into the action atlas (`CHAIN_CLIPS`, drawn unarmed in `actionArt.ts`) and `ChainFx` (pooled links, blade, fire trail, embers; textures painted in `makeTextures`). `player.ts` adds the `hook` state and `chainPressed`/`chooseChain`/`startHook`/`updateHook`/`hookBite`/`kindle`; a chain move's reach is its box's own width and its tempo its own (`blade()`, `startMove`). The shared input gains the `chain` action (`core/input.ts`; `Y`, no controller button by default) and `ui/touch.ts` gains `addHostControl`, which lets this build place and edit a touch control the original never builds (the CHAINS button, `Hud.ts`). `World.grantChains` sets the flag once Chapter I is done. Checked in `scripts/chains.mjs`, which waits on the game's own clock (`player.clock`), not the wall clock: headless, the World scene runs slower than real time.
 - **The Ascension tree and relics** (POLISH_PLAN §18m): `src/game/watch/ascension.ts` holds the tree (`NODES`, `buyNode`, `resetTree`, `sealsFree`), the relics (`RELICS`, `rollRelic` with its pity, `toggleRelic`, `worn`) and `ascendBonus`, which `watchStats` folds in, adding `holder`, `bossTime`, `cdMult` and `shadow` to the stats. The scene applies them where they act: a holder's blows in `damage`, its clock in `startStage` (`bossTimeMax`), the abilities' waits in `cast`, the shadows' blows in the band, the Forced March in `ascend`; `rollRelic` runs on every holder's fall, live and away (the welcome card lists them). `offline.ts` reads the same stats and the Long Vigil's hours (`awayCap`); `balance.ts` buys the tree after each Ascension. Save fields `tree`, `relics`, `worn`, `relicPity` (optional; repaired by `migrateAscension`). The debug API adds `watchAscension` and `watchMigrate`. Checked in `scripts/watch-ascension.mjs`.
 - **Menus for every hand** (POLISH_PLAN §19 phase 5): `main.ts` installs the original's menu navigation at boot (`installNav`, now idempotent) and applies Settings → Text size (`applyTextSize`). The home screen (`src/game/home.ts`) and the Watch's panel (`src/game/watch/ui.ts`, one `.wt-root` for the bar and the panel; its welcome card a layer of its own) are `pushLayer` layers with `nav: 'button'` / `'button, select'` (`Layer.nav` in `remnant/src/ui/dom.ts`); the Watch polls the controller in `update`, maps L1/R1 to tabs and ○ to its Leave button. The panels' font sizes are `calc(Npx * var(--fs-k, 1))`. Checked in `scripts/pad-menus.mjs`.
@@ -1032,7 +1037,7 @@ POLISH_PLAN §14a. The table, drops and Codex rules are shared (`remnant/src/gam
 - **Drops:** `World.gearDrop` (elites `LEGEND_CHANCE.elite`, foes `.foe`), chests (`.chest`), `World.bossSpoils` (once a boss, flag `lg_spoils_<key>`; every time in the Trial arena; never in the boss rush), the Horde's monarch spoil (`Horde.bossFell`, banked with the run) and the Trial's wave prize (`grantWaveLoot`: every fifth wave, and 15% of the others). A dropped one calls `World.legendDropped` from the classic layer's `spawnLoot`.
 - **Effects:** `Legends.onHit` (his blows, her dagger, Barak's lightning), `onArrow` (her arrows), `onParry`, `onDodge` (and her Dawnstep, Uri's Flame Dash), `onSlam` (a plunge's landing), `kill` (Brimstone, also for foes the powers or Uri's fire fell), and Uri's and Barak's own: `onCombust` (Coals of Juniper: three patches of coals), `onChain` (the Returning Bolt: Chain Lightning's last foe leaps back to its first, from `discharge` in `barak.ts`) and `onDrop` (the Field of Static: four seconds of shocks where the Thunder Drop landed). Kindled Heart is read by `UriKit.update` (Heat cools half as fast, with a floor at Warm once reached). `Legends.refresh` reads the hero in play's worn gear (`wornLegends`; Uri's and Barak's from their kits) on every stat refresh and twice a second. Pools: 24 queued strikes, 24 fire patches, 14 seeking bolts, three swords, one static field; `clear()` on leaving a room.
 - **Whose powers:** `legendsFor(hero)` is what drops for a hero; `legendActsFor` what acts (Uri and Barak, in Elior's kinds of gear, also carry his). `World` and `Horde` set `setLegendWearer` so a drop of Elior's kinds rolls the fighting hero's powers (`dropHero`); the shared Trial prize uses it too. Uri's and Barak's powers imprint onto Elior's kinds of gear.
-- **Codex:** `sellItem` and `dismantleItem` call `learnLegend`; Dov's Imprint tab is `imprintPane` in the shared menus; Collection → Codex (`src/game/codexMenu.ts`, through `addMenuTab`) lists every power.
+- **Codex:** `sellItem` and `dismantleItem` call `learnLegend`; Dov's Imprint tab is `imprintPage` in the shared `ui/forge.ts`; Collection → Codex (`src/game/codexMenu.ts`, through `addMenuTab`) lists every power.
 - **Ranks:** `SaveData.codexRank` (2 or 3; a learned power without one is rank I; settled by `settleCodex` in `migrateSave`). `teaches` says what breaking a piece down would do, `learnLegend` does it; `ItemInst.taught` marks a piece that was sold (so a buyback cannot be sold again for a rank) or imprinted. The words and numbers are `legendRanks.ts`, which the first screen does not import. `Legends.refresh` reads each worn power's rank and `Legends.k(id)` is its multiplier. Rank III's changes: the Chariot's road slows (`bind`: the frost's `chill`, worn as `burn`), thunder bursts at its last foe (a boss is wounded by the burst and loses no poise to it), two lesser pillars, Gideon's swords remove hostile shots (`enemyShots`), Brimstone leaves the ground burning, two lesser falling stars, Uri's coals keep his Heat (`coalsKeep`), Barak's field pulls. The rest are ×1.3; the Kindled Heart cools at two fifths, then a third.
 - **What rank III is worth** (measured, `scripts/legends.mjs`, a row of six): rank II ×1.15 for all. Rank III: ×1.30 for the eight it only enlarges; Chariot, Gideon, Coals and Static Field ×1.15 (their change is not damage); Thunder ×1.34, Brimstone ×1.36, Falling Star ×1.44, Pillar ×1.47 (the extra strikes reach the crowd; the first foe takes ×1.15). ×1.29 on average over the sixteen that wound. In a whole fight, Elior at level 60 with seven powers worn, the same presses for sixteen seconds and his own blows counted: rank III over rank I is +11% on six foes and +9% on one.
 
@@ -1086,9 +1091,8 @@ last. In the Beast a Strike with nothing at hand goes as the Lightning Step to t
 
 `game/heroKit.ts` (`PhaserSave.kits`, settled by `settleKits`): each keeps a level (begun at the journey's, ×3 XP while
 behind Elior's), stat and skill points, an 18-node tree in three branches (`KIT_TREES`, `KIT_NODES`) and gear of his
-own; `kitStats` derives his numbers from them over Elior's covenant ones. `heroKitMenu.ts` adds an Uri and a Barak
-section (Character, Equipment, Skill tree; keys `ur_*` and `bk_*`), and `Hud.togglePause` opens the hero in play's
-page of the same kind. A piece worn by one hero is never worn by another (`wornHooks` in the shared `state.ts`, so the
+own; `kitStats` derives his numbers from them over Elior's covenant ones. Their menu pages (keys `ur_*` and `bk_*`) are the
+shared hero pages over `heroMenus.ts`. A piece worn by one hero is never worn by another (`wornHooks` in the shared `state.ts`, so the
 store and salvage keep it). Their nodes reach their kits: `krank` in `uriKit.ts` (Heat, Combust, the Great Fireball,
 the Comet Fan, the Supernova, Fusion length and cost) and in `barak.ts`/`player.ts` (leaps, Thunderhead, burst reach,
 fork strength, Storm Chain, teleport reach, the sky's bolt, palms, the Beast's length, the Descent). `formLevel` lets
@@ -1131,6 +1135,8 @@ call for the day's boss or the Fire, which need a finished chapter, is exchanged
   there with what it can be. What nothing names is kept.
 - **Not paid twice:** milestones, trophies, seals, deeds, tomes, Ilan's one-time pieces, Ezra's gift and every tutorial go
   by records that are the player's. Bosses, chapter rewards, chests and hidden rooms pay again, for they stand again.
+- **Begun** from Settings → Save (`savePage.ts`) or an altar's card (`altar.ts`) once Chapter I is done, by a button that asks
+  again before it does it (`twice` in `ui/kit.ts`).
 - **Won back:** `grantChains` (any later cycle), and by the trophies of earlier ones (`fellBefore` in psalms.ts) the chains'
   fire, the Unshorn and the Psalms.
 
@@ -1171,3 +1177,69 @@ after `screenFx.ts`'s grade, vignette and bloom, as one pass:
 It is never on at the lowest tier or on a software renderer. Reduce flashes softens the punch and stills the
 heartbeat. Verified by `scripts/lens-fx.mjs`.
 
+## The menus
+
+The pause menu is the shared `remnant/src/ui/menus.ts` in both editions: a rail (a bar when upright) of six sections,
+Journey, Heroes, Echoes, Pack, Collection and Settings, each with its tabs, one Resume, one scrolling area a page.
+
+- **Heroes** has one set of pages for all four: `ui/heroPages.ts` draws Character, Equipment, Skills, Abilities and
+  Moves from a `HeroDef` (his numbers, gear, tree, abilities, what a press does). Elior's is `ui/eliorHero.ts`;
+  `src/game/heroMenus.ts` adds Tirzah, Uri and Barak (`addHero`), the four faces cut from their own sheets
+  (`heroFace.ts`) and the lines past the tree. Psalms is a page every hero has (`addMenuTab('heroes', …)`). The original
+  edition has Elior only, so it shows no faces and its section is named after him.
+- **Page ids** are what `openMenu` takes and never change meaning: `equipment`, `tz_equipment`, `ur_skills`, `psalms`,
+  `progression` (Collection, Mastery) and the rest; `skills` is the tree, `abilities` the buttons and the super.
+- **The other pages** are a file each, named at the head of `ui/menus.ts`. Most are a list with its dock
+  (`ui/page.ts`: `listPage`, `dock`, `filters`). The dock never scrolls: where it is one line, or its text longer than
+  its room, the text waits behind Details (whole rows of a table go, the smallest first), and what is pressed in that
+  card shows there at once. What a thing costs is the dock's `price`, which never goes there.
+- **News over a page** stands on the page's head, where its tabs are, and never on what it asks; so does Undo upright and
+  with large text. News from before the page, a card or the command wheel waits behind it and is read once it is gone
+  (`toast` in `ui/ui.ts`; the class `over`). A notice about the page itself is a line of the page (`.moved`).
+- **What goes for good asks twice** (`twice`): anything dismantled, a sale of Rare or better or of more than buy back
+  holds, a power replaced, a run abandoned. The dock says what is at stake, and when a ticked piece is not in the list.
+- **Modes** (Journey) lists every other way to play, with its best result; a host adds its own with `addMode`
+  (`ui/modes.ts`), as `chapterReplay` (`ui/chapters.ts`) gives Replay, the seal and the hidden rooms.
+- **Settings** are a line each (`setting`, `toggle`, `slider`, `strip` in `ui/kit.ts`): the name opens what it does. Tab
+  ids `set_sound`, `set_display`, `set_controls`, `set_access`, `set_game` and `system`; `openMenu('settings')` opens the
+  one last used. A new setting is one call in `ui/settingsPages.ts`.
+- **Map:** one chapter at a time on a canvas drawn only when something changes; the rooms' walls are painted once each.
+- **Parts:** `ui/kit.ts` with `kit.css` (icons, rows, the amount strip, the compare table, `details`, `twice`,
+  `offerUndo`), `core/fmt.ts` for every number, `ui/iconPaths.ts` for every icon (SVG in pages, canvas in the HUD).
+  Colours, type and sizes are the tokens in `ui/tokens.css`, the only styles the first screen loads.
+- **Shape:** `shape()` in `ui/shell.ts` sets `land` or `tall`, `big` (one column: large text on a short screen, or a narrow
+  one) and `mini` (the dock is one line). Pages ask `PageCtx` for the last two and never measure the window.
+- **Strength of a piece:** the list sorts by what the hero would gain (`might` in `ui/statTips.ts`: blows and abilities
+  against what he can take, caps counted), not by the item's own Power, which says nothing of its base, plus or
+  Ascension. Equip best takes the first of them that no one wears, and offers Undo.
+- **Behind a page or a card** nothing is drawn (`src/game/still.ts`): the loop runs without a renderer and the canvas keeps its last
+  picture. Measured by `scripts/menu-cost.mjs`: 30 draw calls and 12 ms a frame in play, none and 0.4 ms with a menu open.
+- **Controller:** L1/R1 (Q/E) walk the tabs and go on into the next section, L2/R2 (Z/X) change the hero; focus stays on
+  the control that was pressed, or goes to the page's `data-autofocus`; each page keeps its own scroll.
+- **The rooms' index:** the home screen asks `src/game/roomFacts.ts` (a stand-in for the shared `game/roomFacts.ts`) for
+  a room's name and chapter; `roomIndex.ts` behind it is made by `node scripts/room-index.mjs --write` after a room is
+  added, renamed or patched. The rooms and their patches (`roomPatches.ts`) load with the World.
+
+Verified by `scripts/menu-fit.mjs` (every page and stall at four screens and two text sizes), `menu-care.mjs` (what a
+press must not do by accident and what must never cover what), `menu-pad.mjs`, `hero-gear.mjs`,
+`fmt.test.mjs`, `room-index.mjs` and `text-size.mjs`.
+
+## The HUD
+
+`src/scenes/Hud.ts` draws the status, the row of who else can fight, the boss's lane and the buttons on the canvas; toasts,
+banners, hints and captions are the shared DOM ones, and `tellLanes` gives the page its lanes (`--lane-t`, `--lane-l`,
+`--hint-t`, `--say-r`, `--act-w`, `--deck`) only when one moves.
+
+- **Reading order:** health with the Rally band, energy under it, the figures; then a boss's lane (beside it, or under it
+  upright), in bone so it is never taken for the hero's life; then the row (next hero, Echoes, style, AUTO), the objective
+  chip out of fights, the news. Silver and experience show for three seconds when they change, the style rank for two.
+- **Shape says what a button is:** a circle is a move, a rounded square an ability, a gold quatrefoil a gauge that is full.
+  Plates and icons are textures painted once per size (`hud/kit.ts`).
+- **Places** (`hud/touchPlan.ts`) are offsets from the thumb's own corner of the safe area. `settings.touchPlan` is filled in
+  once on load: `'classic'` for a layout the player had arranged, which keeps every place it had. The layout editor's Old places
+  button turns between the two.
+- **Upright** the bottom of the screen is a solid deck for the thumbs and the World's camera ends above it. Anything that
+  asks how high the view is must ask the camera (`cam.height`, `Hud.worldH`).
+- **Keys and a pad** see no buttons: abilities, gauges, Balm and the sub-weapon stand in a row at the corner with their keys.
+- **The wheel** (`hud/wheel.ts`): eight slices at most a page: Command, Stance, Orders, Summon, Choose one, Heroes, Style,
+  Abilities. A command closes it, a page turns it; the centre closes it or goes back.

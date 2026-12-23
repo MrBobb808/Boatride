@@ -1,6 +1,6 @@
 // Static game data: items, rarities, weapons, skills, Echo species, lore.
 // Scripture is quoted from the King James Version.
-import { num } from '../core/fmt';
+import { dec } from '../core/fmt';
 
 export type Rarity = 0 | 1 | 2 | 3 | 4 | 5;
 export const RARITY_NAMES = ['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary', 'Covenant'];
@@ -36,33 +36,33 @@ export type ModKey =
   | StatKey;
 
 export const MOD_LABEL: Record<ModKey, (v: number) => string> = {
-  hp: (v) => `+${num(v, 1)} Health`,
-  ce: (v) => `+${num(v, 1)} Covenant Energy`,
-  atk: (v) => `+${num(v, 1)} Attack`,
-  def: (v) => `+${num(v, 1)} Defense`,
-  crit: (v) => `+${num(v, 1)}% Critical chance`,
-  critDmg: (v) => `+${num(v, 1)}% Critical damage`,
-  aspd: (v) => `+${num(v, 1)}% Attack speed`,
-  speed: (v) => `+${num(v, 1)}% Move speed`,
-  abil: (v) => `+${num(v, 1)}% Ability power`,
-  ceRegen: (v) => `+${num(v, 1)}% Energy regeneration`,
-  echoDmg: (v) => `+${num(v, 1)}% Echo damage`,
-  echoHp: (v) => `+${num(v, 1)}% Echo health`,
-  parry: (v) => `+${num(v, 1)}% Parry window`,
-  poise: (v) => `+${num(v, 1)} Poise`,
-  xp: (v) => `+${num(v, 1)}% Experience`,
-  rally: (v) => `+${num(v, 1)}% Rally charge`,
-  lifesteal: (v) => `Heal ${num(v, 1)}% of damage dealt`,
-  barter: (v) => `+${num(v, 1)}% better prices at the store`,
-  salvage: (v) => `+${num(v, 1)}% salvage from selling and dismantling`,
-  mantleGain: (v) => `+${num(v, 1)}% transformation gauge gain`,
-  parryHeal: (v) => `Heal ${num(v, 1)}% of health on a perfect parry`,
-  vit: (v) => `+${num(v, 1)} Vitality`,
-  str: (v) => `+${num(v, 1)} Strength`,
-  agi: (v) => `+${num(v, 1)} Agility`,
-  end: (v) => `+${num(v, 1)} Endurance`,
-  res: (v) => `+${num(v, 1)} Resolve`,
-  wis: (v) => `+${num(v, 1)} Wisdom`,
+  hp: (v) => `+${dec(v)} Health`,
+  ce: (v) => `+${dec(v)} Covenant Energy`,
+  atk: (v) => `+${dec(v)} Attack`,
+  def: (v) => `+${dec(v)} Defense`,
+  crit: (v) => `+${dec(v)}% Critical chance`,
+  critDmg: (v) => `+${dec(v)}% Critical damage`,
+  aspd: (v) => `+${dec(v)}% Attack speed`,
+  speed: (v) => `+${dec(v)}% Move speed`,
+  abil: (v) => `+${dec(v)}% Ability power`,
+  ceRegen: (v) => `+${dec(v)}% Energy regeneration`,
+  echoDmg: (v) => `+${dec(v)}% Echo damage`,
+  echoHp: (v) => `+${dec(v)}% Echo health`,
+  parry: (v) => `+${dec(v)}% Parry window`,
+  poise: (v) => `+${dec(v)} Poise`,
+  xp: (v) => `+${dec(v)}% Experience`,
+  rally: (v) => `+${dec(v)}% Rally charge`,
+  lifesteal: (v) => `Heal ${dec(v)}% of damage dealt`,
+  barter: (v) => `+${dec(v)}% better prices at the store`,
+  salvage: (v) => `+${dec(v)}% salvage from selling and dismantling`,
+  mantleGain: (v) => `+${dec(v)}% transformation gauge gain`,
+  parryHeal: (v) => `Heal ${dec(v)}% of health on a perfect parry`,
+  vit: (v) => `+${dec(v)} Vitality`,
+  str: (v) => `+${dec(v)} Strength`,
+  agi: (v) => `+${dec(v)} Agility`,
+  end: (v) => `+${dec(v)} Endurance`,
+  res: (v) => `+${dec(v)} Resolve`,
+  wis: (v) => `+${dec(v)} Wisdom`,
 };
 
 export type WeaponFamily = 'blade' | 'spear' | 'greatsword';

@@ -109,10 +109,12 @@ try {
     await page.screenshot({ path: `qa/replay-progression-${mobile ? 'phone' : 'desktop'}.png` });
     await page.keyboard.press('Escape');
 
-    await page.evaluate(() => { const { G } = window.__remnant; G.world.story.ch3.rounds.stop(false); G.ui.openMenu('settings'); });
-    assert.equal(await page.locator('[data-contract]').count(), 3);
+    await page.evaluate(() => { const { G } = window.__remnant; G.world.story.ch3.rounds.stop(false); G.ui.openMenu('modes'); });
+    await page.locator('[data-k=mode_contracts]').click(); await page.locator('[data-k=contracts_open]').click();
+    assert.equal(await page.locator('[data-k^=contract_pick_]').count(), 3);
     await page.locator('[data-k=contract_from_10]').click();
     assert.equal(await page.locator('[data-k=contract_from_10]').getAttribute('aria-pressed'), 'true');
+    await page.locator('[data-k=contract_pick_vigil]').click();
     await page.locator('[data-k=contract_vigil]').click();
     await page.waitForFunction(() => { const { G } = window.__remnant; return !G.world.transitioning && G.world.story.ch3.rounds.from === 10 && G.world.story.ch3.rounds.contract === 'vigil'; });
     await page.evaluate(() => {
@@ -194,8 +196,10 @@ try {
     await page.reload(); await page.waitForFunction(() => !!window.__remnant); await page.evaluate(() => window.__remnant.load(2));
     const saved = await page.evaluate(() => ({ mastery: window.__remnant.G.save.weaponMastery, wins: window.__remnant.G.save.contracts.vigil, gear: window.__remnant.G.save.inventory.filter(it => it.id === 'vigil_helm').length }));
     assert.equal(saved.mastery.greatsword, 1880); assert.equal(saved.wins, 4); assert.equal(saved.gear, 1);
-    await page.evaluate(() => window.__remnant.G.ui.openMenu('settings'));
-    await page.locator('[data-k=contract_rift]').scrollIntoViewIfNeeded();
+    await page.evaluate(() => window.__remnant.G.ui.openMenu('modes'));
+    await page.locator('[data-k=mode_contracts]').click(); await page.locator('[data-k=contracts_open]').click();
+    await page.locator('[data-k=contract_pick_rift]').click();
+    assert.ok(await page.locator('[data-k=contract_rift]').isVisible());
     await page.screenshot({ path: `qa/replay-contracts-${mobile ? 'phone' : 'desktop'}.png` });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
     assert.deepEqual(errors, []);

@@ -14,7 +14,8 @@ function icon(src: HTMLCanvasElement, name: string, size: number) {
   c.getContext('2d')!.drawImage(src, 0, 0);
   c.dataset.icon = name;
   c.setAttribute('aria-hidden', 'true');
-  c.style.cssText = `height:calc(${size}px*var(--fs-k,1));width:auto;flex:0 0 auto;image-rendering:pixelated;vertical-align:middle`;
+  c.className = 'px-ic';
+  c.style.setProperty('--h', size + 'px');
   return c;
 }
 /** A Strand or a gift. */
@@ -26,10 +27,9 @@ export const patternIcon = (id: string, size = 40) => icon(scrollArt(patternEmbl
 export function iconRow(items: readonly (readonly [HTMLCanvasElement, string])[], key: string) {
   const row = document.createElement('div');
   row.dataset.k = key;
-  row.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;font-size:calc(14px*var(--fs-k,1));line-height:1.3;color:#e8dcc0';
+  row.className = 'icons';
   for (const [i, text] of items) {
     const one = document.createElement('span'), t = document.createElement('span');
-    one.style.cssText = 'display:inline-flex;align-items:center;gap:6px';
     t.textContent = text;
     one.append(i, t);
     row.appendChild(one);

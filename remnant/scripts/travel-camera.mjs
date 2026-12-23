@@ -58,7 +58,7 @@ const kneelAt = async (page, room) => {
   await page.evaluate(() => { const { G } = window.__remnant; const a = G.world.ents.find(e => e.idKey); G.world.restAtAltar(a); });
   await page.locator('[data-k=altar_travel]').waitFor();
 };
-const travelIds = (page) => page.$$eval('[data-k^=travel_]', els => els.map(e => e.dataset.k.slice(7)).filter(k => k !== 'back'));
+const travelIds = (page) => page.$$eval('[data-k^=travel_]', els => els.map(e => e.dataset.k.slice(7)).filter(k => k !== 'back' && !k.startsWith('ch_')));
 const arrived = async (page, id) => {
   await page.waitForFunction((room) => { const { G } = window.__remnant; return G.world.room.id === room && !G.world.transitioning; }, ROOM_OF[id], { timeout: 20000 });
   return page.evaluate(() => { const { G } = window.__remnant, W = G.world, sp = W.room.spawns.altar;
@@ -70,9 +70,11 @@ async function navTo(page, k, press) {
     const d = await page.evaluate((k) => {
       const t = document.querySelector(`[data-k="${k}"]`), a = document.activeElement;
       if (a === t) return null;
-      const q = t.getBoundingClientRect(), r = a?.getBoundingClientRect?.() ?? { left: 0, top: 0, width: 0, height: 0 };
+      const q = t.getBoundingClientRect(), r = a?.getBoundingClientRect?.() ?? { left: 0, top: 0, width: 0, height: 0, bottom: 0 };
       const dx = q.left + q.width / 2 - (r.left + r.width / 2), dy = q.top + q.height / 2 - (r.top + r.height / 2);
-      return Math.abs(dy) > 6 ? (dy > 0 ? 'down' : 'up') : (dx > 0 ? 'right' : 'left');
+      // Level with it (they share a line) means sideways; the buttons are not all one height.
+      const level = r.top < q.bottom && q.top < r.bottom;
+      return !level && Math.abs(dy) > 6 ? (dy > 0 ? 'down' : 'up') : (dx > 0 ? 'right' : 'left');
     }, k);
     if (!d) return;
     await press(d);
@@ -96,10 +98,13 @@ try {
   await kneelAt(phone, 'sanctuary');
   await phone.locator('[data-k=altar_travel]').tap();
   await phone.locator('[data-k=travel_back]').waitFor();
-  const groups = await phone.$$eval('.choice-card.altar .travel-group > .eyebrow', els => els.map(e => e.textContent));
-  assert.deepEqual(groups, ['Chapter I · The Ashen Village', 'Chapter II · The Tower of Shinar', 'Chapter III · The Valley of Bones', 'Chapter IV · The Plain of Dura', 'Chapter VII · The Crown of the Hunt'], 'grouped by chapter in story order');
+  const groups = await phone.$$eval('[data-k^=travel_ch_]', els => els.map(e => e.childNodes[1].textContent));
+  assert.deepEqual(groups, ['Chapter I, The Ashen Village', 'Chapter II, The Tower of Shinar', 'Chapter III, The Valley of Bones', 'Chapter IV, The Plain of Dura', 'Chapter VII, The Crown of the Hunt'], 'grouped by chapter in story order');
   assert.deepEqual((await travelIds(phone)).sort(), LIT.filter(a => a !== 'sanctuary').sort(), 'every lit altar but this one');
-  // Every destination fits the phone's width and can be scrolled to.
+  // The chapter he is in stands open and the others are folded; opened, every destination fits the phone's width and can be scrolled to.
+  assert.deepEqual(await phone.$$eval('.kcard.altar details', els => els.map(e => e.open)), [true, false, false, false, false]);
+  const unfold = () => phone.$$eval('.kcard.altar details', els => els.forEach(e => { e.open = true; }));
+  await unfold();
   const fit = await phone.$$eval('[data-k^=travel_]', els => els.every(e => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.height >= 36; }));
   assert.ok(fit, 'travel buttons fit 956×440 and are tappable');
   await phone.screenshot({ path: 'qa/travel-phone.png' });
@@ -112,6 +117,7 @@ try {
   await kneelAt(phone, 'river_camp');
   await phone.locator('[data-k=altar_travel]').tap();
   assert.ok(!(await travelIds(phone)).includes('river_camp'), 'current altar excluded');
+  await unfold();
   await phone.locator('[data-k=travel_chamber]').tap();
   const a2 = await arrived(phone, 'chamber');
   assert.equal(a2.room, 'covenant_chamber'); assert.ok(a2.dx < 2);
@@ -139,6 +145,7 @@ try {
   await phone.evaluate(() => { window.__remnant.G.inCutscene = false; });
   await phone.evaluate(() => window.__remnant.G.ui.openAltar('chamber'));
   await phone.locator('[data-k=altar_travel]').tap();
+  await unfold();
   await phone.evaluate(() => { window.__remnant.G.world.bossActive = true; });
   await phone.locator('[data-k=travel_sanctuary]').tap();
   await phone.waitForTimeout(600);
@@ -163,8 +170,9 @@ try {
   await desk.locator('[data-k=travel_back]').waitFor();
   await kb('back');
   await desk.locator('[data-k=altar_travel]').waitFor();
-  assert.equal(await desk.locator('.choice-card.altar').count(), 1, 'Back returns to the altar page, not out of it');
+  assert.equal(await desk.locator('.kcard.altar').count(), 1, 'Back returns to the altar page, not out of it');
   await navTo(desk, 'altar_travel', kb); await kb('confirm');
+  await navTo(desk, 'travel_ch_3', kb); await kb('confirm');
   await desk.locator('[data-k=travel_valley_camp]').waitFor();
   await navTo(desk, 'travel_valley_camp', kb); await kb('confirm');
   const k1 = await arrived(desk, 'valley_camp');
@@ -176,6 +184,8 @@ try {
   await desk.waitForTimeout(200);
   const pad = (d) => padPress(desk, d);
   await navTo(desk, 'altar_travel', pad); await pad('confirm');
+  // Where he stands no other altar is lit, so the last chapter's list is the one that stands open.
+  assert.equal(await desk.locator('.kcard.altar details[open]').count(), 1);
   await desk.locator('[data-k=travel_thaw_outpost]').waitFor();
   await navTo(desk, 'travel_thaw_outpost', pad); await pad('confirm');
   const g1 = await arrived(desk, 'thaw_outpost');

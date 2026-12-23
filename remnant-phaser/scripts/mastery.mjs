@@ -36,6 +36,8 @@ try {
   // The Bestiary page names the mark and the next step.
   await E(page, () => window.__remnant.G.ui.openMenu('bestiary'));
   await until(page, (kind) => document.querySelector(`[data-k="b_${kind}"]`), taken.kind);
+  // (A press in the same instant as the menu opens is the press that opened it, and is dropped.)
+  await page.waitForTimeout(250);
   await E(page, (kind) => document.querySelector(`[data-k="b_${kind}"]`).click(), taken.kind);
   await until(page, () => document.querySelector('[data-k=hunt_mark]'));
   const line = await E(page, () => document.querySelector('[data-k=hunt_mark]').textContent);

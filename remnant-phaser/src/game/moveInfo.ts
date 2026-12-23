@@ -10,12 +10,16 @@ export interface MoveInfo { name: string; how: string; says: string }
 
 /** The word on a touch button, which follows the hero in play (Hud.ts writes the same under it). */
 const FACE: Partial<Record<Action, string>> = {
-  attack: 'STRIKE', heavy: 'HEAVY', jump: 'JUMP', dodge: 'DODGE', parry: 'PARRY', heal: 'BALM', echo: 'ECHOES', switch: 'SWITCH', transform: 'MANTLE', ultimate: 'SUPER', sub: 'SUB', chain: 'CHAINS',
+  attack: 'Strike', heavy: 'Heavy', jump: 'Jump', dodge: 'Dodge', parry: 'Parry', heal: 'Balm', echo: 'Echoes', switch: 'Switch', transform: 'Mantle', ultimate: 'Super', sub: 'Sub', chain: 'Chains',
 };
 const HERO_FACE: Record<PlayableHero, Partial<Record<Action, string>>> = {
-  elior: {}, tirzah: { attack: 'SHOOT', heavy: 'DRAW' }, uri: { attack: 'FIRE', heavy: 'WAVE', echo: 'ORC' }, barak: { attack: 'JAB', heavy: 'ARC' },
+  elior: {}, tirzah: { attack: 'Shoot', heavy: 'Draw' }, uri: { attack: 'Fire', heavy: 'Wave', echo: 'Orc' }, barak: { attack: 'Jab', heavy: 'Arc' },
 };
 export const buttonFace = (a: Action, hero: PlayableHero) => HERO_FACE[hero][a] ?? FACE[a] ?? '';
+/** What a button's picture is for each hero, where it is not the same for all (the HUD's, and the lessons'). */
+export const HERO_ICON: Partial<Record<Action, Partial<Record<PlayableHero, string>>>> = {
+  attack: { tirzah: 'bow', uri: 'pillar', barak: 'arc' }, transform: { tirzah: 'feather', uri: 'core', barak: 'beast' }, heavy: { tirzah: 'reach', uri: 'water', barak: 'arc' }, echo: { uri: 'sentinel_echo' },
+};
 const STICK: Partial<Record<Action, string>> = { up: 'stick up', down: 'stick down', left: 'stick left', right: 'stick right', interact: 'the action button', skill1: 'skill 1', skill2: 'skill 2', skill3: 'skill 3', menu: '❚❚' };
 
 /** The control for an action on the device in the hand. */

@@ -57,7 +57,7 @@ export const CYCLE_FLAGS: MarkRule[] = [
 /** The player's: what he was given for good, his records and counts, and what he has been shown once. */
 export const PLAYER_FLAGS: MarkRule[] = [
   'relic_taken', 'chamber_done', 'has_echo', 'plume', 'horn', 'phantom', 'mantle_known', 'mantle_used', 'mantle_ready_seen',
-  'trial_best', 'boss_trial_best', 'extreme_best', 'trial_rounds', 'first_sub', /^hint_/, /^bought_/,
+  'trial_best', 'boss_trial_best', 'extreme_best', 'trial_rounds', 'first_sub', 'menu_moved', /^hint_/, /^bought_/,
 ];
 const SHARED: Rules = { fields: FIELDS, player: PLAYER_FLAGS, cycle: CYCLE_FLAGS };
 
@@ -74,6 +74,8 @@ export function newGamePlus(old: SaveData, host?: Rules): SaveData {
   for (const f of Object.keys(s.flags)) if (whoseFlag(f, host) === 'cycle') delete s.flags[f];
   s.ng = (old.ng ?? 0) + 1;
   s.balm = s.balmMax;
+  // Rested, whoever he is: a new journey's 9,999 is a small part of a late hero's health. Loading brings it down to his own.
+  s.hp = 1e9;
   // The covenant, the relics and the army stay awakened. The archive ledger is Mara's to be given again.
   s.keyItems = s.keyItems.filter((k) => k !== 'ledger');
   s.flags.relic_taken = s.flags.chamber_done = true;

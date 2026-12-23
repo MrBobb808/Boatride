@@ -76,11 +76,10 @@ export class SkipScene {
 
   private draw() {
     if (!this.el) {
-      this.el = h('div', { class: 'skip-scene', 'data-k': 'skip_scene', role: 'status',
-        style: 'position:absolute;z-index:8;pointer-events:none;top:calc(max(8px,var(--sat)) + 2px);right:calc(max(12px,var(--sar)) + 2px);display:flex;align-items:center;gap:8px;padding:4px 6px 4px 12px;border-radius:999px;background:rgba(8,6,12,0.72);color:var(--bone);font-family:var(--font-display);font-size:calc(12px*var(--fs-k,1));letter-spacing:0.05em' });
+      this.el = h('div', { class: 'skip-scene', 'data-k': 'skip_scene', role: 'status' });
       this.word = h('span', null, '');
       this.el.appendChild(this.word);
-      this.el.insertAdjacentHTML('beforeend', `<svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="${R}" fill="none" stroke="rgba(226,184,90,0.3)" stroke-width="3"/><circle class="skip-fill" cx="18" cy="18" r="${R}" fill="none" stroke="#f6dea0" stroke-width="4" stroke-linecap="round" stroke-dasharray="${LEN}" stroke-dashoffset="${LEN}" transform="rotate(-90 18 18)"/><path d="M12.5 12l5 6-5 6zM19 12l5 6-5 6z" fill="#f6dea0"/></svg>`);
+      this.el.insertAdjacentHTML('beforeend', `<svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="${R}" fill="none" stroke="#7A7389" stroke-width="3"/><circle class="skip-fill" cx="18" cy="18" r="${R}" fill="none" stroke="#E8BF66" stroke-width="4" stroke-linecap="round" stroke-dasharray="${LEN}" stroke-dashoffset="${LEN}" transform="rotate(-90 18 18)"/><path d="M12.5 12l5 6-5 6zM19 12l5 6-5 6z" fill="#F2ECDF"/></svg>`);
       this.ring = this.el.querySelector('.skip-fill') as SVGCircleElement;
       document.getElementById('ui')!.appendChild(this.el);
       this.device = '';

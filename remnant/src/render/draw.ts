@@ -337,4 +337,6 @@ export function outlinedText(ctx: Ctx, text: string, x: number, y: number, fill:
 }
 
 export const FONT_DISPLAY = '"Cinzel", "Trajan Pro", "Optima", "Palatino", serif';
+/** What is read or pressed, on a canvas as in the menus (ui/tokens.css). */
+export const FONT_READ = '-apple-system, system-ui, "Segoe UI", Roboto, sans-serif';
 export const FONT_BODY = '"Cormorant Garamond", "Baskerville", "Palatino", "Georgia", serif';

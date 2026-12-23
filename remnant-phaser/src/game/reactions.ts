@@ -21,6 +21,8 @@ import { stoneWhole } from '../../../remnant/src/game/affixes';
 import { inWater, waterRoom } from '../../../remnant/src/game/water';
 import { TILE, isSolid } from '../../../remnant/src/game/tiles';
 import { fx, PK } from '../../../remnant/src/render/fx';
+import { calm } from '../../../remnant/src/core/fmt';
+import { READ } from './hud/kit';
 import { settings } from '../classic/shim/settings';
 import { coldOpenOn } from './coldOpen';
 
@@ -84,7 +86,7 @@ export class Reactions {
     drawIcons(sc);
     this.labels = Array.from({ length: 6 }, () => ({
       icon: sc.add.image(0, 0, 'rx-wet').setDepth(20).setVisible(false),
-      text: sc.add.text(0, 0, '', { fontFamily: 'Cinzel, Georgia, serif', fontSize: '9px', color: '#ffffff', stroke: '#07050a', strokeThickness: 2.5, fontStyle: 'bold' }).setOrigin(0, 0.5).setResolution(4).setDepth(20).setVisible(false),
+      text: sc.add.text(0, 0, '', { fontFamily: READ, fontSize: '9px', color: '#ffffff', stroke: '#07050a', strokeThickness: 2.5, fontStyle: 'bold' }).setOrigin(0, 0.5).setResolution(4).setDepth(20).setVisible(false),
       id: 'wet' as ReactionId, t: 0, x: 0, y: 0, w: 0,
     }));
     this.drops = Array.from({ length: 16 }, () => sc.add.image(0, 0, 'rx-wet').setDisplaySize(7, 7).setDepth(14).setVisible(false));
@@ -226,7 +228,7 @@ export class Reactions {
     for (const o of this.labels) if (o !== l && o.id === id && o.t > SAY_T - 0.25) said = true;
     l.t = SAY_T; l.id = id;
     l.icon.setTexture(row.icon).setDisplaySize(13 * k, 13 * k).setVisible(true);
-    l.text.setText(said ? '' : row.word).setColor(row.color).setScale(k).setVisible(true);
+    l.text.setText(said ? '' : calm(row.word)).setColor(row.color).setScale(k).setVisible(true);
     l.w = 13 * k + (said ? 0 : 2 + l.text.width * k); l.x = e.x - l.w / 2; l.y = e.y - e.body.h - 26;
     // Two foes side by side: one word above the other.
     for (const o of this.labels) if (o !== l && o.t > 0.4 && Math.abs(o.x - l.x) < 50 && Math.abs(o.y - l.y) < 11) l.y = o.y - 12 * k;

@@ -1,36 +1,40 @@
-// The pause menu's Psalms section: the slots in use, every Psalm (those not yet won show which boss holds them),
-// and Wear / Take off. A Psalm that does nothing for the hero in play is dimmed, with why (it stays wearable). Added to the shared menu through addMenuSection, as Tirzah's section is.
-import { addMenuSection, type MenuPageKit } from '../../../remnant/src/ui/menus';
-import { h, btn } from '../../../remnant/src/ui/dom';
+// The Psalms page, one every hero has (the shared menu's Heroes section): the slots in use, every Psalm (those not yet
+// won say who holds them), and Wear or Take off. A Psalm that does nothing for the hero shown is dimmed, with why (it
+// stays wearable).
+import { addMenuTab, type MenuPageKit } from '../../../remnant/src/ui/menus';
+import { h } from '../../../remnant/src/ui/dom';
+import { ic, loz, row, button, primary, fading } from '../../../remnant/src/ui/kit';
 import { sfx } from '../classic/shim/audio';
-import { PSALMS, slots, used, owns, wears, wear, takeOff, psalmIdle, MAX_SLOTS, BASE_SLOTS, PAGES } from './psalms';
+import { PSALMS, slots, used, owns, wears, wear, takeOff, psalmIdle, MAX_SLOTS, PAGES, type PsalmId } from './psalms';
+import type { PlayableHero } from './style';
 import type { PhaserSave } from './save';
 
 interface Host { save: PhaserSave; refreshStats(): void; persist(): void }
-const GOLD = '#e2b85a';
 
 export function addPsalmsMenu(host: Host) {
+  let on: PsalmId | null = null;
+  const cost = (n: number) => h('span', { class: 'pips', role: 'img', 'aria-label': `${n} ${n === 1 ? 'slot' : 'slots'}` }, Array.from({ length: n }, () => loz()));
   function page(kit: MenuPageKit) {
-    const s = host.save, have = slots(s), use = used(s), hero = s.playableHero ?? 'elior';
-    const pips = h('div', { style: 'display:flex;gap:6px;margin:6px 0' }, ...Array.from({ length: MAX_SLOTS }, (_, i) =>
-      h('span', { style: `width:16px;height:16px;border-radius:50%;border:1.5px solid ${GOLD};${i < use ? `background:${GOLD};` : ''}${i >= have ? 'opacity:.25;' : ''}` })));
+    const s = host.save, have = slots(s), use = used(s), hero = kit.hero.id as PlayableHero;
+    const rank = (id: PsalmId) => (wears(s, id) ? 0 : owns(s, id) ? 1 : 2);
+    const list = [...PSALMS].sort((a, b) => rank(a.id) - rank(b.id)), sel = list.find((p) => p.id === on) ?? list[0];
     const pages = s.keyItems.filter((k) => k.startsWith('psalter_')).length;
-    const head = h('div', { class: 'box' }, h('h3', null, 'Psalms'),
-      h('p', { class: 'muted' }, `Each boss leaves a Psalm. Worn Psalms change how you fight and move, and strengthen your Echoes; every hero wears the same ones. Slots in use: ${use} of ${have}. Psalter Pages found: ${pages} of ${PAGES} (each adds a slot, from ${BASE_SLOTS} up to ${MAX_SLOTS}).`), pips);
-    const cards = PSALMS.map((p) => {
-      const mine = owns(s, p.id), on = wears(s, p.id), fits = use + p.cost <= have, idle = psalmIdle(hero, p.id);
-      const cost = h('span', { style: `color:${GOLD}` }, '●'.repeat(p.cost));
-      const action = !mine ? h('span', { class: 'muted' }, `Defeat ${p.bossName}`)
-        : on ? btn('Take off', () => { takeOff(s, p.id); sfx('uiBack'); host.refreshStats(); host.persist(); kit.rerender(); }, 'btn small', { 'data-k': 'ps_' + p.id })
-        : btn(fits ? 'Wear' : `Needs ${p.cost - (have - use)} more`, () => { if (wear(s, p.id)) { sfx('uiConfirm'); host.refreshStats(); host.persist(); kit.rerender(); } }, 'btn small', { 'data-k': 'ps_' + p.id, disabled: !fits });
-      return h('div', { class: 'box', 'data-k': 'psalm_' + p.id, 'data-idle': idle ? '1' : '0', style: `${on ? `border-color:${GOLD};` : ''}${mine && !idle ? '' : 'opacity:.55;'}` },
-        h('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:8px' },
-          h('div', null, h('div', { class: 'nm', style: on ? `color:${GOLD}` : '' }, p.name), h('div', { class: 'ds muted' }, `${p.kind} · `, cost)),
-          action),
-        h('p', { class: 'ds' }, p.desc),
-        idle ? h('p', { class: 'ds muted', style: 'font-style:italic' }, `Nothing for the hero in play: ${idle}`) : null);
-    });
-    return h('div', { class: 'col scroll', style: 'flex:1' }, head, ...cards);
+    const mine = owns(s, sel.id), worn = wears(s, sel.id), short = sel.cost - (have - use), idle = psalmIdle(hero, sel.id);
+    const done = (sound: string) => { sfx(sound as 'uiBack'); host.refreshStats(); host.persist(); kit.rerender(); };
+    return h('div', { class: 'pg two' },
+      h('div', { class: 'lst' },
+        h('div', { class: 'hdr' }, h('span', { class: 'gold', style: 'display:flex;gap:7px;align-items:center', 'aria-hidden': 'true' }, Array.from({ length: MAX_SLOTS }, (_, i) => loz(i < use ? '' : i < have ? 'open' : 'dash'))), h('span', { 'data-k': 'psalms_used' }, `${use} of ${have} slots used`)),
+        fading(h('div', { class: 'rows', 'data-scroll': '' }, list.map((p) => {
+          const own = owns(s, p.id), wearing = wears(s, p.id), no = psalmIdle(hero, p.id);
+          return row({ k: 'psalm_' + p.id, on: p === sel, off: !own || !!no, go: () => { on = p.id; kit.rerender(); }, attrs: { 'data-idle': no ? '1' : '0' },
+            name: p.name, sub: [wearing ? [ic('check', 'tick'), 'Worn. '] as unknown as Node : !own ? `${p.bossName[0].toUpperCase()}${p.bossName.slice(1)} holds it. ` : null, no ?? p.desc].flat(), side: cost(p.cost) });
+        })))),
+      h('div', { class: 'dock' },
+        h('div', { class: 'hd' }, h('div', null, h('h2', null, sel.name), h('div', { class: 'sub' }, `${sel.kind}, ${sel.cost} ${sel.cost === 1 ? 'slot' : 'slots'}`))),
+        h('div', { class: 'mid' }, h('p', null, sel.desc), idle ? h('p', { class: 'dim' }, `Nothing for ${kit.hero.name}. ${idle}`) : null,
+          h('p', { class: 'dim' }, `Every hero wears the same ones. Psalter Pages found: ${pages} of ${PAGES}, each a slot more, up to ${MAX_SLOTS}.`)),
+        h('div', { class: 'act' }, worn ? button('Take off', () => { takeOff(s, sel.id); done('uiBack'); }, { k: 'ps_' + sel.id, cls: 'wide', auto: true })
+          : primary('Wear', () => { if (wear(s, sel.id)) done('uiConfirm'); }, { k: 'ps_' + sel.id, auto: true, off: !mine ? `Defeat ${sel.bossName}` : short > 0 ? `Needs ${short} more ${short === 1 ? 'slot' : 'slots'}` : null }))));
   }
-  addMenuSection({ id: 'psalms', label: 'Psalms', icon: 'book', tabs: [{ id: 'psalms', label: 'Psalms', icon: 'book' }] }, 'tirzah', { psalms: page });
+  addMenuTab('heroes', { id: 'psalms', label: 'Psalms', icon: 'psalms' }, page);
 }

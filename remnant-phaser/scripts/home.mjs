@@ -1,7 +1,7 @@
 // The home screen (scenes/Title.ts, game/home.ts): the journey card and every game mode as a card. With no journey,
 // Begin leads and the modes that need one say so; with one, Continue shows where it stands, the modes open by what
 // the journey has done, and a card starts its mode straight away (the Trial's arena, the Chapters page, the Watch).
-// It fits a phone upright and sideways without sideways scrolling. Run after `npm run build`.
+// All of them fit a phone upright and sideways without scrolling. Run after `npm run build`.
 import { chromium, devices } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { serve } from './serve.mjs';
@@ -22,7 +22,7 @@ try {
     await page.waitForFunction(() => window.__remnant?.game?.scene?.isActive('title') && document.querySelector('.hm-card'), null, { timeout: 60000 });
     await page.waitForTimeout(400);
   };
-  const cards = () => E(page, () => Object.fromEntries([...document.querySelectorAll('.hm-card')].map((c) => [c.dataset.k.slice(6), { locked: c.classList.contains('locked'), text: c.textContent }])));
+  const cards = () => E(page, () => Object.fromEntries([...document.querySelectorAll('.hm-card:not([data-k=title_chron_open])')].map((c) => [c.dataset.k.slice(6), { locked: c.classList.contains('locked'), text: c.textContent }])));
   const fits = () => E(page, () => { const h = document.querySelector('.hm'); return h.scrollWidth <= h.clientWidth + 1; });
 
   // ---- no journey yet
@@ -31,7 +31,7 @@ try {
   // A first visit is not greeted by nine cards: only the modes already open, and a word on the rest.
   assert.deepEqual(Object.keys(c), ['watch', 'horde'], `a new player sees only the open modes (${Object.keys(c)})`);
   assert.ok(!c.watch.locked && !c.horde.locked, 'the Watch and the Horde need no journey');
-  assert.match(await E(page, () => document.querySelector('[data-k=title_more_modes]')?.textContent ?? ''), /^7 more modes open as the journey goes on/, 'the rest are named as coming');
+  assert.match(await E(page, () => document.querySelector('[data-k=title_more_modes]')?.textContent ?? ''), /^Seven more modes open as you play/, 'the rest are named as coming');
   assert.equal(await E(page, () => document.querySelector('[data-k=title_first]').textContent), 'Begin');
   assert.ok(await fits(), 'no sideways scroll on a phone');
   await page.screenshot({ path: 'qa/home-new.png' });
@@ -64,17 +64,35 @@ try {
   await page.waitForFunction(() => !!document.querySelector('#ui .menu [data-k=ch_1]'), null, { timeout: 60000 });
   console.log('Chapters: the card opened the Chapters page');
 
+  // ---- the Daily Challenge opens Modes on itself, its own button ready
+  await home();
+  await page.click('[data-k=title_daily]');
+  await page.waitForFunction(() => !!document.querySelector('#ui .menu [data-k=mode_daily]'), null, { timeout: 60000 });
+  await page.waitForTimeout(300);
+  const daily = await E(page, () => { const r = document.querySelector('[data-k=mode_daily]'), b = r.getBoundingClientRect(), l = r.closest('.rows').getBoundingClientRect(); return { on: r.classList.contains('on'), seen: b.top >= l.top - 1 && b.bottom <= l.bottom + 1, gold: document.querySelector('.menu .btn.go').dataset.k }; });
+  assert.deepEqual(daily, { on: true, seen: true, gold: 'daily_ranked' }, `the card opens the mode it names (${JSON.stringify(daily)})`);
+  console.log('Daily: the card opened Modes on the Daily Challenge');
+
   // ---- sideways
   await home();
   await page.setViewportSize({ width: 852, height: 393 });
   await page.waitForFunction(() => document.querySelector('.hm-card'), null, { timeout: 20000 });
   await page.waitForTimeout(500);
   assert.ok(await fits(), 'no sideways scroll on a phone held sideways');
-  const cols = await E(page, () => new Set([...document.querySelectorAll('.hm-card')].map((c) => Math.round(c.getBoundingClientRect().left))).size);
-  assert.equal(cols, 5, 'sideways, the modes sit five to a row beside the journey');
-  const fold = await E(page, () => Math.max(...[...document.querySelectorAll('.hm-card')].map((c) => c.getBoundingClientRect().bottom)) <= innerHeight);
-  assert.ok(fold, 'sideways, all nine modes are on screen without scrolling');
+  // All nine modes and the Chronicle are on screen at once either way up, no name cut and none under 44 px.
+  const whole = () => E(page, () => { const all = [...document.querySelectorAll('.hm-card')].map((c) => c.getBoundingClientRect()), s = document.querySelector('.hm'), m = document.querySelector('.hm-modes');
+    return { n: all.length, cols: new Set(all.map((r) => Math.round(r.left))).size, on: all.every((r) => r.bottom <= innerHeight && r.right <= innerWidth), low: Math.min(...all.map((r) => r.height)), scroll: s.scrollHeight - s.clientHeight + (m.scrollHeight - m.clientHeight), cut: [...document.querySelectorAll('.hm-card span, .hm-card small')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent) }; });
+  const side = await whole();
+  assert.ok(side.n === 10 && side.cols === 2 && side.on && side.low >= 44 && side.scroll <= 1 && !side.cut.length, `sideways, the nine modes and the Chronicle are all on screen, two columns beside the journey (${JSON.stringify(side)})`);
   await page.screenshot({ path: 'qa/home-landscape.png' });
+  await page.setViewportSize({ width: 440, height: 956 });
+  await page.waitForFunction(() => document.querySelector('.hm-card'), null, { timeout: 20000 });
+  await page.waitForTimeout(500);
+  const up = await whole();
+  assert.ok(up.n === 10 && up.cols === 2 && up.on && up.low >= 44 && up.scroll <= 1 && !up.cut.length, `upright, they are all under the journey with no scrolling (${JSON.stringify(up)})`);
+  await page.setViewportSize({ width: 852, height: 393 });
+  await page.waitForFunction(() => document.querySelector('.hm-card'), null, { timeout: 20000 });
+  await page.waitForTimeout(500);
 
   // ---- the Watch's card goes in
   await page.click('[data-k=title_watch]');

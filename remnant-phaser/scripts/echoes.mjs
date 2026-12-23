@@ -80,6 +80,7 @@ try {
     await page.mouse.click(at.x, at.y);
     await page.waitForTimeout(150);
   };
+  await click('wheel_Stance');
   await click('wheel_Defensive');
   const mode = await E(page, () => ({ mode: window.__remnant.world.save.echoMode, open: window.__remnant.game.scene.getScene('hud').wheelOpen }));
   assert.deepEqual(mode, { mode: 'defensive', open: false }, 'Defensive was chosen and the wheel closed');
@@ -87,13 +88,13 @@ try {
   // ---- the summon page: only the lead
   await page.keyboard.press('KeyC');
   await until(page, () => window.__remnant.game.scene.getScene('hud').wheelOpen);
-  await click('wheel_Summon…');
+  await click('wheel_Summon');
   await click('wheel_One');
   await until(page, () => window.__remnant.world.classic.squad.echoes.filter((e) => e.despawn <= 0).length === 1);
   assert.equal(await E(page, () => window.__remnant.world.save.summonPreset), 'one', 'Summon: the lead Echo only');
   await page.keyboard.press('KeyC');
   await until(page, () => window.__remnant.game.scene.getScene('hud').wheelOpen);
-  await click('wheel_Summon…');
+  await click('wheel_Summon');
   await click('wheel_All');
   await until(page, () => window.__remnant.world.classic.squad.echoes.filter((e) => e.despawn <= 0).length === 2);
   console.log('Wheel: the world waited; Defensive, then Summon One and Summon All, took effect');

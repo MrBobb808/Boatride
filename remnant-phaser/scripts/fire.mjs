@@ -30,7 +30,7 @@ try {
   });
 
   // ---- the offer: nothing chosen is an ordinary replay; conditions add heat
-  const open = async () => { await E(page, () => window.__remnant.G.ui.openMenu('chapters')); await page.click('[data-k=ch_replay_7]'); await page.waitForSelector('[data-k=fire_go]'); };
+  const open = async () => { await E(page, () => window.__remnant.G.ui.openMenu('chapters')); await page.click('[data-k=ch_7]'); await page.click('[data-k=ch_replay]'); await page.waitForSelector('[data-k=fire_go]'); };
   const enter = async () => {
     await page.click('[data-k=fire_go]');
     await page.waitForFunction(() => window.__remnant.world.save.replay === 7 && !window.__remnant.world.transitioning);
@@ -58,7 +58,7 @@ try {
   // ---- heat 2: tougher and fiercer; the seal and its pay, once
   await open();
   await page.click('[data-k=fire_tough]'); await page.click('[data-k=fire_fierce]');
-  await page.waitForFunction(() => /Heat 2 · Refined I/.test(document.querySelector('[data-k=fire_sum]').textContent));
+  await page.waitForFunction(() => /Heat 2\. Refined I /.test(document.querySelector('[data-k=fire_sum]').textContent));
   await page.screenshot({ path: 'qa/fire-choose.png' });
   await enter();
   const hot = await E(page, () => { const w = window.__remnant.world; return { hp: w.boss.maxHp, fasting: w.fasting, silver: w.save.silver, frags: w.save.materials?.covenant_fragment ?? 0 }; });
@@ -68,9 +68,9 @@ try {
   assert.ok(one.seal === 2 && one.silver >= 2800 && one.frags >= 2, `his fall under heat 2 seals the chapter and pays (${JSON.stringify(one)})`);
   assert.equal(await E(page, () => window.__remnant.world.save.flags.fire_clears), 1, 'the Day counts a chapter finished under the Fire');
   await E(page, () => window.__remnant.G.ui.openMenu('chapters'));
-  assert.ok(await E(page, () => /Refined I/.test(document.querySelector('[data-k=ch_7]').closest('.ch-row').textContent)), 'the Chapters page shows the seal');
-  await page.click('[data-k=ch_replay_7]'); await page.waitForSelector('[data-k=fire_go]');
-  assert.ok(await E(page, () => document.querySelector('[data-k=fire_tough]').textContent.startsWith('✓')), 'the last choice is remembered');
+  assert.ok(await E(page, () => /Refined I/.test(document.querySelector('[data-k=ch_7]').textContent)), 'the Chapters page shows the seal');
+  await page.click('[data-k=ch_7]'); await page.click('[data-k=ch_replay]'); await page.waitForSelector('[data-k=fire_go]');
+  assert.ok(await E(page, () => document.querySelector('[data-k=fire_tough]').getAttribute('aria-checked') === 'true'), 'the last choice is remembered');
   // The same heat again pays nothing more.
   await enter();
   await fell();
@@ -80,7 +80,7 @@ try {
   // ---- full heat: Balm is sealed, the numbers stack, and the third seal pays a legendary piece
   await open();
   await page.click('[data-k=fire_fasting]'); await page.click('[data-k=fire_sevenfold]');
-  await page.waitForFunction(() => /Heat 6 · Refined III/.test(document.querySelector('[data-k=fire_sum]').textContent));
+  await page.waitForFunction(() => /Heat 6\. Refined III /.test(document.querySelector('[data-k=fire_sum]').textContent));
   await enter();
   const full = await E(page, () => { const w = window.__remnant.world, s = w.save; const balm = s.balm; s.balm = Math.max(1, s.balm); const b0 = s.balm; w.player.startHeal(); return { hp: w.boss.maxHp, fasting: w.fasting, balmKept: s.balm === b0, inv: s.inventory.length }; });
   assert.ok(Math.abs(full.hp / plain.hp - 1.4 * 1.3) < 0.03 && full.fasting, `at full heat the boss has ×1.82 health and Balm is sealed (${JSON.stringify(full)})`);

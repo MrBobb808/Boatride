@@ -106,10 +106,10 @@ function ashenRoad() {
     { t: 'enemy', k: 'hound', x: 76, y: 17, face: -1 },
     { t: 'enemy', k: 'husk', x: 95, y: 19, face: -1 },
     { t: 'chest', x: 41, y: 15, id: 'road_roof', loot: [{ silver: 20 }, { mat: 'iron_scrap', n: 2 }, { item: 'bronze_gauntlets' }] },
-    { t: 'hint', x: 3, w: 12, id: 'h_move', text: 'Move with {move}. Jump with {jump}.' },
-    { t: 'hint', x: 24, w: 8, id: 'h_attack', text: 'Strike with {attack}. Hold it to charge a heavy blow.' },
-    { t: 'hint', x: 52, w: 6, id: 'h_dodge', text: '{dodge} to dodge — you cannot be hurt mid-roll.' },
-    { t: 'hint', x: 66, w: 6, id: 'h_parry', text: 'Tap {parry} the instant a blow lands to parry it. Then {attack} to counter.' },
+    { t: 'hint', x: 3, w: 12, id: 'h_move', text: 'Move with {move}. Leap with {jump}.' },
+    { t: 'hint', x: 24, w: 8, id: 'h_attack', text: 'Cut foes down with {attack}. Hold it to charge a heavy blow.' },
+    { t: 'hint', x: 52, w: 6, id: 'h_dodge', text: '{dodge} rolls you clear. You cannot be hurt mid-roll.' },
+    { t: 'hint', x: 66, w: 6, id: 'h_parry', text: 'Tap {parry} the instant a blow lands to turn it aside. Then {attack} to counter.' },
     { t: 'hint', x: 84, w: 6, id: 'h_heal', text: 'Low on health? {heal} drinks Balm. Altars refill it.' },
   ];
   return room(b, {
