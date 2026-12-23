@@ -32,9 +32,10 @@ try {
     let now = game.loop.time, frame = 0;
     // Every frame is played, one in twenty drawn.
     for (const [o, k] of [[w.art, 'render'], [w.classic, 'render'], [game.scene, 'render']]) { const draw = o[k].bind(o); o['real' + k] = draw; o[k] = (...a) => { if (frame % 20 === 0) draw(...a); }; }
-    // `quiet`: only the last second of a run is drawn, enough for the camera to settle. Thousands of frames drawn in one
+    // `quiet`: the frames between the drawn ones are played without the renderer. Thousands of frames handed to it in one
     // go queue up in the browser's graphics process, and a slow machine is still at them when the next page wants to start.
-    window.step = (n) => { for (let i = 1; i <= n; i++, frame++) game[window.quiet && i <= n - 60 ? 'headlessStep' : 'step'](now += 1000 / 60, 1000 / 60); };
+    // The camera eases on the drawn ones, so it settles as it does without.
+    window.step = (n) => { for (let i = 0; i < n; i++, frame++) game[window.quiet && frame % 20 ? 'headlessStep' : 'step'](now += 1000 / 60, 1000 / 60); };
     w.save.level = 25; w.save.flags.wild_fork = true; w.refreshStats(); w.player.hp = w.player.maxHp;
     window.foes = () => w.classic.ents.filter((e) => e.isFoe && e.kind && !e.remove && !e.dying);
     window.fell = () => { for (const e of window.foes()) for (let k = 0; k < 2 && !e.dying; k++) { e.invuln = 0; e.takeHit({ dmg: 1e9, poise: 0, kx: 0, ky: 0, dir: 0, kind: 'ability', noKnock: true }); } };
