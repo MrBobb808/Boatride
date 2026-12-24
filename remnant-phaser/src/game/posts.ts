@@ -45,7 +45,8 @@ export const hint = (id: PostId) => HINT[id];
 export const allPosts = typeof location !== 'undefined' && ['debug', 'posts'].every((k) => new URLSearchParams(location.search).has(k));
 const num = (v: unknown) => (typeof v === 'number' && v > 0 ? v : 0);
 
-function met(s: PhaserSave, id: PostId): boolean {
+/** Its own mark on the journey, by which it opens and is asked for. */
+export function met(s: PhaserSave, id: PostId): boolean {
   const f = s.flags, best = num(f.trial_best);
   switch (id) {
     case 'wall': case 'board': return !!f.ending_done;
@@ -71,8 +72,9 @@ export function postOpen(s: PhaserSave | null, id: PostId): boolean {
   if (allPosts) return true;
   return !!s && (!!s.posts?.open?.[id] || (s.posts?.had ? metBefore(s, id) : false) || met(s, id));
 }
+/** (Nobody asks in New Game+ or in a replay, where no scene of theirs plays.) */
 export function postState(s: PhaserSave | null, id: PostId): 'shut' | 'asked' | 'kept' {
-  return !postOpen(s, id) ? 'shut' : allPosts || s!.posts?.had || s!.posts?.seen?.[id] ? 'kept' : 'asked';
+  return !postOpen(s, id) ? 'shut' : allPosts || s!.ng || s!.replay !== undefined || s!.posts?.had || s!.posts?.seen?.[id] ? 'kept' : 'asked';
 }
 /** Write down whatever is open and not yet written; returns those posts. */
 export function latchPosts(s: PhaserSave): PostId[] {
@@ -85,19 +87,19 @@ export const nextShut = (s: PhaserSave | null, of: PostId[] = ALL): PostId | nul
 
 const isMap = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const marks = (v: unknown): Marks => (isMap(v) ? Object.fromEntries(ALL.filter((id) => v[id]).map((id) => [id, 1])) : {});
+/** What the journey is already past when the posts come to it: nobody introduces themselves to him now. */
+const past = (s: PhaserSave): Marks => Object.fromEntries((s.flags ? ALL.filter((id) => met(s, id)) : []).map((id) => [id, 1]));
 /** As a save is read: one begun before the posts keeps the old rules, a new one starts with nothing open. Damage falls to
  * the old rules, never to shut. */
 export function settlePosts(s: PhaserSave) {
   const p: unknown = s.posts;
   if (p === undefined) {
     const begun = !!s.visited?.length || num(s.playtime) > 0 || !!s.watch || !!s.horde;
-    s.posts = begun ? { had: true, open: {}, seen: {} } : { open: {}, seen: {} };
-    // Past Chapter I nobody introduces themselves to him now.
-    if (begun && s.flags?.ending_done) s.posts.seen = { wall: 1, board: 1 };
+    s.posts = begun ? { had: true, open: {}, seen: past(s) } : { open: {}, seen: {} };
     return;
   }
   const whole = isMap(p) && isMap(p.open) && isMap(p.seen), q = isMap(p) ? p : {}, back = q.back;
-  s.posts = { ...(whole && !q.had ? {} : { had: true as const }), open: marks(q.open), seen: marks(q.seen) };
+  s.posts = { ...(whole && !q.had ? {} : { had: true as const }), open: marks(q.open), seen: whole ? marks(q.seen) : past(s) };
   if (q.told) s.posts.told = marks(q.told);
   if (isMap(back) && typeof back.room === 'string' && hasRoom(back.room)) s.posts.back = { room: back.room, spawn: String(back.spawn ?? 'start') };
   if (isMap(q.shown)) s.posts.shown = Object.fromEntries(Object.entries(q.shown).filter(([, n]) => num(n) > 0)) as Record<string, number>;

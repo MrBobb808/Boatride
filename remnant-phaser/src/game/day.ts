@@ -166,7 +166,8 @@ export function redrawLocked(s: PhaserSave) {
 }
 
 /** Posts that opened during the day: each brings one call of its own while fewer than five stand. One under way is never
- * replaced. It counts from now, whatever was done there before. */
+ * replaced. It counts from now, whatever was done there before,
+ * and the marks for answering them all are given once a day. */
 export function addCallsFor(s: PhaserSave, posts: PostId[]) {
   const d = s.day;
   if (!d) return;
@@ -177,7 +178,7 @@ export function addCallsFor(s: PhaserSave, posts: PostId[]) {
     const [c] = draw(pool, 1, d.day, s);
     if (!c) continue;
     d.base[c.tally] = tallyNow(s, c.tally);
-    d.calls.push(c); d.allPaid = false;
+    d.calls.push(c);
   }
 }
 

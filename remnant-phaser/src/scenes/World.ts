@@ -147,6 +147,9 @@ const PHYS_FPS = 120 / GAME_PACE;
 /** What taking heart changes (NEXT_PLAN E2). */
 const HEART = { hp: 0.9, dmg: 0.85 };
 
+/** Where he stood when he left for the Watch or the Horde from the menu: this visit only, never saved. */
+let stood: { room: string; x: number; feet: number; face: number; clock: number } | null = null;
+
 export class World extends Phaser.Scene implements WorldApi {
   controls!: Controls;
   save!: PhaserSave;
@@ -346,6 +349,8 @@ export class World extends Phaser.Scene implements WorldApi {
     this.scene.launch('hud');
     this.scene.get('hud').events.once('create', () => {
       this.loadRoom(ROOMS[this.save.room] ? this.save.room : 'sanctuary', this.save.spawn);
+      if (stood && !this.fresh && !this.mode) this.standAgain(stood);
+      stood = null;
       this.cameras.main.fadeIn(400, 7, 6, 10);
       this.ready = true;
       if (this.mode) this.startMode(this.mode);
@@ -499,7 +504,7 @@ export class World extends Phaser.Scene implements WorldApi {
     // Take heart: a boss that has felled the hero three times, if the offer was taken, is a little lighter.
     const hearted = r0.ents.some((e) => e.t === 'boss' && this.save.flags[`heart_${e.k}`] === 'yes' && !this.save.defeated?.includes(e.k));
     setFire((burning?.hp ?? 1) * (hearted ? HEART.hp : 1), (burning?.dmg ?? 1) * (hearted ? HEART.dmg : 1));
-    this.night = 0;
+    this.tweens.killTweensOf(this); this.night = 0; // (nightfall's own tween, still on its way in the room left)
     if (r.music) music.play(r.music);
     // Fallen walls and the rooms behind them stand open in the rows; the rest is whole (game/waymarks.ts).
     this.waymarks.sync();
@@ -1246,7 +1251,8 @@ export class World extends Phaser.Scene implements WorldApi {
         }
       } };
       // From here every exit goes home, once whoever asked for it has been met.
-      const home = !!post && post !== 'wall' && post !== 'field' && post !== 'board' && postState(this.save, post) === 'kept';
+      // (The ring's other trials are begun where he is, a line said first: they go home too.)
+      const home = !!post && (posts.RING.includes(post) || (post === 'proving' || post === 'wilds') && postState(this.save, post) === 'kept');
       if (post) this.toPost(post, start); else start();
       if (home) this.homeward = 1;
     };
@@ -1261,12 +1267,9 @@ export class World extends Phaser.Scene implements WorldApi {
   /** The first round of the Trial, from its scene at the ring. */
   ring() { startTraining(1); }
   private leaveFor(mode: 'watch' | 'horde', spawn?: string) {
-    // Back at this post, or at the way in nearest to where the menu was opened.
-    if (!spawn && this.save.room === this.room.id) {
-      let best = Infinity;
-      for (const [name, sp] of Object.entries(this.room.spawns)) { const d = Math.abs(sp.x * TILE - this.player.x) + Math.abs(sp.y * TILE - this.player.feet); if (d < best) { best = d; spawn = name; } }
-    }
-    if (spawn && this.room.spawns[spawn]) this.save.spawn = spawn;
+    // Back at this post, or on the ground he stood on when the menu was opened.
+    if (spawn && this.room.spawns[spawn]) { this.save.spawn = spawn; stood = null; }
+    else stood = !this.gateClosed && this.player.onGround && !this.player.dead ? { room: this.room.id, x: this.player.x, feet: this.player.feet, face: this.player.face, clock: this.save.playtime } : null;
     this.persist();
     // The HUD stays until the mode is in: this World goes on drawing it while the chunk loads.
     void ensureScene(this.game, mode).then(() => {
@@ -1275,7 +1278,16 @@ export class World extends Phaser.Scene implements WorldApi {
       if (G.inCutscene) { G.inCutscene = false; G.ui.cinematicBars(false); }
       this.scene.stop('hud');
       void startScene(this, mode, { from: 'world' });
-    }).catch(() => { G.inCutscene = false; G.ui.cinematicBars(false); this.night = 0; this.toast('That could not be loaded. Try again when you are connected.'); });
+    }).catch(() => { G.inCutscene = false; G.ui.cinematicBars(false); this.tweens.killTweensOf(this); this.night = 0; this.toast('That could not be loaded. Try again when you are connected.'); });
+  }
+
+  /** Back from the Watch or the Horde where he stood, if that ground is still there and clear; else he is at the door. */
+  private standAgain(at: NonNullable<typeof stood>) {
+    const g = this.classic, row = Math.round(at.feet / TILE), y = row * TILE;
+    // (Its clock tells this journey from another slot's: it stands still while he is away.)
+    if (at.room !== this.room.id || at.clock !== this.save.playtime || Math.abs(y - at.feet) > 3 || !(g.solidAt(at.x, y + 4) || this.tileAt(Math.floor(at.x / TILE), row) === T.OneWay) || g.solidAt(at.x, y - 8) || g.solidAt(at.x, y - 24)) return;
+    this.player.placeAt(at.x, y, at.face); this.player.grantInvuln(1.5);
+    this.cameras.main.centerOn(this.player.x, this.player.feet - 24);
   }
 
   /** A run begun on the home screen goes back there when it is left, or if the card it opened is put away. */
