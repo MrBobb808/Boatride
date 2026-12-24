@@ -480,7 +480,7 @@ const line = (w: World, who: string) => (allPosts || w.save.replay !== undefined
 const SIGNS: [k: string, x: number, lift: number, count: (s: ReturnType<typeof restSigns>) => number, text: string][] = [
   ['wall', 9, 60, (s) => s.wall, 'The wall stands higher than it did.'], ['lamps', 9, 70, (s) => s.lamps, 'One more lamp burns on the wall.'],
   ['poles', 7, 92, (s) => s.poles.reduce((a, p) => a + p.n, 0), 'A new pennant flies over the field gate.'], ['camp', 59, 56, (s) => s.camp, 'New tents stand in the Rest.'],
-  ['ring', 65.5, 60, (s) => s.ring, 'Another stone is lit in the ring.'], ['roses', 119, 60, (s) => s.roses, '“The desert shall rejoice, and blossom as the rose.” Isaiah 35:1 (KJV)'],
+  ['ring', 65.5, 60, (s) => s.ring, 'Another stone is lit in the ring.'], ['roses', 119, 60, (s) => s.roses, '“the desert shall rejoice, and blossom as the rose.” Isaiah 35:1 (KJV)'],
   ['streak', 34, 60, (s) => +s.streak, 'Mara has hung a lamp over the board.'],
 ];
 /** The newest thing that has changed since he was last here gets a look and a soft bell; one a visit. */
