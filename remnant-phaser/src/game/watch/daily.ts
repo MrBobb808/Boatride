@@ -2,8 +2,9 @@
 // two weekly goals drawn from what the wall does anyway, a login streak whose calendar pays more as it runs (one missed
 // day a week is forgiven), and chests that pay Watch rewards only (coins, essence, now and then a Seal), with their odds
 // shown and a pity count that guarantees a rare or better within a few opens. Pure numbers and the save; the UI is in
-// ui.ts and the scene feeds the tallies.
-import * as D from './defs';
+// ui.ts, the scene feeds the tallies, and a chest is opened in chests.ts: the home screen reads the days from here, so
+// nothing here may bring the Watch's own tables with it.
+import type * as D from './defs';
 import type { ShadowId } from './shadows';
 
 /** What the wall counts, for ever (quests measure from the day's or week's start). */
@@ -130,27 +131,6 @@ export const CHEST: Record<Rarity, { stages: number; essence: number; seals: num
   legendary: { stages: 100, essence: 20, seals: 1 },
 };
 export interface ChestPrize { rarity: Rarity; coins: number; essence: [ShadowId, number] | null; seals: number }
-
-/** Open one chest. `rnd` is 0–1 (Math.random in play; fixed in tests). The species of essence comes from `pickShadow`. */
-export function openChest(w: D.WatchSave, rnd: number, pickShadow: (r: number) => ShadowId): ChestPrize | null {
-  const d = w.daily;
-  if (!d || d.chests <= 0) return null;
-  d.chests--;
-  let acc = 0, rarity: Rarity = 'common';
-  for (const [r, p] of ODDS) { acc += p; if (rnd < acc) { rarity = r; break; } }
-  // The pity: the opens since the last rare (epic) or better guarantee one when they reach the count.
-  if (d.sinceEpic + 1 >= PITY_EPIC && (rarity === 'common' || rarity === 'rare')) rarity = 'epic';
-  else if (d.sinceRare + 1 >= PITY_RARE && rarity === 'common') rarity = 'rare';
-  d.sinceRare = rarity === 'common' ? d.sinceRare + 1 : 0;
-  d.sinceEpic = rarity === 'common' || rarity === 'rare' ? d.sinceEpic + 1 : 0;
-  const pay = CHEST[rarity], st = D.watchStats(w);
-  const coins = Math.floor(D.foeCoins(Math.max(1, w.best)) * D.KILLS_PER_STAGE * pay.stages * st.coinMult);
-  const essence: [ShadowId, number] | null = pay.essence ? [pickShadow((rnd * 7.31) % 1), pay.essence] : null;
-  w.coins += coins;
-  if (essence) (w.essence ??= {})[essence[0]] = (w.essence[essence[0]] ?? 0) + essence[1];
-  w.seals += pay.seals;
-  return { rarity, coins, essence, seals: pay.seals };
-}
 
 /** Things to claim on the Daily tab (for the dot on its tab). */
 export function claimable(w: D.WatchSave) {
