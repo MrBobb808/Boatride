@@ -17,7 +17,7 @@ try {
   const page = await (await browser.newContext({ ...devices['iPhone SE'] })).newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('404')) errors.push(m.text()); });
-  await page.goto(base + '?debug');
+  await page.goto(base + '?debug&posts');
   await page.waitForFunction(() => window.__remnant?.game?.scene?.isActive('title'), null, { timeout: 60000 });
   await page.click('[data-k=title_watch]');
   await page.waitForFunction(() => window.__remnant?.watch?.w && document.querySelector('.wt-card'), null, { timeout: 30000 });
@@ -64,7 +64,7 @@ try {
   const next = await E(page, () => { const w = window.__remnant.watch.w; w.keys.day = '2001-01-01'; w.tower = -3; return true; });
   void next;
   await E(page, () => window.__remnant.watch.persist());
-  await page.goto(base + '?debug');
+  await page.goto(base + '?debug&posts');
   await page.waitForFunction(() => window.__remnant?.game?.scene?.isActive('title'), null, { timeout: 60000 });
   await page.click('[data-k=title_watch]');
   await page.waitForFunction(() => window.__remnant?.watch?.w && document.querySelector('.wt-card'), null, { timeout: 30000 });

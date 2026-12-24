@@ -29,7 +29,7 @@ const CARDS: Record<CardMode, { name: string; cards: Card[] }> = {
   watch: { name: 'The Watch', cards: [
     { icon: 'blade', head: 'What you do', title: 'He fights, you build', text: () => `Elior holds the wall by himself, even while the game is closed. ${touch() ? 'Tap the wall' : 'Click the wall'} for an extra blow.` },
     { icon: 'climb', head: 'What grows', title: 'Coins into strength', text: () => 'Foes drop coins. Spend them in Upgrades, under the wall, as often as you can: each step makes the next foes fall sooner.' },
-    { icon: 'lamp', head: 'What ends it', title: 'Nothing does', text: () => 'Every tenth stage a boss holds the gate against a clock. If he is too slow he steps back, grows, and tries again. You cannot lose what you have won.' },
+    { icon: 'lamp', head: 'What comes round', title: 'He rises renewed', text: () => 'When gate 2 falls, the watch can be relieved. Elior begins the wall again, stronger than before, and what he is keeps growing. You cannot lose what you have won.' },
   ] },
 };
 

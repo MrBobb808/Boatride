@@ -23,7 +23,7 @@ try {
     await page.click('[data-k=title_watch]');
     await page.waitForFunction(() => window.__remnant?.watch?.w, null, { timeout: 30000 });
   };
-  await page.goto(base + '?debug');
+  await page.goto(base + '?debug&posts');
   await enter();
 
   // ---- a fresh Elior, and the curves
@@ -31,9 +31,12 @@ try {
   assert.deepEqual(fresh, { level: 1, stage: 1, coins: 0 }, 'a fresh Elior starts the Watch at level 1');
   const curve = await E(page, () => { const sc = window.__remnant.watch; sc.w.coins = 1000; const a = sc.buy('attack', 10); const crit = sc.buy('crit', 1); return { a, lvl: sc.w.up.attack, left: sc.w.coins, crit }; });
   assert.ok(curve.a && curve.lvl === 10 && curve.left === 1000 - 83 && !curve.crit, `ten Attack levels cost their geometric sum, and Critical Chance waits for Health 40 (${JSON.stringify(curve)})`);
-  // The cards show the stat itself, now and after the purchase; his numbers sit under the stage bar.
+  // The cards show the stat itself, now and after the purchase; his numbers sit on the Hero tab.
   await page.waitForTimeout(300);
-  const shown = await E(page, () => ({ atk: document.querySelector('[data-k=wt_val_attack]')?.textContent, hp: document.querySelector('[data-k=wt_val_health]')?.textContent, line: document.querySelector('[data-k=wt_stats]')?.textContent }));
+  const shown = await E(page, () => ({ atk: document.querySelector('[data-k=wt_val_attack]')?.textContent, hp: document.querySelector('[data-k=wt_val_health]')?.textContent }));
+  await page.click('[data-k=wt_tab_hero]');
+  shown.line = await E(page, () => document.querySelector('[data-k=wt_stats]')?.textContent);
+  await page.click('[data-k=wt_tab_up]');
   assert.ok(/^\S+ → \S+$/.test(shown.atk) && /^100 → 120$/.test(shown.hp) && /Attack.+Health.+Speed.+A second.+Coins/.test(shown.line), `upgrade cards show the value now and after; the stat line shows his numbers (${JSON.stringify(shown)})`);
 
   // The wall starts below the bar over it (however that bar wraps on this phone), and the panel below the wall.
@@ -242,7 +245,7 @@ try {
     delete raw.watch.shadows; delete raw.watch.team;
     localStorage.setItem('remnant-phaser.save.v2', JSON.stringify(raw));
   });
-  await page.goto(base + '?debug');
+  await page.goto(base + '?debug&posts');
   await enter();
   await page.waitForSelector('[data-k=wt_collect]', { timeout: 10000 });
   await page.screenshot({ path: 'qa/watch-welcome.png' });
@@ -288,7 +291,7 @@ try {
   // Big numbers round before they pick their suffix: 999,950 reads 1.00M, never "1000K" (the idle-economy skill's rollover).
   const shownAs = await E(page, () => {
     const sc = window.__remnant.watch, out = {};
-    for (const n of [9999, 99950, 999950, 999.9e6, 1234]) { sc.w.coins = n; sc.ui.refresh(); out[n] = document.querySelector('.wt-coins').textContent; }
+    for (const n of [9999, 99950, 999950, 999.9e6, 1234]) { sc.w.coins = n; sc.ui.refresh(); out[n] = [...document.querySelector('.wt-coins').childNodes].find((c) => c.nodeType === 3).data; }
     return out;
   });
   assert.deepEqual(shownAs, { 1234: '1.23K', 9999: '10.0K', 99950: '100K', 999950: '1.00M', 999900000: '1.00B' }, `big numbers round before they take a suffix (${JSON.stringify(shownAs)})`);
@@ -303,12 +306,12 @@ try {
     }, KEY);
     assert.ok(before.bak, 'each write keeps the save it replaces as the backup');
     await page.evaluate((KEY) => { window.__remnant.watch.persist = () => {}; localStorage.setItem(KEY, localStorage.getItem(KEY).slice(0, 200)); }, KEY);
-    await page.goto(base + '?debug');
+    await page.goto(base + '?debug&posts');
     await enter();
     const back = await E(page, (KEY) => { const w = window.__remnant.watch.w; let ok = false; try { ok = JSON.parse(localStorage.getItem(KEY)).version === 1; } catch {} return { coins: w.coins, level: w.level, healed: ok }; }, KEY);
     assert.ok(back.coins === 4321 && back.level === before.level && back.healed, `a save cut short loads its backup and is written back whole (${JSON.stringify(back)})`);
     await page.evaluate((KEY) => { window.__remnant.watch.persist = () => {}; const d = JSON.parse(localStorage.getItem(KEY)); Object.assign(d.watch, { coins: null, level: -4, xp: 'x' }); d.silver = null; localStorage.setItem(KEY, JSON.stringify(d)); }, KEY);
-    await page.goto(base + '?debug');
+    await page.goto(base + '?debug&posts');
     await enter();
     const fixed = await E(page, () => { const sc = window.__remnant.watch; return { coins: sc.w.coins, level: sc.w.level, xp: sc.w.xp, silver: sc.save.silver }; });
     assert.deepEqual(fixed, { coins: 0, level: 1, xp: 0, silver: 0 }, `damaged numbers are repaired on load (${JSON.stringify(fixed)})`);
@@ -321,7 +324,7 @@ try {
     await short.addInitScript(() => Object.defineProperty(navigator, 'standalone', { get: () => true }));
     const p2 = await short.newPage();
     p2.on('pageerror', (e) => errors.push(e.message));
-    await p2.goto(base + '?debug');
+    await p2.goto(base + '?debug&posts');
     await p2.waitForFunction(() => window.__remnant?.game?.scene?.isActive('title'), null, { timeout: 60000 });
     await p2.click('[data-k=title_watch]');
     await p2.waitForFunction(() => window.__remnant?.watch?.w, null, { timeout: 30000 });

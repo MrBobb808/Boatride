@@ -79,6 +79,7 @@ wilderness-look.mjs
 style-pays.mjs
 fire.mjs
 watch-tower.mjs
+watch-rise.mjs
 reforge.mjs
 share.mjs
 first-screen.mjs

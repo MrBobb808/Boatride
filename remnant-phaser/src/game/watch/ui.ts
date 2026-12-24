@@ -1,7 +1,7 @@
-// The Watch's readouts and controls (POLISH_PLAN §18b): a bar over the wall (coins, the stage, the boss's timer) and,
-// below it, the tabs: Upgrades, Skills, Hero, Ascend; the speed (×1, ×2, ×3) by Leave; and the skill bar along the foot of
-// the wall, a button for each ability he takes in, with its wait running round it. Plain DOM, styled like the game's menus; built once and then only
-// updated (text and classes) a few times a second, never rebuilt per frame.
+// The Watch's readouts and controls (POLISH_PLAN §18b): a bar over the wall (coins, the stage, the boss's timer, and the
+// gold way to the next Ascension) and, below it, the tabs; the speed (×1, ×2, ×3) by Leave; and the skill bar along the
+// foot of the wall, a button for each ability he takes in, with its wait running round it. Plain DOM, styled like the
+// game's menus; built once and then only updated (text and classes, where they changed) a few times a second.
 import './watch.css';
 import { calm } from '../../../../remnant/src/core/fmt';
 import { sfx } from '../../../../remnant/src/audio/audio';
@@ -17,11 +17,11 @@ import type { Watch } from '../../scenes/Watch';
 import { awayCap, type AwayReport } from './offline';
 import * as Q from './daily';
 import { FEATS, MEASURE, checkFeats, featBonus, measure, titleOf, type FeatMeasure } from './feats';
+import { input } from '../../../../remnant/src/core/input';
 import { pushLayer, popLayer } from '../../../../remnant/src/ui/dom';
 import * as A from './ascension';
-
-
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+import { el, svg, say } from './bits';
+import { buildAscend, plural, riseAway, riseLabel, RiseBar } from './ascendTab';
 
 type Tab = 'up' | 'skills' | 'shadows' | 'daily' | 'feats' | 'hero' | 'ascend';
 const SHEET_URL: Record<string, string> = { 'echo-vanguard': vanguardUrl, 'echo-sovereign': sovereignUrl, 'foes-veil': veilUrl };
@@ -57,16 +57,9 @@ const TRACK_LOOK: Record<D.TrackId, { d: string; c: string }> = {
   defense: { d: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 12l2 2 4-4', c: '#8fa8ff' },
   coins: { d: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v10M15 9.5c0-1-1.3-1.5-3-1.5s-3 .6-3 1.8 1.4 1.6 3 2 3 .9 3 2.1-1.3 1.9-3 1.9-3-.5-3-1.5', c: '#ffc94d' },
 };
-/** Each branch of the Ascension tree's mark and colour. */
-const BRANCH_LOOK: Record<A.Branch, { d: string; c: string }> = {
-  blade: { d: TRACK_LOOK.attack.d, c: '#ff8a5c' },
-  wall: { d: TRACK_LOOK.defense.d, c: '#5ccbff' },
-  wealth: { d: TRACK_LOOK.coins.d, c: '#ffc94d' },
-};
 const fmt1 = (n: number) => D.fmt(n);
 /** A tab's explanation, folded under "How it works" so the panel leads with what can be done (open it to read). */
 const tip = (text: string) => { const d = el('details', 'wt-tip'), sm = el('summary', '', 'How it works'); d.append(sm, el('p', '', text)); return d; };
-const svg = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 
 export class WatchUI {
   /** Everything the Watch shows over the wall, as one layer of the shared menu navigation (a controller works it). */
@@ -77,11 +70,21 @@ export class WatchUI {
   private toastEl = el('div', 'wt-toast');
   private callEl = el('div', 'wt-call');
   private coins = el('div', 'wt-coins');
+  private purse = document.createTextNode('');
+  private rate = el('small');
   private stage = el('div', 'wt-stage');
   private bar = el('div', 'wt-bar');
   private barFill = el('b');
   private challenge = el('button', 'wt-btn hot', 'Challenge the boss');
   private transform = el('button', 'wt-btn violet', 'Transform');
+  /** The way to the next Ascension, always in sight: it opens the Ascend tab. */
+  private rise = el('button', 'wt-rise');
+  private riseBar = new RiseBar();
+  private riseText = el('small');
+  /** Ready: the same, large at the wall's edge. It opens the tab; only the tab's own two taps ascend. */
+  private riseGo = el('button', 'wt-rise-go');
+  /** "Not yet" folded that button away at this many Seals. */
+  private folded = 0;
   private leave = el('button', 'wt-btn', 'Leave');
   private speed = el('button', 'wt-btn', '×1');
   private skillbar = el('div', 'wt-skillbar');
@@ -98,9 +101,10 @@ export class WatchUI {
   /** Buy one, ten, or as many as the coins allow. */
   amount: 1 | 10 | 0 = 1;
   private cards = new Map<D.TrackId, { root: HTMLButtonElement; lvl: HTMLElement; now: Text; next: HTMLElement; per: HTMLElement; cost: HTMLElement; n: HTMLElement }>();
-  /** His numbers under the stage bar: blow, health, swings, damage a second, coins a second. */
-  private statline = el('div', 'wt-statline');
+  /** His numbers on the Hero tab: blow, health, swings, damage a second, coins a second. */
   private sl = { atk: el('b'), hp: el('b'), spd: el('b'), dps: el('b'), coins: el('b') };
+  /** What keeps an open tab's own numbers true (the Ascend tab's). */
+  private live: (() => void) | null = null;
   private toastT = 0;
   /** Where the bar over the wall ends (CSS px), as last placed. */
   private hudB = 0;
@@ -110,6 +114,7 @@ export class WatchUI {
     const top = el('div', 'wt-row');
     const rightTop = el('div', 'wt-row');
     rightTop.append(this.speed, this.leave);
+    this.coins.append(el('i'), this.purse, this.rate);
     top.append(this.coins, rightTop);
     this.speed.dataset.k = 'wt_speed';
     this.speed.onclick = () => { sfx('ui'); const next = ((sc.w.speed ?? 1) % 3) + 1 as 1 | 2 | 3; sc.setSpeed(sc.w.level >= D.SPEEDS[next] ? next : 1); this.refresh(); };
@@ -117,15 +122,13 @@ export class WatchUI {
     this.auto.onclick = () => { sfx('ui'); sc.w.autoSkills = !sc.w.autoSkills; this.refresh(); };
     this.bar.appendChild(this.barFill);
     const mid = el('div', 'wt-row mid');
-    mid.style.marginTop = '4px';
     const right = el('div', 'wt-row');
     right.append(this.transform, this.challenge);
     mid.append(this.stage, right);
-    for (const [label, b] of [['Attack', this.sl.atk], ['Health', this.sl.hp], ['Speed', this.sl.spd], ['A second', this.sl.dps], ['Coins', this.sl.coins]] as const) {
-      const span = el('span', '', label); span.appendChild(b); this.statline.appendChild(span);
-    }
-    this.statline.dataset.k = 'wt_stats';
-    this.hud.append(top, mid, this.bar, this.statline);
+    this.rise.append(this.riseBar.root, this.riseText);
+    this.rise.dataset.k = 'wt_rise'; this.riseGo.dataset.k = 'wt_rise_go'; this.riseGo.hidden = true;
+    this.rise.onclick = this.riseGo.onclick = () => { sfx('ui'); this.show('ascend'); if (input.lastDevice !== 'touch') this.tabs.ascend.focus(); };
+    this.hud.append(top, mid, this.bar, this.rise);
     this.challenge.dataset.k = 'wt_challenge'; this.transform.dataset.k = 'wt_transform'; this.leave.dataset.k = 'wt_leave';
     this.challenge.onclick = () => { sfx('uiConfirm'); sc.challenge(); };
     this.transform.onclick = () => { sfx('uiConfirm'); sc.transformNow(); };
@@ -133,7 +136,7 @@ export class WatchUI {
     const tabs = el('div', 'wt-tabs');
     for (const [k, b] of Object.entries(this.tabs) as [Tab, HTMLButtonElement][]) { b.dataset.k = 'wt_tab_' + k; b.onclick = () => { sfx('ui'); this.show(k); }; tabs.appendChild(b); }
     this.panel.append(this.skillbar, this.body, tabs);
-    this.root.append(this.hud, this.panel, this.toastEl, this.callEl);
+    this.root.append(this.hud, this.riseGo, this.panel, this.toastEl, this.callEl);
     document.body.appendChild(this.root);
     this.buildBar();
     this.show('up');
@@ -144,6 +147,8 @@ export class WatchUI {
       el: this.root, nav: 'button, select, summary',
       onBack: () => { this.leave.focus(); },
       onAction: (a) => {
+        // The Transform button answers what is due: his Mantle first, then the Ascension's button.
+        if (a === 'transform') { if (!this.transform.hidden) this.transform.click(); else if (!this.riseGo.hidden) this.riseGo.click(); return true; }
         if (a !== 'tabL' && a !== 'tabR') return false;
         const k = order[(order.indexOf(this.tab) + (a === 'tabR' ? 1 : order.length - 1)) % order.length];
         sfx('ui'); this.show(k); this.tabs[k].focus();
@@ -167,6 +172,8 @@ export class WatchUI {
   layout(wallTop: number, stripBottom: number, landscape: boolean, split: number) {
     this.callEl.style.top = `${wallTop + (stripBottom - wallTop) * 0.2}px`;
     this.callEl.style.left = `${split / 2}px`;
+    // The Ascension's button stands in the sky under the bar, on the right: clear of the fight.
+    Object.assign(this.riseGo.style, { right: `calc(100% - ${split - 12}px)`, top: `${this.hudB + 8}px` });
     // News stands on the foot of the wall, never over the tabs.
     Object.assign(this.toastEl.style, { left: `${split / 2}px`, bottom: `calc(var(--app-h, 100vh) - ${stripBottom - 8}px)`, maxWidth: `${split - 24}px` });
     if (landscape) {
@@ -211,13 +218,18 @@ export class WatchUI {
     this.cards.clear();
     this.abCards.clear();
     this.qBars = [];
+    this.live = null;
+    this.body.scrollTop = 0;
     if (tab === 'up') this.buildUpgrades();
     else if (tab === 'skills') this.buildSkills();
     else if (tab === 'shadows') this.buildShadows();
     else if (tab === 'daily') this.buildDaily();
     else if (tab === 'feats') { this.newFeats = 0; this.buildFeats(); }
     else if (tab === 'hero') this.buildHero();
-    else this.buildAscend();
+    else this.live = buildAscend({
+      sc: this.sc, body: this.body, show: (t) => this.show(t), toast: (t, sec) => this.toast(t, sec),
+      notYet: () => { this.folded = D.sealsNow(this.sc.w); this.show('up'); },
+    });
     this.refresh();
   }
 
@@ -266,6 +278,12 @@ export class WatchUI {
     this.body.appendChild(el('div', 'wt-h', `Elior${title ? (title.startsWith('the ') ? ` ${title}` : `, ${title}`) : ''} · Watch level ${w.level}`));
     const xp = el('div', 'wt-bar'), f = el('b'); f.style.width = `${Math.min(100, (w.xp / D.watchXpNext(w.level)) * 100)}%`; xp.appendChild(f);
     this.body.appendChild(xp);
+    const line = el('div', 'wt-statline');
+    for (const [label, b] of [['Attack', this.sl.atk], ['Health', this.sl.hp], ['Speed', this.sl.spd], ['A second', this.sl.dps], ['Coins', this.sl.coins]] as const) {
+      const span = el('span', '', label); span.appendChild(b); line.appendChild(span);
+    }
+    line.dataset.k = 'wt_stats';
+    this.body.appendChild(line);
     const st = el('div', 'wt-stats');
     st.style.marginTop = '8px';
     const row = (k: string, v: string) => { const d = el('div'); d.append(document.createTextNode(k + ' '), el('b', '', v)); st.appendChild(d); };
@@ -492,77 +510,6 @@ export class WatchUI {
     }
   }
 
-  private buildAscend() {
-    const w = this.sc.w, seals = D.sealsFor(w.best), start = A.ascendBonus(w).start;
-    this.body.appendChild(el('div', 'wt-h', 'The Ascension'));
-    this.body.appendChild(tip(`Leave the wall to a new watch and begin again from stage ${start}, stronger. Your stage, coins and upgrades reset; Elior's level, his shadows, his relics, his feats and his Seals stay. Each Seal adds 5% to every blow and every coin, and makes the whole 2% stronger again, so Seals grow on each other. The Ascension opens at stage ${D.ASCEND_AT}; the further past it you go, the more Seals it gives.`));
-    const st = el('div', 'wt-stats');
-    const row = (k: string, v: string) => { const d = el('div'); d.append(document.createTextNode(k + ' '), el('b', '', v)); st.appendChild(d); };
-    row('Best this watch', `stage ${w.best}`); row('Ascending gives', `${seals} Seals`); row("Seals' strength", `×${D.sealBonus(w.seals).toFixed(2)} blows and coins`); row('Ascensions', String(w.ascensions));
-    this.body.appendChild(st);
-    const b = el('button', 'wt-btn hot wt-big', seals > 0 ? `Ascend for ${seals} Seals` : `Reach stage ${D.ASCEND_AT} to Ascend`);
-    b.dataset.k = 'wt_ascend';
-    b.disabled = seals <= 0;
-    let armed = false;
-    b.onclick = () => {
-      if (!armed) { armed = true; b.textContent = 'Tap again: begin a new watch'; return; }
-      this.sc.ascend(); this.show('ascend');
-    };
-    this.body.appendChild(b);
-    this.buildTree();
-  }
-
-  /** The Ascension tree: three branches of ranks bought with Seals, kept through every Ascension. */
-  private buildTree() {
-    const w = this.sc.w, free = A.sealsFree(w), inTree = A.spent(w);
-    const h = el('div', 'wt-h', 'The Ascension tree'); h.style.marginTop = '16px';
-    this.body.appendChild(h);
-    this.body.appendChild(tip(`Seals buy ranks here, and the ranks stay through every Ascension. A Seal in the tree keeps its strength too: the tree only chooses where it points. Each branch opens step by step, and its last step changes how a watch goes. Clear the tree at any time to get every Seal back and choose again.`));
-    const sum = el('div', 'wt-fsum');
-    for (const [k, v, c] of [['Seals to place', String(free), 'var(--aqua)'], ['In the tree', String(inTree), 'var(--violet)'], ['Every Seal', `×${D.sealBonus(w.seals).toFixed(2)}`, 'var(--amber)']] as const) {
-      const d = el('div'); d.style.setProperty('--fc', c); d.append(el('b', '', v), document.createTextNode(k)); sum.appendChild(d);
-    }
-    sum.dataset.k = 'wt_seals';
-    this.body.appendChild(sum);
-    for (const br of Object.keys(A.BRANCHES) as A.Branch[]) {
-      const look = BRANCH_LOOK[br], box = el('div', 'wt-br'), hd = el('div', 'hd'), ic = el('i'), t = el('div');
-      box.style.setProperty('--bc', look.c);
-      ic.innerHTML = svg(look.d);
-      t.append(el('b', '', A.BRANCHES[br].name), el('small', '', A.BRANCHES[br].line));
-      hd.append(ic, t); box.appendChild(hd);
-      for (const n of A.NODES.filter((x) => x.branch === br)) {
-        const r = A.rankOf(w, n.id), why = A.blocked(w, n.id), row = el('div', 'wt-node' + (why === 'locked' ? ' locked' : ''));
-        row.dataset.k = 'wt_node_' + n.id;
-        const info = el('div'), pips = el('div', 'wt-pips');
-        for (let i = 0; i < n.max; i++) pips.appendChild(el('i', i < r ? 'on' : ''));
-        info.append(el('b', '', n.name), el('small', r ? 'now' : '', r ? `${A.nodeSays(n.id, r)} · rank ${r}/${n.max}` : n.per), pips);
-        if (why === 'locked' && n.needs) info.appendChild(el('small', '', `${A.NODE[n.needs[0]].name} rank ${n.needs[1]} opens it`));
-        const btn = el('button', why === 'max' ? 'max' : '', why === 'max' ? 'MAX' : `${A.nodeCost(n.id, r)} Seal${A.nodeCost(n.id, r) > 1 ? 's' : ''}`);
-        btn.dataset.k = 'wt_buy_' + n.id;
-        btn.disabled = why !== null;
-        btn.onclick = () => {
-          if (!this.sc.buyNode(n.id)) return;
-          sfx('lootRare', { vol: 0.5 });
-          this.toast(`${n.name} · ${A.nodeSays(n.id, r + 1)}`, 2);
-          this.show('ascend');
-          this.body.querySelector(`[data-k=wt_node_${n.id}]`)?.classList.add('bought');
-        };
-        row.append(info, btn);
-        box.appendChild(row);
-      }
-      this.body.appendChild(box);
-    }
-    const reset = el('button', 'wt-btn wt-big', inTree ? `Clear the tree (${inTree} Seals back)` : 'The tree is clear');
-    reset.dataset.k = 'wt_tree_reset';
-    reset.disabled = inTree <= 0;
-    let armed = false;
-    reset.onclick = () => {
-      if (!armed) { armed = true; reset.textContent = 'Tap again: clear every rank'; return; }
-      const n = this.sc.resetTree(); this.toast(`The tree is clear · ${n} Seals to place`, 2.2); this.show('ascend');
-    };
-    this.body.appendChild(reset);
-  }
-
   /** Relics (the Hero tab): one from each place's holder, ranked by how often it fell; a few worn at a time. */
   private buildRelics() {
     const w = this.sc.w, on = A.worn(w), slots = A.relicSlots(w);
@@ -596,12 +543,22 @@ export class WatchUI {
     // The bar moved or changed height (a button came or went, the safe area settled): the wall stays just under it.
     if (this.hudB && Math.abs(this.hud.getBoundingClientRect().bottom - this.hudB) > 0.5) this.sc.refit();
     const sc = this.sc, w = sc.w;
-    this.coins.innerHTML = '';
-    this.coins.append(el('i'), document.createTextNode(D.fmt(w.coins)));
+    say(this.purse, D.fmt(w.coins));
+    say(this.rate, w.rate > 0 ? `+${D.fmt(w.rate)}/s` : '');
     const boss = D.isBoss(w.stage);
-    this.stage.textContent = `Gate ${D.gateOf(w.stage)} · ${boss ? 'the boss' : `stage ${w.stage}${D.isRush(w.stage) ? ' · rush' : ''} · ${sc.kills}/${D.KILLS_PER_STAGE}`} · Lv ${w.level}`;
+    say(this.stage, `Gate ${D.gateOf(w.stage)} · ${boss ? 'the holder' : `Stage ${w.stage} · ${sc.kills}/${D.KILLS_PER_STAGE}`}`);
     this.bar.classList.toggle('boss', boss);
     this.barFill.style.width = `${Math.max(0, Math.min(1, boss ? sc.bossTimeLeft / sc.bossTimeMax : sc.kills / D.KILLS_PER_STAGE)) * 100}%`;
+    // The way to the next Ascension, and (ready) its button, unless "Not yet" folded it and the Seals have not grown by a third.
+    const v = D.ascendView(w);
+    this.riseBar.set(v);
+    say(this.riseText, riseLabel(v));
+    this.rise.classList.toggle('ready', v.ready);
+    if (!v.ready) this.folded = 0;
+    this.riseGo.hidden = !v.ready || this.tab === 'ascend' || (this.folded > 0 && v.seals < Math.ceil(this.folded * 4 / 3));
+    if (v.ready) say(this.riseGo, `Ascend · +${plural(v.seals, 'Seal')}`);
+    this.tabs.ascend.classList.toggle('dot', v.ready);
+    this.live?.();
     this.challenge.hidden = w.auto;
     // A day may turn while the wall runs; the Daily tab's dot says something waits there.
     sc.checkDay();
@@ -712,6 +669,9 @@ export class WatchUI {
     if (r.held !== null && !r.auto) card.appendChild(el('p', 'wt-held', D.isBoss(r.held)
       ? `Gate ${D.gateOf(r.held)}'s holder stopped him at stage ${r.held}. Grow stronger, then Challenge it.`
       : `Stage ${r.held}'s foes stopped him. He holds the stage before it, growing, and tries again as he levels.`));
+    const rise = el('p', 'wt-near', riseAway(D.ascendView(this.sc.w)));
+    rise.dataset.k = 'wt_away_rise';
+    card.appendChild(rise);
     const ok = el('button', 'wt-btn hot wt-big', 'Collect');
     ok.dataset.k = 'wt_collect';
     ok.onclick = () => { sfx('lootRare'); popLayer(layer); this.overlayEl = null; this.refresh(); };
@@ -722,6 +682,9 @@ export class WatchUI {
     // Over the panel: a controller is on Collect, and ○ collects too.
     pushLayer({ el: layer, nav: 'button', onBack: () => ok.click() });
   }
+
+  /** A card stands over the wall. */
+  get covered() { return !!this.overlayEl; }
 
   destroy() { if (this.overlayEl) popLayer(this.overlayEl); popLayer(this.root); this.skillbar.remove(); }
 }

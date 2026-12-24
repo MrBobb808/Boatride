@@ -23,7 +23,7 @@ try {
   const page = await (await browser.newContext({ ...devices['iPhone SE'] })).newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('404')) errors.push(m.text()); });
-  await page.goto(base + '?debug');
+  await page.goto(base + '?debug&posts');
   await enter(page);
 
   // ---- a thousand foes: the first feat
@@ -54,12 +54,12 @@ try {
 
   // ---- and a reload; a damaged list is repaired
   await E(page, () => window.__remnant.watch.persist());
-  await page.goto(base + '?debug');
+  await page.goto(base + '?debug&posts');
   await enter(page);
   const kept = await E(page, () => { const w = window.__remnant.watch.w; return { feats: [...w.feats].sort(), title: w.title }; });
   assert.ok(kept.feats.includes('k1') && kept.feats.includes('a1') && kept.title === 'k1', `feats and the title survive a reload (${JSON.stringify(kept)})`);
   await E(page, (KEY) => { window.__remnant.watch.persist = () => {}; const d = JSON.parse(localStorage.getItem(KEY)); d.watch.feats = ['k1', 'k1', 'bogus', 7]; d.watch.title = 'g3'; localStorage.setItem(KEY, JSON.stringify(d)); }, KEY);
-  await page.goto(base + '?debug');
+  await page.goto(base + '?debug&posts');
   await enter(page);
   const fixed = await E(page, () => { const w = window.__remnant.watch.w; return { feats: w.feats.filter((f) => f === 'k1' || f === 'bogus' || f === 7), title: w.title ?? null }; });
   assert.deepEqual(fixed, { feats: ['k1'], title: null }, 'a damaged list is repaired: unknown and doubled feats dropped, an unearned title taken off');

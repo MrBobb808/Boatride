@@ -20,6 +20,7 @@ import { bossScale } from '../game/bosses';
 import { music } from '../classic/shim/music';
 import { settings } from '../classic/shim/settings';
 import { sfx } from '../../../remnant/src/audio/audio';
+import { haptic } from '../../../remnant/src/core/haptics';
 import { input } from '../../../remnant/src/core/input';
 import { safe, measureSafe } from '../../../remnant/src/ui/safe';
 import * as D from '../game/watch/defs';
@@ -46,6 +47,8 @@ const RUN = 74, RUSH_X = 108;
 const STEP = 0.42, CINE_SLOW = 0.25;
 /** How long a foe the Comet throws hangs before it comes down (the launch's hit to the fall's). */
 const LIFT = 0.42;
+/** Reduce motion, as the phone asks for it. */
+const calmMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** The glow of each ability's name as it is called. */
 const CALL_GLOW: Record<D.AbilityId, string> = { strike: '#e2b85a', pillar: '#ff8a3a', phantom: '#b48cff', storm: '#9fd8ff', comet: '#fff1c4', balm: '#7ae0a0', judgment: '#ffd27a' };
 /** The scenes' painted floor sits a little below the fighters' feet; under it, the ground band. */
@@ -148,6 +151,9 @@ export class Watch extends Phaser.Scene {
   private saveT = 0;
   private uiT = 0;
   private bossName: [string, string] | null = null;
+  /** The light that stands on the wall while the next Ascension waits, and whether this watch has been told of it. */
+  private riseLight!: Phaser.GameObjects.Image;
+  private riseTold = false;
 
   constructor() { super('watch'); }
 
@@ -176,6 +182,8 @@ export class Watch extends Phaser.Scene {
     this.hero = this.add.sprite(HOME, GROUND, this.keys.base, 'idle:0').setOrigin(0.5, ACTION_FOOT / ACTION_CELL).setScale(0.78).setDepth(5);
     this.aura = this.add.image(HOME, GROUND - 22, 'glow').setTint(0xb48cff).setBlendMode(Phaser.BlendModes.ADD).setScale(1.4).setAlpha(0).setDepth(4);
     this.hpBar = this.add.graphics().setDepth(8);
+    this.riseLight = this.add.image(40, GROUND + 4, 'glow').setOrigin(0.5, 0.92).setTint(0xffd98a).setBlendMode(Phaser.BlendModes.ADD).setScale(0.85, 4.2).setAlpha(0).setDepth(1);
+    this.riseTold = false;
     this.foes = [];
     for (let i = 0; i < 6; i++) this.foes.push({ img: this.add.image(0, GROUND, 'foes-ashen', 0).setVisible(false).setDepth(4), kind: FOES.husk, id: 'husk', x: 0, hp: 0, max: 1, dmg: 0, speed: 0, alive: false, dying: 0, atkT: 0, animT: 0, flash: 0, strikeT: 0, boss: null, elite: false, chill: 0, liftT: 0 });
     const host = this;
@@ -328,7 +336,7 @@ export class Watch extends Phaser.Scene {
   /** A relic fell from a gate's holder: a moment, and a toast. */
   private relicWon(r: A.RelicDrop) {
     sfx('lootRare', { vol: 0.7 }); this.land('medium');
-    this.cameras.main.flash(180, 255, 215, 140);
+    this.flash(180, 255, 215, 140);
     this.ui.toast(r.first ? `A relic · ${r.relic.name} · ${r.relic.per}${r.wornNow ? ' · worn' : ' · Hero → relics'}` : `${r.relic.name} rises to rank ${r.rank}`, 3.4);
     this.ui.refresh();
   }
@@ -508,7 +516,7 @@ export class Watch extends Phaser.Scene {
       this.persist();
     }
     this.uiT -= dt;
-    if (this.uiT <= 0) { this.uiT = 0.2; this.ui.refresh(); }
+    if (this.uiT <= 0) { this.uiT = 0.2; this.ui.refresh(); this.callRise(); }
     this.ui.tick(dt);
   }
 
@@ -581,6 +589,21 @@ export class Watch extends Phaser.Scene {
     if (relic) this.time.delayedCall(first ? 3000 : 700, () => this.relicWon(relic));
     this.bossName = null;
     this.next();
+  }
+
+  /** The next Ascension is ready: told once a watch (a bell, its name over the wall), and a light stands on the wall for as
+   * long as it waits. */
+  private callRise() {
+    const ready = this.w.best >= D.readyAt(this.w);
+    if (!ready) return;
+    if (this.riseTold || this.ui.covered) return;
+    this.riseTold = true;
+    sfx('bell', { vol: 0.7 }); haptic('heavy');
+    this.ui.callout('THE WATCH IS RELIEVED', '#ffd76b');
+    // It rises, then breathes slowly; with Reduce motion it stands still.
+    if (calmMotion()) this.riseLight.setAlpha(0.45);
+    else this.tweens.add({ targets: this.riseLight, alpha: { from: 0, to: 0.55 }, duration: 900, onComplete: () => this.tweens.add({ targets: this.riseLight, alpha: 0.34, duration: 1900, ease: 'Sine.easeInOut', yoyo: true, repeat: -1 }) });
+    this.sparks.setParticleTint(0xffd98a).explode(16, 40, GROUND - 30);
   }
 
   /** The main game's share, once a gate: silver, two capes, and the first eight gates' blades. `quiet` while away. */
@@ -1007,11 +1030,18 @@ export class Watch extends Phaser.Scene {
     const start = A.ascendBonus(w).start;
     w.stage = start; w.best = start; w.coins = 0; w.up = {}; w.auto = true;
     this.hp = D.watchStats(w).maxHp; this.mantleT = 0; this.fallen = 0;
-    this.gate = 0;
+    this.gate = 0; this.riseTold = false; this.tweens.killTweensOf(this.riseLight); this.riseLight.setAlpha(0);
     this.startStage(start);
-    this.cameras.main.flash(260, 255, 230, 170);
+    this.flash(260, 255, 230, 170);
     sfx('levelup'); this.ui.toast(`Ascended · ${w.seals} Seals strengthen every blow and coin`, 3.2);
     this.persist();
+  }
+
+  /** The Ascend tab's second tap: the staged Ascension hangs here, between what he was and what he is. */
+  beginAscension() {
+    const v = D.ascendView(this.w);
+    if (!v.ready) return;
+    this.ascend();
   }
 
   leave() {
