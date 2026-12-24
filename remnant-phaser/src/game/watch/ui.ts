@@ -160,6 +160,8 @@ export class WatchUI {
       onAction: (a) => {
         // The Transform button answers what is due: his Mantle first, then the Ascension's button.
         if (a === 'transform') { if (!this.transform.hidden) this.transform.click(); else if (!this.riseGo.hidden) this.riseGo.click(); return true; }
+        // The fight's own buttons answer a gate's holder, or strike once more (a mouse strikes on the wall itself).
+        if (a === 'parry' || a === 'dodge' || a === 'heavy') { this.sc.tap(); return a !== 'dodge'; }
         if (a !== 'tabL' && a !== 'tabR') return false;
         const order = (Object.keys(this.tabs) as Tab[]).filter((t) => !this.tabs[t].hidden), k = order[(order.indexOf(HOME_OF[this.tab]) + (a === 'tabR' ? 1 : order.length - 1)) % order.length];
         sfx('ui'); this.show(k); this.tabs[k].focus();

@@ -9,7 +9,7 @@ import { int } from '../../../remnant/src/core/fmt';
 import Phaser from 'phaser';
 import { loadSave, newSave, writeSave, type PhaserSave } from '../game/save';
 import { settleDay } from '../game/day';
-import { actionAtlas, actionFrame, freeAtlas, warmAtlas, ACTION_FOOT, ACTION_CELL } from '../game/actionArt';
+import { actionAtlas, actionFrame, freeAtlas, settleFrame, warmAtlas, LINK_T, RUN_PHASES, ACTION_FOOT, ACTION_CELL } from '../game/actionArt';
 import { FOES, type BossId, type FoeKind } from '../game/horde/defs';
 import { sceneOf, LAYER_KEYS, WATCH_BOSSES, type Layer } from '../game/watch/scenes';
 import propsUrl from '../assets/cc0/props.png';
@@ -26,7 +26,7 @@ import { safe, measureSafe } from '../../../remnant/src/ui/safe';
 import * as D from '../game/watch/defs';
 import { WatchUI } from '../game/watch/ui';
 import { plural } from '../game/watch/ascendTab';
-import { simulateAway, applyAway } from '../game/watch/offline';
+import { simulateAway, applyAway, closeGap } from '../game/watch/offline';
 import { pace } from '../game/watch/balance';
 import * as A from '../game/watch/ascension';
 import { tally, rollDays, openChest, claim, type ChestPrize } from '../game/watch/daily';
@@ -35,6 +35,9 @@ import { smoothShake, impact, type Tier } from '../game/feel';
 import { UriWall } from '../game/watch/uriWall';
 import { WallFront, WALL_SEEN } from '../game/watch/wall';
 import { CAPE_STEPS } from '../game/watch/capes';
+import { CoinArcs, Strings } from '../game/watch/wallFx';
+import { Holder } from '../game/watch/holder';
+import { TELL } from '../game/tells';
 import { TirzahWall } from '../game/watch/tirzahWall';
 import { GiftFx } from '../game/watch/giftFx';
 import { AscendShow } from '../game/watch/ascendShow';
@@ -61,6 +64,8 @@ const RUN = 74, RUSH_X = 108;
 const STEP = 0.42, CINE_SLOW = 0.25;
 /** How long a foe the Comet throws hangs before it comes down (the launch's hit to the fall's). */
 const LIFT = 0.42;
+/** How long a felled foe takes to go, and an elite's execution before it does; a holder's fall, and one at a gate won before. */
+const DYING = 0.35, EXEC = 0.22, FALL = 2.6, FALL_AGAIN = 1;
 /** Not Weary: how long he kneels. The Sundered Chains: the throw, and the haul. */
 const KNEEL = 0.8, HOOK = 0.24, HAUL = 0.25;
 /** Reduce motion, as the phone asks for it. */
@@ -86,10 +91,15 @@ interface WFoe {
   chill: number;
   /** Thrown up by the Comet: how long until it comes down. */
   liftT: number;
+  /** Its last blow was a Rush (a gate's holder). */
+  rush?: boolean;
+  /** How it goes when it falls: its light fades; a closing cut throws it; a critical one splits it; an elite takes the
+   * execution (`exec`: it stands until the blow lands). */
+  end: '' | 'thrown' | 'split' | 'exec';
 }
 /** One swing: its clip and timing, what it hits (a foe, every foe within `aoe` ahead, or the one before him), and
  * what follows it (the Comet's fall). */
-interface Shot { clip: string; t: number; dur: number; hitAt: number; hit: boolean; mult: number; target?: WFoe | null; aoe?: number; then?: Shot; heal?: number;
+interface Shot { clip: string; t: number; dur: number; hitAt: number; hit: boolean; mult: number; target?: WFoe | null; aoe?: number; /** The last cut of a string. */ close?: boolean; then?: Shot; heal?: number;
   /** The ability's light where it lands. */
   fx?: 'strike' | 'launch' | 'comet' | 'storm' }
 /** A staged combo: he steps through the dark from mark to mark, a cut on each, while the world all but stops. */
@@ -152,7 +162,25 @@ export class Watch extends Phaser.Scene {
   private engaged: WFoe | null = null;
   /** A staged combo (Phantom Step, Last Watch) under way. */
   cine: Cine | null = null;
-  private combo = 0;
+  private strings = new Strings();
+  /** The clip he was last in, how long since a swing ended, and his guard or stagger as a blow reaches him. */
+  private clipNow = 'idle';
+  private fromClip = '';
+  private cutClip = '';
+  private cutT = 9;
+  private settleT = 9;
+  private settleQ = 0;
+  private reactT = 0;
+  private react = 'block';
+  /** Seconds until an elite may be executed again, and the lower halves of foes cut in two. */
+  private execCd = 0;
+  private halves: { img: Phaser.GameObjects.Image; t: number }[] = [];
+  private arcs!: CoinArcs;
+  /** The gate's holder (game/watch/holder.ts), its break at half health, and its fall being played. */
+  holder!: Holder;
+  private breakT = 0;
+  fall: { f: WFoe; t: number; dur: number; gate: number; prize: string; blade: number; spark: number; told: boolean; news: string } | null = null;
+  private prize: { img: Phaser.GameObjects.Image; t: Phaser.GameObjects.Text } | null = null;
   private ghosts: { img: Phaser.GameObjects.Image; life: number }[] = [];
   private cuts: { img: Phaser.GameObjects.Image; t: number; base: number }[] = [];
   private dim!: Phaser.GameObjects.Rectangle;
@@ -171,7 +199,7 @@ export class Watch extends Phaser.Scene {
   /** Balm's softening, in seconds left. */
   private balmT = 0;
   private tapCd = 0;
-  private nums: { t: Phaser.GameObjects.Text; life: number; vy: number }[] = [];
+  private nums: { t: Phaser.GameObjects.Text; life: number; vy: number; /** The foe a blow's number stands over, its sum, and its age. */ f: WFoe | null; v: number; age: number }[] = [];
   private bursts: { img: Phaser.GameObjects.Image; t: number; base: number; n: number; dur: number }[] = [];
   private pillar!: Phaser.GameObjects.Image;
   /** The abilities' effects: rows of the effects sheets played once as light, some moving or spinning. */
@@ -232,7 +260,7 @@ export class Watch extends Phaser.Scene {
     this.riseLight = this.add.image(40, GROUND + 4, 'glow').setOrigin(0.5, 0.92).setTint(0xffd98a).setBlendMode(Phaser.BlendModes.ADD).setScale(0.85, 4.2).setAlpha(0).setDepth(1);
     this.riseTold = false; this.rising = null; this.dawn = [];
     this.foes = [];
-    for (let i = 0; i < 6; i++) this.foes.push({ img: this.add.image(0, GROUND, 'foes-ashen', 0).setVisible(false).setDepth(4), kind: FOES.husk, id: 'husk', x: 0, hp: 0, max: 1, dmg: 0, speed: 0, alive: false, dying: 0, atkT: 0, animT: 0, flash: 0, strikeT: 0, boss: null, elite: false, chill: 0, liftT: 0 });
+    for (let i = 0; i < 6; i++) this.foes.push({ img: this.add.image(0, GROUND, 'foes-ashen', 0).setVisible(false).setDepth(4), kind: FOES.husk, id: 'husk', x: 0, hp: 0, max: 1, dmg: 0, speed: 0, alive: false, dying: 0, atkT: 0, animT: 0, flash: 0, strikeT: 0, boss: null, elite: false, chill: 0, liftT: 0, end: '' as const });
     // The shade each stands in: his, then one a foe.
     this.shades = [];
     for (let i = 0; i < 7; i++) this.shades.push(this.add.image(0, GROUND + 1, 'glow').setTint(0x000000).setAlpha(0.55).setDepth(2.5).setVisible(false));
@@ -258,7 +286,11 @@ export class Watch extends Phaser.Scene {
     this.gift = new GiftFx(this); this.tirzah = null; this.haul = null; this.wearyGate = 0; this.kneelT = 0; this.safeT = 0; this.chainCd = 2;
     this.events.once('shutdown', () => { this.rising?.destroy(); this.rising = null; this.tirzah?.destroy(); this.tirzah = null; this.uri.destroy(); this.wall.destroy(); });
     this.nums = [];
-    for (let i = 0; i < 20; i++) this.nums.push({ t: this.add.text(0, 0, '', { fontFamily: READ, fontStyle: '700', fontSize: '22px', color: '#ffffff', stroke: '#0e0d27', strokeThickness: 5 }).setOrigin(0.5).setScale(0.4).setDepth(20).setVisible(false), life: 0, vy: 0 });
+    for (let i = 0; i < 20; i++) this.nums.push({ t: this.add.text(0, 0, '', { fontFamily: READ, fontStyle: '700', fontSize: '22px', color: '#ffffff', stroke: '#0e0d27', strokeThickness: 5 }).setOrigin(0.5).setScale(0.4).setDepth(20).setVisible(false), life: 0, vy: 0, f: null, v: 0, age: 0 });
+    this.arcs = new CoinArcs(this, GROUND + 3);
+    this.halves = [];
+    for (let i = 0; i < 3; i++) this.halves.push({ img: this.add.image(0, 0, 'wt-coin').setDepth(4).setVisible(false), t: -1 });
+    this.holder = new Holder(this); this.breakT = 0; this.fall = null; this.prize = null; this.execCd = 0; this.reactT = 0; this.clipNow = 'idle'; this.fromClip = ''; this.cutT = 9; this.settleT = 9;
     this.bursts = [];
     for (let i = 0; i < 8; i++) this.bursts.push({ img: this.add.image(0, 0, 'vfx-impacts', 0).setBlendMode(Phaser.BlendModes.ADD).setVisible(false).setDepth(9), t: -1, base: 0, n: 6, dur: 0.27 });
     // Afterimages left where he stepped from, and the cuts on the foes.
@@ -280,7 +312,7 @@ export class Watch extends Phaser.Scene {
     const awaySecs = (Date.now() - this.w.last) / 1000;
     const away = awaySecs >= 60 ? simulateAway(this.w, awaySecs) : null;
     if (away) {
-      applyAway(this.w, away); for (const g of away.gates) { this.payGate(g, true); const r = A.rollRelic(this.w, g, Math.random()); if (r) this.awayRelics.push(r); }
+      applyAway(this.w, away); for (const g of away.gates) { this.payGate(g); const r = A.rollRelic(this.w, g, Math.random()); if (r) this.awayRelics.push(r); }
       // What the wall did away counts toward the days' quests too.
       tally(this.w, 'kills', away.kills); tally(this.w, 'stages', Math.floor(away.kills / D.KILLS_PER_STAGE)); tally(this.w, 'gates', away.gates.length);
     }
@@ -362,9 +394,13 @@ export class Watch extends Phaser.Scene {
   private startStage(n: number) {
     this.w.stage = n;
     this.need = D.killsFor(this.w, n); this.dropHaul();
+    this.fall = null; this.breakT = 0; this.holder.hide(); this.prize?.img.setVisible(false); this.prize?.t.setVisible(false);
+    if (music.phase) music.bossPhase(0);
     this.kills = 0; this.spawned = 0;
-    for (const f of this.foes) { f.alive = false; f.dying = 0; f.img.setVisible(false); }
-    const gate = D.gateOf(n);
+    // (The last foe of a stage goes in its own time; a new place clears the wall.)
+    const gate = D.gateOf(n), clear = gate !== this.gate;
+    for (const f of this.foes) { if (f.alive || clear) { f.dying = 0; f.img.setVisible(false); } f.alive = false; }
+    if (clear) for (const h of this.halves) { h.t = -1; h.img.setVisible(false); }
     if (gate !== this.gate) {
       const first = this.gate === 0;
       this.gate = gate; this.buildScene();
@@ -375,7 +411,7 @@ export class Watch extends Phaser.Scene {
       const id = sceneOf(gate).boss;
       this.bossName = WATCH_BOSSES[id].name;
       this.bossTimeLeft = this.bossTimeMax = D.watchStats(this.w).bossTime;
-      this.spawn(SW + 30, id);
+      this.spawn(SW + 30, id); this.holder.begin();
       this.ui.toast(`${this.bossName[0]} · ${this.bossName[1]} holds Gate ${gate}`);
       sfx('horn', { vol: 0.5 });
     }
@@ -506,8 +542,8 @@ export class Watch extends Phaser.Scene {
     if (!boss) f.img.setTexture(f.kind.sheet, f.kind.row * 4).setOrigin(f.kind.ox / (f.kind.cell ?? 96), f.kind.oy / (f.kind.cell ?? 96)).setScale(f.kind.scale * (f.elite ? 1.3 : 0.95) * FOE);
     f.boss = boss;
     f.x = x; f.max = f.hp = D.foeHp(s) * (f.elite ? 5 : 1); f.dmg = D.foeDmg(s) * (f.elite ? 1.6 : 1);
-    f.alive = true; f.dying = 0; f.atkT = D.FOE_RATE * 0.6; f.animT = Math.random(); f.flash = 0; f.strikeT = 0; f.chill = 0; f.liftT = 0;
-    f.img.setPosition(x, GROUND).setVisible(true).setAlpha(1).clearTint().setFlipX(true);
+    f.alive = true; f.dying = 0; f.atkT = D.FOE_RATE * 0.6; f.animT = Math.random(); f.flash = 0; f.strikeT = 0; f.chill = 0; f.liftT = 0; f.end = ''; f.rush = false;
+    f.img.setCrop().setAngle(0).setPosition(x, GROUND).setVisible(true).setAlpha(1).clearTint().setFlipX(true);
     if (f.elite) f.img.setTint(0xffd27a);
   }
 
@@ -567,6 +603,7 @@ export class Watch extends Phaser.Scene {
   tick(dt: number) {
     if (this.rising) { this.stepFx(dt); this.rising.tick(dt); return; }
     if (!this.inFrame) this.st = null;
+    if (this.fall) { this.stepFall(dt); return; }
     const w = this.w, st = this.stats();
     const mantle = this.mantleT > 0;
     // Foes to fight: three on the road at most, ten to a stage; a boss stage holds only the boss.
@@ -602,20 +639,24 @@ export class Watch extends Phaser.Scene {
       // At his reach, they strike on their own clock (a runner is past them before they can).
       if (this.fallen <= 0 && !this.running && !this.cine && f === first && f.x <= this.hx + REACH + (f.boss ? 18 : 0)) {
         f.chill = Math.max(0, f.chill - wdt);
-        f.atkT -= wdt * (f.chill > 0 ? 0.6 : 1);
-        if (f.atkT <= 0) {
-          f.atkT = D.FOE_RATE * (f.boss ? 0.8 : 1);
+        const step = wdt * (f.chill > 0 ? 0.6 : 1);
+        if (f.boss) {
+          if (this.breakT <= 0) this.holderStep(f, step, st);
+        } else if ((f.atkT -= step) <= 0) {
+          f.atkT = D.FOE_RATE;
           f.strikeT = 0.25;
           if (this.safeT <= 0) this.hurt(f.dmg * (1 - st.dr) * (this.balmT > 0 ? 0.7 : 1));
         }
       }
     }
+    if (first?.boss) this.holder.draw(first.x + 4, GROUND - 34, this.hx, GROUND + 2, calmMotion());
     for (const f of this.foes) this.drawFoe(f, wdt);
     // The place passes by as he runs (or walks on between stages): the near layers and the set pieces faster.
     for (const { ts, l } of this.layers) ts.tilePositionX += (((l.drift ?? 0) + scroll * l.par) * wdt) / ts.tileScaleX;
     for (const p of this.props) { p.x -= scroll * 0.6 * wdt; if (p.x < -60) p.x += SW + 120; }
     // The boss's timer (it waits while a combo plays).
-    if (D.isBoss(w.stage) && this.fallen <= 0 && !this.cine) {
+    if (this.breakT > 0) this.breakT -= dt;
+    else if (D.isBoss(w.stage) && this.fallen <= 0 && !this.cine) {
       this.bossTimeLeft -= dt;
       if (this.bossTimeLeft <= 0) this.bossFled();
     }
@@ -636,11 +677,10 @@ export class Watch extends Phaser.Scene {
         this.shot = { clip: this.flip ? 'dash' : 'b4', t: 0, dur: 0.26, hitAt: 0.35, hit: false, mult: 1.5, target: f };
         sfx('dash', { vol: 0.35 });
       } else if (!this.running && inReach && this.swingCd <= 0 && !this.shot) {
-        // A three-cut chain, the last heavier.
-        const interval = 1 / (st.aspd * (mantle ? D.MANTLE.speed : 1));
+        // The next cut of its string, in the swing's own time (game/watch/wallFx.ts).
+        const interval = 1 / (st.aspd * (mantle ? D.MANTLE.speed : 1)), c = this.strings.next();
         this.swingCd = interval;
-        this.combo = (this.combo + 1) % 3;
-        this.shot = { clip: ['b1', 'b2', 'b4'][this.combo], t: 0, dur: Math.min(0.42, interval * 0.9), hitAt: 0.4, hit: false, mult: this.combo === 2 ? 1.3 : 1 };
+        this.shot = { clip: c.clip, t: 0, dur: Math.min(0.42, interval * 0.9), hitAt: 0.4, hit: false, mult: c.mult, close: c.close };
       }
       else if (!this.running && !this.shot && first && !first.boss && !first.elite && A.hasGift(w, 'chains')) this.throwChain(first, dt);
       // His abilities, on their own clocks: by themselves, or when tapped.
@@ -666,6 +706,12 @@ export class Watch extends Phaser.Scene {
     if (this.mantleT > 0) { this.mantleT -= dt; if (this.mantleT <= 0) this.ui.toast('The Mantle falls away'); }
     else if (w.level >= D.MANTLE.level && w.gauge >= 100 && w.auto) this.transformNow();
     this.drawHero(dt);
+    this.tail(dt);
+  }
+
+  /** The end of every step: the lights, the pay counted, the save, the panel. */
+  private tail(dt: number) {
+    const w = this.w;
     this.stepFx(dt);
     // Coins a second (for the welcome-back pay), the save, the panel.
     this.rateT += dt;
@@ -682,16 +728,25 @@ export class Watch extends Phaser.Scene {
     this.ui.tick(dt / this.pace);
   }
 
-  private strike(f: WFoe, mult: number) {
+  private strike(f: WFoe, mult: number, close = false) {
     const st = this.stats(), crit = Math.random() < st.crit;
     const dmg = st.atk * mult * (crit ? st.critDmg : 1) * (this.mantleT > 0 ? D.MANTLE.dmg : 1);
+    this.how = f.elite && this.execCd <= 0 && !this.cine ? 'exec' : crit ? 'split' : close || mult > 1.4 ? 'thrown' : '';
     this.damage(f, dmg, crit || mult > 1, false, mult >= 2);
+    this.how = '';
     sfx(mult > 1 || crit ? 'hitHeavy' : 'hit', { vol: 0.5, pitch: 0.95 + Math.random() * 0.1 });
-    if (mult > 1) this.land('small');
+    if (close) { this.land('medium'); if (f.alive && !f.boss && !f.elite) f.x += 10; } else if (mult > 1) this.land('small');
   }
 
-  /** A tap on the wall: one more quick blow. */
-  private tap() {
+  /** How the foe under his blow goes if it falls to it. */
+  private how: WFoe['end'] = '';
+
+  /** A tap on the wall (or the pad's own buttons): it answers a holder's great blow in time, sends its fall on, or is one
+   * more quick blow. */
+  tap() {
+    if (this.cards || this.rising) return;
+    if (this.fall) { if (this.fall.t > 0.3) this.fall.t = this.fall.dur; return; }
+    if (this.fallen <= 0 && !this.cine && this.answer()) return;
     if (this.tapCd > 0 || this.fallen > 0 || this.rising) return;
     const f = this.front();
     if (!f || f.x > this.hx + REACH + 30) return;
@@ -705,25 +760,27 @@ export class Watch extends Phaser.Scene {
     if (!f.alive) return;
     if (f.boss) dmg *= this.stats().holder;
     f.hp -= dmg; f.flash = settings.reduceFlashes ? 0 : 0.08;
-    this.number(f.x - 4, GROUND - (f.boss ? 70 : 40) - f.liftT * 50, dmg, big, undefined, '', huge);
+    this.number(f.x - 4, GROUND - (f.boss ? 70 : 40) - f.liftT * 50, dmg, big, undefined, '', huge, f);
     this.burst(f.x - 6, GROUND - (f.boss ? 40 : 22), big ? 6 : 0, big ? 0.42 : 0.28, shadow ? 0xb48cff : 0xffffff);
     if (f.hp <= 0) this.kill(f);
+    else if (f.boss && this.holder.breaks(f.hp / f.max)) this.breakHolder(f);
   }
 
   private kill(f: WFoe) {
     const w = this.w, st = this.stats();
-    f.alive = false; f.dying = 0.35;
+    f.alive = false; f.dying = DYING; f.end = this.how; this.depart(f);
     // (On the Known Road each foe pays for two and a half; the elite's own gift is its own.)
     const pays = f.boss ? 1 : D.KILLS_PER_STAGE / this.need, coins = D.foeCoins(w.stage) * st.coinMult * (pays + (f.elite ? 4 : 0));
     w.coins += coins; this.earned += coins;
     this.coinText(f.x, GROUND - 30, coins);
+    if (!calmMotion()) this.arcs.spill(f.x, f.boss ? 20 : f.elite ? 8 : 3);
     this.gainXp(D.foeXp(w.stage) * pays);
     if (w.level >= D.MANTLE.level && this.mantleT <= 0) w.gauge = Math.min(100, w.gauge + D.MANTLE.perKill);
     // Major foes leave essence of a shadow: an elite one of its own kind, a gate's holder three and one of the Marshal's.
     if (f.elite) this.gainEssence(ESSENCE_OF[f.id] ?? 'sentinel', 1, f.x);
     // The days' quests count what the wall does (game/watch/daily.ts).
     tally(w, 'kills'); if (f.elite) tally(w, 'elites');
-    if (f.boss) { this.gainEssence(BOSS_ESSENCE[f.boss] ?? 'knight', 3, f.x); this.gainEssence('marshal', 1, f.x); this.bossDown(); return; }
+    if (f.boss) { this.gainEssence(BOSS_ESSENCE[f.boss] ?? 'knight', 3, f.x); this.gainEssence('marshal', 1, f.x); this.bossDown(f); return; }
     this.kills++;
     if (this.kills >= this.need) {
       tally(w, 'stages'); if (this.need < D.KILLS_PER_STAGE) tally(w, 'kills', D.KILLS_PER_STAGE - this.need);
@@ -740,18 +797,128 @@ export class Watch extends Phaser.Scene {
     this.startStage(n);
   }
 
-  private bossDown() {
+  /** A gate's holder falls. All it brings is his, and saved, before its fall is played. */
+  private bossDown(f: WFoe) {
     const w = this.w, gate = D.gateOf(w.stage);
     this.land('large');
     tally(w, 'gates'); tally(w, 'stages');
     sfx('bossSlam', { vol: 0.5 }); sfx('lootRare', { vol: 0.6 });
     const first = !w.paid.includes(gate);
-    this.payGate(gate, false);
-    // A relic waits for the gate's own news (silver, a cape, a blade) on its first fall.
+    const news = this.payGate(gate);
+    // The gate's own news (silver, a cape, a blade) is told when its fall has been seen, and a relic waits for that.
     const relic = A.rollRelic(w, gate, Math.random());
-    if (relic) this.time.delayedCall(first ? 3000 : 700, () => this.relicWon(relic));
+    if (relic) this.time.delayedCall(first ? 5600 : 1000, () => this.relicWon(relic));
     this.bossName = null;
-    this.next();
+    const n = w.stage + 1;
+    w.best = Math.max(w.best, n); w.bestEver = Math.max(w.bestEver, n); w.stage = n;
+    this.persist();
+    this.dropHaul(); this.holder.hide(); this.breakT = 0;
+    const blade = first && D.BLADES[gate - 1] ? gate - 1 : -1;
+    this.fall = { f, t: 0, dur: first ? FALL : FALL_AGAIN, gate, blade, prize: !first ? '' : blade >= 0 ? D.BLADES[blade].name : `${int(D.silverFor(gate))} silver`, spark: 0, told: false, news };
+    this.closingFx(f, false);
+  }
+
+  /** The fall: light breaks out of the holder, it goes to ash, and what its gate gives rises where it stood. */
+  private stepFall(dt: number) {
+    const x = this.fall!, f = x.f, full = x.dur > 1.5, calm = calmMotion(), w = this.w;
+    x.t += dt;
+    const u = x.t / x.dur;
+    if (this.shot) this.stepShot(dt);
+    x.spark -= dt;
+    if (u < 0.45 && x.spark <= 0) {
+      x.spark = 0.13;
+      const dx = Math.sin(x.t * 31) * 16, dy = 22 + Math.cos(x.t * 17) * 18;
+      this.play('vfx-impacts', 0, 6, f.x + dx, GROUND - dy, { s: 0.34, fd: 0.04, tint: 0xffe2a0 });
+      this.sparks.setParticleTint(0xffe2a0).explode(calm ? 2 : 6, f.x + dx, GROUND - dy);
+    }
+    if (!x.told && u >= (full ? 0.42 : 0.2)) {
+      x.told = true;
+      this.sparks.setParticleTint(0x9a90a8).explode(calm ? 6 : 26, f.x, GROUND - 24);
+      this.play('vfx-impacts', 18, 6, f.x, GROUND - 1, { sx: 1.7, sy: 0.4, fd: 0.07, grow: 1.6, tint: 0xffe2a0 });
+      sfx('bell', { vol: 0.6 }); this.wall.ripple();
+      // (When the Ascension is ready too, that is the news over the wall; the toast after says the gate holds.)
+      if (w.best < D.readyAt(w) || this.riseTold && w.best > D.readyAt(w)) this.ui.callout(`GATE ${x.gate} HOLDS`, '#ffd76b');
+      if (x.prize) this.showPrize(x.blade, x.prize);
+    }
+    if (this.prize && x.prize) {
+      const p = Math.max(0, (u - 0.42) / 0.58), a = Math.min(1, p * 5) * Math.min(1, (1 - p) * 6), px = Math.min(f.x, this.seen.r - 40), y = GROUND - 26 - (calm ? 20 : Math.min(1, p * 2.4) ** 0.5 * 26);
+      this.prize.img.setPosition(px, y).setAlpha(a); this.prize.t.setPosition(px, y + 32).setAlpha(a);
+    }
+    const st = this.stats(), up = this.w.level >= D.URI_WALL;
+    this.hp = Math.min(st.maxHp, this.hp + st.maxHp * st.regen * dt);
+    this.band.tick(dt, 0, false, false, REACH);
+    this.uri.tick(dt, up, 0, false, false, this.mantleT > 0);
+    this.tirzah?.tick(dt, 0, false);
+    this.drawFoe(f, dt);
+    this.drawHero(dt);
+    if (x.t >= x.dur) { f.dying = 0; f.img.setVisible(false); this.walkT = 0.8; this.startStage(w.stage); if (x.news) this.ui.toast(x.news, 3.6); }
+    this.tail(dt);
+  }
+  private showPrize(blade: number, name: string) {
+    if (!this.prize) {
+      const tex = this.textures.get('watch-blades');
+      for (let i = 0; i < 8; i++) if (!tex.has(`b${i}`)) tex.add(`b${i}`, 0, i * 32, 0, 32, 64);
+      this.prize = { img: this.add.image(0, 0, 'watch-blades', 'b0').setDepth(9.6), t: this.add.text(0, 0, '', { fontFamily: READ, fontStyle: '700', fontSize: '22px', color: '#ffe9b0', stroke: '#0e0d27', strokeThickness: 5 }).setOrigin(0.5).setScale(0.42).setDepth(20) };
+    }
+    const { img, t } = this.prize;
+    if (blade >= 0) img.setTexture('watch-blades', `b${blade}`).setScale(0.8); else img.setTexture('wt-coin').setScale(4);
+    img.setVisible(true).setAlpha(0); t.setText(name).setVisible(true).setAlpha(0);
+  }
+
+  // ---------------------------------------------------------------- a gate's holder
+
+  /** Its round goes on while he stands at its reach (game/watch/holder.ts). */
+  private holderStep(f: WFoe, dt: number, st: D.WatchStats) {
+    const h = this.holder, was = h.next, hit = h.step(dt);
+    // The first great blow anyone sees: how it is answered.
+    if (!this.w.holderTold && h.next !== 'blow' && h.wind > 0) { this.w.holderTold = true; this.ui.toast('Gold: tap to turn it. Red: tap to slip it.', 4.5); }
+    if (!hit) return;
+    f.strikeT = was === 'blow' ? 0.25 : 0.34; f.rush = was === 'rush';
+    if (hit.parts && this.safeT <= 0) this.hurt(f.dmg * hit.parts * (1 - st.dr) * (this.balmT > 0 ? 0.7 : 1));
+    if (hit.parts && was !== 'blow') this.land('medium');
+  }
+  /** A tap in the last moment of a great blow: the gold one is turned and paid back, the red one slipped. */
+  private answer() {
+    const what = this.holder.answer(), f = what && this.front();
+    if (!what || !f) return false;
+    const x = this.hx + 16, y = GROUND - 28;
+    if (what === 'heavy') {
+      this.shot = { clip: 'parry', t: 0, dur: 0.18, hitAt: 9, hit: true, mult: 0, then: { clip: 'counter', t: 0, dur: 0.38, hitAt: 0.4, hit: false, mult: 1.5, target: f, close: true } };
+      this.play('vfx-impacts', 0, 6, x, y, { s: 0.62, fd: 0.045, tint: TELL.parry }); this.sparks.setParticleTint(TELL.parry).explode(16, x, y);
+      this.ui.callout('TURNED', '#ffcf6b'); sfx('parryPerfect', { vol: 0.7 }); this.land('large');
+    } else {
+      this.shot = { clip: 'roll', t: 0, dur: 0.42, hitAt: 9, hit: true, mult: 0 };
+      if (!calmMotion()) this.ghost();
+      this.ui.callout('SLIPPED', '#ff9a86'); sfx('dash', { vol: 0.6 }); haptic('hit');
+    }
+    return true;
+  }
+  /** Half its health gone: it staggers a moment, its clock held with it, and comes on harder to read. */
+  private breakHolder(f: WFoe) {
+    this.breakT = 1;
+    music.bossPhase(2);
+    this.play('vfx-impacts', 12, 6, f.x - 4, GROUND - 34, { s: 0.9, fd: 0.055 });
+    this.sparks.setParticleTint(0xff9a6a).explode(18, f.x - 6, GROUND - 34);
+    this.flash(110, 255, 210, 170); sfx('bossSlam', { vol: 0.4 }); this.land('large');
+  }
+
+  /** How a foe leaves, begun: the half that slides away, the execution's leap. */
+  private depart(f: WFoe) {
+    if (f.boss || !f.end) return;
+    if (f.end === 'exec') {
+      this.execCd = 8; f.dying = EXEC + DYING;
+      this.shot = { clip: 'executeLeap', t: 0, dur: EXEC, hitAt: 9, hit: true, mult: 0, then: { clip: 'executeStrike', t: 0, dur: 0.28, hitAt: 9, hit: true, mult: 0 } };
+      return;
+    }
+    if (f.end === 'split') this.split(f);
+  }
+  private split(f: WFoe) {
+    const h = this.halves.find((o) => o.t < 0), i = f.img, fr = i.frame, at = Math.round(fr.realHeight * 0.62);
+    this.sparks.setParticleTint(0xfff1c4).explode(6, f.x, GROUND - 22);
+    if (!h || calmMotion()) { f.end = ''; return; }
+    h.t = 0;
+    h.img.setTexture(i.texture.key, fr.name).setOrigin(i.originX, i.originY).setScale(i.scaleX, i.scaleY).setFlipX(i.flipX).setCrop(0, at, fr.realWidth, fr.realHeight - at).setPosition(i.x, i.y).setTint(0xfff1c4).setAlpha(1).setVisible(true);
+    i.setCrop(0, 0, fr.realWidth, at);
   }
 
   /** The next Ascension is ready: told once a watch (a bell, its name over the wall), and a light stands on the wall for as
@@ -770,16 +937,16 @@ export class Watch extends Phaser.Scene {
   }
 
   /** The main game's share, once a gate: silver, two capes, and the first eight gates' blades. `quiet` while away. */
-  private payGate(gate: number, quiet: boolean) {
+  private payGate(gate: number) {
     const w = this.w;
-    if (w.paid.includes(gate)) { if (!quiet) this.ui.toast(`Gate ${gate} holds`); return; }
+    if (w.paid.includes(gate)) return '';
     w.paid.push(gate);
     const silver = D.silverFor(gate);
     this.save.silver += silver;
     const cape = D.CAPE_AT[gate];
     if (cape) { const st = (this.save.store ??= {}); (st.capes ??= []).includes(cape) || st.capes.push(cape); }
     const blade = D.BLADES[gate - 1];
-    if (!quiet) this.ui.toast(`Gate ${gate} holds · +${int(silver)} silver for the journey${cape ? ' · and a cape' : ''}${blade ? ` · a new blade: ${blade.name} (Hero → armoury)` : ''}`, 3.6);
+    return `Gate ${gate} holds · +${int(silver)} silver for the journey${cape ? ' · and a cape' : ''}${blade ? ` · a new blade: ${blade.name} (Hero → armoury)` : ''}`;
   }
 
   /** A new day (or the first): the streak's news, as a toast. `quiet` on opening (the welcome card speaks first). */
@@ -832,9 +999,11 @@ export class Watch extends Phaser.Scene {
 
   private bossFled() {
     const w = this.w;
-    for (const f of this.foes) if (f.boss) { f.alive = false; f.dying = 0.35; }
+    let left = 1;
+    for (const f of this.foes) if (f.boss) { left = Math.min(left, f.hp / f.max); f.alive = false; f.dying = DYING; f.end = ''; }
     w.auto = false;
-    this.ui.toast('The boss holds the gate. Grow stronger, then Challenge it.', 3.2);
+    const close = closeGap(w, left);
+    this.ui.toast(`Gate ${D.gateOf(w.stage)} is not taken yet. ${Math.max(1, Math.round(left * 100))}% was left.${close.length ? ` ${close.map((c) => `${D.TRACK[c.id].name} +${c.n}`).join(' or ')} would close it.` : ''}`, 5);
     this.startStage(Math.max(1, w.stage - 1));
   }
 
@@ -842,9 +1011,12 @@ export class Watch extends Phaser.Scene {
 
   private hurt(dmg: number) {
     // The guardians take their share (Aegis).
-    this.hp -= dmg * (1 - this.band.aegis());
-    this.hero.setTint(0xff7a7a);
-    this.time.delayedCall(90, () => this.hero.clearTint());
+    const took = dmg * (1 - this.band.aegis());
+    this.hp -= took;
+    // An ordinary blow is taken on the blade; only a heavy one staggers him and shows red.
+    const light = took < this.stats().maxHp * 0.06;
+    this.react = light ? 'block' : 'hurt'; this.reactT = light ? 0.16 : 0.22;
+    if (!light) { this.hero.setTint(0xff7a7a); this.time.delayedCall(90, () => this.hero.clearTint()); }
     if (this.hp <= 0 && A.hasGift(this.w, 'weary') && this.wearyGate !== this.gate) {
       // Not Weary: once at each gate he goes down on one knee, and rises.
       this.hp = 0; this.wearyGate = this.gate; this.fallen = this.kneelT = KNEEL; this.shot = null; this.dropHaul();
@@ -939,6 +1111,7 @@ export class Watch extends Phaser.Scene {
   /** A swing plays out; at its moment it lands on its foe, on every foe in its reach, or on the one before him. */
   private stepShot(dt: number) {
     const sh = this.shot!;
+    if (sh.t === 0) this.fromClip = this.cutT < LINK_T ? this.cutClip : '';
     sh.t += dt;
     if (!sh.hit && sh.t >= sh.dur * sh.hitAt) {
       sh.hit = true;
@@ -956,20 +1129,20 @@ export class Watch extends Phaser.Scene {
         const f = sh.target && sh.target.alive ? sh.target : sh.target === undefined ? this.front() : null;
         if (f) {
           if (sh.fx) this.landFx(sh.fx, f);
-          this.strike(f, sh.mult);
-          if (sh.mult > 1.2) this.cut(f);
+          this.strike(f, sh.mult, sh.close);
+          if (sh.mult > 1.2 || sh.close) this.cut(f);
           // A running cut that leaves the foe standing: he stops and finishes it.
           if (this.running && f.alive) this.engaged = f;
         }
       }
     }
-    if (sh.t >= sh.dur) this.shot = sh.then ?? null;
+    if (sh.t >= sh.dur) { this.cutClip = sh.clip; this.cutT = 0; this.shot = sh.then ?? null; }
   }
 
   /** Use an ability now if it is ready and has something to strike; `manual` from the skill bar asks less. */
   cast(id: D.AbilityId, manual: boolean): boolean {
     const w = this.w, lv = D.skillLvl(w, id);
-    if (lv <= 0 || (this.abilT[id] ?? 0) > 0 || this.cine || this.fallen > 0) return false;
+    if (lv <= 0 || (this.abilT[id] ?? 0) > 0 || this.cine || this.fall || this.rising || this.fallen > 0) return false;
     const m = D.abilityMult(id, lv), st = this.stats();
     const f = this.front(), alive = this.foes.filter((o) => o.alive);
     const near = alive.filter((o) => o.x <= this.hx + REACH + 44).length, inReach = !!f && f.x <= this.hx + REACH + (f.boss ? 22 : 8);
@@ -1152,7 +1325,7 @@ export class Watch extends Phaser.Scene {
     const w = this.w;
     (w.essence ??= {})[id] = (w.essence[id] ?? 0) + n;
     const t = this.nums.find((o) => o.life <= 0);
-    if (t) { t.life = 1.1; t.vy = -18; t.t.setText(`+${n} essence`).setPosition(x, GROUND - 52).setColor('#c9a8ff').setScale(0.34).setVisible(true).setAlpha(1); }
+    if (t) { t.life = 1.1; t.vy = -18; t.f = null; t.t.setText(`+${n} essence`).setPosition(x, GROUND - 52).setColor('#c9a8ff').setScale(0.34).setVisible(true).setAlpha(1); }
     this.burst(x, GROUND - 30, 0, 0.4, 0xb48cff);
     // Enough to raise one he has not: say so once.
     const now = w.essence[id] ?? 0;
@@ -1256,6 +1429,7 @@ export class Watch extends Phaser.Scene {
     this.ascend(true);
     // The fight stops where it stands.
     this.cine = null; this.shot = null; this.stopT = 0; this.mantleT = 0; this.tweens.killTweensOf(this.dim); this.dim.setAlpha(0);
+    this.fall = null; this.holder.hide(); this.arcs.clear();
     this.dropHaul(); this.gift.hideWings(); this.kneelT = this.safeT = 0; this.wearyGate = 0;
     this.band.rest(); this.uri.tick(0, false, 0, false, false); this.hpBar.clear(); this.aura.setAlpha(0);
     for (const s of this.shades) s.setVisible(false);
@@ -1303,9 +1477,14 @@ export class Watch extends Phaser.Scene {
     const knee = this.kneelT > 0;
     if (knee) { clip = 'death'; u = 0.33 * Math.min(1, (KNEEL - this.kneelT) / 0.25); }
     else if (this.fallen > 0) { clip = 'hurt'; u = 0.6; }
+    else if (this.reactT > 0 && (!this.shot || (this.shot.hit && !this.shot.then))) { clip = this.react; u = 1 - this.reactT / 0.22; }
     else if (this.shot) { clip = this.shot.clip; u = this.shot.t / this.shot.dur; }
     else if (this.running || this.walkT > 0 || stepping) { clip = 'run'; u = (this.loopT * 1.7) % 1; }
-    this.hero.setTexture(key, actionFrame(this, key, clip, u)).setAlpha(this.fallen > 0 && !knee ? 0.5 : 1).setPosition(this.hx, GROUND).setFlipX(this.face < 0);
+    // Out of one cut into the next, into the first stride, and out of the last one: the sheet's link frames, not a snap.
+    this.reactT = Math.max(0, this.reactT - dt); this.cutT += dt; this.settleT += dt;
+    if (clip !== this.clipNow) { if (clip === 'idle' && this.clipNow === 'run') { this.settleT = 0; this.settleQ = Math.floor(((this.loopT * 1.7) % 1) * RUN_PHASES); } this.clipNow = clip; }
+    const frame = (clip === 'idle' && settleFrame(this, key, this.settleQ, this.settleT)) || actionFrame(this, key, clip, u, this.shot ? this.fromClip : '');
+    this.hero.setTexture(key, frame).setAlpha(this.fallen > 0 && !knee ? 0.5 : 1).setPosition(this.hx, GROUND).setFlipX(this.face < 0);
     // The wings of light behind him as he rises from his knee, fading while nothing can touch him.
     if (knee || this.safeT > 0) { const calm = calmMotion(), u2 = calm ? 0.8 : knee ? 1 - this.kneelT / KNEEL : 1; this.gift.wing(this.hx + (knee ? 3 : -1), GROUND - (knee ? 24 : 31), u2, knee ? Math.min(0.9, u2 * 1.4) : Math.min(0.9, this.safeT)); this.winged = true; }
     else if (this.winged) { this.winged = false; this.gift.hideWings(); }
@@ -1331,28 +1510,72 @@ export class Watch extends Phaser.Scene {
 
   private drawFoe(f: WFoe, dt: number) {
     if (!f.alive && f.dying <= 0) return;
+    if (this.fall?.f === f) { this.drawFall(f); return; }
+    if (f.dying > DYING && f.end === 'exec') {
+      // It stands, already his, until the execution lands.
+      f.dying -= dt;
+      f.img.setTint(0xffd27a);
+      if (f.dying <= DYING) { this.play('vfx-impacts', 12, 6, f.x - 2, GROUND - 22, { s: 0.7, fd: 0.05, tint: 0xffe2a0 }); this.cut(f); sfx('execute', { vol: 0.45 }); this.land('large'); this.split(f); if (f.end === 'exec') f.end = 'split'; }
+      return;
+    }
     if (f.dying > 0) {
       f.dying -= dt;
-      f.img.setAlpha(Math.max(0, f.dying / 0.35)).setTint(0xfff1c4).setPosition(f.x + (0.35 - f.dying) * 30, GROUND);
-      if (f.dying <= 0) f.img.setVisible(false);
+      const u = 1 - Math.max(0, f.dying) / DYING, far = f.end === 'thrown' ? 60 : f.end === 'split' ? 12 : 10;
+      f.img.setAlpha(Math.min(1, (1 - u) * 1.6)).setTint(0xfff1c4).setPosition(f.x + far * u * (2 - u), GROUND - (f.end === 'thrown' ? Math.sin(u * Math.PI) * 20 : f.end === 'split' ? u * 10 : 0)).setAngle(f.end === 'thrown' ? u * 38 : f.end === 'split' ? u * 14 : 0);
+      if (f.dying <= 0) f.img.setVisible(false).setCrop().setAngle(0);
       return;
     }
     f.strikeT = Math.max(0, f.strikeT - dt); f.flash = Math.max(0, f.flash - dt);
-    const b = f.boss ? WATCH_BOSSES[f.boss] : null;
-    if (b?.kind === 'crown') {
-      const [tex, n] = BOSS_TEX[b.id];
-      f.img.setTexture(tex, `${b.id}-${f.strikeT > 0 ? Math.min(n - 1, 3) : Math.floor(f.animT * 4) % 2}`);
-    } else if (b?.kind === 'demon') f.img.setFrame(f.strikeT > 0 ? 6 + Math.min(7, Math.floor((0.25 - f.strikeT) * 32)) : Math.floor(f.animT * 8) % 6);
-    else f.img.setFrame(f.kind.row * 4 + (f.strikeT > 0 ? 3 : f.x > this.hx + REACH + 2 ? 1 + (Math.floor(f.animT * 6) % 2) : 0));
+    const b = f.boss ? WATCH_BOSSES[f.boss] : null, h = this.holder, near = f.x <= this.hx + REACH + (b ? 20 : 2);
+    if (b) {
+      const reel = this.breakT > 0 || h.dazed > 0, wind = near && !reel ? h.wind : 0;
+      this.holderPose(f, reel ? 'spent' : f.strikeT > 0 ? 'strike' : wind > 0 ? 'wind' : near ? 'stand' : 'walk', wind);
+      if (b.kind === 'foe') f.img.setAngle(reel ? 7 : 0);
+    }
+    // At his reach it draws back a quarter of a second before it strikes.
+    else f.img.setFrame(f.kind.row * 4 + (f.strikeT > 0 ? 3 : near ? (f.atkT < 0.25 && !this.running ? 2 : 0) : 1 + (Math.floor(f.animT * 6) % 2)));
     // Thrown up by the Comet, it hangs and then comes down with the blow. A gate's holder is broad: it stands off a little.
     f.liftT = Math.max(0, f.liftT - dt);
-    f.img.setPosition(Math.round(f.x) + (b ? (b.kind === 'foe' ? 18 : 8) : 0), GROUND - Math.round(Math.sin(Math.min(1, f.liftT / LIFT) * Math.PI) * 26)).setFlipX(true);
+    // (A Rush carries the holder a stride into him and back.)
+    const lunge = f.rush && f.strikeT > 0 && !calmMotion() ? Math.sin((f.strikeT / 0.34) * Math.PI) * 20 : 0;
+    f.img.setPosition(Math.round(f.x - lunge) + (b ? (b.kind === 'foe' ? 18 : 8) : 0), GROUND - Math.round(Math.sin(Math.min(1, f.liftT / LIFT) * Math.PI) * 26)).setFlipX(true);
     if (f.flash > 0) f.img.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL); else if (f.elite) f.img.setTint(0xffd27a).setTintMode(Phaser.TintModes.MULTIPLY); else f.img.clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
   }
 
-  private number(x: number, y: number, v: number, big: boolean, color?: string, prefix = '', huge = false) {
-    const n = this.nums.find((o) => o.life <= 0);
+  /** A holder's pose, from its own sheet. */
+  private holderPose(f: WFoe, pose: 'stand' | 'walk' | 'wind' | 'strike' | 'spent', u: number) {
+    const b = WATCH_BOSSES[f.boss!], swing = f.strikeT / (f.rush ? 0.34 : 0.25);
+    if (b.kind === 'crown') {
+      const [tex, n] = BOSS_TEX[b.id], i = pose === 'spent' ? (n > 6 ? 6 : 3) : pose === 'strike' ? 2 : pose === 'wind' ? 1 : pose === 'walk' ? Math.floor(f.animT * 4) % 2 : 0;
+      f.img.setTexture(tex, `${b.id}-${i}`);
+      // (The kneeling Morvane's cell holds the tip of the next pose's wing: cut away.)
+      if (b.id === 'plague_monarch' && i === 6) f.img.setCrop(f.img.frame.width * 0.17, 0, f.img.frame.width, f.img.frame.height); else f.img.setCrop();
+    } else if (b.kind === 'demon') f.img.setFrame(pose === 'strike' ? 9 + Math.min(4, Math.floor((1 - swing) * 5)) : pose === 'wind' ? 6 + Math.min(2, Math.floor(u * 3)) : pose === 'spent' ? 0 : Math.floor(f.animT * 8) % 6);
+    else f.img.setFrame(f.kind.row * 4 + (pose === 'strike' ? 3 : pose === 'wind' ? 2 : pose === 'walk' ? 1 + (Math.floor(f.animT * 6) % 2) : 0));
+  }
+  /** The holder as it falls: on its knees, light breaking through it, then ash. */
+  private drawFall(f: WFoe) {
+    const x = this.fall!, u = x.t / x.dur, gone = Math.max(0, Math.min(1, (u - 0.42) / 0.26)), calm = calmMotion(), b = WATCH_BOSSES[f.boss!];
+    f.strikeT = 0;
+    this.holderPose(f, 'spent', 0);
+    f.img.setPosition(f.x + (b.kind === 'foe' ? 18 : 8) + (calm || gone ? 0 : Math.round(Math.sin(x.t * 70))), GROUND + gone * 6).setAlpha(1 - gone);
+    if (gone || settings.reduceFlashes || Math.floor(x.t * 5) % 2) f.img.setTint(gone ? 0xb8a8c8 : 0xffd9a0).setTintMode(Phaser.TintModes.MULTIPLY); else f.img.setTint(0xfff1c4).setTintMode(Phaser.TintModes.FILL);
+    if (gone >= 1) f.img.setVisible(false);
+  }
+
+  private number(x: number, y: number, v: number, big: boolean, color?: string, prefix = '', huge = false, f: WFoe | null = null) {
+    let n = null, shown = 0, old = null;
+    for (const o of this.nums) {
+      if (o.life <= 0) { n ??= o; continue; }
+      if (!o.f) continue;
+      // Blows on one foe within a moment are one number, their sum.
+      if (f && o.f === f && o.age < 0.15) { o.v += v; o.t.setText(D.fmt(o.v)); if (big) o.t.setColor(huge ? '#ffb347' : '#ffd27a').setScale(huge ? 0.72 : Math.max(0.55, o.t.scaleX)); return; }
+      shown++; if (!old || o.age > old.age) old = o;
+    }
+    // Eight at once and no more: the oldest makes way.
+    if (f && shown >= 8 && old) n = old;
     if (!n) return;
+    n.f = f; n.v = v; n.age = 0;
     n.life = huge ? 0.9 : 0.7; n.vy = huge ? -26 : -34;
     // Kept inside the wall, and lifted over any number still fresh where it would land.
     x = Phaser.Math.Clamp(x + (Math.random() - 0.5) * 10, this.seen.l + 18, this.seen.r - 18);
@@ -1362,7 +1585,7 @@ export class Watch extends Phaser.Scene {
   private coinText(x: number, y: number, v: number) {
     const n = this.nums.find((o) => o.life <= 0);
     if (!n) return;
-    n.life = 0.9; n.vy = -22;
+    n.life = 0.9; n.vy = -22; n.f = null;
     n.t.setText('+' + D.fmt(v)).setPosition(Phaser.Math.Clamp(x, this.seen.l + 18, this.seen.r - 18), y).setColor('#f6dea0').setScale(0.36).setVisible(true).setAlpha(1);
   }
   private burst(x: number, y: number, base: number, scale: number, tint: number) {
@@ -1372,6 +1595,9 @@ export class Watch extends Phaser.Scene {
     b.img.setFrame(base).setPosition(x, y).setScale(scale).setAngle(Math.random() * 360).setTint(tint).setVisible(true);
   }
   private stepFx(dt: number) {
+    this.execCd = Math.max(0, this.execCd - dt);
+    this.arcs.tick(dt, this.seen.l + 16, this.seen.t - 4);
+    for (const h of this.halves) { if (h.t < 0) continue; h.t += dt; const u = h.t / DYING; if (u >= 1) { h.t = -1; h.img.setVisible(false); } else h.img.setAlpha(1 - u).setX(h.img.x - dt * 22).setAngle(-u * 9); }
     for (const e of this.fxs) {
       if (e.t < 0) continue;
       if (e.wait > 0) { e.wait -= dt; if (e.wait <= 0) e.img.setVisible(true); continue; }
@@ -1383,12 +1609,12 @@ export class Watch extends Phaser.Scene {
       if (e.spin) e.img.angle += e.spin * dt;
       if (e.vx || e.vy) e.img.setPosition(e.img.x + e.vx * dt, e.img.y + e.vy * dt);
     }
-    for (const n of this.nums) { if (n.life <= 0) continue; n.life -= dt; n.t.y += n.vy * dt; n.vy *= 0.92; n.t.setAlpha(Math.min(1, n.life * 3)); if (n.life <= 0) n.t.setVisible(false); }
+    for (const n of this.nums) { if (n.life <= 0) continue; n.life -= dt; n.age += dt; n.t.y += n.vy * dt; n.vy *= 0.92; n.t.setAlpha(Math.min(1, n.life * 3)); if (n.life <= 0) n.t.setVisible(false); }
     for (const b of this.bursts) { if (b.t < 0) continue; b.t += dt; const f = Math.floor(b.t / 0.045); if (f >= b.n) { b.t = -1; b.img.setVisible(false); } else b.img.setFrame(b.base + f); }
     if (this.pillarT >= 0) { this.pillarT += dt; const f = Math.floor(this.pillarT / 0.08); if (f >= 8) { this.pillarT = -1; this.pillar.setVisible(false); } else this.pillar.setFrame(40 + f); }
     for (const g of this.ghosts) { if (g.life <= 0) continue; g.life -= dt; g.img.setAlpha(Math.max(0, g.life * 1.5)); if (g.life <= 0) g.img.setVisible(false); }
     for (const c of this.cuts) { if (c.t < 0) continue; c.t += dt; const f = Math.floor(c.t / 0.04); if (f >= 6) { c.t = -1; c.img.setVisible(false); } else c.img.setFrame(c.base + f); }
   }
   /** A blow of this weight (game/feel.ts TIERS): the shake, the pause on the blow, the vibration. */
-  private land(tier: Tier) { impact(this.cameras.main, tier, (s) => { this.stopT = Math.max(this.stopT, s); }); }
+  private land(tier: Tier) { impact(this.cameras.main, tier, (s) => { this.stopT = Math.max(this.stopT, s / (this.w.speed ?? 1)); }); }
 }

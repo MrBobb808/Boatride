@@ -69,6 +69,8 @@ export interface WatchSave {
   autoBuy?: boolean;
   /** The cape chosen on the Hero tab (a step of CAPE_STEPS), or none for the last one earned. */
   look?: number;
+  /** Told once how a holder's great blows are answered. */
+  holderTold?: true;
   /** Ascensions seen played out (the first three play in full). None on a save from before they were staged. */
   risesSeen?: number;
   /** The tower's floors cleared, and today's dungeon keys (tower.ts). */
@@ -98,6 +100,7 @@ export function migrateWatch(w: WatchSave) {
   if (w.fresh !== true) delete w.fresh;
   // The watch before this one: a save from before it was kept knows only the best of them all.
   w.lastBest = w.ascensions > 0 ? Math.min(w.bestEver, Math.floor(typeof w.lastBest === 'number' ? n(w.lastBest) : w.bestEver)) : 0;
+  if (w.holderTold !== true) delete w.holderTold;
   if (w.autoBuy !== true || !hasGift(w, 'count')) delete w.autoBuy;
   if (w.look !== undefined && !(Number.isInteger(w.look) && w.look >= 0 && w.look < riseLook(w.ascensions).cape)) delete w.look;
   if (w.risesSeen !== undefined) w.risesSeen = Math.floor(n(w.risesSeen));

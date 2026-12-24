@@ -81,6 +81,7 @@ fire.mjs
 watch-tower.mjs
 watch-rise.mjs
 watch-tabs.mjs
+watch-holder.mjs
 reforge.mjs
 share.mjs
 first-screen.mjs

@@ -31,6 +31,8 @@ export interface AwayReport {
 /** What a stage costs besides the cutting: walking on, the foes coming up, the swing's wind-up (seconds, measured on
  * the live wall). */
 const STAGE_WALK = 3, PER_FOE = 1.1;
+/** A gate's holder staggers a second at half its health and takes this long to fall (less at a gate won before). */
+const FALLS = 3.6, FALLS_AGAIN = 2;
 /** His shadows and abilities add to his own swings on the live wall: about this much each. */
 const PER_SHADOW = 0.12, PER_ABILITY = 0.08;
 /** Holding back, he tries the stage that stopped him again once he has grown this many levels. */
@@ -59,7 +61,8 @@ export function runStage(w: D.WatchSave, stage: number): StageRun {
   const drain = Math.max(0, (D.foeDmg(stage) * (1 - st.dr)) / D.FOE_RATE - st.maxHp * st.regen);
   // A holder must fall within its time; the health he loses carries from stage to stage (see simulateAway).
   const ok = !boss || kill <= st.bossTime;
-  const walk = PER_FOE * kills + STAGE_WALK, time = kill * kills + walk;
+  const show = !boss ? 0 : w.paid.includes(D.gateOf(stage)) ? FALLS_AGAIN : FALLS;
+  const walk = PER_FOE * kills + STAGE_WALK + show, time = kill * kills + walk;
   const essence: [ShadowId, number][] = [];
   let coins = D.foeCoins(stage) * st.coinMult * pays;
   if (boss) {
@@ -120,4 +123,21 @@ export function applyAway(w: D.WatchSave, r: AwayReport) {
   w.stage = r.to; w.best = Math.max(w.best, r.to); w.bestEver = Math.max(w.bestEver, r.to);
   w.coins += r.coins; w.level = r.level; w.xp = r.xp; w.auto = r.auto;
   for (const [id, n] of Object.entries(r.essence) as [ShadowId, number][]) (w.essence ??= {})[id] = (w.essence[id] ?? 0) + n;
+}
+
+/** What would have felled a holder that fled with `left` of its health: for each upgrade that adds to his blows, how many
+ * more levels, the cheapest first and the next if it costs near as little. */
+export function closeGap(w0: D.WatchSave, left: number): { id: D.TrackId; n: number; cost: number }[] {
+  const need = fightDps(w0) * D.watchStats(w0).holder / Math.max(0.02, 1 - left), out: { id: D.TrackId; n: number; cost: number }[] = [];
+  for (const t of D.TRACKS) {
+    const lv = D.lvlOf(w0, t.id), most = Math.min(400, (t.max ?? 1e9) - lv);
+    if (!D.isOpen(w0, t) || most < 1) continue;
+    const enough = (n: number) => { const w = { ...w0, up: { ...w0.up, [t.id]: lv + n } }, st = D.watchStats(w); return fightDps(w, st) * st.holder >= need; };
+    if (!enough(most)) continue;
+    let a = 0, b = most;
+    while (b - a > 1) { const m = (a + b) >> 1; if (enough(m)) b = m; else a = m; }
+    out.push({ id: t.id, n: b, cost: D.costN(t.id, lv, b) });
+  }
+  out.sort((x, y) => x.cost - y.cost);
+  return out.filter((o, i) => i < 2 && o.cost <= out[0].cost * 8);
 }
