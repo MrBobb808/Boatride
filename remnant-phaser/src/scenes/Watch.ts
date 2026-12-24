@@ -247,7 +247,7 @@ export class Watch extends Phaser.Scene {
     // The first time: what to do, what grows and what ends it (game/firstCards.ts). The wall waits behind them.
     else if (cardsDue(this.save, 'watch')) { this.cards = firstCards(this.save, 'watch', () => { this.cards = null; }); this.persist(); }
     this.events.once('shutdown', () => { this.cards?.(); this.cards = null; });
-    if (new URLSearchParams(location.search).has('debug')) (window as unknown as { __remnant: Record<string, unknown> }).__remnant = { ...((window as unknown as { __remnant?: Record<string, unknown> }).__remnant ?? {}), game: this.game, watch: this, watchPace: pace, watchPick: pickFoe, watchStats: D.watchStats, watchMigrate: D.migrateWatch, watchAscension: A };
+    if (new URLSearchParams(location.search).has('debug')) (window as unknown as { __remnant: Record<string, unknown> }).__remnant = { ...((window as unknown as { __remnant?: Record<string, unknown> }).__remnant ?? {}), game: this.game, watch: this, watchPace: pace, watchPick: pickFoe, watchStats: D.watchStats, watchMigrate: D.migrateWatch, watchAscension: A, watchDefs: D };
   }
 
   /** The wall fills the top of an upright phone (the panel below); sideways, the left half. */
@@ -1000,7 +1000,7 @@ export class Watch extends Phaser.Scene {
   }
 
   ascend() {
-    const w = this.w, seals = D.sealsFor(w.best);
+    const w = this.w, seals = D.sealsNow(w);
     if (seals <= 0) return;
     w.seals += seals; w.ascensions++;
     // The Forced March (the Ascension tree) begins the new watch further on.
