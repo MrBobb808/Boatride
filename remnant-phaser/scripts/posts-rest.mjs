@@ -34,10 +34,12 @@ const at = (page) => E(page, () => { const w = window.__remnant.world; return { 
 /** Stand at `x` tiles of the room under foot and press Interact: with a key, a finger on its button, or the pad. */
 const use = async (page, x, prompt, by = 'key') => {
   await E(page, (x) => { const w = window.__remnant.world; w.player.body.reset(x * 16, w.player.rect.y - 40); }, x);
-  await until(page, (p) => window.__remnant.world.player.onGround && window.__remnant.world.classic.updateInteract() === p, prompt);
+  await until(page, (p) => !window.__remnant.G.inCutscene && window.__remnant.world.player.onGround && window.__remnant.world.classic.updateInteract() === p, prompt);
   if (by === 'touch') {
-    const b = await until(page, () => { const b = window.__remnant.world.hud.btns.find((b) => b.a === 'interact'), c = window.__remnant.game.canvas, k = c.width / c.clientWidth; return b?.g.visible && b.fade === 1 && { x: b.x / k, y: b.y / k }; }).then((h) => h.jsonValue());
-    await page.touchscreen.tap(b.x, b.y);
+    // After the keys, the first finger on the screen brings the buttons back to where a thumb wants them.
+    const spot = () => until(page, () => { const b = window.__remnant.world.hud.btns.find((b) => b.a === 'interact'), c = window.__remnant.game.canvas, k = c.width / c.clientWidth; return window.__remnant.world.hud.touchUi.visible && b?.g.visible && b.fade === 1 && { x: b.x / k, y: b.y / k }; }).then((h) => h.jsonValue());
+    await page.touchscreen.tap(200, 60); await until(page, () => window.__remnant.world.controls.device === 'touch'); await frames(page, 3);
+    const b = await spot(); await page.touchscreen.tap(b.x, b.y);
   } else if (by === 'pad') {
     const press = (on) => E(page, (on) => { window.__padOn = true; window.__pad.timestamp++; Object.assign(window.__pad.buttons[12], { pressed: on, touched: on, value: +on }); }, on);
     await press(false); await frames(page, 3); await press(true); await frames(page, 3); await press(false); await frames(page, 2); await E(page, () => { window.__padOn = false; });

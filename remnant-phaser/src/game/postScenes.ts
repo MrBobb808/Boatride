@@ -386,7 +386,11 @@ export async function askAt(w: World, id: PostId, start: () => void) {
     await G.ui.fade(0, 0.35);
     if (arriving) await arriving;
   }
-  if (await scene(w)) { mark(w, id); start(); }
+  if (!(await scene(w))) return;
+  mark(w, id);
+  // The Watch and the Horde fade in under the scene's own dark; what begins here begins with his hands free.
+  if (id === 'proving' || id === 'wilds') w.classic.story.cine(false);
+  start();
 }
 /** The scene the Rest opened with, while it plays. */
 let arriving: Promise<void> | null = null;
@@ -504,7 +508,7 @@ export function postsEntered(w: World) {
   stand(w);
   if (postOpen(s, 'field')) go.add(new PostStand(POST_X.field!, 'Go out to the field', () => w.toPost('field', () => w.enterHorde('field'))));
   if (postOpen(s, 'wall')) go.add(new PostStand(POST_X.wall!, 'Keep the Watch', () => w.toPost('wall', () => w.enterWatch('wall')), sign.lamps ? [58, 60 + sign.lamps * 6] : null));
-  if (postOpen(s, 'proving')) go.add(new PostStand(POST_X.proving!, 'Stand in the ring', () => w.toPost('proving', () => { showMode('trial'); openMenu('modes'); }), sign.ring ? [18, 50 + sign.ring * 6] : null));
+  if (postOpen(s, 'proving')) go.add(new PostStand(POST_X.proving!, 'Stand in the ring', () => { if (waits(w, 'proving')) w.toPost('proving', startOf(w, 'proving')); else { showMode('trial'); openMenu('modes'); } }, sign.ring ? [18, 50 + sign.ring * 6] : null));
   if (postOpen(s, 'wilds')) go.add(new PostStand(POST_X.wilds!, 'Cross the Wilderness', () => w.toPost('wilds', () => { s.spawn = 'wilds'; wildsCard(w); })));
   for (const id of ['wall', 'board', 'field', 'proving', 'wilds'] as const) { const n = waits(w, id) && st.npc(WHO[id]!); if (n && (id === 'wall' || id === 'board' || Math.abs(n.x - AT[id]! * TILE) < 40)) go.add(new AskMark(n, 58, () => waits(w, id) && !G.inCutscene)); }
   for (let i = 0; i < Math.min(sign.settlers, settings.quality === 'low' ? 2 : 6); i++) go.add(new Settler(SETTLER_X[i], i));
