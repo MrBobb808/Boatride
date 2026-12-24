@@ -112,6 +112,9 @@ try {
   await page.click('[data-k=ch_stay]');
   await free(page, 'sanctuary');
   await until(page, () => window.__remnant.world.save.posts.open.wall === 1);
+  // A way into a shut post (an old link, a stale screen) goes nowhere, and says what stands between.
+  const shut = await E(page, () => new Promise((done) => { const w = window.__remnant.world, said = [], toast = w.toast; w.toast = (t) => { said.push(t); w.toast = toast; done({ said, room: w.room.id, on: window.__remnant.game.scene.isActive('world') }); }; w.startMode('horde'); }));
+  assert.deepEqual(shut, { said: ['Tobiah hears something beyond the gate at night.'], room: 'sanctuary', on: true }, 'the Horde is not entered before its post');
   // From home, a gold row: through the journey to the Rest, its arrival, and Azriel at the wall.
   await page.goto(base + '?debug');
   await until(page, () => document.querySelector('[data-k=title_watch]'));
