@@ -561,7 +561,7 @@ try {
         if (i === 1) assert.deepEqual(await clock(), { t: 0, foes: 0 }, `${mode}: nothing has begun behind the cards`);
       }
       assert.match(seen[0], mode === 'horde' ? /your left thumb.*Tap for the next/ : /Click the wall.*Press any button/, 'in the words of the device');
-      assert.ok(/What you do/.test(seen[0]) && /What grows/.test(seen[1]) && /What ends it/.test(seen[2]), 'what you do, what grows, what ends it');
+      assert.ok(/What you do/.test(seen[0]) && /What grows/.test(seen[1]) && (mode === 'horde' ? /What ends it/ : /What comes round/).test(seen[2]), 'what you do, what grows, what ends it or comes round');
       await until(page, (m) => !document.querySelector(`[data-k=first_${m}]`), mode);
       await until(page, (m) => { const s = window.__remnant[m]; return m === 'horde' ? s.stageT > 0.2 && !s.overlay : s.foes.some((f) => f.alive); }, sc);
       await page.screenshot({ path: `qa/first-${mode}-after.png` });
