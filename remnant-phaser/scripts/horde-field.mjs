@@ -162,15 +162,17 @@ try {
     const come = await E(p, (crowd) => {
       const h = window.__remnant.horde, F = window.F, out = []; h.damageMade = 0;
       const more = eval(crowd);
+      // Once it fights, so does its horde: the share of the foes that take a step in the next third of a second.
+      const loose = () => { const was = h.swarm.list.filter((f) => f.alive).map((f) => [f, f.x, f.y]); F.step(0.35); const now = was.filter(([f]) => f.alive); return +(now.filter(([f, x, y]) => Math.hypot(f.x - x, f.y - y) > 2).length / now.length).toFixed(2); };
       for (const stage of [1, 2, 3]) {
         F.empty(stage); more(60); h.met = {}; h.arsenal.lv.set('blade', 3); h.gauges[h.hero.id] = 1; F.step(0.05); h.hp = h.maxHp; h.raiseBoss();
         const b = h.boss, hp = b.hp, foes = h.swarm.list.filter((f) => f.alive).map((f) => [f, f.hp]), o = { name: b.name, hurt: 0, dark: 0, bars: 0, over: +(h.hero.y - b.y).toFixed(0), said: null, shut: false };
         const t0 = F.clock;
         F.step(4, () => { if (!b.entering) return false; h.invuln = 0; o.dark = Math.max(o.dark, h.light.dark.alpha); if (h.ui.frame[0].visible) o.bars++; if (b.harms) o.hurt++; h.hurtHero(9); if (o.said === null && h.ui.banner.text.toUpperCase() === b.name) o.said = +(F.clock - t0).toFixed(2); h.acts(); if (!h.readout().boss) o.shut = true; });
-        o.sec = +(F.clock - t0).toFixed(2); o.lost = h.maxHp - h.hp; o.hit = b.hit(100) > 0; b.hp = hp; o.foes = foes.filter(([f, was]) => f.alive && f.hp === was).length; o.near = foes.filter(([f]) => Math.hypot(f.x - b.x, f.y - b.y) < 90 || Math.hypot(f.x - h.hero.x, f.y - h.hero.y) < 34).length;
+        o.sec = +(F.clock - t0).toFixed(2); o.lost = h.maxHp - h.hp; o.hit = b.hit(100) > 0; b.hp = hp; o.foes = foes.filter(([f, was]) => f.alive && f.hp === was).length; o.near = foes.filter(([f]) => Math.hypot(f.x - b.x, f.y - b.y) < 90 || Math.hypot(f.x - h.hero.x, f.y - h.hero.y) < 34).length; o.loose = [loose()];
         // The same one again in the run comes quicker; and a dash goes straight to the roar.
-        b.destroy(); h.boss = null; h.raiseBoss(); let t1 = F.clock; F.step(4, () => !!h.boss.entering); o.again = +(F.clock - t1).toFixed(2);
-        h.boss.destroy(); h.boss = null; h.met = {}; h.raiseBoss(); t1 = F.clock; F.step(0.3); o.early = h.boss.skip(); F.step(0.2); h.cds.dash = 0; o.skip = h.boss.skip(); F.step(4, () => !!h.boss.entering); o.skipped = +(F.clock - t1).toFixed(2);
+        b.destroy(); h.boss = null; h.raiseBoss(); let t1 = F.clock; F.step(4, () => !!h.boss.entering); o.again = +(F.clock - t1).toFixed(2); o.loose.push(loose());
+        h.boss.destroy(); h.boss = null; h.met = {}; h.raiseBoss(); t1 = F.clock; F.step(0.3); o.early = h.boss.skip(); F.step(0.2); h.cds.dash = 0; o.skip = h.boss.skip(); F.step(4, () => !!h.boss.entering); o.skipped = +(F.clock - t1).toFixed(2); o.loose.push(loose());
         h.boss.destroy(); h.boss = null; h.fastEntrance = true; h.raiseBoss(); o.fast = h.boss.entering; h.fastEntrance = false; h.boss.destroy(); h.boss = null;
         out.push(o);
       }
@@ -179,6 +181,7 @@ try {
     for (const o of come) {
       assert.ok(o.hurt === 0 && o.lost === 0 && o.foes === 60 && o.hit, `${o.name}: neither side can harm the other until it has come (${JSON.stringify(o)})`);
       assert.ok(Math.abs(o.sec - 2.2) < 0.06 && Math.abs(o.said - 1.4) < 0.06 && Math.abs(o.again - 1.2) < 0.06 && !o.early && o.skip && Math.abs(o.skipped - 1.3) < 0.08 && o.fast === false, `${o.name}: 2.2 s the first time, named at 1.4, 1.2 s after that, and the dash goes on to the roar (${JSON.stringify(o)})`);
+      assert.ok(o.loose.length === 3 && o.loose.every((n) => n > 0.7), `${o.name}: and once it has come the horde comes on again, however it came (${o.loose})`);
       assert.ok(o.over === 150 && o.dark > 0.8 && o.bars > 60 && o.shut && o.near === 0, `${o.name}: over him, in the dark, between two bars, with room made round both (${JSON.stringify(o)})`);
     }
     const fell = await E(p, (crowd) => {
@@ -226,8 +229,8 @@ try {
     await p.close();
 
     const calm = await open({ width: 844, height: 390 }, '&nocamp&fresh', { reducedMotion: 'reduce' });
-    const still = await E(calm, (crowd) => { const h = window.__remnant.horde, F = window.F; F.empty(1); eval(crowd)(30); h.raiseBoss(); const v = h.cameras.main.worldView, t0 = F.clock, zoom = h.cameras.main.zoom, o = { bars: 0, zoom: true }; F.step(3, () => { if (h.ui.frame[0].visible) o.bars++; if (h.cameras.main.zoom !== zoom) o.zoom = false; return !!h.boss.entering; }); o.sec = +(F.clock - t0).toFixed(2); o.in = h.boss.x > v.x + 30 && h.boss.x < v.right - 30 && h.boss.y - 90 > v.y - 40 && h.boss.y < v.bottom; const f = h.swarm.list.find((q) => q.alive), sy = f.img.scaleY; h.swarm.burn(f); h.swarm.ashes(0.1); o.fade = f.img.scaleY === sy && f.img.visible; return o; }, crowd);
-    assert.ok(still.sec <= 0.86 && still.bars === 0 && still.zoom && still.in && still.fade, `with Reduce motion it is there in 0.8 s, with no bars and no drawing in, in view sideways too (${JSON.stringify(still)})`);
+    const still = await E(calm, (crowd) => { const h = window.__remnant.horde, F = window.F; F.empty(1); eval(crowd)(30); h.raiseBoss(); const v = h.cameras.main.worldView, t0 = F.clock, zoom = h.cameras.main.zoom, o = { bars: 0, zoom: true }; F.step(3, () => { if (h.ui.frame[0].visible) o.bars++; if (h.cameras.main.zoom !== zoom) o.zoom = false; return !!h.boss.entering; }); o.sec = +(F.clock - t0).toFixed(2); o.in = h.boss.x > v.x + 30 && h.boss.x < v.right - 30 && h.boss.y - 90 > v.y - 40 && h.boss.y < v.bottom; const f = h.swarm.list.find((q) => q.alive), sy = f.img.scaleY; h.swarm.burn(f); h.swarm.ashes(0.1); o.fade = f.img.scaleY === sy && f.img.visible; o.hold = h.swarm.hold; return o; }, crowd);
+    assert.ok(still.sec <= 0.86 && still.bars === 0 && still.zoom && still.in && still.fade && still.hold === null, `with Reduce motion it is there in 0.8 s, with no bars and no drawing in, in view sideways too (${JSON.stringify(still)})`);
     await calm.close();
   }
 

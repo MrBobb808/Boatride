@@ -524,7 +524,6 @@ export class Horde extends Phaser.Scene {
     if (!this.held) this.light.depth = 1 + (0.85 / this.biome.deep - 1) * u;
     this.ui.letterbox(still ? 0 : u);
     if (!still) { cam.setZoom(this.baseZoom * (1 + 0.06 * u)); if (b) { this.lean.x = b.x - this.hero.x; this.lean.y = b.y - this.hero.y; } cam.setFollowOffset(-this.lean.x * 0.28 * u, 12 - this.lean.y * 0.28 * u); }
-    if (!this.boss?.entering && this.swarm.hold && !this.fallen.live) this.swarm.hold = null;
   }
   private readonly lean = { x: 0, y: 0 };
 
@@ -1017,7 +1016,7 @@ export class Horde extends Phaser.Scene {
 
   /** A blow on the hero: true if it landed. */
   hurtHero(dmg: number) {
-    if (this.invuln > 0 || this.dead || this.overlay || this.hush) return false;
+    if (this.invuln > 0 || this.dead || this.held || this.overlay || this.hush) return false;
     this.hp -= dmg * (1 - this.armor);
     this.invuln = 0.55; this.hero.hurtT = 0.2;
     sfx('hurt', { vol: 0.5 }); haptic('hurt'); this.land('small');

@@ -130,7 +130,8 @@ export abstract class HordeBoss {
         h.named(this);
       }
       this.pose = 'call';
-      if (this.st >= c) { this.state = 'walk'; this.st = 0; this.gone(); }
+      // The horde goes on the moment it fights, whatever the bars and the dark are still doing.
+      if (this.st >= c) { this.state = 'walk'; this.st = 0; this.gone(); this.h.swarm.hold = null; }
     }
   }
   /** Anything its coming made is put away. */
