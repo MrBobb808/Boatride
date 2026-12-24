@@ -158,7 +158,7 @@ export function newSave(story = false): SaveData {
   const s = settle(newGame());
   if (story) { s.flags.phaser_loadout_v1 = true; return s; }
   // Without the story nobody is there to ask: the old rules.
-  (s as PhaserSave).posts!.had = true;
+  (s as PhaserSave).posts = { had: true, open: {}, seen: {} };
   return earlyLoadout(s);
 }
 

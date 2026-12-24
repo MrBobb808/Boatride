@@ -2,8 +2,7 @@
 // anything reads it (roomPatches.ts): a door to walk out of at each post, Azriel moved to the gate he keeps, and the
 // watch-wall behind it. Painted in code and baked with the room's own props, so they cost a frame nothing.
 import { ROOMS, TILE } from '../shared';
-import { REST_ID, restGround } from '../../../remnant/src/game/restRoom';
-import { restHostProps } from '../../../remnant/src/render/envRest';
+import { REST_ID, restGround, restHostProps } from '../../../remnant/src/game/restRoom';
 import type { PostId } from './posts';
 
 /** Where each post is, in tiles. The board's is the plaza's own. */

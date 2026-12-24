@@ -49,9 +49,9 @@ try {
     const first = await focused(page);
     const ring = await E(page, () => { const s = getComputedStyle(document.activeElement); return s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0; });
     assert.ok(ring, `the focused control shows a ring (${first})`);
-    // The d-pad walks the screen, through the cards.
+    // The d-pad walks the screen, down through the posts and back up them.
     const seen = new Set([first]);
-    for (let i = 0; i < 6; i++) { await press(page, i < 3 ? B.down : B.right); seen.add(await focused(page)); }
+    for (let i = 0; i < 6; i++) { await press(page, i < 3 ? B.down : B.up); seen.add(await focused(page)); }
     assert.ok(seen.size >= 3, `the d-pad moves between the buttons (${[...seen].join(', ')})`);
     // ✕ on the Watch's card opens the Watch.
     await E(page, () => document.querySelector('[data-k=title_watch]').focus());

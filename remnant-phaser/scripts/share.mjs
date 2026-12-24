@@ -26,7 +26,7 @@ try {
   await E(page, () => { const w = window.__remnant.world; Object.assign(w.save.flags, { relic_taken: true, intro_done: true }); w.save.level = 12; w.persist(); });
   // (From the home screen: the first visit's `fresh` would begin a new journey again.)
   await page.goto(base + '?debug');
-  await until(page, () => document.querySelector('[data-k=title_trial]'));
+  await page.click('[data-k=title_proving]');
   await page.click('[data-k=title_trial]');
   await until(page, () => window.__remnant?.world?.room?.id === 'trial_arena' && !window.__remnant.world.transitioning);
   await until(page, () => window.__remnant.world.classic.ents.some((e) => e.isFoe), null, 90000);
