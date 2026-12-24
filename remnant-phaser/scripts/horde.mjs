@@ -285,7 +285,7 @@ try {
   await until(page, () => window.__remnant?.horde?.hero?.sprite && window.__remnant.game.scene.isActive('horde'));
   const t2 = await browser.newPage({ viewport: { width: 390, height: 844 } });
   t2.on('pageerror', (e) => errors.push(e.message));
-  await t2.goto(base + '?debug');
+  await t2.goto(base + '?debug&posts');
   await t2.waitForFunction(() => window.__remnant?.game?.scene?.isActive('title'), null, { timeout: 60000 });
   const label = await t2.evaluate(() => document.querySelector('[data-k=title_horde]')?.textContent);
   assert.ok(label?.startsWith('The Horde'), `the home offers the Horde (${label})`);
