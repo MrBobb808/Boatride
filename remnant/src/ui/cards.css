@@ -39,7 +39,9 @@
 .caption .ref { display: block; margin-top: 2px; color: var(--soft); font-size: calc(14px * min(var(--fs-k), 1.2)); }
 /* A scene can be skipped: the one thing left on screen while it plays, out of the way of a card that asks something. */
 .skip-scene { position: absolute; z-index: 8; pointer-events: none; top: max(10px, var(--sat)); right: max(12px, var(--sar)); display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 14px; border-radius: 4px; background: rgba(16,15,22,0.9); color: var(--bone); font: 600 var(--f14)/1.2 var(--read); }
-#ui:has(> .layer.full, > .menu, > .layer.dim:not(:has(.lore-card))) > .skip-scene { visibility: hidden; }
+#ui:has(> .layer.full, > .menu, > .layer.dim > .kcard:not(.lore-card)) > .skip-scene { visibility: hidden; }
+/* A trophy won as a scene begins stands under the word on skipping it. */
+#ui:has(> .skip-scene) > .valor-toast { top: calc(66px + var(--sat)); }
 /* What arrives while a page or a card is open waits under it. */
 #ui:has(> .menu, > .layer.dim, > .layer.full) > :is(.prompt, .caption), #ui:has(> .menu, > .layer.dim, > .layer.full) :is(.hint, .banner), #ui:has(> .layer.full) > .toasts { visibility: hidden; }
 .bars::before, .bars::after { content: ""; position: absolute; left: 0; right: 0; height: 0; background: #000; transition: height 0.5s ease; z-index: 1; pointer-events: none; }
@@ -60,7 +62,9 @@
 .dialogue .who { font: 400 var(--f17)/1.2 var(--title); color: var(--bone); } .dialogue .who small { color: var(--dim); font: 400 var(--f14) var(--read); margin-left: 10px; }
 .dialogue .text { margin-top: 4px; font: 400 var(--f17)/1.4 var(--word); color: var(--bone); min-height: 2.8em; }
 .dialogue .next { position: absolute; right: 12px; bottom: 10px; width: 9px; height: 9px; background: var(--gold); transform: rotate(45deg); font-size: 0; }
-.choices { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; } .choices .btn { justify-content: flex-start; text-align: left; font-weight: 400; }
+.choices { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; } .choices .btn { justify-content: flex-start; text-align: left; font-weight: 400; } .choices .btn:focus-visible { outline-offset: -3px; }
+/* Held sideways two answers stand side by side: the box is a button shorter, and those who speak stay in sight over it. */
+@media (orientation: landscape) and (max-height: 480px) { html:not(.text-xl, .text-xxl) .choices:has(> :nth-child(2):last-child) { flex-direction: row; } html:not(.text-xl, .text-xxl) .choices:has(> :nth-child(2):last-child) > .btn { flex: 1 1 0; } .dialogue:has(.choices > *) .text { min-height: 0; } }
 
 /* ---- a page over a run, a card over the scene */
 .layer.full ~ .layer.dim { z-index: 7; } .layer.full { padding: 0; background: var(--ground); z-index: 6; animation: bannerIn .12s ease-out; }

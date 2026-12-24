@@ -25,7 +25,7 @@ import { modeHost } from '../../../remnant/src/game/chapters';
 import { altarHost } from '../../../remnant/src/ui/altar';
 import { showMode } from '../../../remnant/src/ui/modes';
 import { openMenu } from '../../../remnant/src/ui/menus';
-import { postOpen, allPosts, hint, nextShut, POST_OF, PLACES, RING, type PostId } from './posts';
+import { postOpen, postState, met, allPosts, hint, nextShut, POST_OF, PLACES, RING, type PostId } from './posts';
 import { settleDay, progress, MARKS } from './day';
 import { AZRIEL_X, POST_X, restY, restSigns, fieldOf } from './restPosts';
 import { AskMark, PostStand, Settler, SETTLER_X } from './restArt';
@@ -35,8 +35,9 @@ import type { World } from '../scenes/World';
 
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const mark = (w: World, id: PostId, how: 'seen' | 'told' = 'seen') => { const p = w.save.posts!; (p[how] ??= {})[id] = 1; w.persist(); };
-/** Open, and its scene still to be played: never in a replay, New Game+, a check with every post open, or without the story. */
-export const waits = (w: World, id: PostId) => w.classic.storyEnabled && !allPosts && !w.save.ng && w.save.replay === undefined && !w.save.posts?.seen[id] && postOpen(w.save, id);
+/** Open, and its scene still to be played: never in a replay, New Game+, a check with every post open, or without the
+ * story. (A journey begun before the posts has them open from the first: there the scene waits for the post's own mark.) */
+export const waits = (w: World, id: PostId) => w.classic.storyEnabled && !allPosts && !w.save.ng && w.save.replay === undefined && !w.save.posts?.seen[id] && (w.save.posts?.had ? met : postOpen)(w.save, id);
 /** The scene still has its stage: the Rest, and this visit to it. */
 const here = (w: World, room = w.room) => () => w.scene.isActive() && w.room === room && room.id === REST_ID;
 
@@ -216,7 +217,7 @@ function torches(w: World) {
     if (!calm()) {
       w.tweens.add({ targets: t, alpha, duration: 700, delay });
       w.tweens.add({ targets: t, x: x - walk, y: y + walk * 0.1, duration: 14000 });
-      w.tweens.add({ targets: t, scale: scale * 1.18, duration: 260 + (delay % 7) * 40, delay, yoyo: true, repeat: -1 });
+      if (!settings.reduceFlashes) w.tweens.add({ targets: t, scale: scale * 1.18, duration: 260 + (delay % 7) * 40, delay, yoyo: true, repeat: -1 });
     }
     out.push(t);
   };
@@ -376,27 +377,41 @@ function stand(w: World, called?: PostId) {
 
 /** Go to a post that is still asking: to the Rest and its own spot there, its scene, then `start`. */
 export async function askAt(w: World, id: PostId, start: () => void) {
-  if (!waits(w, id)) {
-    // (A journey begun before the posts still has Chapter I's own scene of it to come.)
-    if (!w.save.posts!.had && !w.save.posts!.seen[id]) mark(w, id);
-    start(); return;
-  }
+  if (!waits(w, id)) { start(); return; }
   if (ONCE[id]) { mark(w, id); if (await once(w, id)) start(); return; }
   const scene = SCENES[id]!, away = w.room.id !== REST_ID;
   if (away || Math.abs(w.player.x / TILE - POST_X[id]!) > 18) {
+    const no = away && held(w);
+    if (no) { w.toast(no); return; }
     // Where the road was left, to be gone back to.
     if (away && !run(w)) w.save.posts!.back = { room: w.save.room, spawn: w.save.spawn };
-    await G.ui.fade(1, 0.35);
-    w.loadRoom(REST_ID, id);
+    await walkOut(w, REST_ID, id);
     stand(w, id);
     await G.ui.fade(0, 0.35);
     if (arriving) await arriving;
   }
-  if (!(await scene(w))) return;
+  let go = false;
+  try { go = await scene(w); } finally {
+    // A scene that lost its stage leaves nobody standing in its dark with the bars down.
+    if (!go && w.scene.isActive() && G.inCutscene) { G.ui.caption(null); nightfall(w, 0, 0); w.classic.story.cine(false); }
+  }
+  if (!go || !w.scene.isActive()) return;
   mark(w, id);
   // The Watch and the Horde fade in under the scene's own dark; what begins here begins with his hands free.
   if (id === 'proving' || id === 'wilds') w.classic.story.cine(false);
   start();
+}
+/** What keeps him where he is, in words, or null: nobody is called out of a fight, a run or a scene. */
+function held(w: World) {
+  const W = w.classic;
+  if (G.inCutscene || w.transitioning || w.player.dead) return 'Not now.';
+  if (W.bossActive || w.gateClosed || W.rallyT >= 0) return 'After this fight.';
+  return W.story.ch3.rounds.active || isWild(w.room.id) ? 'After this run.' : null;
+}
+/** To another room behind the fade, with no door taken on the way. */
+async function walkOut(w: World, room: string, spawn: string) {
+  w.transitioning = true;
+  try { await G.ui.fade(1, 0.35); w.loadRoom(room, spawn); } finally { w.transitioning = false; }
 }
 /** The scene the Rest opened with, while it plays. */
 let arriving: Promise<void> | null = null;
@@ -407,11 +422,21 @@ const asking = (w: World) => (['wall', 'board', 'field', 'proving', 'wilds'] as 
 // ---------------------------------------------------------------- the one who comes to him
 
 /** Someone from the Rest, walking up on the road to ask: who, for what, and how long since the room was entered. */
-let caller: { n: Npc; id: 'field' | 'wilds'; t: number; off: boolean } | null = null;
+let caller: { n: Caller; id: 'field' | 'wilds'; t: number; off: boolean } | null = null;
 let quiet = 0, since = 0;
 const LINES = { field: TOBIAH, wilds: MARA }, NEAR = 200;
 const asked = (w: World) => (['field', 'wilds'] as const).find((id) => waits(w, id) && !w.save.posts!.told?.[id]) ?? null;
 const foeNear = (w: World) => w.classic.ents.some((e) => e.isFoe && !e.remove && !e.dying && Math.abs(e.x - w.player.x) < NEAR && Math.abs(e.y - w.player.feet) < NEAR);
+/** Someone on the road: out of the dusk as he comes, and into it again as he goes, never there of a sudden. */
+class Caller extends Npc {
+  private seen = 0;
+  leaving = false;
+  update(dt: number) {
+    super.update(dt);
+    this.seen = Math.max(0, Math.min(1, this.seen + (this.leaving && this.walkTo !== null && Math.abs(this.walkTo - this.x) < 40 ? -dt * 1.8 : dt * 1.4)));
+  }
+  draw(c: Parameters<Npc['draw']>[0]) { if (this.seen <= 0) return; c.globalAlpha = this.seen; super.draw(c); }
+}
 /** Level ground from him out to one side, in px, to `most` tiles. */
 function clear(w: World, dir: number, most: number) {
   const row = Math.round(w.player.feet / TILE), c0 = Math.floor(w.player.x / TILE), g = w.classic;
@@ -444,7 +469,7 @@ export function tickMessenger(w: World, dt: number) {
     if (!w.canUseKit || !w.player.onGround || foeNear(w)) { n.walkTo = null; return; }
     n.walkTo = null; n.face = Math.sign(w.player.x - n.x) || 1; w.player.face = -n.face as 1 | -1;
     c.off = true; c.t = -1e6;
-    void deliver(w, c.id).then(() => { if (caller !== c) return; c.t = 0; n.walkTo = n.x + (Math.sign(n.x - w.player.x) || 1) * Math.max(3 * TILE, clear(w, Math.sign(n.x - w.player.x) || 1, 17)); });
+    void deliver(w, c.id).then(() => { if (caller !== c) return; c.t = 0; n.leaving = true; n.walkTo = n.x + (Math.sign(n.x - w.player.x) || 1) * Math.max(3 * TILE, clear(w, Math.sign(n.x - w.player.x) || 1, 17)); });
     return;
   }
   if (since > 25 || G.inCutscene || w.transitioning) return;
@@ -455,7 +480,7 @@ export function tickMessenger(w: World, dt: number) {
   if (quiet < 1.2 || w.classic.story.npc(WHO[id]!)) return;
   const l = clear(w, -1, 17), r = clear(w, 1, 17), dir = r > l ? 1 : -1, far = Math.max(l, r);
   if (far < 5 * TILE) { since = 99; return; }
-  const n = new Npc(WHO[id]!, w.player.x + dir * far, Math.round(w.player.feet / TILE) * TILE, -dir);
+  const n = new Caller(WHO[id]!, w.player.x + dir * far, Math.round(w.player.feet / TILE) * TILE, -dir);
   w.classic.add(n);
   caller = { n, id, t: 0, off: false };
 }
@@ -512,10 +537,10 @@ export function postsEntered(w: World) {
   if (!w.classic.storyEnabled) return;
   const s = w.save, go = w.classic, sign = restSigns(s), st = go.story;
   stand(w);
-  if (postOpen(s, 'field')) go.add(new PostStand(POST_X.field!, 'Go out to the field', () => w.toPost('field', () => w.enterHorde('field'))));
-  if (postOpen(s, 'wall')) go.add(new PostStand(POST_X.wall!, 'Keep the Watch', () => w.toPost('wall', () => w.enterWatch('wall')), sign.lamps ? [58, 60 + sign.lamps * 6] : null));
-  if (postOpen(s, 'proving')) go.add(new PostStand(POST_X.proving!, 'Stand in the ring', () => { if (waits(w, 'proving')) w.toPost('proving', startOf(w, 'proving')); else { showMode('trial'); openMenu('modes'); } }, sign.ring ? [18, 50 + sign.ring * 6] : null));
-  if (postOpen(s, 'wilds')) go.add(new PostStand(POST_X.wilds!, 'Cross the Wilderness', () => w.toPost('wilds', () => { s.spawn = 'wilds'; wildsCard(w); })));
+  if (postOpen(s, 'field')) go.add(new PostStand(POST_X.field!, 'Go out to the field', () => void askAt(w, 'field', startOf(w, 'field'))));
+  if (postOpen(s, 'wall')) go.add(new PostStand(POST_X.wall!, 'Keep the Watch', () => void askAt(w, 'wall', startOf(w, 'wall')), sign.lamps ? [58, 60 + sign.lamps * 6] : null));
+  if (postOpen(s, 'proving')) go.add(new PostStand(POST_X.proving!, 'Stand in the ring', () => { if (waits(w, 'proving')) void askAt(w, 'proving', startOf(w, 'proving')); else { showMode('trial'); openMenu('modes'); } }, sign.ring ? [18, 50 + sign.ring * 6] : null));
+  if (postOpen(s, 'wilds')) go.add(new PostStand(POST_X.wilds!, 'Cross the Wilderness', () => { s.spawn = 'wilds'; void askAt(w, 'wilds', startOf(w, 'wilds')); }));
   for (const id of ['wall', 'board', 'field', 'proving', 'wilds'] as const) { const n = waits(w, id) && st.npc(WHO[id]!); if (n && (id === 'wall' || id === 'board' || Math.abs(n.x - AT[id]! * TILE) < 40)) go.add(new AskMark(n, 58, () => waits(w, id) && !G.inCutscene)); }
   for (let i = 0; i < Math.min(sign.settlers, settings.quality === 'low' ? 2 : 6); i++) go.add(new Settler(SETTLER_X[i], i));
 }
@@ -567,13 +592,13 @@ export function installPosts(w: World) {
   modeHost.label = 'The Rest';
   modeHost.hidden = () => { const p = w.save.posts!; return !p.had && !allPosts && !w.save.visited.includes(REST_ID) && !PLACES.some((id) => p.seen[id]); };
   modeHost.next = () => { const id = nextShut(w.save, [...PLACES, ...RING]); return id && hint(id); };
-  modeHost.asks = (m) => { const id = POST_OF[m]; return id && WHO[id] && waits(w, id) ? NAMES[WHO[id]!] : null; };
+  modeHost.asks = (m) => { const id = POST_OF[m]; return id && WHO[id] && postState(w.save, id) === 'asked' ? NAMES[WHO[id]!] : null; };
   modeHost.enter = (m, start) => { const id = POST_OF[m]; if (id) w.toPost(id, start); else start(); };
   modeHost.ring = { where: 'on the rise at the Rest', more: ' Azriel will be at the stones.', hint: 'The proving ring stands at Remnant\'s Rest: endless rounds that grow with you. Travel there from any altar.' };
   altarHost.first = (id) => {
     const b = w.save.posts?.back;
     if (id !== REST_ID || !b || !ROOMS[b.room]) return null;
-    return { k: 'altar_road', icon: 'journey', name: 'Return to the road', sub: ROOMS[b.room].name, go: () => { void (async () => { await G.ui.fade(1, 0.35); w.loadRoom(b.room, b.spawn); await G.ui.fade(0, 0.35); })(); } };
+    return { k: 'altar_road', icon: 'journey', name: 'Return to the road', sub: ROOMS[b.room].name, go: () => { void walkOut(w, b.room, b.spawn).then(() => G.ui.fade(0, 0.35)); } };
   };
   hintHost.line = () => { const id = w.room.id === REST_ID || w.save.replay !== undefined ? null : asking(w); return id ? `${NAMES[WHO[id]!]} waits at the Rest.` : null; };
   w.events.once('shutdown', () => {

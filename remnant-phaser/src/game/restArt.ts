@@ -163,6 +163,7 @@ restHostProps.rest_boardlamp = (c) => {
 
 /** A small gold mark over whoever, or whatever, is asking. */
 export class AskMark extends Entity {
+  private still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   constructor(private at: Entity, private up: number, private on: () => boolean) {
     super(at.x, at.y, 4, 4);
     this.layer = 9; this.grav = 0; this.collide = false;
@@ -170,7 +171,7 @@ export class AskMark extends Entity {
   update() { this.x = this.at.x; this.y = this.at.y; if (this.at.remove) this.remove = true; }
   draw(c: Ctx) {
     if (!this.on()) return;
-    const x = Math.round(this.x), y = Math.round(this.y - this.up + Math.sin(G.time * 2.4) * 2);
+    const x = Math.round(this.x), y = Math.round(this.y - this.up + (this.still ? 0 : Math.sin(G.time * 2.4) * 2));
     for (let i = 0; i < 6; i++) { box(c, O, x - i - 1, y - 6 + i, i * 2 + 2, 1); box(c, O, x - i - 1, y + 6 - i, i * 2 + 2, 1); }
     box(c, O, x - 7, y, 14, 1);
     for (let i = 0; i < 5; i++) { box(c, '#ffe6a8', x - i, y - 4 + i, i * 2 || 1, 1); box(c, '#d8a848', x - i, y + 4 - i, i * 2 || 1, 1); }

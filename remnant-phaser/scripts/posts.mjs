@@ -75,7 +75,7 @@ try {
   const ALL = 'wall,board,field,proving,wilds,daily,rush,gauntlet,extreme';
   assert.deepEqual(old.road, { open: 'wall,board,field', asked: '', had: true, seen: '' }, 'on the road of Chapter I an old save keeps the Watch and the Horde');
   assert.deepEqual([old.relic.open, old.relic.asked], [ALL.replace('rush,', ''), ''], 'with the relic, all but the Rush');
-  assert.deepEqual([old.end.open, old.end.asked, old.end.seen], [ALL, '', 'wall,board'], 'past Chapter I nobody introduces themselves');
+  assert.deepEqual([old.end.open, old.end.asked, old.end.seen], [ALL, '', 'wall,board,field'], 'whoever has a mark behind it already introduces nobody');
   assert.deepEqual([old.late.open, old.late.asked], [ALL, ''], 'late in the journey, everything');
   assert.deepEqual([old.fresh.open, old.fresh.had], ['', false], 'a journey not yet begun has none');
   assert.ok(old.bad.every(Boolean), `a damaged record falls to the old rules, never to shut (${old.bad})`);
