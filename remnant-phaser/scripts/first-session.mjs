@@ -190,6 +190,9 @@ try {
     await page.goto(base + '?debug&nostory&autostart&fresh&fixedstep'); await world(page);
     await E(page, () => { const w = window.__remnant.world; Object.assign(w.save.flags, { intro_done: true, ending_done: true }); w.persist(); });
     await page.goto(base + '?debug&autostart&fixedstep'); await world(page);
+    // The Sundered Chains' news waits in the save until it has been told (scripts/posts-ways.mjs): told before any scene
+    // begins, so that how long one lasts does not decide which side of its end the news falls on.
+    await until(page, () => window.__remnant.world.save.flags.sundered_chains && !window.__remnant.world.save.flags.chains_news);
     const blank = await E(page, () => JSON.stringify(window.__remnant.world.save));
     /** Play a scene to its end, from the same save: read line by line, or with Space held. What it leaves in the save and the room. */
     const run = async (scene, skip) => {
