@@ -310,7 +310,7 @@ try {
       /** A monarch (by its stage) in a phase, `d` px from the hero at bearing `a`; nothing else on the field. */
       D.face = (stage, phase, d, a, dice) => {
         seed = dice; h.startStage(stage); h.boss?.destroy(); h.boss = null; h.hazards.clear(); h.swarm.clearShots(0, 0, 1e9); h.swarm.clear(); h.pickups.clear();
-        h.hero.x = h.hero.y = 0; h.hero.vx = h.hero.vy = 0; h.invuln = 0; h.dead = false; h.hp = h.maxHp; h.auto = false; h.autoMx = h.autoMy = 0; h.raiseBoss();
+        h.hero.x = h.hero.y = 0; h.hero.vx = h.hero.vy = 0; h.invuln = 0; h.dead = false; h.hp = h.maxHp; h.auto = false; h.autoMx = h.autoMy = 0; h.fastEntrance = true; h.raiseBoss();
         const b = h.boss; b.x = Math.cos(a) * d; b.y = Math.sin(a) * d; b.phase = phase; b.hp = b.maxHp * [0.9, 0.4, 0.15][phase - 1];
         D.hits = 0; D.first = 0; D.clock = 0;
         return b;
@@ -573,7 +573,7 @@ try {
       e.t = 23.99; e.life = 1; h.hero.x = e.x - 700; h.hero.y = e.y; const worth = D.xp(); D.step(0.05);
       out.won = e.won.caravan; out.live = h.pickups.list.filter((d) => d.alive).length; out.worth = [worth, D.xp()]; const c = cache(); out.chest = !!c && Math.hypot(c.x - e.x, c.y - e.y) < 20;
       const loot = h.loot.length, n = h.pickups.live, card = h.openCleared; let shown = null; h.openCleared = () => { shown = h.loot.length - loot; };
-      h.stageT = 200; D.step(0.1); h.boss.hit(1e12); D.step(0.05); h.boss?.hit(1e12); D.step(0.05); h.boss?.hit(1e12); D.step(4, () => shown === null); h.openCleared = card;
+      h.fastEntrance = true; h.stageT = 200; D.step(0.1); h.boss.hit(1e12); D.step(0.05); h.boss?.hit(1e12); D.step(0.05); h.boss?.hit(1e12); D.step(4, () => shown === null); h.openCleared = card;
       out.live2 = n; out.shown = shown; out.left = !!cache();
       return out;
     });

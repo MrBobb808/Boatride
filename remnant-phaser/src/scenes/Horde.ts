@@ -24,7 +24,7 @@ import { haptic } from '../../../remnant/src/core/haptics';
 import { input } from '../../../remnant/src/core/input';
 import { shakeScale } from '../classic/shim/settings';
 import { smoothShake, frameFreeFollow, impact, type Tier } from '../game/feel';
-import { BIOMES, BOSS_HP, BOSS_NAMES, FOES, HEROES, WEAPONS, EVOLUTIONS, PASSIVES, RELICS, RELIC_SLOTS, stageTime, stageHp, stageDmg, type Biome, type HeroId, type LandId, type PassiveId, type WeaponId } from '../game/horde/defs';
+import { BIOMES, BOSS_HP, BOSS_NAMES, FOES, HEROES, WEAPONS, EVOLUTIONS, PASSIVES, RELICS, RELIC_SLOTS, stageTime, stageHp, stageDmg, type Biome, type HeroId, type BossId, type LandId, type PassiveId, type WeaponId } from '../game/horde/defs';
 import { Terrain, hordeTextures } from '../game/horde/ground';
 import { Swarm, rimSheets, type Foe } from '../game/horde/foes';
 import { HordeHero } from '../game/horde/hero';
@@ -35,6 +35,8 @@ import { kitOf, kitStats, kitGainXp } from '../game/heroKit';
 import type { HordeBoss } from '../game/horde/boss';
 import { monarch } from '../game/horde/monarchs';
 import { Hazards } from '../game/horde/hazards';
+import { Elites } from '../game/horde/elites';
+import { Fall } from '../game/horde/fall';
 import { Waves, FIELD } from '../game/horde/waves';
 import { FieldLight } from '../game/horde/light';
 import { Dangers, FLOOD } from '../game/horde/dangers';
@@ -53,6 +55,7 @@ import { calm, int, pct, count } from '../../../remnant/src/core/fmt';
 import { READ } from '../game/hud/kit';
 import { startScene } from '../game/scenes';
 import { lateArt, finishLateArt } from '../game/lateArt';
+import { calmMotion } from '../game/ultimateFilm';
 
 /** How much of the world the shorter side of the screen shows. */
 const VIEW = 440;
@@ -104,6 +107,15 @@ export class Horde extends Phaser.Scene {
   hazards!: Hazards;
   /** The stage's one event (game/horde/events.ts), and the embers its caravans have added to the run. */
   event!: StageEvents;
+  /** The stage's own elites, by name and nature (game/horde/elites.ts), and a monarch's fall (game/horde/fall.ts). */
+  elites!: Elites;
+  fallen!: Fall;
+  /** For the checks: a monarch is there at once, with no coming. */
+  fastEntrance = false;
+  /** How often each monarch has been met in this run: only the first coming is the long one. */
+  private met: Partial<Record<BossId, number>> = {};
+  /** How far the view has drawn in on a coming monarch (0 to 1). */
+  private cine = 0;
   /** The formations that come between (game/horde/waves.ts). */
   waves!: Waves;
   /** The dark and the lamps (game/horde/light.ts), and what the land does of itself (game/horde/dangers.ts). */
@@ -264,6 +276,8 @@ export class Horde extends Phaser.Scene {
     this.light = new FieldLight(this);
     this.dangers = new Dangers(this);
     this.gate = new RestGate(this);
+    this.elites = new Elites(this);
+    this.fallen = new Fall(this);
     this.event.seed = `run:${Math.random()}`;
     // The scene object outlives a run left mid-fight.
     this.boss = null;
@@ -319,7 +333,7 @@ export class Horde extends Phaser.Scene {
   private reset() {
     this.stage = 1; this.stageT = 0; this.level = 1; this.xp = 0; this.kills = 0; this.silver = 0; this.gemXp = 0; this.loot = [];
     for (const k of Object.keys(this.passives) as PassiveId[]) this.passives[k] = 0;
-    this.gauges = { elior: 0, tirzah: 0, uri: 0, barak: 0 }; this.rerolls = 3 + this.bb.redraws; this.banishes = 3 + this.bb.banishes; this.banned = new Set(); this.tagUntil = 0; this.tags = this.trinities = this.evolutions = 0; this.formT = 0; this.formUses = 0; this.prayed = false; this.starred = false; this.uriLevels = 0; this.barakLevels = 0; this.dead = false; this.banked = false; this.pendingLevels = 0; this.eventEmbers = 0; this.deedNews = []; this.giftName = ''; this.giftRelic = false; this.crossed = []; this.nextLand = null; this.folk = 0; this.rich = 1; this.openT = 0;
+    this.gauges = { elior: 0, tirzah: 0, uri: 0, barak: 0 }; this.rerolls = 3 + this.bb.redraws; this.banishes = 3 + this.bb.banishes; this.banned = new Set(); this.tagUntil = 0; this.tags = this.trinities = this.evolutions = 0; this.formT = 0; this.formUses = 0; this.prayed = false; this.starred = false; this.uriLevels = 0; this.barakLevels = 0; this.dead = false; this.banked = false; this.pendingLevels = 0; this.eventEmbers = 0; this.deedNews = []; this.giftName = ''; this.giftRelic = false; this.crossed = []; this.nextLand = null; this.folk = 0; this.rich = 1; this.openT = 0; this.met = {}; this.cine = 0;
     this.maxHp = this.hp = this.baseMaxHp();
     this.cds = { dash: 0, skill: 0, form: 0, switch: 0 };
   }
@@ -344,9 +358,9 @@ export class Horde extends Phaser.Scene {
     if (this.firstRun) this.event.stage(1, 'caravan');
     this.openT = matchMedia('(prefers-reduced-motion: reduce)').matches ? CALM_T : OPENING_T;
     this.gate.open(this.hero.x, this.hero.y);
-    if (this.night) this.ui.banners('The Long Night', 'Hold until the fifth monarch falls', 2.6, true);
-    else if (this.daily) this.ui.banners('Today\'s Horde', `${dayHorde().mut.name}, ${this.dayFirst ? 'your ranked run' : 'practice'}`, 2.6, true);
-    else this.ui.banners('The Field', 'Hold until the road is clear', 2.6, true);
+    if (this.night) this.ui.banners('The Long Night', 'Hold until the fifth monarch falls', 2.6, 'gate');
+    else if (this.daily) this.ui.banners('Today\'s Horde', `${dayHorde().mut.name}, ${this.dayFirst ? 'your ranked run' : 'practice'}`, 2.6, 'gate');
+    else this.ui.banners('The Field', 'Hold until the road is clear', 2.6, 'gate');
   }
 
   private startStage(n: number, land: Biome = this.nextLand ?? BIOMES[(n - 1) % BIOMES.length]) {
@@ -354,7 +368,7 @@ export class Horde extends Phaser.Scene {
     this.biome = land; this.nextLand = null; this.rich = 1; this.openT = 0;
     if (n === 1) this.crossed = [];
     this.crossed.push(land.id);
-    this.gate.hide();
+    this.gate.hide(); this.fallen.clear(); this.elites.clear(); this.swarm.hold = null; this.cine = 0;
     this.terrain.set(this.biome); rimSheets(this, this.biome.foes); this.light.set(this.biome); this.chillT = 0;
     this.event.stage(n);
     this.waves.stage(); this.dangers.stage();
@@ -412,6 +426,8 @@ export class Horde extends Phaser.Scene {
   }
   /** A Phantom chain has him. */
   get carried() { return this.lockT > 0; }
+  /** A monarch is coming, or has just fallen: for that moment nothing on the field harms or is harmed. */
+  get hush() { return !!this.boss?.entering || this.fallen.live; }
   get standing() { return !this.dead; }
   /** A level-up card with no level (the altar's). */
   gift(name: string) { this.pendingLevels++; this.giftName = name; }
@@ -419,7 +435,7 @@ export class Horde extends Phaser.Scene {
   welcome(n: number) { this.folk += n; this.ui.count(n); }
 
   private spawning(dt: number) {
-    if (this.cleared || this.openT > 0) return;
+    if (this.cleared || this.openT > 0 || this.boss?.entering) return;
     const n = this.stage, t = this.stageT;
     this.event.due(t);
     const cap = Math.min(FIELD, 34 + n * 16 + t * 1.1) * (this.boss ? 0.45 : 1);
@@ -440,28 +456,50 @@ export class Horde extends Phaser.Scene {
     if (this.eliteT <= 0 && !this.boss) {
       this.eliteT = 34;
       const id = this.biome.foes[2 + Math.floor(Math.random() * (this.biome.foes.length - 2))];
-      if (this.spawnFoe(undefined, undefined, id, true)) this.ui.toast('An elite approaches · it carries a chest');
+      const f = this.spawnFoe(undefined, undefined, id, true);
+      if (f) this.ui.toast(`${this.elites.name(f)} approaches · it carries a chest`);
     }
     if (!this.boss && t >= this.stageEnd) this.raiseBoss();
   }
 
   private raiseBoss() {
     this.event.close();
-    const p = this.ring(-30), id = this.biome.boss;
-    this.boss = monarch(this, id, p.x, p.y, BOSS_HP[id] * this.foeHp * (1 + this.stage * 0.08), 13 * this.foeDmg);
-    this.ui.banners(this.boss.name, `${this.boss.title}, stage ${this.stage}`, 3);
-    music.play(id);
+    const p = this.ring(-30), id = this.biome.boss, times = (this.met[id] = (this.met[id] ?? 0) + 1), wide = this.span.w > this.span.h;
+    // It comes over him; sideways, where the view is low, at his side.
+    if (!this.fastEntrance) { p.x = this.hero.x + (wide ? this.hero.face * 150 : 0); p.y = this.hero.y - (wide ? 24 : 150); }
+    const b = this.boss = monarch(this, id, p.x, p.y, BOSS_HP[id] * this.foeHp * (1 + this.stage * 0.08), 13 * this.foeDmg);
+    if (this.fastEntrance) { this.named(b); return; }
+    b.come(calmMotion() ? 'calm' : times > 1 ? 'again' : 'first');
+    this.swarm.hold = { x: p.x, y: p.y, r: 220 }; this.swarm.clearShots(p.x, p.y, 1e5); this.hazards.lift();
+    music.stop(0.4); sfx('rumble', { vol: 0.6 }); haptic('phase');
+  }
+  /** The monarch roars, and is named. */
+  named(b: HordeBoss) {
+    this.ui.banners(b.name, `${b.title}, stage ${this.stage}`, 3, 'foe');
+    music.play(b.id);
     sfx('monarchRoar'); this.shake(0.01, 400); haptic('phase');
   }
+  /** While one comes the dark closes in, the view leans toward it and two bars frame it; then they go. */
+  private stageLight(raw: number) {
+    this.terrain.shows = this.boss;
+    const b = this.boss?.entering ? this.boss : null;
+    if (!b && !this.cine) return;
+    this.cine = b && b.known <= 0 ? Math.min(1, this.cine + raw / 0.35) : Math.max(0, this.cine - raw / 0.6);
+    const u = this.cine * this.cine * (3 - 2 * this.cine), cam = this.cameras.main, still = calmMotion();
+    if (!this.held) this.light.depth = 1 + (0.85 / this.biome.deep - 1) * u;
+    this.ui.letterbox(still ? 0 : u);
+    if (!still) { cam.setZoom(this.baseZoom * (1 + 0.06 * u)); if (b) { this.lean.x = b.x - this.hero.x; this.lean.y = b.y - this.hero.y; } cam.setFollowOffset(-this.lean.x * 0.28 * u, 12 - this.lean.y * 0.28 * u); }
+    if (!this.boss?.entering && this.swarm.hold && !this.fallen.live) this.swarm.hold = null;
+  }
+  private readonly lean = { x: 0, y: 0 };
 
   private bossFell() {
     const b = this.boss!;
     this.cleared = true;
     this.arsenal.boom('vfx-transform', 8, 8, b.x, b.y - 30, 0.9, 1.4);
     this.land('huge'); sfx('finisher');
-    this.slowMo(0.25, 1.2);
-    // Every foe on the field falls with it, and every gem flies home.
-    for (const f of this.swarm.list) if (f.alive) this.kill(f, false);
+    this.slowMo(0.12, 0.5);
+    this.elites.clear();
     this.swarm.clearShots(b.x, b.y, 1e5); this.hazards.clear(); this.hazards.update(0); this.dangers.clear();
     this.pickups.gather();
     const tier = Math.min(4, 1 + Math.floor(this.stage / 2));
@@ -475,18 +513,21 @@ export class Horde extends Phaser.Scene {
     this.evolve();
     this.rerolls++; this.banishes++;
     this.welcome(FOLK.monarch);
-    this.ui.banners(`${b.name} falls`, 'Its crown is broken', 2.2);
-    if (spoil.legend && LEGENDS[spoil.legend]) { const id = spoil.legend; this.time.delayedCall(1300, () => { sfx('lootRare'); this.ui.banners(`${rankedName(this.save, id).toUpperCase()}`, `${ITEMS[spoil.item!].name} · a Legendary Power, banked with the run. ${teachLine(this.save, spoil)}`, 2.4); }); }
-    b.destroy();
+    this.ui.banners(`${b.name[0]}${b.name.slice(1).toLowerCase()} falls`, 'Its crown is broken', 2.2, 'foe');
+    if (spoil.legend && LEGENDS[spoil.legend]) { const id = spoil.legend; this.time.delayedCall(1300, () => { sfx('lootRare'); this.ui.banners(`${rankedName(this.save, id).toUpperCase()}`, `${ITEMS[spoil.item!].name} · a Legendary Power, banked with the run. ${teachLine(this.save, spoil)}`, 2.4, 'foe'); }); }
     this.boss = null;
     music.play('victory');
-    this.time.delayedCall(2400, () => this.openCleared(spoil));
+    // Every foe on the field falls with it, swept away from where it stood, and every gem flies home.
+    this.fallen.begin(b, () => this.openCleared(spoil));
   }
+  /** One of the horde swept away by its monarch's fall: its gem goes straight to him. */
+  sweep(f: Foe) { const x = f.x, y = f.y, v = f.xp; this.swarm.burn(f); this.pickups.drop('gem', x, y, v, true); }
 
   // ---------------------------------------------------------------- the step
 
   update(_t: number, delta: number) {
-    const raw = Math.min(delta / 1000, 1 / 20);
+    // What is only shown keeps to the real clock, however few frames there are.
+    const raw = Math.min(delta / 1000, 1 / 20), real = Math.min(delta / 1000, 0.25);
     if (this.overlay) { input.poll(); this.terrain.update(0, this.cameras.main.worldView, this.hero.x, this.hero.y); this.light.update(0, 0, this.terrain, this.cameras.main.worldView); this.ui.update(0, this.readout(), true); return; }
     if (this.slowT > 0) { this.slowT -= raw; if (this.slowT <= 0) this.slow = 1; }
     const dt = raw * this.slow;
@@ -502,7 +543,7 @@ export class Horde extends Phaser.Scene {
       // Moving, except for a moment after a blink and while a Phantom chain carries the hero.
       mx = this.ui.mx; my = this.ui.my;
       // AUTO steers while the stick rests (a thumb on it takes over at once).
-      if (this.auto && !this.held && !mx && !my) { this.steered = true; this.autoSteer(dt); mx = this.autoMx; my = this.autoMy; }
+      if (this.auto && !this.held && !mx && !my && !this.boss?.entering) { this.steered = true; this.autoSteer(dt); mx = this.autoMx; my = this.autoMy; }
       this.dashT = Math.max(0, this.dashT - dt); this.lockT = Math.max(0, this.lockT - dt); this.impactCd = Math.max(0, this.impactCd - raw);
       if (this.dashT > 0 || this.lockT > 0) mx = my = 0;
       this.hero.vx = mx * this.speed; this.hero.vy = my * this.speed;
@@ -513,11 +554,12 @@ export class Horde extends Phaser.Scene {
     }
     this.hero.update(dt, mx, my, this.dashT > 0, this.invuln > 0);
     const view = this.cameras.main.worldView;
+    this.stageLight(real);
     this.swarm.update(dt, this.hero.x, this.hero.y, view);
-    this.waves.draw();
+    this.waves.draw(); this.elites.update(dt);
     if (!this.dead) this.touchDamage();
     this.shaman.update(dt);
-    this.boss?.update(dt);
+    this.boss?.update(this.boss.entering ? real : dt); this.fallen.update(real);
     this.hazards.update(dt); this.dangers.update(dt);
     this.event.update(dt); this.gate.update(dt);
     if (this.boss && !this.boss.alive) this.bossFell();
@@ -532,7 +574,7 @@ export class Horde extends Phaser.Scene {
     }
     this.ui.update(raw, this.readout());
     if (this.held && this.gate.risen && !this.overlay) this.openResults(true);
-    else if (this.pendingLevels > 0 && !this.overlay && !this.dead && !this.held && this.openT <= 0) this.openLevelUp();
+    else if (this.pendingLevels > 0 && !this.overlay && !this.dead && !this.held && this.openT <= 0 && !this.hush) this.openLevelUp();
   }
 
   private readout() {
@@ -543,7 +585,7 @@ export class Horde extends Phaser.Scene {
       hero: KIT[this.heroId].name, heroId: this.heroId, other: KIT[other].name,
       cd: { dash: this.cds.dash / (1.8 * this.cdMult), skill: this.cds.skill / this.skillCd(), form: 0, switch: this.cds.switch / 5 },
       gauge: this.gauge, form: this.formT / FORM_TIME, gauges: HEROES.map((id) => this.gauges[id]), trinity: this.trinityReady && this.formT <= 0, tag: this.tagOpen,
-      boss: this.boss ? { name: this.boss.name, title: this.boss.title, hp: this.boss.hp, max: this.boss.maxHp } : null,
+      boss: this.boss && this.boss.known > 0 ? { name: this.boss.name, title: this.boss.title, hp: this.boss.hp * this.boss.known, max: this.boss.maxHp } : null,
       event: this.event.line,
     };
   }
@@ -648,6 +690,8 @@ export class Horde extends Phaser.Scene {
     for (const a of this.ui.pressed) {
       if (a === 'pause') { if (!this.dead) this.openPause(); continue; }
       if (this.dead) continue;
+      // Nothing is spent on a monarch that cannot be struck yet; the dash passes its coming by.
+      if (this.hush && (a !== 'dash' || this.boss?.skip())) continue;
       if (a === 'dash' && this.cds.dash <= 0) {
         this.blink();
       } else if (a === 'skill' && this.cds.skill <= 0) {
@@ -826,11 +870,12 @@ export class Horde extends Phaser.Scene {
 
   /** A weapon's blow on a foe: the hero's strength, the run's Might, a chance to strike true. True if it fell. */
   damage(f: Foe, base: number, dx: number, dy: number, knock: number) {
-    if (!f.alive) return false;
+    if (!f.alive || this.hush) return false;
     const crit = Math.random() < this.crit, dmg = base * this.dmgMult * (crit ? 1.6 + this.d.critDmg * 0.5 : 1);
     f.hp -= dmg; f.flashT = 0.06;
-    const k = knock / Math.max(1, f.mass * 0.6);
-    f.kx += dx * k; f.ky += dy * k;
+    // A ward holds its bearer where it stands, until it is struck through.
+    if (f.ward > 0) { f.slowT = 0; if ((f.ward -= dmg) <= 0) this.elites.broke(f); }
+    else { const k = knock / Math.max(1, f.mass * 0.6); f.kx += dx * k; f.ky += dy * k; }
     if (crit || dmg > f.maxHp * 0.5 || this.numT <= 0) this.number(f.x, f.y - 20 * f.kind.scale, dmg, crit);
     if (crit) this.arsenal.impact(f.x, f.y - 12, true);
     if (f.hp <= 0) { this.kill(f, true); return true; }
@@ -840,7 +885,7 @@ export class Horde extends Phaser.Scene {
   /** A blow on the monarch, if it reaches; true if it did. */
   bossHit(x: number, y: number, r: number, base: number, single = false) {
     const b = this.boss;
-    if (!b || !b.alive || (b.x - x) ** 2 + (b.y - 30 - y) ** 2 > (r + b.r) ** 2) return false;
+    if (!b || !b.alive || b.entering || (b.x - x) ** 2 + (b.y - 30 - y) ** 2 > (r + b.r) ** 2) return false;
     const crit = Math.random() < this.crit, dmg = base * this.dmgMult * (crit ? 1.6 : 1);
     const dealt = b.hit(dmg);
     this.gauge = Math.min(1, this.gauge + dmg / (b.maxHp * 4));
@@ -850,6 +895,7 @@ export class Horde extends Phaser.Scene {
 
   /** A land's danger strikes a foe: a share of what a common one here can bear. */
   scald(f: Foe, share: number) {
+    if (this.hush) return;
     f.hp -= FOES[this.biome.foes[0]].hp * this.foeHp * share; f.flashT = 0.06;
     if (f.hp <= 0) this.kill(f, true);
   }
@@ -858,7 +904,7 @@ export class Horde extends Phaser.Scene {
 
   private kill(f: Foe, reward: boolean) {
     const x = f.x, y = f.y, xp = f.xp * (f.cursed ? 2 : this.event.gems), more = f.more;
-    this.swarm.kill(f);
+    this.swarm.kill(f); if (f.trait) this.elites.fell(f);
     this.arsenal.death(x, y);
     if (!reward) { this.pickups.drop('gem', x, y, f.xp); return; }
     this.kills++;
@@ -868,20 +914,22 @@ export class Horde extends Phaser.Scene {
     this.pickups.drop('gem', x, y, xp);
     for (let i = 0; i < more; i++) this.pickups.drop('gem', x + 10, y + 4, xp);
     this.waves.fell(f);
-    if (f.elite) { if (!f.cursed) this.pickups.drop('chest', x, y, 1); haptic('kill'); this.impact(x, y - 16, 1); }
+    if (f.elite) { if (!f.cursed) this.pickups.drop('chest', x, y, 1); haptic('kill'); this.impact(x, y - 16, 1); this.fallen.shatter(x, y, 4, 34); }
     else if (Math.random() < COIN) this.pickups.drop('coin', x + 6, y, Math.ceil((1 + this.stage * 0.5) * this.fortune));
     else if (Math.random() < 0.012) this.pickups.drop('heart', x - 6, y, 1);
   }
 
   /** The horde's touch hurts. */
   private touchDamage() {
-    if (this.invuln > 0) return;
-    this.swarm.near(this.hero.x, this.hero.y - 6, 12, (f) => { this.hurtHero(f.dmg); return true; });
+    if (this.invuln > 0 || this.hush) return;
+    // The first half minute of a run is for finding one's feet: a touch then costs a fifth less.
+    const k = this.stage === 1 && this.stageT < 30 ? 0.8 : 1;
+    this.swarm.near(this.hero.x, this.hero.y - 6, 12, (f) => { this.hurtHero(f.dmg * k); return true; });
   }
 
   /** A blow on the hero: true if it landed. */
   hurtHero(dmg: number) {
-    if (this.invuln > 0 || this.dead || this.overlay) return false;
+    if (this.invuln > 0 || this.dead || this.overlay || this.hush) return false;
     this.hp -= dmg * (1 - this.armor);
     this.invuln = 0.55; this.hero.hurtT = 0.2;
     sfx('hurt', { vol: 0.5 }); haptic('hurt'); this.land('small');
@@ -1117,7 +1165,7 @@ export class Horde extends Phaser.Scene {
     if ((this.night && this.stage >= NIGHT_STAGES) || (this.sally && this.stage >= SALLY_STAGES)) {
       this.held = true;
       this.gate.dawn(this.hero.x, this.hero.y);
-      this.ui.banners('Dawn', 'The road is clear', 2.4, true); sfx('gatesOpen', { vol: 0.6 }); haptic('phase');
+      this.ui.banners('Dawn', 'The road is clear', 2.4, 'gate'); sfx('gatesOpen', { vol: 0.6 }); haptic('phase');
       return;
     }
     this.pauseField(true);

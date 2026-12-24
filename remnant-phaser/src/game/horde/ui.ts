@@ -99,6 +99,7 @@ export class HordeUI {
     if (!h.textures.exists('action-dodge')) bakeActionIcons(h);
     if (!h.textures.exists('ability-rain')) bakeAbilityIcons(h);
     const ul = <T extends Phaser.GameObjects.GameObject>(o: T) => h.ul(o);
+    for (let i = 0; i < 2; i++) this.frame.push(ul(h.add.image(0, 0, '__WHITE').setTint(0x000000).setVisible(false)));
     this.bars = ul(h.add.graphics());
     this.stickG = ul(h.add.graphics());
     dropHudTextures(h);
@@ -190,12 +191,15 @@ export class HordeUI {
   /** Where each button sits on screen, in CSS pixels (for the checks). */
   get spots() { const o: Record<string, { x: number; y: number; r: number }> = {}; for (const b of this.buttons) o[b.a] = { x: b.x / this.k, y: b.y / this.k, r: b.r / this.k }; o.pause = { x: this.pause.x / this.k, y: this.pause.y / this.k, r: this.pause.r / this.k }; return o; }
 
-  /** `clear`: out of the way of the gate, over it upright and under him sideways. */
-  banners(title: string, sub = '', dur = 2.4, clear = false) {
-    const y = clear ? this.clearY : this.bannerY; this.banner.setY(y); this.bannerSub.setY(y + 21 * this.T * this.k);
+  /** `at` 'gate': out of the way of the gate, over it upright and under him sideways; 'foe': under him, so a monarch is seen. */
+  banners(title: string, sub = '', dur = 2.4, at: 'gate' | 'foe' | '' = '') {
+    const y = at === 'gate' ? this.clearY : at === 'foe' ? this.H * (this.H > this.W ? 0.575 : 0.66) : this.bannerY; this.banner.setY(y); this.bannerSub.setY(y + 21 * this.T * this.k);
     this.banner.setText(calm(title)).setScale(1); this.bannerSub.setText(sub); this.bannerT = dur;
     const room = this.W - 32 * this.k; if (this.banner.width > room) this.banner.setScale(room / this.banner.width);
   }
+  /** The two bars that frame a coming monarch, under everything else on the screen: `u` of the way in. */
+  private frame: Phaser.GameObjects.Image[] = [];
+  letterbox(u: number) { const t = this.H * 0.1; this.frame.forEach((b, i) => b.setVisible(u > 0).setDisplaySize(this.W, t).setPosition(this.W / 2, i ? this.H + t / 2 - t * u : t * u - t / 2)); }
   /** Sideways, the middle of the stage's lines: moved right, never back, where a long health figure reaches them. */
   private midX = 0;
   private bannerY = 0; private clearY = 0;

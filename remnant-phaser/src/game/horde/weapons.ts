@@ -81,7 +81,8 @@ export class Arsenal {
   update(dt: number) {
     const h = this.h, hero = h.hero;
     for (let i = this.pending.length - 1; i >= 0; i--) { const p = this.pending[i]; p.t -= dt; if (p.t <= 0) { this.pending.splice(i, 1); p.fn(); } }
-    for (const [id, lv] of this.lv) {
+    // A monarch comes, or has fallen: the weapons rest.
+    if (!h.hush) for (const [id, lv] of this.lv) {
       if (lv <= 0) continue;
       const def = WEAPONS[id];
       // Each hero's own weapon fights only while that hero does.

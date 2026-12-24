@@ -2,7 +2,8 @@
 // climbs out of the ground, the first card is seconds away, and formations come on, each marked and each one that can
 // be walked out of (waves.ts). Its nine lands are lit and furnished, and from the second stage each strikes in its own
 // way, hero and horde alike (lands.ts, light.ts, dangers.ts). A first run is a Sally: out from the gate, three lands by
-// the roads chosen, then dawn (gate.ts, roads.ts). The scene is stepped by hand, so the times are the game's own and not the machine's.
+// the roads chosen, then dawn (gate.ts, roads.ts). Monarchs come in state and sweep the field as they fall, and elites have natures
+// (boss.ts, fall.ts, elites.ts). The scene is stepped by hand, so the times are the game's own and not the machine's.
 // Run after `npm run build`.
 import { chromium } from '@playwright/test';
 import assert from 'node:assert/strict';
@@ -191,6 +192,82 @@ try {
     const dim = await E(low, () => { const h = window.__remnant.horde, F = window.F; F.empty(2); h.light.flash(0, 0, 60, 0xffffff, 0.5); F.step(0.1); const a = { glows: h.light.glows.filter((o) => o.visible).length, dark: h.light.dark.visible && h.light.dark.alpha > 0.4 }, was = h.light.glows[0].scaleX; F.step(0.7); a.steady = h.light.glows[0].scaleX === was; return a; });
     assert.deepEqual(dim, { glows: 1, dark: true, steady: true }, 'at Low quality only the dark and his lantern are left, and with Reduce flashes it does not breathe');
     await low.close();
+  }
+
+  // ---- a monarch comes in state: nothing harms or is harmed until it has roared; the dash passes it by; and its fall
+  // sweeps the field, each foe burning where it stands
+  {
+    const p = await open({ width: 393, height: 852 });
+    const crowd = `(n) => { const h = window.__remnant.horde; for (let i = 0; i < n; i++) { const a = i * 2.4, r = 60 + (i * 13) % 190; h.spawnFoe(Math.cos(a) * r, Math.sin(a) * r); } }`;
+    const come = await E(p, (crowd) => {
+      const h = window.__remnant.horde, F = window.F, out = []; h.damageMade = 0;
+      const more = eval(crowd);
+      for (const stage of [1, 2, 3]) {
+        F.empty(stage); more(60); h.met = {}; h.arsenal.lv.set('blade', 3); h.gauges[h.hero.id] = 1; F.step(0.05); h.hp = h.maxHp; h.raiseBoss();
+        const b = h.boss, hp = b.hp, foes = h.swarm.list.filter((f) => f.alive).map((f) => [f, f.hp]), o = { name: b.name, hurt: 0, dark: 0, bars: 0, over: +(h.hero.y - b.y).toFixed(0), said: null, shut: false };
+        const t0 = F.clock;
+        F.step(4, () => { if (!b.entering) return false; h.invuln = 0; o.dark = Math.max(o.dark, h.light.dark.alpha); if (h.ui.frame[0].visible) o.bars++; if (b.harms) o.hurt++; h.hurtHero(9); if (o.said === null && h.ui.banner.text.toUpperCase() === b.name) o.said = +(F.clock - t0).toFixed(2); h.acts(); if (!h.readout().boss) o.shut = true; });
+        o.sec = +(F.clock - t0).toFixed(2); o.lost = h.maxHp - h.hp; o.hit = b.hit(100) > 0; b.hp = hp; o.foes = foes.filter(([f, was]) => f.alive && f.hp === was).length; o.near = foes.filter(([f]) => Math.hypot(f.x - b.x, f.y - b.y) < 90 || Math.hypot(f.x - h.hero.x, f.y - h.hero.y) < 34).length;
+        // The same one again in the run comes quicker; and a dash goes straight to the roar.
+        b.destroy(); h.boss = null; h.raiseBoss(); let t1 = F.clock; F.step(4, () => !!h.boss.entering); o.again = +(F.clock - t1).toFixed(2);
+        h.boss.destroy(); h.boss = null; h.met = {}; h.raiseBoss(); t1 = F.clock; F.step(0.3); o.early = h.boss.skip(); F.step(0.2); h.cds.dash = 0; o.skip = h.boss.skip(); F.step(4, () => !!h.boss.entering); o.skipped = +(F.clock - t1).toFixed(2);
+        h.boss.destroy(); h.boss = null; h.fastEntrance = true; h.raiseBoss(); o.fast = h.boss.entering; h.fastEntrance = false; h.boss.destroy(); h.boss = null;
+        out.push(o);
+      }
+      return out;
+    }, crowd);
+    for (const o of come) {
+      assert.ok(o.hurt === 0 && o.lost === 0 && o.foes === 60 && o.hit, `${o.name}: neither side can harm the other until it has come (${JSON.stringify(o)})`);
+      assert.ok(Math.abs(o.sec - 2.2) < 0.06 && Math.abs(o.said - 1.4) < 0.06 && Math.abs(o.again - 1.2) < 0.06 && !o.early && o.skip && Math.abs(o.skipped - 1.3) < 0.08 && o.fast === false, `${o.name}: 2.2 s the first time, named at 1.4, 1.2 s after that, and the dash goes on to the roar (${JSON.stringify(o)})`);
+      assert.ok(o.over === 150 && o.dark > 0.8 && o.bars > 60 && o.shut && o.near === 0, `${o.name}: over him, in the dark, between two bars, with room made round both (${JSON.stringify(o)})`);
+    }
+    const fell = await E(p, (crowd) => {
+      const h = window.__remnant.horde, F = window.F, more = eval(crowd), out = [];
+      for (const [stage, n] of [[1, 60], [2, 230], [3, 120]]) {
+        F.empty(stage); more(n); h.fastEntrance = true; F.step(0.1); h.raiseBoss(); const loot = h.loot.length, silver = h.silver, v = h.cameras.main.worldView, o = { n: h.swarm.count, ms: [] }, card = h.openCleared; let at = 0; h.openCleared = () => { at = F.clock; };
+        const t0 = F.clock; h.boss.hp = 0; h.boss.alive = false; F.step(1 / 60); o.now = [h.boss === null, h.loot.length - loot, h.silver > silver, h.swarm.count];
+        const seen = h.swarm.list.filter((f) => f.alive && f.img.visible).length;
+        let lost = 0; F.step(3.4, () => { const dt = F.clock - t0; if (!o.clear && !h.swarm.count) o.clear = +dt.toFixed(2); for (const f of h.swarm.list) if (!f.alive && f.img.visible && !f.ashT) lost++; if (!o.shards && h.fallen.shards.filter((s) => s.t >= 0).length === 10) o.shards = +dt.toFixed(2); });
+        o.ash = [seen, h.fallen.burnt, lost]; o.gone = h.swarm.list.filter((f) => f.img.visible).length; o.card = +(at - t0).toFixed(2); h.openCleared = card; h.pendingLevels = 0; h.pickups.clear(); out.push(o);
+      }
+      // What the sweep costs at its fullest.
+      F.empty(3); h.hurtHero = () => false; more(300); h.raiseBoss(); F.step(0.5); const ms = []; h.boss.alive = false; for (let i = 0; i < 90; i++) { const t = performance.now(); F.step(1 / 60); ms.push(performance.now() - t); } ms.sort((a, b) => a - b); h.fallen.clear(); h.swarm.hold = null; h.pendingLevels = 0;
+      return { out, p50: +ms[45].toFixed(1), top: +ms[88].toFixed(1) };
+    }, crowd);
+    for (const o of fell.out) {
+      assert.ok(o.now[0] && o.now[1] === 1 && o.now[2] && o.now[3] === o.n, `what a fall leaves is settled at once, and the field is still there (${JSON.stringify(o)})`);
+      assert.ok(o.clear <= 1.5 && o.ash[0] === o.ash[1] && o.ash[2] === 0 && o.gone === 0 && o.shards >= 0.45 && o.shards < 0.6, `every foe in view burns where it stood, all by a second and a half (${JSON.stringify(o)})`);
+      assert.ok(Math.abs(o.card - 2.8) < 0.08, `and the card waits for it (${o.card})`);
+    }
+    assert.ok(fell.top < 16.7, `the sweep of a full field fits a frame (${JSON.stringify(fell)})`);
+    console.log(`Monarchs: ${come.map((o) => o.name).join(', ')} come in 2.2 s and 1.2 s after, unharmed and harming none; falls sweep ${fell.out.map((o) => o.n).join(', ')} foes clear by ${fell.out.map((o) => o.clear).join(', ')} s (at 230, ${fell.p50} ms a step at the middle, ${fell.top} at worst)`);
+
+    // ---- elites: each its own nature
+    const el = await E(p, () => {
+      const h = window.__remnant.horde, F = window.F, o = {}, make = (stage, t, x = 90, y = -60) => { F.empty(stage); h.elites.clear(); const f = h.spawnFoe(x, y, h.biome.foes[0], true); const sp = f.speed; h.elites.name(f, t); f.was = sp; return f; };
+      h.hurtHero = () => false;
+      let f = make(6, 'swift'); o.swift = +(f.speed / f.was).toFixed(2); F.step(0.1); o.tag = [h.elites.tags[0].text.text, h.elites.tags[0].text.visible, h.elites.tags[0].light.visible];
+      f = make(6, 'warded'); f.speed = 0; h.damage(f, f.maxHp * 0.2, 1, 0, 200); o.held = f.kx === 0 && f.ward > 0; h.damage(f, f.maxHp * 0.1, 1, 0, 200); o.broke = f.ward === 0 && f.slowT > 0.9;
+      f = make(6, 'caller'); f.speed = 0; const got = []; F.step(13, () => { got.push(h.swarm.count - 1); }); o.called = [got[115], got[130], got[500], got.at(-1)];
+      f = make(6, 'burning', 300, 0); let most = 0; F.step(9, () => { most = Math.max(most, h.hazards.list.filter((z) => z.alive && z.look === 'embers').length); }); o.fires = [most, h.elites.burning];
+      f = make(6, 'splitting'); F.step(0.1); h.kill(f, true); o.split = h.swarm.count; o.untag = h.elites.tags.every((t) => !t.foe || t.foe === null);
+      f = make(6, 'marksman'); f.speed = 0; let lanes = 0, tell = 9; F.step(3, () => { const z = h.hazards.list.filter((q) => q.alive); if (z.length > lanes) { lanes = z.length; tell = z[0].tell; } }); o.lanes = [lanes, tell];
+      const kinds = (stage) => { h.startStage(stage); const k = new Set(); for (let i = 0; i < 60; i++) { const e = h.spawnFoe(200, 200, h.biome.foes[0], true); h.elites.name(e); k.add(e.trait); h.swarm.kill(e); } h.elites.clear(); return [...k].sort().join(' '); };
+      o.first = kinds(1); o.later = kinds(2);
+      // Hurt nobody on Low, and a chest is found by its light.
+      F.empty(2); h.pickups.drop('chest', 60, 60, 1); h.pickups.drop('gem', 90, 60, 1); F.step(0.5); o.beam = h.pickups.beams.filter((b) => b.visible).length; h.pickups.clear(); o.dark = h.pickups.beams.filter((b) => b.visible).length;
+      return o;
+    });
+    assert.ok(el.swift === 1.35 && el.tag.join() === 'The Swift,true,true' && el.held && el.broke, `the Swift is a third quicker, and the Warded stands until its ward is struck through (${JSON.stringify(el)})`);
+    assert.ok(el.called.join() === '0,5,10,10' && el.fires[0] === 4 && el.fires[1] <= 4 && el.split === 2 && el.untag && el.lanes[0] === 3 && el.lanes[1] >= 0.9, `the Caller calls five each six seconds, the Burning leaves four fires at most, the Splitting two foes, the Marksman three marked lanes (${JSON.stringify(el)})`);
+    assert.ok(el.first === 'swift warded' && el.later.split(' ').length === 6 && el.beam === 1 && el.dark === 0, `the first land has only the two, and a chest stands in its light (${JSON.stringify(el)})`);
+    console.log('Elites: six natures, two of them in the first land, each as it says; a chest in a column of light');
+    await p.close();
+
+    const calm = await open({ width: 844, height: 390 }, '&nocamp&fresh', { reducedMotion: 'reduce' });
+    const still = await E(calm, (crowd) => { const h = window.__remnant.horde, F = window.F; F.empty(1); eval(crowd)(30); h.raiseBoss(); const v = h.cameras.main.worldView, t0 = F.clock, zoom = h.cameras.main.zoom, o = { bars: 0, zoom: true }; F.step(3, () => { if (h.ui.frame[0].visible) o.bars++; if (h.cameras.main.zoom !== zoom) o.zoom = false; return !!h.boss.entering; }); o.sec = +(F.clock - t0).toFixed(2); o.in = h.boss.x > v.x + 30 && h.boss.x < v.right - 30 && h.boss.y - 90 > v.y - 40 && h.boss.y < v.bottom; const f = h.swarm.list.find((q) => q.alive), sy = f.img.scaleY; h.swarm.burn(f); h.swarm.ashes(0.1); o.fade = f.img.scaleY === sy && f.img.visible; return o; }, crowd);
+    assert.ok(still.sec <= 0.86 && still.bars === 0 && still.zoom && still.in && still.fade, `with Reduce motion it is there in 0.8 s, with no bars and no drawing in, in view sideways too (${JSON.stringify(still)})`);
+    await calm.close();
   }
 
   // ---- a first run is a Sally: the gate, three lands and three monarchs by the roads taken, then dawn

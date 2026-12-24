@@ -267,13 +267,18 @@ export class Hazards {
         g.lineStyle(3, 0xffe0d0, 0.35 + 0.5 * u);
         for (let i = -1; i <= 1; i++) { const q = z.r * (0.62 + i * 0.17); g.beginPath().arc(z.x, z.y, q, a - z.gap * 0.8, a - z.gap * 0.8 + z.gap * 1.6 * u).strokePath(); }
       } else {
-        const devil = z.look === 'devil', spore = z.kind === 'cloud' && !devil, w = z.r * 2, hgt = w * FLAT;
+        const devil = z.look === 'devil', embers = z.look === 'embers', spore = z.kind === 'cloud' && !devil && !embers, w = z.r * 2, hgt = w * FLAT;
         if (devil) {
           // Its foot on the ground, and the way it goes.
           g.fillStyle(0xf3e6c8, after < 0 ? 0.08 + 0.14 * u : 0.2).fillEllipse(z.x, z.y, w, hgt).lineStyle(2, 0xff8a60, after < 0 ? 0.9 : 0.6).strokeEllipse(z.x, z.y, w, hgt);
           const n = Math.hypot(z.vx, z.vy) || 1, dx = z.vx / n, dy = z.vy / n;
           g.lineStyle(3, 0xffe0d0, 0.7);
           for (let q = 0; q < 3; q++) { const e = z.r + 14 + q * 15 + ((this.clock * 30) % 15), cx = z.x + dx * e, cy = z.y + dy * e * FLAT; g.beginPath(); g.moveTo(cx - dx * 7 - dy * 8, cy - dy * 7 + dx * 8); g.lineTo(cx, cy); g.lineTo(cx - dx * 7 + dy * 8, cy - dy * 7 - dx * 8); g.strokePath(); }
+        } else if (embers && after >= 0) {
+          // Ground left burning: a bed of coals, and tongues of flame that lean and fall.
+          const k = Math.min(1, (z.dur - after) * 2);
+          g.fillStyle(0x5a1408, 0.55 * k).fillEllipse(z.x, z.y, w, hgt).fillStyle(0xff6a20, 0.3 * k).fillEllipse(z.x, z.y, w * 0.72, hgt * 0.72).lineStyle(1.5, 0xffa050, 0.8 * k).strokeEllipse(z.x, z.y, w, hgt);
+          for (let i = 0; i < 6; i++) { const a = i * 1.047 + z.x, x = z.x + Math.cos(a) * z.r * 0.62, y = z.y + Math.sin(a) * z.r * 0.5, t = 9 + 5 * Math.sin(this.clock * 11 + i * 2); g.fillStyle(i % 2 ? 0xffa030 : 0xff6a20, 0.9 * k).fillTriangle(x - 4, y + 3, x + 4, y + 3, x + Math.sin(this.clock * 8 + i) * 2, y - t).fillStyle(0xfff0b0, 0.9 * k).fillTriangle(x - 2, y + 2, x + 2, y + 2, x, y - t * 0.45); }
         } else if (after < 0) {
           g.fillStyle(spore ? 0x9ed15a : 0xff3030, 0.1 + u * 0.22).fillEllipse(z.x, z.y, w * u, hgt * u);
           g.lineStyle(2, spore ? 0xe8ffb0 : 0xff8a60, 0.9).strokeEllipse(z.x, z.y, w, hgt);
