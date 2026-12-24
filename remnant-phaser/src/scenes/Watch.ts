@@ -46,7 +46,7 @@ const SW = 300, GROUND = 146, HOME = 82, REACH = 30;
  * view on every side, so that a shake never shows an edge. */
 const VIEW_W = 200, VIEW_SIDE = 222, VIEW_H = 170, LEAD = 43, OVER = 16;
 /** From the floor to the top of his health bar. */
-const HEAD = 70;
+const HEAD = 68;
 /** How large the fighters are drawn: he at his art's own pixels, the rest in proportion. */
 const HERO = 1, FOE = 1.22, PROP = 1.15;
 /** On a rush he runs this fast (world units a second) and stands this far up the road. */
@@ -374,6 +374,9 @@ export class Watch extends Phaser.Scene {
     this.keys.mantle = actionAtlas(this, 'elior', 'blade', true, true, null, b);
   }
 
+  /** The sheet he is drawn from now (the Hero tab's picture reads it too). */
+  lookNow() { return this.mantleT > 0 ? this.keys.mantle : this.keys.base; }
+
   /** A relic fell from a gate's holder: a moment, and a toast. */
   private relicWon(r: A.RelicDrop) {
     sfx('lootRare', { vol: 0.7 }); this.land('medium');
@@ -619,7 +622,7 @@ export class Watch extends Phaser.Scene {
   private damage(f: WFoe, dmg: number, big: boolean, shadow: boolean, huge = false) {
     if (!f.alive) return;
     if (f.boss) dmg *= this.stats().holder;
-    f.hp -= dmg; f.flash = 0.08;
+    f.hp -= dmg; f.flash = settings.reduceFlashes ? 0 : 0.08;
     this.number(f.x - 4, GROUND - (f.boss ? 70 : 40) - f.liftT * 50, dmg, big, undefined, '', huge);
     this.burst(f.x - 6, GROUND - (f.boss ? 40 : 22), big ? 6 : 0, big ? 0.42 : 0.28, shadow ? 0xb48cff : 0xffffff);
     if (f.hp <= 0) this.kill(f);
@@ -698,7 +701,8 @@ export class Watch extends Phaser.Scene {
 
   /** A new day (or the first): the streak's news, as a toast. `quiet` on opening (the welcome card speaks first). */
   private dayTurned(r: ReturnType<typeof rollDays>, quiet = false) {
-    if (!r.newDay) return;
+    // A new watch hears of its streak once the Daily tab is there to see it in.
+    if (!r.newDay || !this.ui.dailyOpen) return;
     const msg = r.forgiven ? `Day ${r.streak} of your streak · a missed day forgiven (once a week)` : r.reset ? 'A new streak begins · Daily' : `Day ${r.streak} of your streak · Daily`;
     if (!quiet) this.ui.toast(msg, 3); else this.time.delayedCall(1200, () => this.ui.toast(msg, 3));
     this.ui.refresh();
@@ -1031,7 +1035,7 @@ export class Watch extends Phaser.Scene {
     this.burst(x, GROUND - 30, 0, 0.4, 0xb48cff);
     // Enough to raise one he has not: say so once.
     const now = w.essence[id] ?? 0;
-    if (!owned(w, id) && now >= UNLOCK_COST[id] && now - n < UNLOCK_COST[id]) this.ui.toast(`Enough essence to raise ${shadowName(id, 1)} · Shadows`, 3);
+    if (!owned(w, id) && now >= UNLOCK_COST[id] && now - n < UNLOCK_COST[id]) this.ui.toast(`Enough essence to raise ${shadowName(id, 1)} · Skills → Shadows`, 3);
   }
 
   /** Raise a shadow with its essence, or take it a level further. */
@@ -1131,7 +1135,7 @@ export class Watch extends Phaser.Scene {
 
   private drawHero(dt: number) {
     this.loopT += dt;
-    const key = this.mantleT > 0 ? this.keys.mantle : this.keys.base;
+    const key = this.lookNow();
     let clip = 'idle', u = (this.loopT % 1.6) / 1.6;
     // Running on a rush, walking on between stages, or stepping up to meet a foe: the run cycle.
     const stepping = !this.cine && Math.abs(this.hero.x - this.hx) > 0.05;
@@ -1177,7 +1181,7 @@ export class Watch extends Phaser.Scene {
     // Thrown up by the Comet, it hangs and then comes down with the blow. A gate's holder is broad: it stands off a little.
     f.liftT = Math.max(0, f.liftT - dt);
     f.img.setPosition(Math.round(f.x) + (b ? (b.kind === 'foe' ? 18 : 8) : 0), GROUND - Math.round(Math.sin(Math.min(1, f.liftT / LIFT) * Math.PI) * 26)).setFlipX(true);
-    if (f.flash > 0) f.img.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL); else f.img.clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
+    if (f.flash > 0) f.img.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL); else if (f.elite) f.img.setTint(0xffd27a).setTintMode(Phaser.TintModes.MULTIPLY); else f.img.clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
   }
 
   private number(x: number, y: number, v: number, big: boolean, color?: string, prefix = '', huge = false) {

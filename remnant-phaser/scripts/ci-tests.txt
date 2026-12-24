@@ -80,6 +80,7 @@ style-pays.mjs
 fire.mjs
 watch-tower.mjs
 watch-rise.mjs
+watch-tabs.mjs
 reforge.mjs
 share.mjs
 first-screen.mjs

@@ -11,7 +11,7 @@ const { base, close } = await serve();
 const browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}) });
 const errors = [];
 const E = (page, fn, arg) => page.evaluate(fn, arg);
-const daily = async (page) => { await page.click('[data-k=wt_tab_up]'); await page.click('[data-k=wt_tab_daily]'); await page.waitForSelector('[data-k=wt_open]'); };
+const daily = async (page) => { await page.click('[data-k=wt_tab_up]'); await page.waitForSelector('[data-k=wt_tab_daily]'); await page.click('[data-k=wt_tab_daily]'); await page.waitForSelector('[data-k=wt_open]'); };
 
 try {
   const page = await (await browser.newContext({ ...devices['iPhone SE'] })).newPage();
@@ -22,7 +22,9 @@ try {
   await page.click('[data-k=title_watch]');
   await page.waitForFunction(() => window.__remnant?.watch?.w && document.querySelector('.wt-card'), null, { timeout: 30000 });
 
-  // ---- closed until stage 20
+  // ---- closed until stage 20 (and the Daily tab itself opens when gate 1 falls)
+  assert.ok(await E(page, () => document.querySelector('[data-k=wt_tab_daily]').hidden), 'a new watch has no Daily tab yet');
+  await E(page, () => { const w = window.__remnant.watch.w; w.best = w.bestEver = 11; });
   await daily(page);
   assert.ok(await E(page, () => !document.querySelector('[data-k=wt_climb]')), 'the tower is closed to a new watch');
 

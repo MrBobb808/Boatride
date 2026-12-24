@@ -7,6 +7,7 @@ import { calm } from '../../../../remnant/src/core/fmt';
 import { sfx } from '../../../../remnant/src/audio/audio';
 import * as D from './defs';
 import * as T from './tower';
+import { actionFrame } from '../actionArt';
 import bladesUrl from '../../assets/cc0/blades.png';
 import vanguardUrl from '../../../../remnant/src/assets/echo-vanguard.png';
 import sovereignUrl from '../../../../remnant/src/assets/echo-sovereign.png';
@@ -20,10 +21,13 @@ import { FEATS, MEASURE, checkFeats, featBonus, measure, titleOf, type FeatMeasu
 import { input } from '../../../../remnant/src/core/input';
 import { pushLayer, popLayer } from '../../../../remnant/src/ui/dom';
 import * as A from './ascension';
-import { el, svg, say } from './bits';
+import { el, svg, say, heading } from './bits';
 import { buildAscend, plural, riseAway, riseLabel, RiseBar } from './ascendTab';
 
-type Tab = 'up' | 'skills' | 'shadows' | 'daily' | 'feats' | 'hero' | 'ascend';
+/** The five tabs, and the pages in them: the shadows stand in Skills (a switch at its top), the feats in Hero (a row). */
+type Tab = 'up' | 'skills' | 'daily' | 'hero' | 'ascend';
+type Page = Tab | 'shadows' | 'feats';
+const HOME_OF: Record<Page, Tab> = { up: 'up', skills: 'skills', shadows: 'skills', daily: 'daily', feats: 'hero', hero: 'hero', ascend: 'ascend' };
 const SHEET_URL: Record<string, string> = { 'echo-vanguard': vanguardUrl, 'echo-sovereign': sovereignUrl, 'foes-veil': veilUrl };
 
 /** The abilities' marks, drawn as strokes. */
@@ -40,12 +44,13 @@ const ICON: Record<D.AbilityId, string> = {
 const TAB_LOOK: Record<Tab, { label: string; d: string; c: string }> = {
   up: { label: 'Upgrade', d: 'M12 20V6M6 12l6-6 6 6M5 4h14', c: '#ffbe55' },
   skills: { label: 'Skills', d: 'M13 2L4 14h7l-1 8 9-12h-7z', c: '#5ccbff' },
-  shadows: { label: 'Shadows', d: 'M5 21V11a7 7 0 0 1 14 0v10l-2.3-1.6L14.4 21 12 19.4 9.6 21l-2.3-1.6zM9.5 11h.01M14.5 11h.01', c: '#b08cff' },
   daily: { label: 'Daily', d: 'M4 9h16v11H4zM3 6h18v3H3zM12 6v14M12 6c-1-3-5-3-5-.5S12 6 12 6s5 2.5 5 0-4-2.5-5 .5', c: '#ff7b93' },
-  feats: { label: 'Feats', d: 'M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4', c: '#ff9ad5' },
   hero: { label: 'Hero', d: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z', c: '#ffd76b' },
   ascend: { label: 'Ascend', d: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2', c: '#6deaf3' },
 };
+const FEATS_ICON = 'M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4';
+/** Reduce motion, as the phone asks for it. */
+const calmMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** Each upgrade's mark and colour. */
 const TRACK_LOOK: Record<D.TrackId, { d: string; c: string }> = {
   attack: { d: 'M14.5 4.5L20 4l-.5 5.5L9 20l-5-5zM5 14l5 5M3 21l3-3', c: '#ff8a5c' },
@@ -58,8 +63,10 @@ const TRACK_LOOK: Record<D.TrackId, { d: string; c: string }> = {
   coins: { d: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v10M15 9.5c0-1-1.3-1.5-3-1.5s-3 .6-3 1.8 1.4 1.6 3 2 3 .9 3 2.1-1.3 1.9-3 1.9-3-.5-3-1.5', c: '#ffc94d' },
 };
 const fmt1 = (n: number) => D.fmt(n);
-/** A tab's explanation, folded under "How it works" so the panel leads with what can be done (open it to read). */
-const tip = (text: string) => { const d = el('details', 'wt-tip'), sm = el('summary', '', 'How it works'); d.append(sm, el('p', '', text)); return d; };
+/** His picture on the Hero tab: this much of his cell (actionArt.ts: 192 px, feet at 96, 120), on a length of the wall. */
+const PIC = { x: 64, y: 57, w: 66, h: 74, floor: 64 };
+/** What each upgrade does, behind the page's "i": the rows themselves show the number now and after. */
+const UP_HELP = `Tap a row to buy, hold it to keep buying. Attack and Health double at levels 25, 50, 100, 200 and so on. A level gives: ${D.TRACKS.map((t) => `${t.name} ${t.per.replace(' a level', '')}`).join('; ')}.`;
 
 export class WatchUI {
   /** Everything the Watch shows over the wall, as one layer of the shared menu navigation (a controller works it). */
@@ -92,15 +99,18 @@ export class WatchUI {
   private bar_: { id: D.AbilityId | null; b: HTMLButtonElement }[] = [];
   private barSig = '';
   private abCards = new Map<D.AbilityId, { root: HTMLElement; buy: HTMLButtonElement; eq: HTMLButtonElement; lv: HTMLElement }>();
-  private tab: Tab = 'up';
+  private tab: Page = 'up';
   private tabs = Object.fromEntries((Object.keys(TAB_LOOK) as Tab[]).map((k) => {
     const b = el('button', 'wt-tab' + (k === 'up' ? ' on' : '')), t = TAB_LOOK[k];
     b.innerHTML = `${svg(t.d)}<span>${t.label}</span>`; b.style.setProperty('--tc', t.c);
     return [k, b];
   })) as Record<Tab, HTMLButtonElement>;
+  /** Tabs opened on this visit and not looked at yet (their dot), and news waiting for the news before it to pass. */
+  private unseen = new Set<Tab>();
+  private later: string[] = [];
   /** Buy one, ten, or as many as the coins allow. */
   amount: 1 | 10 | 0 = 1;
-  private cards = new Map<D.TrackId, { root: HTMLButtonElement; lvl: HTMLElement; now: Text; next: HTMLElement; per: HTMLElement; cost: HTMLElement; n: HTMLElement }>();
+  private cards = new Map<D.TrackId, { root: HTMLButtonElement; lvl: HTMLElement; now: Text; next: HTMLElement; note: HTMLElement; cost: HTMLElement; n: HTMLElement }>();
   /** His numbers on the Hero tab: blow, health, swings, damage a second, coins a second. */
   private sl = { atk: el('b'), hp: el('b'), spd: el('b'), dps: el('b'), coins: el('b') };
   /** What keeps an open tab's own numbers true (the Ascend tab's). */
@@ -139,10 +149,10 @@ export class WatchUI {
     this.root.append(this.hud, this.riseGo, this.skillbar, this.panel, this.toastEl, this.callEl);
     document.body.appendChild(this.root);
     this.buildBar();
+    this.openTabs(true);
     this.show('up');
     // A controller (POLISH_PLAN §19 phase 5): the d-pad moves between every button, ✕ presses, L1/R1 change the tab,
     // and ○ goes to Leave (one more ✕ leaves), so a stray press never takes the player out.
-    const order = Object.keys(this.tabs) as Tab[];
     pushLayer({
       el: this.root, nav: 'button, select, summary',
       onBack: () => { this.leave.focus(); },
@@ -150,7 +160,7 @@ export class WatchUI {
         // The Transform button answers what is due: his Mantle first, then the Ascension's button.
         if (a === 'transform') { if (!this.transform.hidden) this.transform.click(); else if (!this.riseGo.hidden) this.riseGo.click(); return true; }
         if (a !== 'tabL' && a !== 'tabR') return false;
-        const k = order[(order.indexOf(this.tab) + (a === 'tabR' ? 1 : order.length - 1)) % order.length];
+        const order = (Object.keys(this.tabs) as Tab[]).filter((t) => !this.tabs[t].hidden), k = order[(order.indexOf(HOME_OF[this.tab]) + (a === 'tabR' ? 1 : order.length - 1)) % order.length];
         sfx('ui'); this.show(k); this.tabs[k].focus();
         return true;
       },
@@ -230,10 +240,26 @@ export class WatchUI {
     setTimeout(() => s.b.classList.remove('flash'), 260);
   }
 
-  show(tab: Tab) {
+  /** A new watch begins with three tabs: Skills comes with his first ability, Daily with the first gate's fall, each told
+   * in a line. (A watch from before the tabs came one by one has no `fresh`, and shows all five.) */
+  private openTabs(quiet = false) {
+    const w = this.sc.w, open = { skills: !w.fresh || w.level >= D.ABILITIES[0].level, daily: !w.fresh || w.bestEver > 10 };
+    for (const [k, news] of [['skills', 'Skills is open · learn abilities'], ['daily', 'Daily is open · quests and chests']] as const) {
+      const b = this.tabs[k];
+      if (b.hidden === !open[k]) continue;
+      b.hidden = !open[k];
+      if (!quiet && open[k]) { this.unseen.add(k); this.later.push(news); }
+    }
+    if (open.skills && open.daily) delete w.fresh;
+  }
+  /** The Daily tab is there to be opened. */
+  get dailyOpen() { return !this.tabs.daily.hidden; }
+
+  show(tab: Page) {
     this.tab = tab;
     this.panel.dataset.tab = tab;
-    for (const [k, b] of Object.entries(this.tabs)) b.classList.toggle('on', k === tab);
+    this.unseen.delete(HOME_OF[tab]);
+    for (const [k, b] of Object.entries(this.tabs)) b.classList.toggle('on', k === HOME_OF[tab]);
     this.body.textContent = '';
     this.cards.clear();
     this.abCards.clear();
@@ -253,8 +279,14 @@ export class WatchUI {
     this.refresh();
   }
 
+  /** Another page, from a control on this one: with a pad or the keys the focus goes to `k` on it. */
+  private turn(page: Page, k: string) {
+    sfx('ui'); this.show(page);
+    if (input.lastDevice !== 'touch') this.body.querySelector<HTMLElement>(`[data-k=${k}]`)?.focus();
+  }
+
   private buildUpgrades() {
-    const amt = el('div', 'wt-amt');
+    const [title, help] = heading('Upgrades', UP_HELP), head = el('div', 'wt-uphead'), amt = el('div', 'wt-amt');
     for (const [label, v] of [['×1', 1], ['×10', 10], ['Max', 0]] as const) {
       const b = el('button', this.amount === v ? 'on' : '', label);
       b.dataset.k = 'wt_amt_' + label;
@@ -263,17 +295,15 @@ export class WatchUI {
     }
     const grid = el('div', 'wt-grid');
     for (const t of D.TRACKS) {
-      const root = el('button', 'wt-card'), n = el('div', 'n'), c = el('div', 'c');
-      // The stat itself, now and after this purchase, over what each level adds.
-      const name = el('b', '', t.name), lvl = el('small'), val = el('span'), now = document.createTextNode(''), next = el('i'), per = el('em'), cst = el('small'), num = el('div');
-      val.append(now, next);
-      val.dataset.k = 'wt_val_' + t.id;
-      root.dataset.k = 'wt_up_' + t.id;
-      const hd = el('div', 'hd'), ic = el('span', 'ic'), title = el('div'), look = TRACK_LOOK[t.id];
+      // A row: its mark, its name and level over the stat now and after this purchase, and the price.
+      const root = el('button', 'wt-card'), n = el('div', 'n'), c = el('div', 'c'), look = TRACK_LOOK[t.id];
+      const ic = el('span', 'ic'), hd = el('div'), lvl = el('small'), line = el('div'), val = el('span'), note = el('em'), now = document.createTextNode(''), next = el('i'), cst = el('small'), num = el('div');
       ic.innerHTML = svg(look.d); root.style.setProperty('--tc', look.c);
-      title.append(name, lvl); hd.append(ic, title);
-      n.append(hd, val, per); c.append(num, cst);
-      root.append(n, c);
+      hd.append(el('b', '', t.name), lvl); line.append(val, note); n.append(hd, line);
+      val.append(now, next); val.dataset.k = 'wt_val_' + t.id;
+      root.dataset.k = 'wt_up_' + t.id;
+      c.append(cst, num);
+      root.append(ic, n, c);
       const buy = () => {
         if (!this.sc.buy(t.id, this.amount)) return false;
         sfx('pickup', { vol: 0.6 });
@@ -288,29 +318,45 @@ export class WatchUI {
       root.onpointerup = root.onpointerleave = root.onpointercancel = stop;
       root.onclick = () => { if (!held) buy(); held = false; };
       grid.appendChild(root);
-      this.cards.set(t.id, { root, lvl, now, next, per, cost: cst, n: num });
+      this.cards.set(t.id, { root, lvl, now, next, note, cost: cst, n: num });
     }
-    this.body.append(amt, grid);
+    head.append(title, amt);
+    this.body.append(head, help, grid);
   }
 
+  /** The Hero tab: his picture as he stands now with his name, level and five numbers, then his feats, what his levels
+   * open next, the armoury, the relics, and every number behind them. */
   private buildHero() {
-    const w = this.sc.w, s = D.watchStats(w), title = titleOf(w);
-    this.body.appendChild(el('div', 'wt-h', `Elior${title ? (title.startsWith('the ') ? ` ${title}` : `, ${title}`) : ''} · Watch level ${w.level}`));
-    const xp = el('div', 'wt-bar'), f = el('b'); f.style.width = `${Math.min(100, (w.xp / D.watchXpNext(w.level)) * 100)}%`; xp.appendChild(f);
-    this.body.appendChild(xp);
+    const w = this.sc.w, s = D.watchStats(w), title = titleOf(w), top = el('div', 'wt-me'), words = el('div'), pic = el('canvas');
+    pic.width = PIC.w; pic.height = PIC.h; pic.dataset.k = 'wt_me';
+    const lv = el('p'), xp = el('div', 'wt-bar'), f = el('b'), blade = D.bladeOf(w);
+    xp.appendChild(f);
+    words.append(...heading(`Elior${title ? (title.startsWith('the ') ? ` ${title}` : `, ${title}`) : ''}`), lv, xp,
+      el('p', 'dim', blade < 0 ? 'His own sword in hand' : `${D.BLADES[blade].name} in hand`),
+      el('p', 'dim', w.ascensions ? `${A.lampsLit(w)} lamp${A.lampsLit(w) === 1 ? '' : 's'} lit on the wall` : 'No lamp lit on the wall yet'));
+    top.append(pic, words);
+    this.body.appendChild(top);
+    this.live = () => {
+      say(lv, `Watch level ${w.level} · ${D.fmt(w.xp)} of ${D.fmt(D.watchXpNext(w.level))}`);
+      f.style.width = `${Math.min(100, (w.xp / D.watchXpNext(w.level)) * 100)}%`;
+      this.paintHero(pic);
+    };
     const line = el('div', 'wt-statline');
     for (const [label, b] of [['Attack', this.sl.atk], ['Health', this.sl.hp], ['Speed', this.sl.spd], ['A second', this.sl.dps], ['Coins', this.sl.coins]] as const) {
       const span = el('span', '', label); span.appendChild(b); line.appendChild(span);
     }
     line.dataset.k = 'wt_stats';
     this.body.appendChild(line);
-    const st = el('div', 'wt-stats');
-    st.style.marginTop = '8px';
-    const row = (k: string, v: string) => { const d = el('div'); d.append(document.createTextNode(k + ' '), el('b', '', v)); st.appendChild(d); };
-    row('Damage', D.fmt(s.atk)); row('Health', D.fmt(s.maxHp)); row('Swings', `×${s.aspd.toFixed(2)}`); row('Critical', `${Math.round(s.crit * 100)}% · ×${s.critDmg.toFixed(2)}`);
-    row('Regen', `${fmt1(s.maxHp * s.regen)}/s (${(s.regen * 100).toFixed(1)}%)`); row('Blows softened', `${Math.round(s.dr * 100)}%${this.sc.band.aegis() ? ` · guardians ${Math.round(this.sc.band.aegis() * 100)}%` : ''}`);
-    row('Damage a second', D.fmt(D.dpsOf(s))); row('Coins a second', D.fmt(w.rate)); row('Coins', `×${s.coinMult.toFixed(2)}`); row('Shadows', `${(w.team ?? []).length} of ${D.shadowsAt(w.level)}`);
-    this.body.appendChild(st);
+    // His feats: a row that opens their page, with a dot while one is new.
+    const feats = el('button', 'wt-go'), ic = el('i'), t = el('span'), b = featBonus(w), pct = (v: number) => `+${Math.round((v - 1) * 100)}%`;
+    ic.innerHTML = svg(FEATS_ICON);
+    t.append(el('b', '', 'Feats'), el('small', '', `${(w.feats ?? []).length} of ${FEATS.length} · ${([['blows', b.atk], ['health', b.hp], ['coins', b.coins]] as const).filter(([, v]) => v > 1).map(([k, v]) => `${pct(v)} ${k}`).join(', ') || 'each one strengthens him for good'}`));
+    feats.append(ic, t, el('em', '', '›'));
+    feats.dataset.k = 'wt_tab_feats';
+    feats.classList.toggle('dot', this.newFeats > 0);
+    feats.onclick = () => this.turn('feats', 'wt_feats_back');
+    this.body.appendChild(feats);
+    this.buildNext(w);
     // The armoury: a blade for each of the first eight gates.
     this.body.appendChild(el('div', 'wt-h', 'The armoury'));
     const arm = el('div', 'wt-arm'), won = D.bladesWon(w), held = D.bladeOf(w);
@@ -329,17 +375,78 @@ export class WatchUI {
     D.BLADES.forEach((bl, i) => card(i, won[i] ? bl.name : 'Locked', won[i] ? `Blows ×${bl.atk}${held === i ? ' · in hand' : ''}` : `Gate ${i + 1}'s boss`));
     this.body.appendChild(arm);
     this.buildRelics();
-    this.body.appendChild(el('div', 'wt-h', 'What his levels open'));
-    const ul = el('ul', 'wt-list');
-    for (const [lv, text] of D.UNLOCKS) { const li = el('li', w.level >= lv ? 'got' : ''); li.append(el('b', '', `Lv ${lv}`), document.createTextNode(text)); ul.appendChild(li); }
-    this.body.appendChild(ul);
+    // Every number, folded: the five above are the ones that move.
+    const more = el('details', 'wt-more'), st = el('div', 'wt-stats');
+    const row = (k: string, v: string) => { const d = el('div'); d.append(document.createTextNode(k + ' '), el('b', '', v)); st.appendChild(d); };
+    row('Damage', D.fmt(s.atk)); row('Health', D.fmt(s.maxHp)); row('Swings', `×${s.aspd.toFixed(2)}`); row('Critical', `${Math.round(s.crit * 100)}% · ×${s.critDmg.toFixed(2)}`);
+    row('Regen', `${fmt1(s.maxHp * s.regen)}/s (${(s.regen * 100).toFixed(1)}%)`); row('Blows softened', `${Math.round(s.dr * 100)}%${this.sc.band.aegis() ? ` · guardians ${Math.round(this.sc.band.aegis() * 100)}%` : ''}`);
+    row('Damage a second', D.fmt(D.dpsOf(s))); row('Coins a second', D.fmt(w.rate)); row('Coins', `×${s.coinMult.toFixed(2)}`); row('Shadows', `${(w.team ?? []).length} of ${D.shadowsAt(w.level)}`);
+    more.append(el('summary', '', 'All his numbers'), st);
+    this.body.appendChild(more);
+  }
+
+  /** What his levels open: the next two, and the whole list on asking. */
+  private buildNext(w: D.WatchSave) {
+    const [h] = heading('What comes next'), all = el('button', 'wt-all', 'All'), ul = el('ul', 'wt-list');
+    all.dataset.k = 'wt_next_all'; all.setAttribute('aria-expanded', 'false');
+    h.appendChild(all);
+    let open = false;
+    const fill = () => {
+      ul.textContent = '';
+      const ahead = D.UNLOCKS.filter(([lv]) => w.level < lv).slice(0, 2);
+      for (const [lv, text] of open ? D.UNLOCKS : ahead) { const li = el('li', w.level >= lv ? 'got' : ahead[0]?.[0] === lv ? 'next' : ''); li.append(el('b', '', `Lv ${lv}`), document.createTextNode(text)); ul.appendChild(li); }
+      if (!open && !ahead.length) ul.appendChild(el('li', 'whole', 'His levels have opened everything.'));
+    };
+    all.onclick = () => { open = !open; sfx('ui'); all.textContent = open ? 'Less' : 'All'; all.setAttribute('aria-expanded', String(open)); fill(); };
+    fill();
+    this.body.append(h, ul);
+  }
+
+  /** He stands on a length of the wall, breathing, in the look he has now (his blade, and his Mantle while it holds). */
+  private paintHero(pic: HTMLCanvasElement) {
+    const c = pic.getContext('2d'), sc = this.sc;
+    if (!c) return;
+    const key = sc.lookNow(), fr = sc.textures.getFrame(key, actionFrame(sc, key, 'idle', calmMotion() ? 0 : (performance.now() / 1600) % 1));
+    c.clearRect(0, 0, PIC.w, PIC.h);
+    c.imageSmoothingEnabled = false;
+    // The sheet's frames are trimmed: each knows where it stood in its cell.
+    if (fr) c.drawImage(fr.source.image as CanvasImageSource, fr.cutX, fr.cutY, fr.cutWidth, fr.cutHeight, fr.x - PIC.x, fr.y - PIC.y, fr.cutWidth, fr.cutHeight);
+    // The walk under him, and a lamp for each Ascension.
+    c.fillStyle = '#6d63b4'; c.fillRect(0, PIC.floor, PIC.w, 1);
+    c.fillStyle = '#2e2a63'; c.fillRect(0, PIC.floor + 1, PIC.w, PIC.h - PIC.floor);
+    const lit = A.lampsLit(sc.w);
+    for (let i = 0; i < A.LAMPS_MAX; i++) {
+      const x = 5 + i * 5;
+      c.fillStyle = '#191640'; c.fillRect(x - 1, PIC.floor + 6, 3, 1);
+      if (i < lit) { c.fillStyle = '#ff9a3c'; c.fillRect(x - 1, PIC.floor + 4, 3, 2); c.fillStyle = '#ffe9a8'; c.fillRect(x, PIC.floor + 3, 1, 3); }
+    }
+  }
+
+  /** Skills' two pages: what he does himself, and who stands beside him. */
+  private buildSwitch(on: 'skills' | 'shadows') {
+    const sw = el('div', 'wt-switch');
+    for (const [page, k, label] of [['skills', 'wt_tab_abilities', 'Abilities'], ['shadows', 'wt_tab_shadows', 'Shadows']] as const) {
+      const b = el('button', page === on ? 'on' : '', label);
+      b.dataset.k = k; b.setAttribute('aria-pressed', String(page === on));
+      b.onclick = () => { if (this.tab !== page) this.turn(page, k); };
+      if (page === 'shadows') b.classList.toggle('dot', this.canRaise());
+      sw.appendChild(b);
+    }
+    this.body.appendChild(sw);
+  }
+  /** A shadow not yet his could be raised, and there is a place for it. */
+  private canRaise() {
+    const w = this.sc.w;
+    return (w.team ?? []).length < D.shadowsAt(w.level) && SHADOW_ORDER.some((id) => !owned(w, id) && (w.essence?.[id] ?? 0) >= UNLOCK_COST[id]);
   }
 
   /** The abilities: buy and level each with coins, and choose which he takes into the fight. */
   private buildSkills() {
     const w = this.sc.w;
-    this.body.appendChild(el('div', 'wt-h', 'Abilities'));
-    this.body.appendChild(tip(`He takes ${D.slotsAt(w.level)} into the fight (more at levels 25, 60 and 100) and uses them by himself while AUTO is on; tap one on the bar to use it now. Each level hits harder and comes round sooner. Abilities stay through an Ascension.`));
+    this.buildSwitch('skills');
+    const [head, help] = heading('Abilities', `He takes ${D.slotsAt(w.level)} into the fight (more at levels 25, 60 and 100) and uses them by himself while AUTO is on; tap one on the bar to use it now. Each level hits harder and comes round sooner. Abilities stay through an Ascension.`);
+    this.body.append(head, help);
+    this.live = () => say(head.firstElementChild!, `Abilities · ${(w.loadout ?? []).length} of ${D.slotsAt(w.level)} in the fight`);
     for (const a of D.ABILITIES) {
       const root = el('div', 'wt-ab'), icon = el('div'), mid = el('div'), act = el('div', 'act');
       icon.innerHTML = svg(ICON[a.id]);
@@ -359,9 +466,11 @@ export class WatchUI {
   /** The shadows: raise each with its essence, level it, choose its role, and set the team beside him. */
   private buildShadows() {
     const w = this.sc.w, slots = D.shadowsAt(w.level), team = w.team ?? [];
-    this.body.appendChild(el('div', 'wt-h', `Shadows · ${team.length} of ${slots} beside him`));
-    this.body.appendChild(tip(`The Echoes of the journey, earned here. Gold elite foes and the gates' holders leave essence of a shadow; enough raises it, and more takes it a level further (its second and third stage at levels 10 and 20). Choose each one's role, and who stands beside him: ${slots ? `${slots} slot${slots > 1 ? 's' : ''} now, ` : ''}more at Watch levels ${D.SHADOW_LEVELS.filter((l) => l > w.level).slice(0, 3).join(', ') || 'none left'}.`));
-    for (const id of SHADOW_ORDER) {
+    this.buildSwitch('shadows');
+    this.body.append(...heading(`Shadows · ${team.length} of ${slots} beside him`, `The Echoes of the journey, earned here. Gold elite foes and the gates' holders leave essence of a shadow; enough raises it, and more takes it a level further (its second and third stage at levels 10 and 20). Choose each one's role, and who stands beside him: ${slots ? `${slots} slot${slots > 1 ? 's' : ''} now, ` : ''}more at Watch levels ${D.SHADOW_LEVELS.filter((l) => l > w.level).slice(0, 3).join(', ') || 'none left'}.`));
+    // One that can be raised now stands first, then his own, then those still to be found.
+    const rank = (id: ShadowId) => (owned(w, id) ? 1 : (w.essence?.[id] ?? 0) >= UNLOCK_COST[id] ? 0 : 2);
+    for (const id of [...SHADOW_ORDER].sort((a, b) => rank(a) - rank(b))) {
       const raised = owned(w, id), lv = w.shadows?.[id]?.lv ?? 0, role = shadowRole(w, id), sp = ECHO_SPECIES[id];
       const root = el('div', 'wt-sh' + (team.includes(id) ? ' on' : '') + (raised ? '' : ' locked'));
       const a = SHADOW_ART[id], pic = el('div', 'pic');
@@ -487,12 +596,15 @@ export class WatchUI {
 
   private lastClimb: T.Climb | null = null;
   private lastRun: T.DungeonRun | null = null;
-  /** Feats earned since the Feats tab was last opened (its dot). */
+  /** Feats earned since the feats were last looked at (Hero's dot, and its row's). */
   private newFeats = 0;
-  /** The Feats tab (game/watch/feats.ts): what the feats add, the title he wears, and every feat by what it counts. */
+  /** The feats' page (game/watch/feats.ts), opened from Hero: what the feats add, the title he wears, and every feat by what it counts. */
   private buildFeats() {
     const w = this.sc.w, have = new Set(w.feats ?? []), b = featBonus(w), pct = (v: number) => `+${Math.round((v - 1) * 100)}%`;
-    this.body.appendChild(el('div', 'wt-h', `Feats · ${have.size} of ${FEATS.length}`));
+    const back = el('button', 'wt-btn wt-back', '‹ Hero');
+    back.dataset.k = 'wt_feats_back';
+    back.onclick = () => { sfx('uiBack'); this.show('hero'); if (input.lastDevice !== 'touch') this.body.querySelector<HTMLElement>('[data-k=wt_tab_feats]')?.focus(); };
+    this.body.append(back, ...heading(`Feats · ${have.size} of ${FEATS.length}`, 'Feats come from what the wall does anyway. Each is earned once, stays through every Ascension, and adds a little for good to his blows, his health or his coins; each also gives a title he may wear. They strengthen the Watch only.'));
     const sum = el('div', 'wt-fsum');
     for (const [k, v, c] of [['blows', b.atk, '#ff8a5c'], ['health', b.hp, '#ff5f8a'], ['coins', b.coins, '#ffc94d']] as const) {
       const d = el('div'); d.style.setProperty('--fc', c); d.append(el('b', '', pct(v)), document.createTextNode(k)); sum.appendChild(d);
@@ -508,7 +620,6 @@ export class WatchUI {
     sel.onchange = () => { sfx('ui'); if (sel.value) w.title = sel.value; else delete w.title; this.show('feats'); };
     row.append(el('span', '', 'Title'), sel);
     this.body.appendChild(row);
-    this.body.appendChild(tip('Feats come from what the wall does anyway. Each is earned once, stays through every Ascension, and adds a little for good to his blows, his health or his coins; each also gives a title he may wear. They strengthen the Watch only.'));
     // By what each counts, nearest first within each.
     const groups = new Map<FeatMeasure, typeof FEATS>();
     for (const f of FEATS) groups.set(f.measure, [...(groups.get(f.measure) ?? []), f]);
@@ -533,9 +644,8 @@ export class WatchUI {
   /** Relics (the Hero tab): one from each place's holder, ranked by how often it fell; a few worn at a time. */
   private buildRelics() {
     const w = this.sc.w, on = A.worn(w), slots = A.relicSlots(w);
-    this.body.appendChild(el('div', 'wt-h', `Relics · ${on.length} of ${slots} worn`));
     const pity = w.relicPity ?? 0;
-    this.body.appendChild(tip(`Each place's gate holder carries a relic: it drops one time in four (${A.RELIC_CHANCE * 100}%), and after ${A.RELIC_PITY - 1} holders in a row without one the next always drops it. ${pity ? `${pity} without one so far.` : ''} Falling again, a relic rises a rank (to ${A.RELIC_MAX}). He wears ${slots} at a time (the Reliquary in the Ascension tree adds more); tap one to put it on or take it off. Relics stay through every Ascension.`));
+    this.body.append(...heading(`Relics · ${on.length} of ${slots} worn`, `Each place's gate holder carries a relic: it drops one time in four (${A.RELIC_CHANCE * 100}%), and after ${A.RELIC_PITY - 1} holders in a row without one the next always drops it. ${pity ? `${pity} without one so far.` : ''} Falling again, a relic rises a rank (to ${A.RELIC_MAX}). He wears ${slots} at a time (the Reliquary in the Ascension tree adds more); tap one to put it on or take it off. Relics stay through every Ascension.`));
     const grid = el('div', 'wt-relics');
     A.RELICS.forEach((r, i) => {
       const rank = A.relicRank(w, r.id), b = el('button', 'wt-relic' + (on.includes(r.id) ? ' on' : '') + (rank ? '' : ' none'));
@@ -583,15 +693,17 @@ export class WatchUI {
     this.challenge.hidden = w.auto;
     // A day may turn while the wall runs; the Daily tab's dot says something waits there.
     sc.checkDay();
-    // Feats earned since the last look: a toast, and a dot on the Feats tab until it is opened.
+    // Feats earned since the last look: a toast, and a dot on Hero (and its Feats row) until they are looked at.
     const got = checkFeats(w);
     if (got.length) {
       this.newFeats += got.length; sfx('lootRare', { vol: 0.5 });
-      this.toast(got.length > 1 ? `${got.length} feats earned · see Feats` : `Feat · ${got[0].name} · +${Math.round(got[0].bonus * 100)}% ${got[0].kind === 'atk' ? 'blows' : got[0].kind === 'hp' ? 'health' : 'coins'}`, 3);
-      if (this.tab === 'feats') { this.newFeats = 0; this.show('feats'); return; }
+      this.toast(got.length > 1 ? `${got.length} feats earned · Hero → Feats` : `Feat · ${got[0].name} · +${Math.round(got[0].bonus * 100)}% ${got[0].kind === 'atk' ? 'blows' : got[0].kind === 'hp' ? 'health' : 'coins'}`, 3);
+      if (this.tab === 'feats' || this.tab === 'hero') { if (this.tab === 'feats') this.newFeats = 0; this.show(this.tab); return; }
     }
-    this.tabs.feats.classList.toggle('dot', this.newFeats > 0);
-    this.tabs.daily.classList.toggle('dot', Q.claimable(w) > 0);
+    this.openTabs();
+    this.tabs.hero.classList.toggle('dot', this.newFeats > 0);
+    this.tabs.skills.classList.toggle('dot', this.unseen.has('skills') || this.canRaise());
+    this.tabs.daily.classList.toggle('dot', this.unseen.has('daily') || Q.claimable(w) > 0);
     for (const b of this.qBars) {
       const have = Q.progress(w, b.q, b.weekly), ok = have >= b.q.goal;
       b.fill.style.width = `${(have / b.q.goal) * 100}%`;
@@ -601,7 +713,7 @@ export class WatchUI {
     }
     const st = D.watchStats(w);
     this.sl.atk.textContent = D.fmt(st.atk);
-    this.sl.hp.textContent = `${D.fmt(Math.max(0, sc.heroHp))}/${D.fmt(st.maxHp)}`;
+    this.sl.hp.textContent = D.fmt(st.maxHp);
     this.sl.hp.classList.toggle('low', sc.heroHp < st.maxHp * 0.35);
     this.sl.spd.textContent = `${st.aspd.toFixed(2)}/s`;
     this.sl.dps.textContent = D.fmt(D.dpsOf(st));
@@ -637,13 +749,13 @@ export class WatchUI {
       const n = this.amount === 0 ? Math.max(1, D.affordable(t.id, lv, w.coins)) : this.amount;
       const take = t.max !== undefined ? Math.min(n, Math.max(0, t.max - lv)) : n;
       const price = D.costN(t.id, lv, Math.max(1, take));
-      const doubles = t.id === 'attack' || t.id === 'health' ? ` · ×2\u00a0at\u00a0Lv\u00a0${D.nextMilestone(lv)}` : '';
-      c.lvl.textContent = open ? `Lv ${lv}${maxed ? ' · max' : ''}` : 'Locked';
-      c.now.textContent = open ? D.trackStat(w, t.id) : '';
-      c.next.textContent = open && !maxed ? ` → ${D.trackStat(w, t.id, take)}` : '';
-      c.per.textContent = open ? (maxed ? t.per.replace(/, to .*$/, ' · at its height') : t.per + doubles) : D.opensText(t);
-      c.n.textContent = maxed ? 'MAX' : `+${take}`;
-      c.cost.textContent = maxed || !open ? '' : D.fmt(price);
+      const doubles = !maxed && (t.id === 'attack' || t.id === 'health') ? `×2 at Lv ${D.nextMilestone(lv)}` : '';
+      say(c.lvl, open ? `Lv ${lv}` : '');
+      say(c.note, !open ? D.opensText(t) : maxed ? 'At its height' : doubles);
+      say(c.now, open ? D.trackStat(w, t.id) : '');
+      say(c.next, open && !maxed ? ` → ${D.trackStat(w, t.id, take)}` : '');
+      say(c.n, maxed ? 'MAX' : open ? `+${take}` : 'Locked');
+      say(c.cost, maxed || !open ? '' : D.fmt(price));
       c.root.classList.toggle('locked', !open);
       c.root.classList.toggle('maxed', maxed);
       c.root.classList.toggle('poor', open && !maxed && price > w.coins);
@@ -671,6 +783,8 @@ export class WatchUI {
 
   tick(dt: number) {
     if (this.toastT > 0) { this.toastT -= dt; if (this.toastT <= 0) this.toastEl.classList.remove('on'); }
+    // A tab's opening is told once the news before it has passed.
+    else if (this.later.length && !this.covered) this.toast(this.later.shift()!, 3);
   }
 
   /** The welcome-back card: what the wall did while the player was away (already his: game/watch/offline.ts). */

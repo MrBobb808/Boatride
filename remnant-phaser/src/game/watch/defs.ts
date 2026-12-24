@@ -51,6 +51,9 @@ export interface WatchSave {
    * and chests (game/watch/daily.ts). */
   tally?: Partial<Record<TallyId, number>>;
   daily?: DailySave;
+  /** A new watch: Skills and Daily have not both opened yet (ui.ts `openTabs`; gone once they have). A save from before
+   * the tabs came one by one has none, and shows all five. */
+  fresh?: true;
   /** Feats earned (ids in game/watch/feats.ts, kept through every Ascension), and the one whose title he wears. */
   feats?: string[];
   title?: string;
@@ -84,6 +87,7 @@ export function migrateWatch(w: WatchSave) {
   // Feats: only ones that exist, once each; a title only from a feat earned.
   if (w.feats !== undefined) w.feats = Array.isArray(w.feats) ? [...new Set(w.feats.filter((id) => typeof id === 'string' && FEAT[id]))] : [];
   if (w.title !== undefined && !w.feats?.includes(w.title)) delete w.title;
+  if (w.fresh !== true) delete w.fresh;
   migrateAscension(w);
   // Shadows used to join by level alone: an older watch keeps as many as it had, raised and in the team.
   if (!w.shadows) {
@@ -105,7 +109,7 @@ export function migrateWatch(w: WatchSave) {
   return w;
 }
 
-export const newWatch = (): WatchSave => ({ v: 1, stage: 1, best: 1, bestEver: 1, coins: 0, level: 1, xp: 0, up: {}, seals: 0, ascensions: 0, auto: true, last: Date.now(), rate: 0, gauge: 0, paid: [] });
+export const newWatch = (): WatchSave => ({ v: 1, stage: 1, best: 1, bestEver: 1, coins: 0, level: 1, xp: 0, up: {}, seals: 0, ascensions: 0, auto: true, last: Date.now(), rate: 0, gauge: 0, paid: [], fresh: true });
 
 // ---------------------------------------------------------------- the wall
 
@@ -244,7 +248,7 @@ export const dpsOf = (st: WatchStats) => st.atk * st.aspd * (1 + st.crit * (st.c
 export const URI_WALL = 35;
 export const UNLOCKS: [number, string][] = [
   [5, 'Covenant Strike (Skills): a heavy blow with all his weight'],
-  [8, 'A shadow slot: raise a shadow with essence and set it beside him (Shadows)'],
+  [8, 'A shadow slot: raise a shadow with essence and set it beside him (Skills → Shadows)'],
   [10, 'Pillar of Fire (Skills): white fire on the furthest foes'],
   [15, 'Phantom Step (Skills): a slowed, cinematic cut through every foe'],
   [20, 'A second shadow slot'],
@@ -257,8 +261,7 @@ export const UNLOCKS: [number, string][] = [
   [70, 'A fourth shadow slot'],
   [100, 'A fifth ability slot'],
   [110, 'A fifth shadow slot'],
-  [150, 'A sixth shadow slot · Tirzah comes to the wall (a later update)'],
-  [300, 'Uri the flame-caller (a later update)'],
+  [150, 'A sixth shadow slot'],
 ];
 /** The shadows' team slots open at these levels (the shadows themselves are raised with essence: game/watch/shadows.ts). */
 export const SHADOW_LEVELS = [8, 20, 40, 70, 110, 150];

@@ -51,7 +51,7 @@ try {
   if (inset) {
     await page.waitForTimeout(700);
     const late = await E(page, () => { const sc = window.__remnant.watch, k = sc.scale.width / innerWidth, h = document.querySelector('.wt-hud').getBoundingClientRect();
-      return { hudTop: h.top, hud: h.bottom, head: (sc.cameras.main.height - (sc.cameras.main.worldView.bottom - 80) * sc.cameras.main.zoom) / k }; });
+      return { hudTop: h.top, hud: h.bottom, head: (sc.cameras.main.height - (sc.cameras.main.worldView.bottom - 82) * sc.cameras.main.zoom) / k }; });
     assert.ok(late.hudTop >= 59 && late.hud <= late.head + 0.5, `the bar sits below the status bar and the island, and he stands clear below the bar (${JSON.stringify(late)})`);
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: {} }).catch(() => {});
   }
@@ -147,6 +147,7 @@ try {
   assert.ok(sh.team.join() === 'sentinel,archer' && sh.full.join() === 'sentinel,archer', `the team holds as many as his slots (two at 26) (${JSON.stringify(sh)})`);
   assert.ok(sh.roles.join() === 'sentinel:guardian,archer:mage' && sh.aegis > 0, `roles from the main game; a guardian takes a share of his blows (${JSON.stringify(sh)})`);
   assert.equal(sh.marshal, 1, 'a gate\'s holder leaves a measure of the Marshal\'s essence');
+  await page.click('[data-k=wt_tab_skills]');
   await page.click('[data-k=wt_tab_shadows]');
   await page.waitForSelector('[data-k=wt_raise_locust]');
   await page.screenshot({ path: 'qa/watch-shadows.png' });
