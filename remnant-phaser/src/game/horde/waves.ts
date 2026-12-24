@@ -156,7 +156,7 @@ export class Waves {
     this.plan = null;
     if (id === 'rush') {
       const k = foeOf(foes, 'lunge') ?? foes[0], total = n(18), across = Math.ceil(total / 3);
-      for (let i = 0; i < total; i++) this.put(k, -Math.floor(i / across) * 24, ((i % across) - (across - 1) / 2) * ((RUSH.half * 2 - 16) / across), 0, RUSH.speed, RUSH.time);
+      for (let i = 0; i < total; i++) { const row = Math.floor(i / across); this.put(k, -row * 34 - (i % 2) * 9, ((i % across) - (across - 1) / 2 + (row % 2 ? 0.25 : -0.25)) * ((RUSH.half * 2 - 18) / across), 0, RUSH.speed, RUSH.time); }
       h.shake(0.003, 500);
     } else if (id === 'wall') {
       const b = this.band('wall').id, line = Math.min(13, 9 + (h.stage - 1)), k = foeOf(foes, 'tank') ?? foes[0], bow = foeOf(foes, 'ranged') ?? foes[0], rear = Math.min(MOST - line, 6 + (h.stage - 1));

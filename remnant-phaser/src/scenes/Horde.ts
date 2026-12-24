@@ -61,7 +61,7 @@ const FORM_TIME = 14;
 /** What the first four levels ask, so the first card is seconds away; the formula takes over from the fifth. */
 const FIRST_LEVELS = [6, 11, 18, 27];
 /** Far more of them come than once did, so each is worth less: a run should not pay the journey much more than it used to. */
-const GEM = 0.7, COIN = 0.045;
+const GEM = 0.7, COIN = 0.04;
 /** The ring that rises round the hero as a stage begins: how many (the first stage, the rest), how far off, and how far apart in time. */
 const OPENING = { first: 12, later: 10, near: 135, far: 175, every: 0.04 };
 
@@ -1078,7 +1078,7 @@ export class Horde extends Phaser.Scene {
 
   private lootName(l: Loot) { return l.item && ITEMS[l.item] ? ITEMS[l.item].name + (l.legend && LEGENDS[l.legend] ? `, ${rankedName(this.save, l.legend)}` : '') : l.silver ? `${int(l.silver)} silver` : 'a keepsake'; }
   /** The run's gems are worth more to the journey the deeper it went. */
-  private bankXp() { return Math.round(this.gemXp * (1.6 + this.stage * 0.2)); }
+  private bankXp() { return Math.round(this.gemXp * (1.7 + this.stage * 0.22)); }
 
   /** The run's earnings into the save, once. True when this stage is a new best. */
   private bank() {
