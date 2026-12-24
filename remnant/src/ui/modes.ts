@@ -10,7 +10,7 @@ import { openLeaderboard } from './leaderboard';
 import { openDailyBoard, dailyRewardText } from './daily';
 import { h } from './dom';
 import { int, count } from '../core/fmt';
-import { ic, primary, button, row, details, kv } from './kit';
+import { ic, loz, primary, button, row, details, kv } from './kit';
 import { listPage, dock, group, type Kid, type PageCtx } from './page';
 
 export interface Mode {
@@ -102,18 +102,32 @@ function contracts(c: PageCtx) {
 let on: string | null = null, bring = false;
 /** The page opens on this way to play, its row in view (a mode asked for by name on the home screen). */
 export function showMode(id: string) { on = id; bring = true; }
+const asking = (who: string) => `${who} is asking for you`;
+/** The page's order: what stands before the arena, the arena, and what lies past it. The original's own is as it was
+ * added; a host that names the page has its posts in the order they stand, and shows none that is shut. */
+function arranged(): [Mode[], Mode[], Mode[]] {
+  if (!modeHost.label) return [OWN, ARENA, []];
+  const open = (m: Mode) => !m.shut?.(), at = (id: string) => OWN.filter((m) => m.id === id && open(m));
+  return [[...at('watch'), ...at('horde')], ARENA.filter(open), at('wilds')];
+}
 export function modesPage(c: PageCtx) {
-  const list = [...OWN, ...ARENA], sel = list.find((m) => m.id === on) ?? list.find((m) => !m.shut?.()) ?? list[0], shut = sel.shut?.() ?? null;
-  const start = sel.start, off = start.off?.() ?? null, line = (m: Mode) => { const no = m.shut?.(); return row({ k: 'mode_' + m.id, on: m === sel, off: !!no, go: () => { on = m.id; c.rerender(); }, lead: h('span', { class: 'tile dark' }, ic(no ? 'lock' : m.icon)), name: m.name, sub: no ?? m.best() }); };
+  const list = arranged().flat(), sel = list.find((m) => m.id === on) ?? list.find((m) => !m.shut?.()) ?? list[0] ?? ARENA[0], shut = sel.shut?.() ?? null;
+  const asks = (m: Mode) => (m.shut?.() ? null : modeHost.asks?.(m.id) ?? null), who = asks(sel);
+  const start = sel.start, off = start.off?.() ?? null, line = (m: Mode) => { const no = m.shut?.(), by = asks(m); return row({ k: 'mode_' + m.id, on: m === sel, off: !!no, go: () => { on = m.id; c.rerender(); }, lead: h('span', { class: 'tile dark' }, ic(no ? 'lock' : m.icon)), name: m.name, sub: by ? h('span', { class: 'gold' }, loz(), ' ', asking(by)) : no ?? m.best() }); };
   if (bring) { bring = false; requestAnimationFrame(() => document.querySelector(`.menu [data-k="mode_${sel.id}"]`)?.scrollIntoView({ block: 'center' })); }
-  const also = shut ? [] : sel.also?.(c) ?? [];
+  const also = shut || who ? [] : sel.also?.(c) ?? [];
+  const [before, arena, after] = arranged(), next = modeHost.next?.();
   return listPage({
-    rows: [...OWN.map(line), OWN.length ? group('In the arena') : null, ...ARENA.map(line)],
+    rows: [...before.map(line), before.length && arena.length ? group(modeHost.label ? 'The Proving' : 'In the arena') : null, ...arena.map(line), after.length ? group('Past the Rest') : null, ...after.map(line), next ? h('p', { class: 'dim', 'data-k': 'mode_next' }, next) : null],
     dock: dock(c, {
-      title: sel.name, sub: shut ? 'Not yet open' : sel.best(), moreK: 'mode_more',
+      title: sel.name, sub: shut ? 'Not yet open' : who ? asking(who) : sel.best(), moreK: 'mode_more',
       text: () => [h('p', null, sel.says()), ...(shut ? [] : sel.lines?.() ?? []), shut ? h('p', { class: 'dim', 'data-k': sel.id + '_locked' }, `${shut}.`) : null],
       more: sel.rules ? () => [h('p', null, sel.says()), ...(sel.lines?.() ?? []), ...sel.rules!()] : undefined, also: also.length ? () => also.map((a) => button(a.text, () => { if (a.leave) c.close(); a.go(); }, { k: a.k, off: a.off })) : undefined,
-      act: [primary(start.text(), () => { if (!start.stay) c.close(); start.go(c); }, { k: start.k, auto: true, off: shut ? 'Locked' : off })],
+      act: [primary(who ? `Go to ${who}` : start.text(), () => {
+        const go = () => start.go(c);
+        if (!start.stay || who) c.close();
+        if (modeHost.enter) modeHost.enter(sel.id, go); else go();
+      }, { k: start.k, auto: true, off: shut ? 'Locked' : off })],
     }),
   });
 }

@@ -117,8 +117,10 @@ import { chapterReplay } from '../../../remnant/src/ui/chapters';
 import { travelToChapter, modeHost, startTraining, startExtreme, startBossRush, rushCount, RUSH_MIN } from '../../../remnant/src/game/chapters';
 import type { HomeMode } from '../game/home';
 import * as posts from '../game/posts';
+import { restSigns } from '../game/restPosts';
+import { restTier, restStock, restNext } from '../../../remnant/src/game/settlement';
 import { openBoard } from '../../../remnant/src/ui/settlement';
-import { askAt, installPosts, restGuide } from '../game/postScenes';
+import { askAt, installPosts, postsEntered, restGuide, tickMessenger } from '../game/postScenes';
 import { POST_OF, hint, latchPosts, postOpen, postState, type PostId } from '../game/posts';
 import { guidePoint, setHostGuide } from '../../../remnant/src/game/guide';
 import { showHint } from '../game/guideHint';
@@ -219,7 +221,7 @@ export class World extends Phaser.Scene implements WorldApi {
   private interactables: Interactable[] = [];
   private hints: { x0: number; x1: number; text: string; id: string }[] = [];
   private entrySpawn = 'start';
-  private transitioning = false;
+  transitioning = false;
   private hitstopT = 0;
   private saveT = 0;
   private deadT = 0;
@@ -261,7 +263,8 @@ export class World extends Phaser.Scene implements WorldApi {
     this.refreshStats();
     // The posts of the Rest say which of the other ways to play are open (game/posts.ts); one that opened since is written down.
     latchPosts(this.save);
-    modeHost.open = (id) => (POST_OF[id] ? postOpen(this.save, POST_OF[id]) : null);
+    // (The ring's contracts are taken once Azriel has been met there.)
+    modeHost.open = (id) => (POST_OF[id] ? postOpen(this.save, POST_OF[id]) && !(id === 'contracts' && postState(this.save, 'proving') === 'asked') : null);
     modeHost.hint = (id) => (POST_OF[id] ? hint(POST_OF[id]) : '');
     addHeroMenus(this); addPsalmsMenu(this); addCodexMenu(); addRespec(this); addEliorMoves(this);
     addMode({ id: 'wilds', name: 'The Wilderness', icon: 'wilds', shut: () => (postOpen(this.save, 'wilds') ? null : hint('wilds').slice(0, -1)),
@@ -374,7 +377,7 @@ export class World extends Phaser.Scene implements WorldApi {
         hud: hudBoxes, audio, music, songs, settings, offlineReady, Proj,
         archer: { archerStats, archerDrop, archerGainXp, learnArcher, allocateArcher, trank, newArcher, keepReason },
         psalms: { grantForBoss, syncPsalms, wears, ...psalmApi },
-        normalsFrom, phys, foeTokens, REACTIONS, waymarkData: { WAYMARKS, addWaymarks }, secrets: SECRETS, chapterOf, lessons: LESSONS, num, int, dec, pct, cycle: { OWNERS, flagOwner, nextCycle }, posts,
+        normalsFrom, phys, foeTokens, REACTIONS, waymarkData: { WAYMARKS, addWaymarks }, secrets: SECRETS, chapterOf, lessons: LESSONS, num, int, dec, pct, cycle: { OWNERS, flagOwner, nextCycle }, posts, restSigns, settlement: { restTier, restStock, restNext },
         // Marks (the shared game/affixes.ts): marks.spawn('warded', 'soldier') sets a marked elite before the hero.
         marks: { MARKS, marksFor, rollMark, markFoe, markElite, markRoom, fireLines, STONE, WARD_GAP, LINE, spawn: (id?: MarkId, kind: EnemyKind = 'soldier', x = this.player.x + this.player.face * 110, y = this.player.feet) => { const e = this.classic.spawnEnemy(kind, x, y); markElite(e, id ?? rollMark(Math.random, kind)); return e; } },
         wilds: { start: (seed?: number, o?: { heat?: number; daily?: boolean }) => startWilds(this, seed, o), card: () => wildsCard(this), state: wildState, guide: wildGuide, resume: () => resumeWilds(this), abandon: () => abandonWilds(this), saved: () => this.save.wild?.run ?? null, plan: planRun, patterns: wildPatterns },
@@ -475,6 +478,12 @@ export class World extends Phaser.Scene implements WorldApi {
   private outOfScene(fn: () => void, after = 1400) { this.time.delayedCall(after, () => { if (G.inCutscene) this.outOfScene(fn, 5000); else fn(); }); }
 
   loadRoom(id: string, spawnName: string) {
+    if (this.homeward && id !== 'trial_arena' && !isWild(id) && (this.room?.id === 'trial_arena' || isWild(this.room?.id))) {
+      leftWilds(this, id);
+      this.save.room = id; this.save.spawn = spawnName;
+      this.quitToTitle();
+      return;
+    }
     this.clearRoom();
     this.refreshStats();
     this.grantChains();
@@ -547,6 +556,7 @@ export class World extends Phaser.Scene implements WorldApi {
     // Chapter XIV's gift, and at once for a journey that has been there before (game/wings.ts).
     if (!wild) lendWings(this.save, id);
     teachWings(this);
+    postsEntered(this);
     this.classic.enter(first);
     if (wild) enteredWild(this, id);
     this.persist();
@@ -833,6 +843,8 @@ export class World extends Phaser.Scene implements WorldApi {
     this.player.update(dt);
     tickColdOpen(this, dt);
     wildTick(this, rawDt);
+    tickMessenger(this, rawDt);
+    if (this.homeward) this.homeAgain(rawDt);
     this.waymarks.update(dt);
     this.legends.update(dt);
     this.reactions.update(dt);
@@ -1233,7 +1245,10 @@ export class World extends Phaser.Scene implements WorldApi {
           break;
         }
       } };
+      // From here every exit goes home, once whoever asked for it has been met.
+      const home = !!post && post !== 'wall' && post !== 'field' && post !== 'board' && postState(this.save, post) === 'kept';
       if (post) this.toPost(post, start); else start();
+      if (home) this.homeward = 1;
     };
     this.time.delayedCall(450, () => tryStart(40));
   }
@@ -1243,7 +1258,14 @@ export class World extends Phaser.Scene implements WorldApi {
   /** Leave the journey (saved where it stands, or at `spawn` of this room) for the Watch or the Horde; both come back to it. */
   enterWatch(spawn?: string) { this.leaveFor('watch', spawn); }
   enterHorde(spawn?: string) { this.leaveFor('horde', spawn); }
+  /** The first round of the Trial, from its scene at the ring. */
+  ring() { startTraining(1); }
   private leaveFor(mode: 'watch' | 'horde', spawn?: string) {
+    // Back at this post, or at the way in nearest to where the menu was opened.
+    if (!spawn && this.save.room === this.room.id) {
+      let best = Infinity;
+      for (const [name, sp] of Object.entries(this.room.spawns)) { const d = Math.abs(sp.x * TILE - this.player.x) + Math.abs(sp.y * TILE - this.player.feet); if (d < best) { best = d; spawn = name; } }
+    }
     if (spawn && this.room.spawns[spawn]) this.save.spawn = spawn;
     this.persist();
     // The HUD stays until the mode is in: this World goes on drawing it while the chunk loads.
@@ -1256,7 +1278,16 @@ export class World extends Phaser.Scene implements WorldApi {
     }).catch(() => { G.inCutscene = false; G.ui.cinematicBars(false); this.night = 0; this.toast('That could not be loaded. Try again when you are connected.'); });
   }
 
+  /** A run begun on the home screen goes back there when it is left, or if the card it opened is put away. */
+  private homeward = 0;
+  private homeAgain(dt: number) {
+    if (this.room.id === 'trial_arena' || isWild(this.room.id) || this.transitioning || G.inCutscene) { this.homeward = 1; return; }
+    this.homeward -= dt;
+    if (this.homeward <= 0) this.quitToTitle();
+  }
+
   quitToTitle() {
+    this.homeward = 0;
     this.persist();
     this.scene.stop('hud');
     this.scene.start('title');

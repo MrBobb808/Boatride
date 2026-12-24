@@ -92,9 +92,17 @@ export function nextChapter(): ChapterDef | null {
 // ---------------------------------------------------------------- training
 
 /** A host build's own rules for its ways to play, by mode id (the Phaser build's posts of the Rest). `open` answers true
- * or false, or null for a mode it has no say in; `hint` says what a shut one waits for; `label` renames the menu's Modes
- * page. Unset, the rules below stand. */
-export const modeHost: { open: ((id: string) => boolean | null) | null; hint: ((id: string) => string) | null; label: string | null } = { open: null, hint: null, label: null };
+ * or false, or null for a mode it has no say in; `hint` says what a shut one waits for. `asks` names whoever wants to be
+ * met before a mode is first entered, and `enter` is given its start to hold until they have been. `label` renames the
+ * menu's Modes page, which then lists only what is open, with `next` (what the next one waits for) under it; `hidden`
+ * keeps the page out of the menu. `ring` moves the proving ground of Chapter III's talk to where the host has it. Unset,
+ * the rules below stand. */
+export const modeHost: {
+  open: ((id: string) => boolean | null) | null; hint: ((id: string) => string) | null;
+  asks: ((id: string) => string | null) | null; enter: ((id: string, start: () => void) => void) | null;
+  label: string | null; next: (() => string | null) | null; hidden: (() => boolean) | null;
+  ring: { where: string; more: string; hint: string } | null;
+} = { open: null, hint: null, asks: null, enter: null, label: null, next: null, hidden: null, ring: null };
 
 /** Practice can be recovered from a journey's trophies or this device's ranked runs. */
 export function trainingBest(bossOnly = false) {

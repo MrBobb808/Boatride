@@ -80,6 +80,9 @@ function crownSteps(n: number) {
   ];
 }
 
+/** One quiet line under the road's own objective, from whoever is waiting elsewhere (game/postScenes.ts). */
+export const hintHost: { line: (() => string | null) | null } = { line: null };
+
 let open = false;
 export const hintOpen = () => open;
 
@@ -88,7 +91,7 @@ export function showHint() {
   if (open || !G.save || !G.world?.room) return;
   open = true;
   holdUI(1);
-  const b = brief();
+  const b = brief(), waiting = runView() ? null : hintHost.line?.() ?? null;
   const route = b.route.length > 1 ? b.route.map((r, i) => (i ? ` → ${r}` : `${r} (you)`)).join('') : b.where ? 'It is in this room. Follow the trail of light to it.' : null;
   let closed = false;
   const close = () => {
@@ -100,6 +103,7 @@ export function showHint() {
   const card = sheet(false, { k: 'guide_card', title: b.quest ?? 'What now?', sub: b.chapter, body: [
     h('p', { class: 'bone', 'data-k': 'guide_now' }, b.now), b.bears ? h('p', { class: 'dim' }, b.bears) : null,
     b.where ? h('div', { class: 'kv2 long' }, h('div', { class: 'ln' }, h('span', null, 'Head for'), h('b', null, b.where)), route ? h('p', null, route) : null) : null,
+    waiting ? h('p', { class: 'dim', 'data-k': 'guide_rest' }, waiting) : null,
     b.ahead.length ? fold('guide_ahead', `Still ahead, ${b.ahead.length}`, false, h('ol', { class: 'ahead' }, b.ahead.map((t) => h('li', null, t)))) : null,
   ], foot: [...(runView() ? [button('The run', to('map'), { k: 'guide_map' })] : [button('Quests', to('quests'), { k: 'guide_journal' }), button('Chapters', to('chapters'), { k: 'guide_chapters' }), button('Show on map', to('map'), { k: 'guide_map' })]), primary('Close', close, { k: 'guide_close', auto: true })] }, close, 'guide');
   card.el.addEventListener('pointerup', (e) => { if (e.target === card.el) close(); });

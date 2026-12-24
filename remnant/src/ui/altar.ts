@@ -2,7 +2,7 @@
 // second pages of the same card, so Back steps out of them first.
 import { G, flag } from '../game/ctx';
 import { ROOMS, chapterOf } from '../game/rooms';
-import { nextChapter, travelToChapter, trainingOpen } from '../game/chapters';
+import { nextChapter, travelToChapter, trainingOpen, modeHost } from '../game/chapters';
 import { altarName, travelGroups, travelBlocked, travelTo } from '../game/travel';
 import { h, pushLayer, popLayer, clear, focusFirst } from './dom';
 import { ic, loz, primary, button, twice, fading } from './kit';
@@ -19,6 +19,9 @@ import type { Kid } from './page';
 interface AltarPage { id: string; label: string; sub: () => string; page: (redraw: () => void) => (HTMLElement | null)[] }
 let altarPage: AltarPage | null = null;
 export function setAltarPage(p: AltarPage) { altarPage = p; }
+/** A host build's own first line of the card, over the road's next (the Phaser build's way back to where the hero was
+ * called from); `go` runs once the card is closed. */
+export const altarHost: { first: ((id: string) => { k: string; icon: string; name: string; sub: string; go: () => void } | null) | null } = { first: null };
 
 export function openAltar(id: string) {
   const s = G.save;
@@ -44,13 +47,16 @@ export function openAltar(id: string) {
     const n = travelGroups(id).reduce((a, g) => a + g.stops.length, 0), nx = nextChapter();
     // Whoever has the most waiting is whose page opens.
     const held = HEROES.map((H) => ({ H, stat: Math.floor(H.self().statPoints), skill: Math.floor(H.self().skillPoints) })), most = [...held].sort((a, b) => b.stat + b.skill - a.stat - a.skill)[0], stat = held.reduce((a, x) => a + x.stat, 0), skill = held.reduce((a, x) => a + x.skill, 0);
+    const own = altarHost.first?.(id), ask = ['horde', 'watch', 'trial', 'wilds'].map((m) => modeHost.asks?.(m)).find(Boolean);
     return [
       h('p', { class: 'dim' }, 'Health, Balm and energy restored. Your Echoes stand whole. Saved.'),
+      own ? line({ ...own, go: () => { done(); own.go(); }, mark: true }) : null,
       nx ? line({ k: 'altar_journey', icon: 'journey', name: 'Journey on', sub: `Chapter ${nx.roman}, ${nx.title}`, go: () => { done(); travelToChapter(nx); }, mark: true }) : null,
       stat || skill ? line({ k: 'altar_spend', icon: 'stats', name: 'Spend points', sub: [stat ? count(stat, 'stat point') : '', skill ? count(skill, 'skill point') : ''].filter(Boolean).join(', '), go: () => { done(); openMenu(most.H.pre + (most.stat ? 'character' : 'skills')); }, mark: true }) : null,
       n ? line({ k: 'altar_travel', icon: 'map', name: 'Travel', sub: `${count(n, 'kindled altar')} to walk out at`, off: travelBlocked(), go: () => show('travel') }) : null,
       altarPage ? line({ k: 'altar_' + altarPage.id, icon: 'recall', name: altarPage.label, sub: altarPage.sub(), go: () => show('host') }) : null,
-      trainingOpen() ? line({ k: 'altar_modes', icon: 'modes', name: 'Modes', sub: s.flags.trial_best ? `The Trial and the rest. Best round ${int(Number(s.flags.trial_best))}` : 'The Trial of the Remnant and the rest', go: () => { done(); openMenu('modes'); } }) : null,
+      modeHost.label ? (modeHost.hidden?.() ? null : line({ k: 'altar_modes', icon: 'modes', name: modeHost.label, sub: ask ? `${ask} is asking for you` : 'The posts, and what each of them keeps', mark: !!ask, go: () => { done(); openMenu('modes'); } }))
+        : trainingOpen() ? line({ k: 'altar_modes', icon: 'modes', name: 'Modes', sub: s.flags.trial_best ? `The Trial and the rest. Best round ${int(Number(s.flags.trial_best))}` : 'The Trial of the Remnant and the rest', go: () => { done(); openMenu('modes'); } }) : null,
       flag('ch1_done') ? h('div', { class: 'slotrow' }, h('div', null, h('span', { class: 'nm' }, 'New Game+'), h('span', { class: 'sub' }, 'Chapter I again with all you have earned. Foes grow stronger.')), twice('Begin', 'begin', () => { done(); startNewGamePlus(); }, { k: 'altar_ngp' })) : null,
     ];
   };
