@@ -1,6 +1,7 @@
 import { G } from '../game/ctx';
 import { ITEMS, FAMILY_NAMES, SLOT_NAMES, type Slot } from '../game/data';
 import { CONTRACT_IDS, CONTRACTS, GEAR_SETS, WEAPON_FAMILIES, MASTERY_PERKS, MASTERY_XP, masteryRank, masteryXp } from '../game/progression';
+import { modeHost } from '../game/chapters';
 import { h } from './dom';
 import { int } from '../core/fmt';
 import { ic, loz, cells } from './kit';
@@ -21,7 +22,7 @@ export function progressionTab() {
         MASTERY_PERKS[family].map((perk) => has(rank >= perk.rank, `Rank ${perk.rank}: ${perk.text}`)));
     })),
     h('h2', null, 'Armor sets'),
-    h('p', { class: 'note', style: 'padding-top:8px' }, 'Five-wave contracts, in Journey, Modes, give all three pieces of a set in three wins; later wins improve them, up to +10. Only worn pieces count.'),
+    h('p', { class: 'note', style: 'padding-top:8px' }, `Five-wave contracts, in Journey, ${modeHost.label ?? 'Modes'}, give all three pieces of a set in three wins; later wins improve them, up to +10. Only worn pieces count.`),
     h('div', { class: 'cols' }, CONTRACT_IDS.map((id) => {
       const set = GEAR_SETS[id], worn = d.sets[id];
       return h('div', { class: 'ms', 'data-set': id },

@@ -258,7 +258,7 @@ export class Chapter14 {
       { who: 'tirzah', text: 'Gog. Magog. Names out of a scroll. I would rather watch the north road than read about it.' },
       { who: 'uri', text: 'Then watch it from the tower. Fire carries far on a clear night. If something comes, you will see it before it sees you.' },
       { who: 'elior', text: '...', choices: [{ label: 'I will go up to the watchtower.' }, { label: 'Let them come and find us at rest.' }] },
-      { who: 'azriel', text: 'Up past the terraces, then. And Elior: we have no walls. That was the point. Do not let anyone make us sorry for it.' },
+      { who: 'azriel', text: 'Up past the terraces, then. And Elior: Bethshalom has no walls. That was the point. Do not let anyone make us sorry for it.' },
     ]);
     st.quest('m_gog', 0);
     st.quest('s_gog_words', 0);

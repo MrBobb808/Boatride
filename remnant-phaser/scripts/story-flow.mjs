@@ -79,7 +79,8 @@ try {
   assert.deepEqual(await p.evaluate(()=>({silver:window.__remnant.world.save.silver,inventory:window.__remnant.world.save.inventory.length})),reward,'chapter rewards cannot be duplicated');
   await p.evaluate(()=>{const w=window.__remnant.world;w.save.flags.ch1_done=true;if(w.save.settlement)w.save.settlement.seen=0;w.loadRoom('remnant_rest','start');});
   const board=await p.evaluate(()=>{const w=window.__remnant.world,b=w.classic.ents.find(e=>e.prompt?.()==='Read the board');if(!b)return false;w.player.placeAt(b.x-16,b.y,1);return true;});assert.ok(board);
-  await p.keyboard.press('KeyF');await p.waitForSelector('[data-k="rest_board"]');await p.keyboard.press('Escape');
+  // The first time, Mara says what the board is for before it opens (game/postScenes.ts).
+  await p.keyboard.press('KeyF');await drain(()=>!!document.querySelector('[data-k="rest_board"]'));await p.keyboard.press('Escape');
   console.log('Crown ending: shared rewards are claimed once and return to the hub; Remnant’s Rest has its live quest board');
   // A broken crown stays broken: going back to its throne finds it empty, not the monarch standing dormant forever.
   await p.evaluate(()=>{const w=window.__remnant.world;w.save.flags.ch9_intro=w.save.flags.ch9_done=true;(w.save.defeated??=[]).includes('cinder_monarch')||w.save.defeated.push('cinder_monarch');w.loadRoom('hunt_throne','start');});

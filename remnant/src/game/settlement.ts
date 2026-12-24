@@ -15,6 +15,7 @@ import { TILE } from './tiles';
 import { CHAPTERS } from './chapters';
 import { chapterForRoom } from './fallenChapters';
 import { REST_ID, REST_BOARD_X, restGround } from './restRoom';
+import { TIER_AT, TIER_NAME, scoreOf, tierAt } from './restTier';
 import { makeItem, addMaterial, hasMaterials, payMaterials, derive } from './state';
 import { ITEMS } from './data';
 import { sfx } from '../audio/audio';
@@ -48,38 +49,23 @@ export function restSave(): SettlementSave {
   return s.settlement;
 }
 
+/** A host build's own words at the Rest (the Phaser build's game/postScenes.ts): `arrive` as the player walks in and
+ * `talk` when a resident is spoken to answer null to leave it to the Rest; `board` is said before the board is read. */
+export const restHost: { arrive: (() => Promise<void> | null) | null; talk: ((kind: NpcKind) => Promise<void> | null) | null; board: (() => Promise<void> | null) | null } = { arrive: null, talk: null, board: null };
+async function readBoard() { await restHost.board?.(); openBoard(); }
+
 // ---------------------------------------------------------------- growth
 
 export const restOpen = () => flag('ending_done');
 
-/** People brought home, weighted by how many came with them. */
-const SURVIVORS: [flag: string, people: number][] = [
-  ['tobiah_saved', 1], ['captives_freed', 3], ['ch5_writing', 1], ['ch6_storm_done', 1],
-  ['ch7_rescued', 2], ['ch8_rescued', 2], ['ch9_rescued', 2], ['ch10_rescued', 1], ['ch11_rescued', 1], ['ch12_rescued', 1], ['ch13_rescued', 3],
+const TIER_SUB = [
+  'A few tents beside a well. A beginning.', 'Cabins with lit windows, and a market stall.', 'A smithy rings, and a healer keeps a house.',
+  'A gathering hall, gardens, and children at play.', 'A watchtower over the valley, and lamps strung for the feast.',
 ];
-/** Score needed for each tier: roughly Ch I, II, IV, VI and VIII with their rescues. */
-const TIER_AT = [0, 3, 8, 12, 18];
+export const REST_TIERS = TIER_NAME.map((name, i) => ({ name, sub: TIER_SUB[i] }));
 
-export const REST_TIERS = [
-  { name: 'A Camp of Tents', sub: 'A few tents beside a well. A beginning.' },
-  { name: 'A Hamlet', sub: 'Cabins with lit windows, and a market stall.' },
-  { name: 'A Village', sub: 'A smithy rings, and a healer keeps a house.' },
-  { name: 'A Town of the Remnant', sub: 'A gathering hall, gardens, and children at play.' },
-  { name: 'A Town at Festival', sub: 'A watchtower over the valley, and lamps strung for the feast.' },
-];
-
-export function restScore() {
-  let n = CHAPTERS.filter((c) => c.done()).length;
-  for (const [f, people] of SURVIVORS) if (flag(f)) n += people;
-  return n;
-}
-
-export function restTier() {
-  const n = restScore();
-  let t = 0;
-  for (let i = 0; i < TIER_AT.length; i++) if (n >= TIER_AT[i]) t = i;
-  return t;
-}
+export const restScore = () => scoreOf(G.save.flags, CHAPTERS.filter((c) => c.done()).length);
+export const restTier = () => tierAt(restScore());
 
 /** What the next tier needs, in words, or null at the top. */
 export function restNext() {
@@ -295,7 +281,7 @@ export class QuestBoard extends Entity {
     this.collide = false;
   }
   prompt() { return 'Read the board'; }
-  interact() { openBoard(); }
+  interact() { void readBoard(); }
   update() {}
   draw(ctx: Ctx) {
     const posted = REST_QUESTS.filter((q) => questPosted(q) && !questState(q)?.done).length;
@@ -362,12 +348,13 @@ export class Settlement {
     W.add(new QuestBoard(REST_BOARD_X * TILE, restGround(REST_BOARD_X) * TILE));
     if (!G.save.altarsLit.includes(REST_ID)) G.save.altarsLit.push(REST_ID);
     const tier = restTier(), grew = s.seen >= 0 && tier > s.seen;
-    if (prev !== REST_ID) {
+    const own = !G.inCutscene && restHost.arrive?.();
+    if (prev !== REST_ID && !own) {
       if (grew) setTimeout(() => G.ui.banner('THE SETTLEMENT GROWS', `Remnant's Rest · ${REST_TIERS[tier].name}`, 'chapter'), 500);
       else if (first || s.seen < 0) placeBanner(G.world.room, 'REMNANT\'S REST', REST_TIERS[tier].name);
       if (grew) setTimeout(() => G.ui.toast(REST_TIERS[tier].sub, 'good'), 2400);
     }
-    if (s.seen < 0 && !G.inCutscene) void this.welcome();
+    if (s.seen < 0 && !G.inCutscene && !own) void this.welcome();
     s.seen = Math.max(s.seen, tier);
     return true;
   }
@@ -392,6 +379,8 @@ export class Settlement {
     if (G.world.room.id !== REST_ID) return false;
     const r = RESIDENTS.find((x) => x.kind === n.kind);
     if (!r) return false;
+    const own = restHost.talk?.(n.kind);
+    if (own) { await own; return true; }
     if (n.kind === 'ezra') { await this.heal(); return true; }
     const lines = r.lines.filter(([when]) => when()).map(([, text]) => text);
     // The newest line first, then it alternates with the one before.
@@ -400,7 +389,7 @@ export class Settlement {
     await this.st.say([{ who: n.kind, text }]);
     if (n.kind === 'ilan') G.ui.openShop('merchant');
     else if (n.kind === 'dov') G.ui.openShop('smith');
-    else if (n.kind === 'mara') openBoard();
+    else if (n.kind === 'mara') await readBoard();
     return true;
   }
 

@@ -37,8 +37,9 @@ export class HomeBackdrop {
   /** How far the page has scrolled (canvas px): the night scrolls with it, the far layers less. */
   scroll = 0;
 
-  /** `ground`: the screen y (canvas px) of the near ridge's crest, where Elior stands. */
-  constructor(private sc: Phaser.Scene, private W: number, private H: number, ground: number) {
+  /** `ground`: the screen y (canvas px) of the near ridge's crest, where Elior stands. `grown`: the Rest's tier (-1 with
+   *  no journey); `lamps`: the Watch's Ascensions, to twelve. */
+  constructor(private sc: Phaser.Scene, private W: number, private H: number, ground: number, grown = -1, lamps = 0) {
     const rnd = seeded(7);
     ground = Phaser.Math.Clamp(ground, H * 0.1, H * 0.92);
     // The sky: indigo above the ridge going down to near black; a warm breath at the horizon.
@@ -60,9 +61,10 @@ export class HomeBackdrop {
       this.layer(s, 0.15);
     }
     // The moon, its halo, and three shafts of its light leaning down across the scene.
-    // In a corner clear of the wordmark: top right upright, top left (beside the wordmark's column) sideways.
+    // In a corner clear of the wordmark: top right upright, or with a ridge low enough to have the sky to itself; top
+    // left (beside the wordmark's column) sideways.
     const wide = W > H, mr = Math.max(14, Math.min(W, H) * (wide ? 0.05 : 0.045));
-    const mx = wide ? W * 0.045 + mr : W - mr * 1.6, my = wide ? H * 0.1 + mr : ground * 0.5;
+    const mx = wide && ground < H * 0.6 ? W * 0.045 + mr : W - mr * (wide ? 4 : 1.6), my = wide ? H * 0.1 + mr : ground * 0.5;
     const halo = sc.add.image(mx, my, 'glow').setTint(0x8f8ad8).setScale(mr / 9).setAlpha(0.35).setBlendMode(Phaser.BlendModes.ADD).setDepth(-97);
     sc.tweens.add({ targets: halo, alpha: 0.5, duration: 5000, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     const moon = sc.add.image(mx, my, paint(sc, 'hb-moon', mr * 2, mr * 2, (c) => {
@@ -90,7 +92,8 @@ export class HomeBackdrop {
       for (let x = 0; x <= W * 1.1; x += 8) c.lineTo(x, h * 0.45 + Math.sin(x * 0.012) * h * 0.12 + Math.sin(x * 0.041) * h * 0.05);
       c.lineTo(W * 1.1, h); c.fill();
     })).setOrigin(0.05, 0).setDepth(-90), 0.5);
-    const cw = Math.min(W * 0.42, 420), ch = cw * 0.62, cx = W * 0.68, cy = farTop + (ground - farTop) * 0.55;
+    // (Sideways with the Rest beside it, the castle keeps to the half that is still night.)
+    const half = wide && ground < H * 0.6, cw = Math.min(W * (half ? 0.24 : 0.42), 420), ch = cw * 0.62, cx = W * (half ? 0.36 : 0.68), cy = farTop + (ground - farTop) * 0.55;
     const windows: [number, number][] = [];
     // Repainted each visit: the windows are found as it is drawn.
     if (sc.textures.exists('hb-castle')) sc.textures.remove('hb-castle');
@@ -104,15 +107,20 @@ export class HomeBackdrop {
       const tower = (x: number, w: number, top: number) => {
         c.fillRect(x - w / 2, base * top, w, base * (1 - top));
         c.beginPath(); c.moveTo(x - w * 0.62, base * top); c.lineTo(x, base * (top - 0.2 - R() * 0.1)); c.lineTo(x + w * 0.62, base * top); c.fill();
-        for (let n = 0; n < 3; n++) if (R() < 0.55) windows.push([x + (R() - 0.5) * w * 0.4, base * (top + 0.08 + n * 0.12)]);
+        for (let n = 0; n < 3; n++) windows.push([x + (R() - 0.5) * w * 0.4, base * (top + 0.08 + n * 0.12)]);
       };
       tower(cw * 0.12, cw * 0.07, 0.42); tower(cw * 0.3, cw * 0.06, 0.48); tower(cw * 0.5, cw * 0.11, 0.2); tower(cw * 0.66, cw * 0.06, 0.4); tower(cw * 0.86, cw * 0.08, 0.3);
       c.fillRect(cw * 0.42, base * 0.36, cw * 0.16, base * 0.64);
     })).setDepth(-89);
     this.layer(this.castle, 0.55);
-    for (const [wx, wy] of windows) {
-      const w = sc.add.image(cx - cw / 2 + wx, cy - ch / 2 + wy, 'glow').setScale(0.035).setTint(0xffb35a).setBlendMode(Phaser.BlendModes.ADD).setDepth(-88).setAlpha(0.8);
-      sc.tweens.add({ targets: w, alpha: { from: 0.45, to: 0.95 }, duration: 600 + rnd() * 1800, yoyo: true, repeat: -1, delay: rnd() * 2000 });
+    // One window burns before anyone is home; the rest are lit as the Rest grows, and a lamp on the wall for each
+    // Ascension of the Watch.
+    windows.push([cw * 0.5, ch * 0.72]);
+    const lit = [1, 3, 5, 8, 12, 16][grown + 1];
+    for (let i = 0; i < lit + lamps; i++) {
+      const lamp = i >= lit, [wx, wy] = lamp ? [cw * (0.12 + 0.76 * (i - lit) / 11), ch * 0.6] : windows[(i * 7 + 6) % 16];
+      const w = sc.add.image(cx - cw / 2 + wx, cy - ch / 2 + wy, 'glow').setScale(cw * (lamp ? 0.00028 : 0.0004)).setTint(lamp ? 0xffe0a0 : 0xffb35a).setBlendMode(Phaser.BlendModes.ADD).setDepth(-84).setAlpha(0.8);
+      if (!settings.reduceFlashes) sc.tweens.add({ targets: w, alpha: { from: 0.45, to: 0.95 }, duration: 600 + rnd() * 1800, yoyo: true, repeat: -1, delay: rnd() * 2000 });
       this.windows.push(w); this.layer(w, 0.55);
     }
     // Fog: two banks drifting across the foot of the ridges at different speeds.

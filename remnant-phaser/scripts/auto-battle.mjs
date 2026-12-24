@@ -12,9 +12,9 @@ const errors = []; p.on('pageerror', e => errors.push(e.stack)); p.on('console',
 const until = (fn, arg, timeout = 20000) => p.waitForFunction(fn, arg, { timeout });
 const E = (fn, arg) => p.evaluate(fn, arg);
 try {
-  await p.goto(base + '?debug&autostart&fresh'); await until(() => window.__remnant?.world?.player);
+  await p.goto(base + '?debug&posts&autostart&fresh'); await until(() => window.__remnant?.world?.player);
   await E(() => { const w = window.__remnant.world; Object.assign(w.save.flags, { intro_done: true, relic_taken: true, ch10_intro: true, ch1_done: true, ending_done: true }); w.persist(); });
-  await p.goto(base + '?debug&autostart'); await until(() => window.__remnant?.world?.player && !window.__remnant.G.inCutscene);
+  await p.goto(base + '?debug&posts&autostart'); await until(() => window.__remnant?.world?.player && !window.__remnant.G.inCutscene);
   // Not outside the arena.
   assert.equal(await E(() => window.__remnant.world.autoAllowed), false, 'no AUTO on the journey');
   assert.equal(await E(() => window.__remnant.world.toggleAuto()), false);

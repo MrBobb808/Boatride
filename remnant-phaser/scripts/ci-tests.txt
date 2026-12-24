@@ -70,6 +70,8 @@ install-audio.mjs
 chains.mjs
 backup.mjs
 day.mjs
+posts.mjs
+posts-rest.mjs
 horde-board.mjs
 wilderness.mjs
 wilderness-roads.mjs

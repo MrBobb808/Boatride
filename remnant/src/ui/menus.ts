@@ -22,6 +22,7 @@ import { questsPage } from './quests';
 import { mapPage } from './map';
 import { chaptersPage } from './chapters';
 import { modesPage } from './modes';
+import { modeHost } from '../game/chapters';
 import { squadPage, imprintsPage, pendingImprints } from './echoes';
 import { itemsPage, gearPage, gearOpened } from './pack';
 import { craftingPage } from './crafting';
@@ -120,7 +121,8 @@ function heroPage(id: string): { H: HeroDef; page: HeroPage } | null {
   for (const H of [...HEROES].reverse()) { const p = HERO_TABS.find((t) => H.pre + t.id === id); if (p) return { H, page: p.id }; }
   return null;
 }
-const tabsOf = (sec: Section) => (sec.id === 'heroes' ? heroTabs(who) : sec.tabs);
+/** (A host may call the ways to play by its own name, and keep them out of the menu until there is one.) */
+const tabsOf = (sec: Section) => (sec.id === 'heroes' ? heroTabs(who) : sec.id !== 'journey' || !modeHost.label ? sec.tabs : sec.tabs.filter((t) => t.id !== 'modes' || !modeHost.hidden?.()).map((t) => (t.id === 'modes' ? { ...t, label: modeHost.label! } : t)));
 const allTabs = () => SECTIONS.flatMap(tabsOf);
 
 /** A host build adds a page to one of the menu's own sections (the Phaser build's Codex, under Collection); under
@@ -184,7 +186,7 @@ export function openMenu(t?: string, settingsOnly = false) {
   moved = null;
   if (!only && !flag('menu_moved')) {
     G.save.flags.menu_moved = true;
-    if (G.save.playtime > 900) moved = h('div', { class: 'moved', role: 'status' }, h('span', null, 'Store and Crafting are in Pack now, Mastery and Valor in Collection, and the ways to play in Journey, Modes.'), button('Close', () => { moved = null; render(); }, { k: 'moved_close', label: 'Close this notice' }));
+    if (G.save.playtime > 900) moved = h('div', { class: 'moved', role: 'status' }, h('span', null, 'Store and Crafting are in Pack now, Mastery and Valor in Collection, and the ways to play in Journey, ' + (modeHost.label ?? 'Modes') + '.'), button('Close', () => { moved = null; render(); }, { k: 'moved_close', label: 'Close this notice' }));
   }
   menuEl = h('div', null, railEl, h('header', { class: 'menu-top' }, whoEl, close, tabsEl), bodyEl);
   fit();

@@ -27,7 +27,7 @@ try {
   page.on('pageerror', (e) => errors.push(e.message));
 
   // ---- the Watch: a large blow's shake
-  await page.goto(base + '?debug');
+  await page.goto(base + '?debug&posts');
   await page.waitForFunction(() => window.__remnant?.game?.scene?.isActive('title'), null, { timeout: 60000 });
   await page.click('[data-k=title_watch]');
   await page.waitForFunction(() => window.__remnant?.watch?.w, null, { timeout: 30000 });

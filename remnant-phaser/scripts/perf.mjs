@@ -23,7 +23,7 @@ const SCENES = {
   },
   // The Watch at ×3 with five abilities and a full shadow team, mid-game.
   async watch(page) {
-    await page.goto(base + '?debug');
+    await page.goto(base + '?debug&posts');
     await until(page, () => window.__remnant?.game?.scene?.isActive('title'));
     await page.click('[data-k=title_watch]');
     await until(page, () => window.__remnant?.watch?.w);

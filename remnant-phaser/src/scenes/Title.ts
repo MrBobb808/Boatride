@@ -60,10 +60,10 @@ export class Title extends Phaser.Scene {
         return true;
       },
       watch: () => go(() => startScene(this, 'watch', { from: 'title' })),
-      horde: () => go(() => startScene(this, 'horde')),
+      horde: () => go(() => startScene(this, 'horde', { from: 'title' })),
     });
     // The night behind it all, its near ridge where Elior stands.
-    { const r = this.home.stage.getBoundingClientRect(), k = W / window.innerWidth; this.night = new HomeBackdrop(this, W, H, r.bottom * k); }
+    { const r = this.home.stage.getBoundingClientRect(), k = W / window.innerWidth; this.night = new HomeBackdrop(this, W, H, r.bottom * k, ...(this.home.lights as [number, number])); }
     this.cameras.main.fadeIn(500, 5, 4, 8);
     // The modes' chunks and the sheets the home screen does not draw load while it idles (NEXT_PLAN A3).
     preloadScenes(this.game);
@@ -107,8 +107,8 @@ export class Title extends Phaser.Scene {
   private placeHero = () => {
     if (!this.hero || !this.home) return;
     const r = this.home.stage.getBoundingClientRect(), k = this.scale.width / window.innerWidth;
-    // Upright he stands larger, under the wordmark; sideways small, on his own ridge over it.
-    const h = Phaser.Math.Clamp(r.height * 0.62, 36, window.innerWidth < window.innerHeight ? 110 : 76) * k;
+    // Upright, or with the night to himself, he stands larger; sideways small, on his own ridge over the wordmark.
+    const h = Phaser.Math.Clamp(r.height * 0.62, 36, window.innerWidth < window.innerHeight || this.home.root.matches('.fresh') ? 110 : 76) * k;
     this.hero.setPosition((r.left + r.width / 2) * k, r.bottom * k).setScale(h / 64).setVisible(r.bottom > 0);
     if (this.night) this.night.scroll = this.home.root.scrollTop * k;
   };

@@ -22,7 +22,7 @@ import { setBoss } from './hud';
 import { haptic } from './touch';
 import { formatTime } from '../core/math';
 import { openMenu, openShop, openAltar, isMenuOpen } from './menus';
-import { SECRET_IDS } from '../game/story';
+import { SECRET_IDS, storyHost } from '../game/story';
 import { CH2_SECRETS } from '../game/story2';
 import { CH3_SECRETS } from '../game/story3';
 import { CH4_SECRETS } from '../game/story4';
@@ -367,6 +367,8 @@ const hooks: UIHooks = {
         input.flush();
         resolve(r);
       };
+      const own = storyHost.endLabels?.(chapter);
+      if (own) { C.go = own.next; C.stay = own.stay; C.next = own.waits ?? C.next; }
       const found = C.secrets.filter((x) => s.secrets.includes(x)).length, stay = btn(C.stay, () => close('stay'), 'btn', { 'data-k': 'ch_stay' });
       const page = resultPage({ k: 'chapter_end', sudden: true, over: `${C.n} complete`, title: calm(C.title), figure: int(s.level), unit: 'level reached', best: formatTime(s.playtime),
         takings: [['Echoes purified', int(s.echoes.length)], [C.sl, `${found} of ${C.secrets.length}`], ['Foes overcome', int(s.kills)], chapter > 1 ? ['Best combo', int(s.bestCombo ?? 0)] : ['Times fallen', int(s.deaths)]],
