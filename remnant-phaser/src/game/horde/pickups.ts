@@ -79,6 +79,9 @@ export class Pickups {
    */
   gather() { for (const d of this.list) if (d.alive && d.kind !== 'chest') d.pull = true; }
 
+  /** Every gem within `r` flies to him (a streak). */
+  draw(x: number, y: number, r: number) { for (const d of this.list) if (d.alive && d.kind === 'gem' && (d.x - x) ** 2 + (d.y - y) ** 2 < r * r) d.pull = true; }
+
   clear() { for (const d of this.list) { d.alive = false; d.img.setVisible(false); } for (const b of this.beams) b.setVisible(false); this.live = 0; }
 
   update(dt: number, hx: number, hy: number, reach: number) {

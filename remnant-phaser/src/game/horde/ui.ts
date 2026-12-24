@@ -11,6 +11,8 @@ import { settings } from '../../classic/shim/settings';
 import { calm, int, num } from '../../../../remnant/src/core/fmt';
 import { heroFace } from '../heroFace';
 import { BLACK, BONE, DIM, GOLD, GROUND, INK, LIFE, READ, SOFT, TITLE, css, dropHudTextures, glyph, pausePlate, plate } from '../hud/kit';
+import { STREAK } from './streak';
+import { calmMotion } from '../ultimateFilm';
 import type { Horde } from '../../scenes/Horde';
 import type { HeroId } from './defs';
 
@@ -40,7 +42,7 @@ export interface Readout {
   /** People brought in this run. */
   folk: number;
   /** The stage's event, in a few words (events.ts), or nothing. */
-  event: string;
+  event: string; streak: number; streakLeft: number;
 }
 
 /** A figure in a hood, gold on black, for the count of the people brought in. */
@@ -95,6 +97,12 @@ export class HordeUI {
   private folkT = 0;
   count(_n: number) { this.folkT = 0.6; }
 
+  /** The streak: how many in a row, a thin bar of the time left, and a swell as it gives something back. */
+  private streakG: Phaser.GameObjects.Graphics;
+  private streakAt = { x: 0, y: 0, low: 0 };
+  private swellT = 0; private streakTold = 0;
+  swell() { this.swellT = 0.45; }
+
   constructor(private h: Horde) {
     if (!h.textures.exists('action-dodge')) bakeActionIcons(h);
     if (!h.textures.exists('ability-rain')) bakeAbilityIcons(h);
@@ -113,6 +121,8 @@ export class HordeUI {
     this.texts.hp = text(font(14));
     this.texts.folk = text(font(14, BONE, '600'), 0, 0);
     this.folkIcon = ul(h.add.image(0, 0, personTexture(h, this.k)).setOrigin(0, 0).setVisible(false));
+    this.streakG = ul(h.add.graphics());
+    this.texts.streak = text(font(17, GOLD, '600'), 0, 0);
     this.texts.event = text(font(14, GOLD, '600'), 0.5, 0);
     this.texts.boss = text(font(14, BONE, '600'), 0, 1);
     this.texts.pct = text(font(14), 1, 1);
@@ -168,6 +178,8 @@ export class HordeUI {
     this.lane = portrait ? { x: left, w: right - left - 60 * k, y: under + 20 * this.T * k } : { x: left + 46 * k + 212 * k + 30 * k, w: 0, y: row + 19 * this.T * k };
     if (!portrait) this.lane.w = Math.min(560 * k, right - 64 * k - this.lane.x);
     this.texts.event.setOrigin(portrait ? 0 : 0.5, 0).setPosition(portrait ? left + 46 * k : W / 2, (portrait ? under : row) + 38 * this.T * k);
+    // Upright under the kills (under an event's line, while there is one); sideways under the health.
+    const sy = portrait ? under + 38 * this.T * k + 2 * k : row + (22 + 19 * this.T) * k; this.streakAt = { x: left + 46 * k, y: sy, low: portrait ? sy + 19 * this.T * k : sy };
     this.barsKey = this.ringKey = '';
     // Where an event's arrow may stand: inside the bars, the buttons and the insets.
     this.edge.l = Math.max(safe.left * k, 0) + 40 * k; this.edge.r = W - Math.max(safe.right * k, 0) - 40 * k;
@@ -289,6 +301,16 @@ export class HordeUI {
       put(T.folk, int(s.folk));
       const x = T.kills.x + T.kills.width * (1 - T.kills.originX) + 12 * k, up = 1 + Math.sin((this.folkT / 0.6) * Math.PI) * 0.35;
       this.folkIcon.setPosition(x, T.kills.y + 1 * k).setScale(this.T * up); T.folk.setPosition(x + 15 * this.T * k, T.kills.y).setScale(up);
+    }
+    // Drawn while there is one, and written at most ten times a second.
+    this.streakTold -= dt; this.swellT = Math.max(0, this.swellT - dt);
+    const run = s.streak >= STREAK.shown; T.streak.setVisible(run); this.streakG.clear();
+    if (run) {
+      const at = this.streakAt, y = T.event.visible && s.event ? at.low : at.y, up = calmMotion() ? 1 : 1 + 0.15 * Math.sin((this.swellT / 0.45) * Math.PI);
+      if (this.streakTold <= 0) { this.streakTold = 0.1; put(T.streak, `${int(s.streak)} in a row`); }
+      T.streak.setPosition(at.x, y).setScale(up);
+      const w = 84 * this.T * k, by = y + 22 * this.T * k;
+      this.streakG.fillStyle(0x07060a, 0.7).fillRect(at.x - k, by - k, w + 2 * k, 5 * k).fillStyle(GOLD, 1).fillRect(at.x, by, w * Math.max(0, Math.min(1, s.streakLeft)), 3 * k);
     }
     put(T.hp, `${int(Math.ceil(s.hp))} of ${int(s.maxHp)}`);
     if (this.midX) {

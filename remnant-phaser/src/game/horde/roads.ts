@@ -30,9 +30,9 @@ export function roads(seed: string, crossed: LandId[], apart: boolean): Road[] {
   if (lands.length < 2) lands = BIOMES.filter((b) => b.id !== here && !round.slice(-4).includes(b.id));
   if (apart) { const met = new Set(crossed.map((id) => landOf(id).boss)), fresh = lands.filter((b) => !met.has(b.boss)); if (fresh.length >= 2) lands = fresh; }
   const pick = <T>(from: T[]) => from.splice(Math.floor(r() * from.length), 1)[0], left = [...lands], boons = Object.keys(BOONS) as BoonId[], out: Road[] = [];
-  for (let i = 0; i < 2; i++) {
+  for (let i = 0; i < 3 && left.length; i++) {
     // Two monarchs to choose between, where there are two.
-    const other = i ? left.filter((b) => b.boss !== out[0].land.boss) : left, land = pick(other.length ? [...other] : left);
+    const other = i ? left.filter((b) => out.every((o) => o.land.boss !== b.boss)) : left, land = pick(other.length ? [...other] : left);
     out.push({ land, boon: pick(boons) });
     left.splice(left.indexOf(land), 1);
   }

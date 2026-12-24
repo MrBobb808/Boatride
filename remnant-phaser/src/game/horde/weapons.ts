@@ -768,6 +768,23 @@ export class Arsenal {
     h.hero.play('storm', dur);
   }
 
+  /** A long streak: a blow from above on each of the five thickest knots about him. */
+  knots(kind: 'holy' | 'fire' | 'storm') {
+    const h = this.h, spots: { x: number; y: number }[] = [];
+    for (let i = 0; i < 5; i++) {
+      let best: Foe | null = null, most = 0, looked = 0;
+      h.swarm.near(h.hero.x, h.hero.y, 220, (f) => {
+        if (spots.some((s) => (s.x - f.x) ** 2 + (s.y - f.y) ** 2 < 70 * 70)) return;
+        let n = 0; h.swarm.near(f.x, f.y, 44, () => { n++; });
+        if (n > most) { most = n; best = f; }
+        return ++looked >= 24;
+      });
+      if (!best) break;
+      const at = best as Foe; spots.push({ x: at.x, y: at.y });
+    }
+    spots.forEach((s, i) => this.later(i * 0.09, () => this.strike(s.x, s.y, 46 * h.areaMult, 34, kind)));
+  }
+
   /** Tirzah's Rain of Dawn: volleys falling on the thickest knot of foes. */
   rain() {
     const h = this.h, cands: Foe[] = [];

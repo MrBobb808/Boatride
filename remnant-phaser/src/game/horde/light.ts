@@ -48,6 +48,9 @@ export class FieldLight {
   /** How far the lantern reaches, of its usual. */
   reach = 1;
 
+  /** A moonless field: the hardship's share of the lantern's reach, and the dark closes in with it. */
+  veil = 1;
+
   constructor(private h: Horde) {
     lightTextures(h);
     this.dark = h.wl(h.add.image(0, 0, 'hz-dark').setDepth(DARK_DEPTH));
@@ -73,9 +76,9 @@ export class FieldLight {
     this.clock += dt;
     const { x, y } = this.h.hero, b = this.land, still = settings.reduceFlashes, low = this.low, T = this.clock;
     // Round, whatever the screen's shape: the picture is a square far wider than the view.
-    const side = Math.max(view.width, view.height, 700) * 1.8;
+    const side = Math.max(view.width, view.height, 700) * 1.8 * (this.veil < 1 ? 0.72 : 1);
     this.dark.setPosition(x, y).setDisplaySize(side, side).setAlpha(Math.min(1, b.deep * this.depth));
-    const l = LANTERN * this.reach * (still ? 1 : 1 + 0.03 * Math.sin(T * 1.7));
+    const l = LANTERN * this.reach * this.veil * (still ? 1 : 1 + 0.03 * Math.sin(T * 1.7));
     this.glows[0].setVisible(true).setPosition(x, y - 4).setTint(0xffd2a0).setScale(l / R, (l / R) * 0.85).setAlpha(0.3);
     let n = 1;
     if (!low) for (const m of terrain.marks) {
