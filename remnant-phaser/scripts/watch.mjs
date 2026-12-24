@@ -39,18 +39,20 @@ try {
   await page.click('[data-k=wt_tab_up]');
   assert.ok(/^\S+ → \S+$/.test(shown.atk) && /^100 → 120$/.test(shown.hp) && /Attack.+Health.+Speed.+A second.+Coins/.test(shown.line), `upgrade cards show the value now and after; the stat line shows his numbers (${JSON.stringify(shown)})`);
 
-  // The wall starts below the bar over it (however that bar wraps on this phone), and the panel below the wall.
-  const fit = await E(page, () => { const sc = window.__remnant.watch, cam = sc.cameras.main, k = sc.scale.width / innerWidth;
-    return { hud: document.querySelector('.wt-hud').getBoundingClientRect().bottom, top: cam.y / k, bottom: (cam.y + cam.height) / k, panel: document.querySelector('.wt-panel').getBoundingClientRect().top }; });
-  assert.ok(fit.hud <= fit.top + 0.5 && Math.abs(fit.panel - fit.bottom) < 1.5, `nothing over the wall is cut off: the bar ends above it and the panel starts below it (${JSON.stringify(fit)})`);
+  // The wall fills the top half of the screen, the bar standing over its sky, and the panel starts at its foot; he stands
+  // large, his head below the bar, the skill bar on the stones under his feet.
+  const fit = await E(page, () => { const sc = window.__remnant.watch, cam = sc.cameras.main, k = sc.scale.width / innerWidth, floor = (cam.height - (cam.worldView.bottom - 150) * cam.zoom) / k, sk = document.querySelector('.wt-skillbar').getBoundingClientRect();
+    return { hud: document.querySelector('.wt-hud').getBoundingClientRect().bottom, top: cam.y / k, bottom: (cam.y + cam.height) / k, share: cam.height / k / innerHeight, panel: document.querySelector('.wt-panel').getBoundingClientRect().top, hero: (49 * sc.hero.scaleY * cam.zoom) / k, floor, skills: sk.top, foot: sk.bottom }; });
+  assert.ok(fit.top === 0 && fit.share >= 0.5 && Math.abs(fit.panel - fit.bottom) < 1.5, `the battle fills the top half and the panel starts at its foot (${JSON.stringify(fit)})`);
+  assert.ok(fit.hero >= 95 && fit.floor - fit.hero > fit.hud && fit.skills > fit.floor + 8 && Math.abs(fit.foot - fit.bottom) < 1.5, `he stands 95 px tall, clear of the bar, and the skill bar keeps to the wall's stones (${JSON.stringify(fit)})`);
   // The status bar and the Dynamic Island, reported after the Watch opened: the bar steps below them and the wall follows.
   const cdp = await ctx.newCDPSession(page);
   const inset = await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 59, bottom: 34 } }).then(() => true, () => false);
   if (inset) {
     await page.waitForTimeout(700);
     const late = await E(page, () => { const sc = window.__remnant.watch, k = sc.scale.width / innerWidth, h = document.querySelector('.wt-hud').getBoundingClientRect();
-      return { hudTop: h.top, hud: h.bottom, top: sc.cameras.main.y / k }; });
-    assert.ok(late.hudTop >= 59 && late.hud <= late.top + 0.5, `the bar sits below the status bar and the island, and the wall below the bar (${JSON.stringify(late)})`);
+      return { hudTop: h.top, hud: h.bottom, head: (sc.cameras.main.height - (sc.cameras.main.worldView.bottom - 80) * sc.cameras.main.zoom) / k }; });
+    assert.ok(late.hudTop >= 59 && late.hud <= late.head + 0.5, `the bar sits below the status bar and the island, and he stands clear below the bar (${JSON.stringify(late)})`);
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: {} }).catch(() => {});
   }
 
@@ -333,7 +335,7 @@ try {
     assert.ok(Math.abs(foot.canvas - 852) < 1 && Math.abs(foot.tabs - 852) < 1, `a short installed-app window: the game and the tabs reach the screen's foot (${JSON.stringify(foot)})`);
     await short.close();
   }
-  console.log(`Watch: a fresh Elior; ${fight.stage - 1} stages in 2½ minutes; the boss's timer; Gate 1 paid once; the Mantle at 26; shadows raised with essence; Ascension for 9 Seals; stage ${back.stage} and ${back.coins} coins after 3 h away; new scenery each gate; the demon at Gate 1; its blade wielded; rush and holding stages; ×2 and ×3; abilities learned, levelled, staged and called; the wall under the bar, the bar under the island, the tabs at the screen's foot; numbers that round before their suffix; a save cut short restored from its backup; daily quests, a forgiving streak and chests with a pity`);
+  console.log(`Watch: a fresh Elior; ${fight.stage - 1} stages in 2½ minutes; the boss's timer; Gate 1 paid once; the Mantle at 26; shadows raised with essence; Ascension for 9 Seals; stage ${back.stage} and ${back.coins} coins after 3 h away; new scenery each gate; the demon at Gate 1; its blade wielded; rush and holding stages; ×2 and ×3; abilities learned, levelled, staged and called; the battle half the screen, the bar under the island, the tabs at the screen's foot; numbers that round before their suffix; a save cut short restored from its backup; daily quests, a forgiving streak and chests with a pity`);
 
   assert.deepEqual(errors, [], 'no page errors');
   console.log('phaser watch: all checks passed');

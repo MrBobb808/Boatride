@@ -16,6 +16,8 @@ export interface WatchScene {
   /** The floor under the scene: its fill and the lit edge. */
   ground: [number, number];
   props: Prop[];
+  /** What shows through the layers' own gaps (the nave's wall is painted in pieces). */
+  back?: number;
   /** The foes here, commonest first (five). */
   foes: string[];
   boss: string;
@@ -44,7 +46,7 @@ export const SCENES: WatchScene[] = [
     props: [{ frame: 'swamp-0', x: 150, s: 0.6 }, { frame: 'graves-5', x: 262, s: 0.6, front: true }],
     foes: ['wolf', 'hellhound', 'hound', 'lion', 'archer'], boss: 'varkhos' },
   { id: 'swamp', name: 'The Drowned Mire', h: 256, music: 'plague', ground: [0x15200f, 0x3f5a2c],
-    layers: [{ key: 'swamp-sky', full: true, par: 0 }, { key: 'swamp-far', full: true, par: 0.15 }, { key: 'swamp-near', full: true, par: 0.3 }, { key: 'swamp-trees', par: 0.5 }],
+    layers: [{ key: 'swamp-sky', full: true, par: 0 }, { key: 'swamp-far', full: true, par: 0.15 }, { key: 'swamp-near', full: true, par: 0.3 }, { key: 'swamp-trees', full: true, par: 0.5 }],
     props: [{ frame: 'swamp-1', x: 140, s: 0.7 }, { frame: 'swamp-2', x: 220, s: 0.7, front: true }, { frame: 'swamp-0', x: 40, s: 0.6 }],
     foes: ['spider', 'swampthing', 'bogghost', 'wisp', 'vessel'], boss: 'morvane' },
   { id: 'town', name: 'The Town at Dusk', h: 288, music: 'village', ground: [0x231a2b, 0x5a4560],
@@ -54,6 +56,7 @@ export const SCENES: WatchScene[] = [
   { id: 'church', name: 'The Fallen Nave', h: 192, music: 'shinar', ground: [0x100e16, 0x34304a],
     layers: [{ key: 'church-wall', full: true, par: 0.3 }],
     props: [{ frame: 'church-column', x: 14, s: 0.78 }, { frame: 'church-column', x: 290, s: 0.78 }],
+    back: 0x272638,
     foes: ['wizard', 'ghoul', 'wraith', 'lantern', 'priest'], boss: 'brimstone' },
   { id: 'night', name: 'The Sleeping Town', h: 224, music: 'hunt', ground: [0x0c1512, 0x25403a],
     layers: [{ key: 'night-sky', full: true, par: 0 }, { key: 'night-clouds', full: true, drift: 3, par: 0.02 }, { key: 'night-mountains', full: true, par: 0.08 },

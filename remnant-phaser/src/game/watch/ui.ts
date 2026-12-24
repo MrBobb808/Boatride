@@ -75,7 +75,7 @@ export class WatchUI {
   private stage = el('div', 'wt-stage');
   private bar = el('div', 'wt-bar');
   private barFill = el('b');
-  private challenge = el('button', 'wt-btn hot', 'Challenge the boss');
+  private challenge = el('button', 'wt-btn hot', 'Challenge');
   private transform = el('button', 'wt-btn violet', 'Transform');
   /** The way to the next Ascension, always in sight: it opens the Ascend tab. */
   private rise = el('button', 'wt-rise');
@@ -135,8 +135,8 @@ export class WatchUI {
     this.leave.onclick = () => { sfx('uiBack'); sc.leave(); };
     const tabs = el('div', 'wt-tabs');
     for (const [k, b] of Object.entries(this.tabs) as [Tab, HTMLButtonElement][]) { b.dataset.k = 'wt_tab_' + k; b.onclick = () => { sfx('ui'); this.show(k); }; tabs.appendChild(b); }
-    this.panel.append(this.skillbar, this.body, tabs);
-    this.root.append(this.hud, this.riseGo, this.panel, this.toastEl, this.callEl);
+    this.panel.append(this.body, tabs);
+    this.root.append(this.hud, this.riseGo, this.skillbar, this.panel, this.toastEl, this.callEl);
     document.body.appendChild(this.root);
     this.buildBar();
     this.show('up');
@@ -168,37 +168,57 @@ export class WatchUI {
     return this.hudB;
   }
 
-  /** Place the panel below the wall (`wallTop` and `stripBottom` in CSS pixels). */
-  layout(wallTop: number, stripBottom: number, landscape: boolean, split: number) {
-    this.callEl.style.top = `${wallTop + (stripBottom - wallTop) * 0.2}px`;
-    this.callEl.style.left = `${split / 2}px`;
+  /** Place the panel below the wall (`foot`), and what stands over the wall: `floor` is where the fighters' floor is seen
+   * (CSS pixels, both). */
+  layout(foot: number, floor: number, landscape: boolean, split: number) {
+    this.floorY = floor;
+    this.callEl.style.left = this.toastEl.style.left = `${split / 2}px`;
+    this.toastEl.style.maxWidth = `${split - 24}px`;
     // The Ascension's button stands in the sky under the bar, on the right: clear of the fight.
     Object.assign(this.riseGo.style, { right: `calc(100% - ${split - 12}px)`, top: `${this.hudB + 8}px` });
-    // News stands on the foot of the wall, never over the tabs.
-    Object.assign(this.toastEl.style, { left: `${split / 2}px`, bottom: `calc(var(--app-h, 100vh) - ${stripBottom - 8}px)`, maxWidth: `${split - 24}px` });
+    // The skill bar floats over the wall's own stones.
+    Object.assign(this.skillbar.style, { width: `${split}px`, bottom: `calc(var(--app-h, 100vh) - ${foot}px)` });
+    this.placeNews();
     if (landscape) {
       Object.assign(this.panel.style, { top: '0px', height: 'var(--app-h, 100vh)', left: `${split}px`, borderTop: '0', borderLeft: '1px solid rgba(176,168,255,.28)' });
     } else {
       // Down to the true foot of the screen (not the window's, which an installed iPhone app can report short).
-      Object.assign(this.panel.style, { top: `${stripBottom}px`, height: `calc(var(--app-h, 100vh) - ${stripBottom}px)`, left: '0px', borderTop: '1px solid rgba(176,168,255,.28)', borderLeft: '0' });
+      Object.assign(this.panel.style, { top: `${foot}px`, height: `calc(var(--app-h, 100vh) - ${foot}px)`, left: '0px', borderTop: '1px solid rgba(176,168,255,.28)', borderLeft: '0' });
     }
   }
+
+  /** News stands in the sky, under the bar and whatever stands there with it. */
+  private placeNews() {
+    // A low sky has room for one thing at a time: news stands in the button's place while it shows, and an ability's name
+    // on the parapet, below the fight.
+    this.tight = this.floorY - this.hudB < 215;
+    this.root.classList.toggle('wt-tight', this.tight);
+    this.riseGo.style.visibility = this.tight && this.toastT > 0 ? 'hidden' : '';
+    const y = this.hudB + 10 + (D.isBoss(this.sc.w.stage) ? 12 : 0) + (this.riseStands && !this.tight ? 60 : 0);
+    if (y !== this.newsY) { this.newsY = y; this.toastEl.style.top = `${y}px`; }
+  }
+  private newsY = 0;
+  private tight = false;
+  private floorY = 0;
+  /** The Ascension's button is standing over the wall. */
+  get riseStands() { return !this.riseGo.hidden; }
 
   /** The skill bar: a button per slot (what he takes in), and AUTO. Rebuilt when the loadout changes. */
   buildBar() {
     const w = this.sc.w;
-    this.barSig = `${D.slotsAt(w.level)}:${(w.loadout ?? []).join()}`;
+    this.barSig = `${w.level >= D.ABILITIES[0].level}${D.slotsAt(w.level)}:${(w.loadout ?? []).join()}`;
     this.skillbar.textContent = '';
     this.bar_ = [];
-    const lo = w.loadout ?? [];
-    for (let i = 0; i < D.slotsAt(w.level); i++) {
+    const lo = w.loadout ?? [], open = w.level >= D.ABILITIES[0].level;
+    // Before his first ability there is nothing to press but AUTO.
+    for (let i = 0; open && i < D.slotsAt(w.level); i++) {
       const id = lo[i] ?? null, b = el('button', 'wt-sk' + (id ? '' : ' empty')) as HTMLButtonElement;
       if (id) { b.innerHTML = svg(ICON[id]); b.dataset.k = 'wt_cast_' + id; b.title = D.ABILITY[id].name; b.onclick = () => { if (this.sc.cast(id, true)) sfx('uiConfirm'); }; }
       this.skillbar.appendChild(b);
       this.bar_.push({ id, b });
     }
     const label = el('span', 'sp');
-    if (!lo.length) { label.textContent = w.level < D.ABILITIES[0].level ? `Abilities open at Watch level ${D.ABILITIES[0].level}` : 'Learn abilities in Skills'; }
+    if (open && !lo.length) label.appendChild(el('b', '', 'Learn abilities in Skills'));
     this.skillbar.append(label, this.auto);
   }
 
@@ -544,7 +564,7 @@ export class WatchUI {
     if (this.hudB && Math.abs(this.hud.getBoundingClientRect().bottom - this.hudB) > 0.5) this.sc.refit();
     const sc = this.sc, w = sc.w;
     say(this.purse, D.fmt(w.coins));
-    say(this.rate, w.rate > 0 ? `+${D.fmt(w.rate)}/s` : '');
+    say(this.rate, w.rate > 0 ? `+${D.fmt(w.rate * (w.speed ?? 1))}/s` : '');
     const boss = D.isBoss(w.stage);
     say(this.stage, `Gate ${D.gateOf(w.stage)} · ${boss ? 'the holder' : `Stage ${w.stage} · ${sc.kills}/${D.KILLS_PER_STAGE}`}`);
     this.bar.classList.toggle('boss', boss);
@@ -558,6 +578,7 @@ export class WatchUI {
     this.riseGo.hidden = !v.ready || this.tab === 'ascend' || (this.folded > 0 && v.seals < Math.ceil(this.folded * 4 / 3));
     if (v.ready) say(this.riseGo, `Ascend · +${plural(v.seals, 'Seal')}`);
     this.tabs.ascend.classList.toggle('dot', v.ready);
+    this.placeNews();
     this.live?.();
     this.challenge.hidden = w.auto;
     // A day may turn while the wall runs; the Daily tab's dot says something waits there.
@@ -587,7 +608,7 @@ export class WatchUI {
     this.sl.coins.textContent = `${D.fmt(w.rate)}/s`;
     this.speed.textContent = `×${w.speed ?? 1}`;
     this.auto.classList.toggle('on', !!w.autoSkills);
-    if (this.barSig !== `${D.slotsAt(w.level)}:${(w.loadout ?? []).join()}`) this.buildBar();
+    if (this.barSig !== `${w.level >= D.ABILITIES[0].level}${D.slotsAt(w.level)}:${(w.loadout ?? []).join()}`) this.buildBar();
     for (const { id, b } of this.bar_) {
       if (!id) continue;
       const cd = D.abilityCd(id, D.skillLvl(w, id)) * st.cdMult, left = sc.abilT[id] ?? 0;
@@ -634,6 +655,8 @@ export class WatchUI {
     const c = this.callEl;
     c.textContent = calm(text);
     c.style.setProperty('--g', glow);
+    // Under any news still showing, and above the fighters.
+    c.style.top = `${this.tight ? this.floorY + 3 : this.newsY + (this.toastT > 0 ? this.toastEl.offsetHeight + 6 : 0)}px`;
     c.classList.remove('on');
     void c.offsetWidth; // restart the animation
     c.classList.add('on');
@@ -643,6 +666,7 @@ export class WatchUI {
     this.toastEl.textContent = text;
     this.toastEl.classList.add('on');
     this.toastT = sec;
+    this.placeNews();
   }
 
   tick(dt: number) {

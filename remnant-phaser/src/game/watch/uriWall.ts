@@ -38,10 +38,10 @@ export class UriWall {
 
   constructor(private sc: Phaser.Scene, private host: BandHost, private ground: number) {
     const key = actionAtlas(sc, 'uri', 'blade'), skey = actionAtlas(sc, 'shaman', 'blade');
-    this.sprite = sc.add.sprite(0, ground, key, 'idle:0').setOrigin(0.5, ACTION_FOOT / ACTION_CELL).setScale(0.74).setDepth(4.6).setVisible(false);
-    this.shaman = sc.add.sprite(0, ground, skey, 'idle:0').setOrigin(0.5, ACTION_FOOT / ACTION_CELL).setScale(0.7).setDepth(4.5).setVisible(false);
+    this.sprite = sc.add.sprite(0, ground, key, 'idle:0').setOrigin(0.5, ACTION_FOOT / ACTION_CELL).setScale(0.92).setDepth(4.6).setVisible(false);
+    this.shaman = sc.add.sprite(0, ground, skey, 'idle:0').setOrigin(0.5, ACTION_FOOT / ACTION_CELL).setScale(0.87).setDepth(4.5).setVisible(false);
     // The shaman's fire-shape inside Uri while they are one.
-    this.ghost = sc.add.sprite(0, ground, skey, 'idle:0').setOrigin(0.5, ACTION_FOOT / ACTION_CELL).setScale(0.86).setDepth(4.55).setVisible(false)
+    this.ghost = sc.add.sprite(0, ground, skey, 'idle:0').setOrigin(0.5, ACTION_FOOT / ACTION_CELL).setScale(1.06).setDepth(4.55).setVisible(false)
       .setBlendMode(Phaser.BlendModes.ADD).setTint(0xff8a3a);
     if (!sc.anims.exists('uri-ball')) sc.anims.create({ key: 'uri-ball', frames: sc.anims.generateFrameNumbers('vfx-uri-fire', { start: 0, end: 5 }), frameRate: 18, repeat: -1 });
     this.uri = new Thrower(sc, 1, 0.24, 1.6);
@@ -83,7 +83,7 @@ export class UriWall {
     const key = actionAtlas(this.sc, 'uri', 'blade', fused), skey = actionAtlas(this.sc, 'shaman', 'blade');
     const uClip = this.uri.castT > 0 || this.twin.castT > 0 ? 'b1' : running ? 'run' : 'idle';
     const uu = uClip === 'b1' ? 1 - Math.max(this.uri.castT, this.twin.castT) / 0.3 : running ? (this.loopT * 1.6) % 1 : (this.loopT / 3) % 1;
-    this.sprite.setTexture(key, actionFrame(this.sc, key, uClip, Math.min(0.999, uu))).setScale(fused ? 0.84 : 0.74).setPosition(Math.round(x), this.ground);
+    this.sprite.setTexture(key, actionFrame(this.sc, key, uClip, Math.min(0.999, uu))).setScale(fused ? 1.04 : 0.92).setPosition(Math.round(x), this.ground);
     this.shaman.setVisible(!fused);
     this.ghost.setVisible(fused);
     if (fused) {
