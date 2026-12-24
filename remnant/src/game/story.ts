@@ -70,8 +70,15 @@ const SECRET_IDS = ['sanct_loft', 'cistern_chest', 'crypt_high', 'hall_ledge', '
 const wait = sceneWait;
 
 /** A host build's own beginning, before the opening talk (the Phaser build's three husks, remnant-phaser's
- * game/coldOpen.ts): a promise of whether the opening is still to be told, or null to tell it at once. */
-export const storyHost: { beforeOpening: (() => Promise<boolean> | null) | null } = { beforeOpening: null };
+ * game/coldOpen.ts): a promise of whether the opening is still to be told, or null to tell it at once.
+ * `endLabels` renames a chapter's end card's two buttons (and says what waits), and `afterChapter`, asked when the first
+ * is pressed, may take the player on itself (true). `aside` is one more line for someone to say in passing. */
+export const storyHost: {
+  beforeOpening: (() => Promise<boolean> | null) | null;
+  endLabels: ((n: number) => { next: string; stay: string; waits?: string } | null) | null;
+  afterChapter: ((n: number) => Promise<boolean> | null) | null;
+  aside: ((who: string) => string | null) | null;
+} = { beforeOpening: null, endLabels: null, afterChapter: null, aside: null };
 
 export class Story {
   ch2 = new Chapter2(this);
@@ -469,6 +476,8 @@ export class Story {
     const s = G.save;
     n.talkT = 4;
     if (await this.rest.talk(n)) return;
+    const aside = storyHost.aside?.(n.kind);
+    if (aside) return void await this.say([{ who: n.kind, text: aside }]);
     if (await this.ch3.talk(n)) return;
     if (await this.ch4.talk(n)) return;
     if (await this.ch5.talk(n)) return;
@@ -891,7 +900,7 @@ export class Story {
     this.quest('m_return', 0, true);
     W_autosave();
     this.cine(false);
-    if ((await G.ui.chapterEnd(1)) === 'next') await this.ch2.beginFromChapterOne();
+    if ((await G.ui.chapterEnd(1)) === 'next' && !(await storyHost.afterChapter?.(1))) await this.ch2.beginFromChapterOne();
   }
 }
 

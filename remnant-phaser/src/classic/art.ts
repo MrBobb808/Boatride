@@ -9,6 +9,18 @@ import { guidePoint } from '../../../remnant/src/game/guide';
 import { G, flag } from './shim/ctx';
 import { settings } from './shim/settings';
 import type { World } from '../scenes/World';
+/** How dark, and how blue, a scene's nightfall takes a room (World.night at 1). */
+const NIGHT = 0.6, NIGHT_RGB = [10, 14, 44];
+/** The room's ambient on its way to night, worked out only when the light has moved. */
+const nightAmb = { of: '', at: -1, css: '' };
+function ambientAt(hex: string, k: number) {
+  if (k <= 0) return hex;
+  if (nightAmb.of !== hex || nightAmb.at !== k) {
+    nightAmb.of = hex; nightAmb.at = k;
+    nightAmb.css = '#' + NIGHT_RGB.map((n, i) => { const a = parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16); return Math.round(a + (n - a) * k).toString(16).padStart(2, '0'); }).join('');
+  }
+  return nightAmb.css;
+}
 export class RoomArt {
   cache: TileCache | null = null;
   private layers: Layer[] = [];
@@ -55,7 +67,7 @@ export class RoomArt {
     drawLiveProps(f, r.ents, G.time, view, (a, b) => flag(a ?? '') && !(b && flag(b)), true);
     drawWaterFront(f, view, G.time);
     G.renderer.bw = W; G.renderer.bh = H;
-    lighting.render(f, G.camera, G.renderer, Math.min(0.95, r.dark), pal.ambient);
+    lighting.render(f, G.camera, G.renderer, Math.min(0.95, r.dark + (NIGHT - r.dark) * w.night), ambientAt(pal.ambient, w.night));
     drawUnderwater(f, G.time);
     if (settings.guide && !G.inCutscene && !w.classic.bossActive) {
       const g = guidePoint(); if (g) { const { x, y } = g.point, my = y - 38 + Math.sin(G.time * 3) * 3;

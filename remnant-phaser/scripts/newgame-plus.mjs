@@ -117,6 +117,7 @@ const fill = () => {
     watch: { v: 1, stage: 73, best: 80, bestEver: 91, coins: 5e6, level: 61, xp: 4, up: {}, seals: 12, ascensions: 2, auto: true, last: 1, rate: 7, gauge: 20, paid: [1, 2, 3], skills: { strike: 3 }, loadout: ['strike'], shadows: { knight: { lv: 9 } }, team: ['knight'], essence: { knight: 5 }, tally: { stages: 900 } },
     shades: [{ room: 'crypt', x: 300, y: 300, silver: 1000 }, { room: 'market', x: 200, y: 200, silver: 234 }], restAt: { room: 'gog_hub', x: 100, y: 100 }, secretsFound: ['hid_names', 'hid_press'],
     horde: { best: 19, runs: 44, kills: 9000, bestKills: 2100, embers: 777, board: { might: 5, vigor: 3 }, muts: ['iron'], mode: 'night', nights: 2, dayRun: '2026-12-21', dayBest: { key: '2026-12-20', stage: 7, kills: 900 } },
+    posts: { open: { wall: 1, board: 1, field: 1, proving: 1, wilds: 1, daily: 1, rush: 1, gauntlet: 1, extreme: 1 }, seen: { wall: 1, board: 1, field: 1, proving: 1, wilds: 1, daily: 1, rush: 1, gauntlet: 1, extreme: 1 }, told: { field: 1 }, shown: { wall: 30 } },
     fire: { on: ['tough'], seals: { 1: 5, 9: 3 } }, wild: { learned: ['psalm:refiner', 'gift:rock'], vial: 1, strand: 2, reroll: 1, heat: 4, run: null },
     day: { ...now, streak: 26, bestStreak: 31, spare: 12, owed: ['ashen'], chron: { month: now.chron.month, marks: 37, step: 0 } },
   });

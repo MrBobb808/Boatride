@@ -60,7 +60,7 @@ export class Title extends Phaser.Scene {
         return true;
       },
       watch: () => go(() => startScene(this, 'watch', { from: 'title' })),
-      horde: () => go(() => startScene(this, 'horde')),
+      horde: () => go(() => startScene(this, 'horde', { from: 'title' })),
     });
     // The night behind it all, its near ridge where Elior stands.
     { const r = this.home.stage.getBoundingClientRect(), k = W / window.innerWidth; this.night = new HomeBackdrop(this, W, H, r.bottom * k); }

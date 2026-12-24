@@ -16,6 +16,7 @@ import { settleFire } from './fire';
 import { settleWild } from './wilderness/wildSave';
 import { settleSecrets } from './secrets';
 import { settleSupers } from './superChoice';
+import { settlePosts } from './posts';
 
 export type ArrowType = 'standard' | 'fire' | 'frost' | 'storm' | 'holy';
 /** Phaser-only fields, all optional: the fighter in play, Elior's style, and Tirzah's loadout (her three ability slots,
@@ -52,6 +53,8 @@ export type PhaserSave = SaveData & {
   secretsFound?: string[];
   /** The Wilderness's Patterns learned and the wells' lasting steps (game/wilderness/patterns.ts). */
   wild?: import('./wilderness/wildSave').WildSave;
+  /** Which of the Rest's posts are open, asked for and kept: the ways to play beside the journey (game/posts.ts). */
+  posts?: import('./posts').PostsSave;
 };
 /** The levels at which her arrow types join the quiver. */
 export const ARROW_LEVELS: Record<ArrowType, number> = { standard: 1, fire: 8, frost: 12, storm: 18, holy: 24 };
@@ -101,6 +104,7 @@ export function settle(d: SaveData): SaveData {
   settleSecrets(d as PhaserSave);
   settleSupers(d as PhaserSave);
   settleLessons(d as PhaserSave);
+  settlePosts(d as PhaserSave);
   // Repair, never refuse (save-systems skill): an amount that is not a finite number, or is negative, becomes 0, and
   // the level at least 1, so one bad value never stops a journey from loading.
   const num = d as unknown as Record<string, unknown>;
@@ -153,6 +157,8 @@ function parse(raw: string | null): SaveData | null {
 export function newSave(story = false): SaveData {
   const s = settle(newGame());
   if (story) { s.flags.phaser_loadout_v1 = true; return s; }
+  // Without the story nobody is there to ask: the old rules.
+  (s as PhaserSave).posts!.had = true;
   return earlyLoadout(s);
 }
 

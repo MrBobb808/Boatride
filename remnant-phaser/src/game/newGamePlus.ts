@@ -5,6 +5,7 @@ import { newGamePlus, whoseFlag, FIELDS as SHARED_FIELDS, type Rules, type Whose
 import type { SaveData } from '../../../remnant/src/game/state';
 import type { PhaserSave } from './save';
 import { redrawLocked } from './day';
+import { carryPosts } from './posts';
 
 const FIELDS: Record<Exclude<keyof Required<PhaserSave>, keyof SaveData>, Whose> = {
   // The heroes and how they are set.
@@ -13,6 +14,8 @@ const FIELDS: Record<Exclude<keyof Required<PhaserSave>, keyof SaveData>, Whose>
   // The modes between journeys, whole: the Watch, the Horde's embers, board and deeds, the Day with its streak and
   // Chronicle (a call the new cycle has locked is drawn again, below), the Fire's seals, the Wilderness's Patterns, steps and heats (its run under way is dropped below).
   watch: 'player', horde: 'player', day: 'player', fire: 'player', wild: 'player',
+  // What the Rest has opened stays open, though the marks that opened it go (carryPosts, below).
+  posts: 'player',
   // The cycle's: a chapter being replayed, where he last rested, who stood beside him, the shades (their silver comes
   // home, below), and the hidden rooms: their chests stand full again like every other, so their count begins again.
   replay: 'cycle', restAt: 'cycle', partnerOut: 'cycle', shades: 'cycle', secretsFound: 'cycle',
@@ -48,6 +51,7 @@ export function nextCycle(old: PhaserSave): PhaserSave {
   if (s.wild) delete s.wild.run;
   // The shades go with the old roads, but the silver they held was his.
   for (const sh of old.shades ?? []) { const n = Math.floor(Number(sh?.silver)); if (n > 0 && Number.isFinite(n)) s.silver += n; }
+  carryPosts(old, s);
   redrawLocked(s);
   return s;
 }

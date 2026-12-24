@@ -91,13 +91,18 @@ export function nextChapter(): ChapterDef | null {
 
 // ---------------------------------------------------------------- training
 
+/** A host build's own rules for its ways to play, by mode id (the Phaser build's posts of the Rest). `open` answers true
+ * or false, or null for a mode it has no say in; `hint` says what a shut one waits for; `label` renames the menu's Modes
+ * page. Unset, the rules below stand. */
+export const modeHost: { open: ((id: string) => boolean | null) | null; hint: ((id: string) => string) | null; label: string | null } = { open: null, hint: null, label: null };
+
 /** Practice can be recovered from a journey's trophies or this device's ranked runs. */
 export function trainingBest(bossOnly = false) {
   const values = [Number(G.save.flags[bossOnly ? 'boss_trial_best' : 'trial_best'] ?? 0), bestRounds(bossOnly)];
   if (!bossOnly) values.push(...(G.save.trialMilestones ?? []));
   return Math.floor(Math.max(0, ...values.filter((n) => Number.isFinite(n) && n >= 0)));
 }
-export const trainingOpen = () => flag('relic_taken') || trainingBest() > 0 || trainingBest(true) > 0;
+export const trainingOpen = (id = 'trial') => modeHost.open?.(id) ?? (flag('relic_taken') || trainingBest() > 0 || trainingBest(true) > 0);
 
 /** Earlier milestones plus the exact highest available round; all skips are unranked. */
 export function trainingStarts(bossOnly = false): number[] {
@@ -137,11 +142,11 @@ function markReturn() {
 /** Bosses needed before the rush opens: one boss is just a rematch. */
 export const RUSH_MIN = 2;
 export const rushCount = () => rushRoster(G.save.defeated).length;
-export const rushOpen = () => rushCount() >= RUSH_MIN;
+export const rushOpen = () => modeHost.open?.('rush') ?? rushCount() >= RUSH_MIN;
 
 /** Every beaten boss back to back in the arena; leaving returns you to this spot. */
 export function startBossRush() {
-  if (!rushOpen()) return;
+  if (!rushOpen() || rushCount() < RUSH_MIN) return;
   markReturn();
   G.save.flags.trial_from = 1;
   G.save.flags.trial_mode = 'rush';
@@ -152,7 +157,7 @@ export function startBossRush() {
 
 /** The Trial at its hardest, always from round 1, on its own board. */
 export function startExtreme() {
-  if (!trainingOpen()) return;
+  if (!trainingOpen('extreme')) return;
   G.save.flags.trial_contract = '';
   markReturn();
   G.save.flags.trial_from = 1;
@@ -164,7 +169,7 @@ export function startExtreme() {
 
 /** Today's seeded ten waves; a ranked run if today's attempt is unspent, else practice. */
 export function startDaily(ranked: boolean) {
-  if (!trainingOpen()) return;
+  if (!trainingOpen('daily')) return;
   markReturn();
   G.save.flags.trial_from = 1;
   G.save.flags.trial_mode = 'daily';

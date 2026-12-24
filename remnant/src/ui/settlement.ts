@@ -12,7 +12,8 @@ import { NPC_DEFS } from '../game/props';
 import { REST_QUESTS, REST_TIERS, questPosted, questState, questReady, restTier, restNext, restResidents, restSave } from '../game/settlement';
 
 let open = false;
-
+/** A host build's own part of the board, above the residents' requests (the Phaser build's calls of the day). */
+export const boardHost: { above: (() => Node | null) | null } = { above: null };
 
 export function openBoard() {
   if (open || G.world.room.id !== 'remnant_rest') return;
@@ -33,6 +34,8 @@ export function openBoard() {
     head.textContent = `${REST_TIERS[tier].name}, the board`;
     body.append(h('p', null, `${REST_TIERS[tier].sub} ${count(people, 'familiar face lives', 'familiar faces live')} here.${next ? ` The Rest will grow with ${next}.` : ' The Rest is all it hoped to be.'}`),
       h('p', { class: 'dim', 'data-k': 'rest_titles' }, titles.length ? 'Titles: ' + titles.join(', ') : 'Help the residents to earn titles.'));
+    const own = boardHost.above?.();
+    if (own) body.append(own, h('h3', null, 'What people have asked for'));
     if (!list.length) body.append(h('p', null, 'No requests yet. Come back as the Rest grows.'));
     for (const q of list) {
       const st = questState(q), [have, want] = st ? q.progress(st) : [0, 0], ready = !!st && !st.done && questReady(q);

@@ -677,6 +677,9 @@ const PROPS: Record<string, PropFn> = {
   rest_herbs: restHerbs, rest_stones: restStones, rest_frame: restFrame, rest_hall: restHall, rest_fig: restFig,
   rest_garden: restGarden, rest_sheaves: restSheaves, rest_cairn: restCairn, rest_tower: restTower, rest_terrace: restTerrace,
 };
+/** A host build's own props of the Rest, by kind (`rest_...`), baked with the others (the Phaser build's posts, its
+ * game/restPosts.ts). The original edition sets none. */
+export const restHostProps: Record<string, PropFn> = {};
 /** Props measured from their left end rather than their centre. */
 const FROM_LEFT = new Set(['rest_fence', 'rest_terrace', 'rest_bunting', 'rest_washline', 'rest_flowers']);
 
@@ -686,7 +689,7 @@ export const REST_LIVE: ReadonlySet<string> = new Set(['rest_fire', 'rest_banner
 /** Static part of a Remnant's Rest prop, baked with the tiles. False for other kinds. */
 export function restProp(ctx: Ctx, e: Decor): boolean {
   if (!e.k.startsWith('rest_')) return false;
-  const f = PROPS[e.k];
+  const f = PROPS[e.k] ?? restHostProps[e.k];
   if (!f) return REST_LIVE.has(e.k);
   ctx.save();
   ctx.translate(e.x * TILE, e.y * TILE);

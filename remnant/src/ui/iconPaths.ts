@@ -4,6 +4,11 @@ import { HOME_ICONS, o } from './homeIcons';
 
 export const ICON_PATHS: Record<string, string> = {
   ...HOME_ICONS,
+  chapters: 'M5 21V5a2 2 0 0 1 2-2h12v14H7a2 2 0 0 0 0 4h12M12 6v7M9.500 8.500h5',
+  rush: 'M6 3h12M6 21h12M7.500 3v3.500l9 11V21M16.500 3v3.500l-9 11V21',
+  daily: `${o(12, 12, 4)}M12 2.500v3M12 18.500v3M2.500 12h3M18.500 12h3M5.300 5.300l2 2M16.700 16.700l2 2M18.700 5.300l-2 2M7.300 16.700l-2 2`,
+  crown: 'M4 18h16M4 18L3 7l5 4 4-6 4 6 5-4-1 11zM4 21h16',
+  pillar: 'M12 2.500c1 4 6 6 6 11.500a6 6 0 0 1-12 0c0-2.500 1.500-4 2.500-5.500.500 1.500 1 2 2 2.500.500-3 .500-5.500 1.500-8.500z',
   // the six sections and their tabs
   journey: 'M5 20c3-6 11-2 11-8 0-4-6-4-6-8M10 4l5-1.5v5L10 6|' + o(5, 20, 1.4),
   heroes: 'M6 13V9a6 6 0 0 1 12 0v4l-3 2v3h-2v-6h3M6 13l3 2v3h2v-6H8M12 3v5',
