@@ -365,8 +365,8 @@ export class Horde extends Phaser.Scene {
 
   /** Foes for this stage: health and harm by stage, measured against the run's starting strength. */
   private get foeHp() { return stageHp(this.stage) * Math.pow(this.runPower, 0.6) * (this.muts.includes('iron') ? 1.35 : 1); }
-  /** The first land's foes strike a little softer: it is where the game is learned. */
-  get foeDmg() { return stageDmg(this.stage) * (this.stage === 1 ? 0.8 : 1); }
+  /** The first land's foes strike a little softer, and so do the rest of a first Sally's: it is where the game is learned. */
+  get foeDmg() { return stageDmg(this.stage) * (this.stage === 1 || (this.sally && this.firstRun) ? 0.8 : 1); }
 
   /** What the view spans in world px, whatever a punch of the camera does to it for a moment. */
   readonly span = { w: 0, h: 0 };
