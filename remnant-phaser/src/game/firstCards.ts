@@ -18,13 +18,13 @@ const ICON = {
   climb: 'M5 24h7v11H5zM16 16h7v19h-7zM27 6h7v29h-7z',
   lamp: 'M20 4c5 6 5 9 0 13-5-4-5-7 0-13zM10 21h20l-4 14H14z',
 } as const;
-interface Card { icon: keyof typeof ICON; head: string; title: string; text: () => string }
+interface Card { icon: keyof typeof ICON; head: string; title: string | ((s: PhaserSave) => string); text: (s: PhaserSave) => string }
 const touch = () => input.lastDevice === 'touch';
 const CARDS: Record<CardMode, { name: string; cards: Card[] }> = {
   horde: { name: 'The Horde', cards: [
     { icon: 'step', head: 'What you do', title: 'Keep moving', text: () => `Your weapons strike by themselves. You steer ${touch() ? 'with your left thumb' : 'with the arrows or the stick'}, and press ${touch() ? 'Dash' : input.label('dodge')} to slip out of a closing ring.` },
     { icon: 'shard', head: 'What grows', title: 'Gather what falls', text: () => 'Every foe leaves a shard of light. Enough of them is a level, and each level is a choice of three: a weapon, a gift, or a stronger one.' },
-    { icon: 'crown', head: 'What ends it', title: 'Three lands, then dawn', text: () => 'Hold three lands and the road is clear. Fall, and you are carried back with what you gathered.' },
+    { icon: 'crown', head: 'What ends it', title: (s) => (s.horde?.runs ? 'The dawn, or a fall' : 'Three lands, then dawn'), text: (s) => s.horde?.runs ? 'A Sally ends when three lands are held, the Long Night with its fifth monarch, and an Endless run when he falls. Whatever he gathered comes back with him.' : 'Hold three lands and the road is clear. Fall, and you are carried back with what you gathered.' },
   ] },
   watch: { name: 'The Watch', cards: [
     { icon: 'blade', head: 'What you do', title: 'He fights, you build', text: () => `Elior holds the wall by himself, even while the game is closed. ${touch() ? 'Tap the wall' : 'Click the wall'} for an extra blow.` },
@@ -54,7 +54,7 @@ export function firstCards(s: PhaserSave, mode: CardMode, done: () => void) {
   text.addEventListener('scroll', foot);
   const draw = () => {
     const c = cards[i];
-    icon.querySelector('path')!.setAttribute('d', ICON[c.icon]); head.textContent = c.head; title.textContent = c.title; text.textContent = c.text();
+    icon.querySelector('path')!.setAttribute('d', ICON[c.icon]); head.textContent = c.head; title.textContent = typeof c.title === 'string' ? c.title : c.title(s); text.textContent = c.text(s);
     dots.textContent = cards.map((_c, n) => (n <= i ? '◆' : '◇')).join(''); dots.setAttribute('aria-label', `Card ${i + 1} of ${cards.length}`);
     card.dataset.card = String(i); text.scrollTop = 0; foot();
   };

@@ -7,6 +7,7 @@ import '../../../remnant/src/ui/kit.css';
 import Phaser from 'phaser';
 import { loadSave, newSave, writeSave, gainXp, stats, type PhaserSave } from '../game/save';
 import { settleDay } from '../game/day';
+import { dayTold } from '../game/posts';
 import { shareButton } from '../../../remnant/src/ui/share';
 import { BOARD, MUTATORS, NIGHT_STAGES, NIGHT_BONUS, SALLY_TIMES, SALLY_STAGES, SALLY_BONUS, FOLK, hordeOf, rank, costOf, buy, boardBonus, activeMuts, mutsOpen, toggleMut, mutBonus, embersFor, MUT_OPEN, dayHorde, dayRunUsed, recordDayRun, DAY_EMBERS, DEEDS, tally, deedDone, startRelic, chooseStart, bankEvents, caravanEmbers, OPENS, RAISED, earlyGift, mutsHad, raiseStandards, roadsOn, standardsOf, startOpen, type MutId, type BoardId, type HordeMode } from '../game/horde/board';
 import { archerStats, archerGainXp, archerDrop, newArcher, heroLevelOf } from '../game/archer';
@@ -1273,6 +1274,8 @@ export class Horde extends Phaser.Scene {
 
   private openPause() {
     if (this.overlay) return;
+    // The run is won and only the dawn is left: put away now it is counted and kept, not left waiting under a card.
+    if (this.held) { this.openResults(true); return; }
     this.pauseField(true);
     const resume = () => this.closeCard();
     this.overlay = sheet(false, { k: 'hz_paused', toggles: true, title: 'Paused', sub: `Stage ${this.stage}, ${this.biome.name}`, body: [this.statRows()], foot: [button('Leave with the spoils', () => { this.closeCard(); this.openResults(true); }, { k: 'hz_leave' }), primary('Resume', resume, { k: 'hz_resume', auto: true })] }, resume).close;
@@ -1390,7 +1393,7 @@ export class Horde extends Phaser.Scene {
     rec.runs++; rec.kills += this.kills; rec.best = Math.max(rec.best, this.stage); rec.bestKills = Math.max(rec.bestKills, this.kills); rec.bestStreak = Math.max(rec.bestStreak ?? 0, this.streak.best);
     s.kills += this.kills;
     // The Day's calls for the Horde are answered as the run banks.
-    this.dayNews = settleDay(s).filter((n) => n.kind !== 'day').map((n) => n.text);
+    this.dayNews = settleDay(s).filter((n) => n.kind !== 'day' && dayTold(s)).map((n) => n.text);
     writeSave(s);
     return fresh;
   }

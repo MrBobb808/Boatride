@@ -6,6 +6,7 @@
 // into one canvas the size of the camera's view at one pixel per world unit,
 // the original's pixel-art resolution, which Phaser shows hard-edged.
 
+import { ROOMS } from '../shared';
 import Phaser from 'phaser';
 import { GAME_PACE } from '../game/pace';
 import { activeSlot, selectSlot, settle } from '../game/save';
@@ -452,7 +453,7 @@ export class ClassicLayer {
   async afterRun(choice: "again" | "leave") {
     await G.ui.fade(1, 0.3); this.story.ch3.rounds.clearArena(); this.rest();
     if (choice === "again") this.load("trial_arena", "start");
-    else { const back = String(G.save.flags.trial_return ?? "sanctuary|start").split("|"); delete G.save.flags.trial_return; this.load(back[0], back[1]); }
+    else { const back = String(G.save.flags.trial_return ?? "sanctuary|start").split("|"); delete G.save.flags.trial_return; this.load(ROOMS[back[0]] ? back[0] : 'sanctuary', ROOMS[back[0]] ? back[1] : 'start'); }
     this.autosave(); await G.ui.fade(0, 0.5);
   }
   hero: HeroPowers | null = null;

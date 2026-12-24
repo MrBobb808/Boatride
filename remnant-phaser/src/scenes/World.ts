@@ -120,8 +120,8 @@ import * as posts from '../game/posts';
 import { restSigns } from '../game/restPosts';
 import { restTier, restStock, restNext } from '../../../remnant/src/game/settlement';
 import { openBoard } from '../../../remnant/src/ui/settlement';
-import { askAt, installPosts, postsEntered, restGuide, tickMessenger } from '../game/postScenes';
-import { POST_OF, hint, latchPosts, postOpen, postState, type PostId } from '../game/posts';
+import { askAt, installPosts, postsEntered, restGuide, sceneNow, tickMessenger } from '../game/postScenes';
+import { POST_OF, dayTold, hint, latchPosts, postOpen, postState, type PostId } from '../game/posts';
 import { guidePoint, setHostGuide } from '../../../remnant/src/game/guide';
 import { showHint } from '../game/guideHint';
 import { offlineReady, updatePending, checkForUpdates } from '../game/update';
@@ -241,6 +241,8 @@ export class World extends Phaser.Scene implements WorldApi {
   init(data: { fresh?: boolean; mode?: HomeMode }) {
     this.fresh = !!data?.fresh;
     this.mode = data?.mode ?? null;
+    // The scene is one object, used again: what the last journey was on its way to, or had still to tell, went with it.
+    this.homeward = 0; this.newsDue = false;
   }
 
   get hud() { return this.scene.get('hud') as Hud; }
@@ -348,6 +350,7 @@ export class World extends Phaser.Scene implements WorldApi {
     this.ready = false;
     this.scene.launch('hud');
     this.scene.get('hud').events.once('create', () => {
+      if (this.mode) this.outOfArena();
       this.loadRoom(ROOMS[this.save.room] ? this.save.room : 'sanctuary', this.save.spawn);
       if (stood && !this.fresh && !this.mode) this.standAgain(stood);
       stood = null;
@@ -470,25 +473,37 @@ export class World extends Phaser.Scene implements WorldApi {
     const s = this.save;
     // The fetters of Tyrus, broken, kindle them (Chapter XIII).
     if (s.flags.sundered_chains && (s.flags.ch13_done || fellBefore(s, 'tyrus_prince')) && !s.flags.chains_kindled) {
-      s.flags.chains_kindled = true;
-      this.outOfScene(() => { this.banner('THE CHAINS ARE KINDLED', 'The fetters of Tyrus burn in them now'); this.toast('The Sundered Chains burn deeper and hook from further off.'); });
+      s.flags.chains_kindled = true; s.flags.chains_news = 'kindled';
     }
-    if (s.flags.sundered_chains || !(CHAPTERS[0].done() || s.ng > 0)) return;
-    s.flags.sundered_chains = true;
-    this.outOfScene(() => { this.banner('THE SUNDERED CHAINS', 'The chains that held the captives, forged into twin blades'); this.toast('Chains. Press the Chains button, or hold Down and press Heavy. A far foe is hooked.'); });
+    if (!s.flags.sundered_chains && (CHAPTERS[0].done() || s.ng > 0)) { s.flags.sundered_chains = true; s.flags.chains_news = 'won'; }
+    // The news is kept until it has been told: he may go up on the wall, or close the game, before it is.
+    if (!s.flags.chains_news || this.newsDue) return;
+    this.newsDue = true;
+    this.outOfScene(() => {
+      const won = s.flags.chains_news === 'won';
+      this.newsDue = false; delete s.flags.chains_news; this.persist();
+      if (won) { this.banner('THE SUNDERED CHAINS', 'The chains that held the captives, forged into twin blades'); this.toast('Chains. Press the Chains button, or hold Down and press Heavy. A far foe is hooked.'); }
+      else { this.banner('THE CHAINS ARE KINDLED', 'The fetters of Tyrus burn in them now'); this.toast('The Sundered Chains burn deeper and hook from further off.'); }
+    });
   }
+  private newsDue = false;
 
   /** News that keeps: told a moment after the room opens, or some while after the scene that opens with it, whose own last
    * word comes first. */
   private outOfScene(fn: () => void, after = 1400) { this.time.delayedCall(after, () => { if (G.inCutscene) this.outOfScene(fn, 5000); else fn(); }); }
 
   loadRoom(id: string, spawnName: string) {
-    if (this.homeward && id !== 'trial_arena' && !isWild(id) && (this.room?.id === 'trial_arena' || isWild(this.room?.id))) {
+    const away = (r?: string) => r === 'trial_arena' || isWild(r ?? '');
+    if (this.homeward && !away(id) && away(this.room?.id)) {
+      // A run in the arena is recorded, and what it lent handed back, as it is when he walks out of it.
+      if (this.room.id === 'trial_arena') this.classic.story.ch3.leftTrial();
       leftWilds(this, id);
       this.save.room = id; this.save.spawn = spawnName;
       this.quitToTitle();
       return;
     }
+    // Off to somewhere else from the page a home row opened: he is on his journey now.
+    if (this.homeward && !away(id)) this.homeward = 0;
     this.clearRoom();
     this.refreshStats();
     this.grantChains();
@@ -1103,8 +1118,8 @@ export class World extends Phaser.Scene implements WorldApi {
   private dayNews() {
     const opened = latchPosts(this.save);
     if (opened.length) { addCallsFor(this.save, opened); this.persist(); }
-    const news = settleDay(this.save);
-    news.forEach((n, i) => { if (n.kind !== 'day') this.time.delayedCall(i * 1600, () => this.toast(n.text)); });
+    const news = settleDay(this.save), told = dayTold(this.save);
+    news.forEach((n, i) => { if (told && n.kind !== 'day') this.time.delayedCall(i * 1600, () => this.toast(n.text)); });
     if (news.length) this.persist();
   }
 
@@ -1216,13 +1231,25 @@ export class World extends Phaser.Scene implements WorldApi {
   toast(text: string) { this.hud.toast(text); }
   wildBossFell() { if (!isWild(this.room.id)) return false; wildBossDown(this); return true; }
 
-  /** Save and go back to the title. */
+  /** Another mode is asked for on the home screen by one whose journey was closed in the arena: he is let out of it first,
+   * where he went in, or a run would begin there under the mode he chose. */
+  private outOfArena() {
+    const s = this.save;
+    if (s.room !== 'trial_arena') return;
+    const [room, spawn] = String(s.flags.trial_return ?? '').split('|');
+    delete s.flags.trial_return;
+    if (ROOMS[room] && !isWild(room) && room !== 'trial_arena') { s.room = room; s.spawn = spawn; }
+    else { s.room = s.visited.includes('remnant_rest') ? 'remnant_rest' : 'sanctuary'; s.spawn = 'start'; }
+  }
+
   /** A mode card on the home screen: once the room has settled, enter it (or open the page that holds it). */
   private startMode(mode: HomeMode) {
     this.mode = null;
     const tryStart = (left: number) => {
       if (!this.scene.isActive()) return;
-      if ((this.transitioning || G.inCutscene || !G.world) && left > 0) { this.time.delayedCall(150, () => tryStart(left - 1)); return; }
+      // A scene is waited out, however long it talks: a room changed under one leaves him held when it ends.
+      const scene = G.inCutscene || sceneNow.coming;
+      if (scene || ((this.transitioning || !G.world) && left > 0)) { this.time.delayedCall(150, () => tryStart(scene ? left : left - 1)); return; }
       const page = () => { showMode(mode); G.ui?.openMenu?.('modes'); };
       const post = POST_OF[mode];
       if (post && !postOpen(this.save, post)) { this.toast(hint(post)); return; }
@@ -1267,6 +1294,7 @@ export class World extends Phaser.Scene implements WorldApi {
   /** The first round of the Trial, from its scene at the ring. */
   ring() { startTraining(1); }
   private leaveFor(mode: 'watch' | 'horde', spawn?: string) {
+    this.homeward = 0;
     // Back at this post, or on the ground he stood on when the menu was opened.
     if (spawn && this.room.spawns[spawn]) { this.save.spawn = spawn; stood = null; }
     else stood = !this.gateClosed && this.player.onGround && !this.player.dead ? { room: this.room.id, x: this.player.x, feet: this.player.feet, face: this.player.face, clock: this.save.playtime } : null;
