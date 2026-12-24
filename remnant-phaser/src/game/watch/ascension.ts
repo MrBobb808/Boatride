@@ -5,6 +5,48 @@
 // kind for each of the eight places, and rise in rank as they drop again; he wears a few at a time. Pure numbers and the
 // save (type-only import from defs, so no import cycle); the stats fold the bonuses in (defs.ts watchStats).
 import type { WatchSave } from './defs';
+import { CAPE_STEPS } from './capes';
+
+// ---------------------------------------------------------------- what each Ascension brings
+
+/** The first five Ascensions each bring a new thing to the wall (`hasGift`); from the sixth to the twelfth, one more lamp.
+ * The Ascend tab's ladder and the Ascension's card read their words here. */
+export type GiftId = 'weary' | 'road' | 'count' | 'tirzah' | 'chains' | 'lamp';
+export interface Gift { at: number; id: GiftId; name: string; line: string; /** Its mark, as strokes. */ icon: string }
+export const GIFTS: Gift[] = [
+  { at: 1, id: 'weary', name: 'Not Weary', line: 'Once each gate, he rises from a fall.', icon: 'M12 21V9M12 9c-1-4-5-5-9-5 0 5 3 8 9 8M12 9c1-4 5-5 9-5 0 5-3 8-9 8' },
+  { at: 2, id: 'road', name: 'The Known Road', line: 'Ground he has held before goes quickly.', icon: 'M8 21L10.5 3M16 21L13.5 3M12 6v2M12 11v3M12 17v3' },
+  { at: 3, id: 'count', name: "Tobiah's Count", line: 'Tobiah keeps the purse and buys what is cheapest.', icon: 'M9 4h6l-2 4c4 1 6 4 6 8 0 3-2 5-7 5s-7-2-7-5c0-4 2-7 6-8zM9 14h6M9 17h6' },
+  { at: 4, id: 'tirzah', name: 'Tirzah on the tower', line: 'Tirzah takes the tower.', icon: 'M7 3c7 3 9 6 9 9s-2 6-9 9zM3 12h17M17 9l3 3-3 3' },
+  { at: 5, id: 'chains', name: 'The Sundered Chains', line: 'The chains reach what will not come.', icon: 'M10 7H7a3.5 3.5 0 0 0 0 7h3M14 10h3a3.5 3.5 0 0 1 0 7h-3M10 10.5h4M10 13.5h4' },
+];
+/** Lamps on the wall: one an Ascension, twelve at most. */
+export const LAMPS_MAX = 12;
+export const lampsLit = (w: WatchSave) => Math.min(w.ascensions, LAMPS_MAX);
+export const hasGift = (w: WatchSave, id: GiftId) => GIFTS.some((g) => g.id === id && w.ascensions >= g.at);
+const NTH = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth'];
+/** "second", "twelfth", "23rd". */
+export const nth = (n: number) => NTH[n] ?? `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
+/** What the `n`th Ascension brings, or null past the twelfth. */
+export function giftAt(n: number): Gift | null {
+  const g = GIFTS.find((x) => x.at === n);
+  if (g || n < 1 || n > LAMPS_MAX) return g ?? null;
+  return { at: n, id: 'lamp', name: `The ${nth(n)} lamp`, line: n === LAMPS_MAX ? 'Every lamp on the wall is lit.' : 'One more lamp burns on the wall.', icon: 'M12 3c3.5 4 3.5 7 0 10-3.5-3-3.5-6 0-10zM6 15h12l-2.5 5h-7z' };
+}
+export const nextGift = (w: WatchSave) => giftAt(w.ascensions + 1);
+
+// ---------------------------------------------------------------- how it shows
+
+/** What `n` Ascensions leave to be seen, on him and on his wall. `cape`: a step of CAPE_STEPS. `sky`: how far the dawn has
+ * come, 0 to 1. `course`: the wall mended (1), its banners hung (2), its carved course (3), gold along the walk (4), and
+ * gold on every merlon (5). */
+export interface RiseLook { cape: number; lamps: number; sky: number; course: number }
+const COURSES = [2, 4, 6, 8, 12];
+export function riseLook(n: number): RiseLook {
+  return { cape: CAPE_STEPS.filter((c) => n >= c.at).length - 1, lamps: Math.min(n, LAMPS_MAX), sky: Math.min(1, n / 8), course: COURSES.filter((at) => n >= at).length };
+}
+/** The cape he wears on the wall: the last one earned, or the earned one the player chose. */
+export const capeOf = (w: WatchSave) => Math.min(w.look ?? 99, riseLook(w.ascensions).cape);
 
 // ---------------------------------------------------------------- the tree
 

@@ -7,7 +7,7 @@ import type { EchoRole } from '../../../../remnant/src/game/data';
 import type { ShadowId } from './shadows';
 import type { DailySave, TallyId } from './daily';
 import { featBonus, FEAT } from './feats';
-import { ascendBonus, migrateAscension, type NodeId, type RelicId } from './ascension';
+import { ascendBonus, hasGift, migrateAscension, nextGift, riseLook, type Gift, type NodeId, type RelicId } from './ascension';
 
 /** What the Watch keeps in the journey's save (`PhaserSave.watch`, optional, so saves stay compatible). */
 export interface WatchSave {
@@ -51,6 +51,9 @@ export interface WatchSave {
    * and chests (game/watch/daily.ts). */
   tally?: Partial<Record<TallyId, number>>;
   daily?: DailySave;
+  /** A new watch: Skills and Daily have not both opened yet (ui.ts `openTabs`; gone once they have). A save from before
+   * the tabs came one by one has none, and shows all five. */
+  fresh?: true;
   /** Feats earned (ids in game/watch/feats.ts, kept through every Ascension), and the one whose title he wears. */
   feats?: string[];
   title?: string;
@@ -60,6 +63,16 @@ export interface WatchSave {
   relics?: Partial<Record<RelicId, number>>;
   worn?: RelicId[];
   relicPity?: number;
+  /** The best stage of the watch before this one (the Known Road is known up to there). */
+  lastBest?: number;
+  /** Tobiah buys the cheapest upgrade by himself (the third Ascension's gift; off until asked for). */
+  autoBuy?: boolean;
+  /** The cape chosen on the Hero tab (a step of CAPE_STEPS), or none for the last one earned. */
+  look?: number;
+  /** Told once how a holder's great blows are answered. */
+  holderTold?: true;
+  /** Ascensions seen played out (the first three play in full). None on a save from before they were staged. */
+  risesSeen?: number;
   /** The tower's floors cleared, and today's dungeon keys (tower.ts). */
   tower?: number;
   keys?: import('./tower').KeysSave;
@@ -84,6 +97,13 @@ export function migrateWatch(w: WatchSave) {
   // Feats: only ones that exist, once each; a title only from a feat earned.
   if (w.feats !== undefined) w.feats = Array.isArray(w.feats) ? [...new Set(w.feats.filter((id) => typeof id === 'string' && FEAT[id]))] : [];
   if (w.title !== undefined && !w.feats?.includes(w.title)) delete w.title;
+  if (w.fresh !== true) delete w.fresh;
+  // The watch before this one: a save from before it was kept knows only the best of them all.
+  w.lastBest = w.ascensions > 0 ? Math.min(w.bestEver, Math.floor(typeof w.lastBest === 'number' ? n(w.lastBest) : w.bestEver)) : 0;
+  if (w.holderTold !== true) delete w.holderTold;
+  if (w.autoBuy !== true || !hasGift(w, 'count')) delete w.autoBuy;
+  if (w.look !== undefined && !(Number.isInteger(w.look) && w.look >= 0 && w.look < riseLook(w.ascensions).cape)) delete w.look;
+  if (w.risesSeen !== undefined) w.risesSeen = Math.floor(n(w.risesSeen));
   migrateAscension(w);
   // Shadows used to join by level alone: an older watch keeps as many as it had, raised and in the team.
   if (!w.shadows) {
@@ -105,12 +125,18 @@ export function migrateWatch(w: WatchSave) {
   return w;
 }
 
-export const newWatch = (): WatchSave => ({ v: 1, stage: 1, best: 1, bestEver: 1, coins: 0, level: 1, xp: 0, up: {}, seals: 0, ascensions: 0, auto: true, last: Date.now(), rate: 0, gauge: 0, paid: [] });
+export const newWatch = (): WatchSave => ({ v: 1, stage: 1, best: 1, bestEver: 1, coins: 0, level: 1, xp: 0, up: {}, seals: 0, ascensions: 0, auto: true, last: Date.now(), rate: 0, gauge: 0, paid: [], fresh: true });
 
 // ---------------------------------------------------------------- the wall
 
 /** Ten foes to a stage; every tenth stage is a gate's boss. */
 export const KILLS_PER_STAGE = 10;
+/** The Known Road (the second Ascension's gift): more than ten stages below the last watch's best, four foes stand for a
+ * stage's ten and pay for them. The days' quests and the feats still count ten. */
+const ROAD_FOES = 4, ROAD_BELOW = 10;
+export const onKnownRoad = (w: WatchSave, stage: number) => hasGift(w, 'road') && !isBoss(stage) && stage < (w.lastBest ?? 0) - ROAD_BELOW;
+/** Foes to fell on a stage, and how many foes' pay each brings. */
+export const killsFor = (w: WatchSave, stage: number) => (onKnownRoad(w, stage) ? ROAD_FOES : KILLS_PER_STAGE);
 export const BOSS_TIME = 30;
 export const isBoss = (stage: number) => stage % 10 === 0;
 export const gateOf = (stage: number) => Math.ceil(stage / 10);
@@ -181,6 +207,9 @@ export const levelBonus = (level: number) => 1 + 0.03 * (level - 1);
 // Seals grow on each other (×1.02 each over the 5% each adds), so every Ascension carries the wall further than the last
 // (POLISH_PLAN §19 G12: with 5% alone the best stage stalled near 130 from the fourth on). Never weaker than before.
 export const sealBonus = (seals: number) => (1 + 0.05 * seals) * Math.pow(1.02, seals);
+/** Each of the first eight Ascensions adds a quarter to every blow and every coin besides its Seals, so rising is felt at
+ * once: with the first one's three Seals, about half again. Not his health. */
+export const renewed = (ascensions: number) => 1 + 0.25 * Math.min(ascensions, 8);
 
 /** The armoury: a blade for each of the first eight gates' first fall (CC0 swords, art/incoming/cc0), each heavier. */
 export const BLADES: { name: string; atk: number }[] = [
@@ -204,7 +233,7 @@ export interface WatchStats {
   holder: number; bossTime: number; cdMult: number; shadow: number;
 }
 export function watchStats(w: WatchSave): WatchStats {
-  const L = (id: TrackId) => lvlOf(w, id), lb = levelBonus(w.level), sb = sealBonus(w.seals), fb = featBonus(w), ab = ascendBonus(w);
+  const L = (id: TrackId) => lvlOf(w, id), lb = levelBonus(w.level), sb = sealBonus(w.seals) * renewed(w.ascensions), fb = featBonus(w), ab = ascendBonus(w);
   return {
     atk: (10 + 4 * L('attack')) * milestones(L('attack')) * lb * sb * fb.atk * ab.atk * (bladeOf(w) >= 0 ? BLADES[bladeOf(w)].atk : 1),
     maxHp: (100 + 20 * L('health')) * milestones(L('health')) * lb * fb.hp * ab.hp,
@@ -241,7 +270,7 @@ export const dpsOf = (st: WatchStats) => st.atk * st.aspd * (1 + st.crit * (st.c
 export const URI_WALL = 35;
 export const UNLOCKS: [number, string][] = [
   [5, 'Covenant Strike (Skills): a heavy blow with all his weight'],
-  [8, 'A shadow slot: raise a shadow with essence and set it beside him (Shadows)'],
+  [8, 'A shadow slot: raise a shadow with essence and set it beside him (Skills → Shadows)'],
   [10, 'Pillar of Fire (Skills): white fire on the furthest foes'],
   [15, 'Phantom Step (Skills): a slowed, cinematic cut through every foe'],
   [20, 'A second shadow slot'],
@@ -254,8 +283,7 @@ export const UNLOCKS: [number, string][] = [
   [70, 'A fourth shadow slot'],
   [100, 'A fifth ability slot'],
   [110, 'A fifth shadow slot'],
-  [150, 'A sixth shadow slot · Tirzah comes to the wall (a later update)'],
-  [300, 'Uri the flame-caller (a later update)'],
+  [150, 'A sixth shadow slot'],
 ];
 /** The shadows' team slots open at these levels (the shadows themselves are raised with essence: game/watch/shadows.ts). */
 export const SHADOW_LEVELS = [8, 20, 40, 70, 110, 150];
@@ -300,9 +328,45 @@ export const MANTLE = { level: 25, time: 15, dmg: 1.7, speed: 1.2, perKill: 4 };
 // ---------------------------------------------------------------- away, and the Ascension
 
 // Away, the wall goes on at half speed: game/watch/offline.ts.
-/** The Ascension opens at stage 60; Seals grow with the square root of how far past it the run went. */
+/** The best stage each of the first five Ascensions asks for: gate 2's holder fallen, then gates 3, 4 and 5, then stage 60
+ * for every one after. */
+export const CALLS = [21, 31, 41, 51, 60];
+/** The furthest any Ascension asks for. */
 export const ASCEND_AT = 60;
-export const sealsFor = (best: number) => (best < ASCEND_AT ? 0 : Math.floor(Math.sqrt(best - ASCEND_AT + 1) * 3));
+/** The best stage that opens the next Ascension: never less than ten stages past where the watch begins (the tree's Forced
+ * March), and never past ASCEND_AT. */
+export const readyAt = (w: WatchSave) => Math.min(ASCEND_AT, Math.max(CALLS[Math.min(w.ascensions, CALLS.length - 1)], ascendBonus(w).start + 10));
+/** The Seals a run pays by its best stage: one a gate from gate 2, and past stage 60 the square root of how far, whichever
+ * is more. The same for every Ascension, so none pays less than an earlier one did at the same stage. */
+export const sealsFor = (best: number) => (best < CALLS[0] ? 0 : Math.max(Math.floor(best / 10) + 1, best < ASCEND_AT ? 0 : Math.floor(Math.sqrt(best - ASCEND_AT + 1) * 3)));
+/** The Seals an Ascension would pay now: none until it is ready. */
+export const sealsNow = (w: WatchSave) => (w.best >= readyAt(w) ? sealsFor(w.best) : 0);
+
+export interface AscendView {
+  /** The best stage it asks for, whether it is ready, and the best this watch has reached. */
+  at: number; ready: boolean; have: number;
+  /** The Seals `after` counts: what it pays now, or (not ready yet) what it will pay at `at`. */
+  seals: number;
+  /** The next best stage that pays more, and what it pays. */
+  sealsAtNext: number; nextSealStage: number;
+  now: Strength; after: Strength;
+  /** The stage the new watch begins at, and the new thing it brings (none past the twelfth). */
+  start: number; gift: Gift | null;
+}
+export interface Strength { atk: number; coins: number; hp: number }
+/** The next Ascension in one reading, for the bar over the wall, its page and its show: what it asks for, and what he is
+ * now beside what he would be with the same upgrades after it. */
+export function ascendView(w: WatchSave): AscendView {
+  const at = readyAt(w), ready = w.best >= at, seals = sealsFor(ready ? w.best : at);
+  let next = Math.max(w.best, at) + 1;
+  while (sealsFor(next) <= seals) next++;
+  const of = (s: WatchSave): Strength => { const st = watchStats(s); return { atk: st.atk, coins: st.coinMult, hp: st.maxHp }; };
+  return {
+    at, ready, have: w.best, seals, nextSealStage: next, sealsAtNext: sealsFor(next),
+    now: of(w), after: of({ ...w, seals: w.seals + seals, ascensions: w.ascensions + 1 }),
+    start: ascendBonus(w).start, gift: nextGift(w),
+  };
+}
 
 /** Main-game rewards, once each, the first time a gate's boss falls: silver, and two capes. */
 export const silverFor = (gate: number) => 25 * gate;
@@ -327,4 +391,16 @@ export function fmt(n: number) {
     const k = e - SUFFIX.length;
     return s + String.fromCharCode(97 + Math.floor(k / 26)) + String.fromCharCode(97 + (k % 26));
   }
+}
+
+/** The cheapest upgrade open to him that is not at its last level (Tobiah's Count buys it, and a plain player). */
+export function cheapest(w: WatchSave): { id: TrackId; price: number } | null {
+  let id: TrackId | null = null, price = Infinity;
+  for (const t of TRACKS) {
+    const lv = lvlOf(w, t.id);
+    if (!isOpen(w, t) || (t.max !== undefined && lv >= t.max)) continue;
+    const p = costN(t.id, lv, 1);
+    if (p < price) { price = p; id = t.id; }
+  }
+  return id && { id, price };
 }

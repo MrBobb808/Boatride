@@ -13,6 +13,8 @@ export type ShadowId = 'sentinel' | 'archer' | 'knight' | 'brute' | 'bulwark' | 
 export const SHADOW_ORDER: ShadowId[] = ['sentinel', 'archer', 'knight', 'brute', 'bulwark', 'lion', 'undying', 'marshal', 'locust'];
 export const ROLE_ORDER: EchoRole[] = ['guardian', 'fighter', 'ninja', 'ranger', 'mage', 'herald'];
 
+/** The Watch draws them this much larger than their art's own measure, beside a hero at his full pixels. */
+const SIZE = 1.24;
 /** The main game's Echo sheets (render/creatureSprites.ts; four keyframes a row, feet on 88). The Undying Captain has no
  * Echo sheet there (it is painted), so it wears the veil sheet's armoured spearman. */
 export const SHADOW_ART: Record<ShadowId, { sheet: string; row: number; ox: number; scale: number }> = {
@@ -106,12 +108,15 @@ export class ShadowBand {
     for (let i = 0; i < 16; i++) this.bolts.push({ img: sc.add.image(0, 0, 'glow').setBlendMode(Phaser.BlendModes.ADD).setVisible(false).setDepth(8), t: -1, dur: 0, x0: 0, y0: 0, f: null, dmg: 0 });
   }
 
+  /** How many stand beside him. */
+  get size() { return this.members.length; }
+
   /** The team as the save holds it (called when it changes). */
   rebuild(w: WatchSave) {
     for (const m of this.members) m.img.destroy();
     this.members = (w.team ?? []).filter((id) => owned(w, id)).map((id, i) => {
       const a = SHADOW_ART[id];
-      const img = this.sc.add.image(0, this.ground, a.sheet, a.row * 4).setOrigin(a.ox / 96, 88 / 96).setScale(a.scale).setDepth(3 - i * 0.01);
+      const img = this.sc.add.image(0, this.ground, a.sheet, a.row * 4).setOrigin(a.ox / 96, 88 / 96).setScale(a.scale * SIZE).setDepth(3 - i * 0.01);
       return { id, role: shadowRole(w, id), lv: w.shadows![id]!.lv, img, cd: 0.8 + i * 0.3, cd2: 4 + i, hits: 0, strikeT: 0, lunge: 0, blinkT: 0, blinkX: 0, aim: null };
     });
   }
@@ -144,7 +149,7 @@ export class ShadowBand {
       const frame = m.strikeT > 0 ? 3 : running ? 1 + (Math.floor(this.loopT * 8 + i) % 2) : Math.floor(this.loopT * 2 + i) % 2;
       m.img.setFrame(a.row * 4 + frame).setPosition(x, this.ground).setVisible(live || !foes.length).setFlipX(false);
       // The role's mark over its head.
-      g.fillStyle(COLOR(m.role), 0.9).fillTriangle(x - 2, this.ground - 50, x + 2, this.ground - 50, x, this.ground - 47);
+      g.fillStyle(COLOR(m.role), 0.9).fillTriangle(x - 2.5, this.ground - 62, x + 2.5, this.ground - 62, x, this.ground - 58);
     });
     for (const b of this.bolts) {
       if (b.t < 0) continue;
@@ -233,6 +238,9 @@ export class ShadowBand {
     b.t = -delay; b.dur = 0.22 + Math.abs(f.x - x) / 900; b.x0 = x; b.y0 = this.ground - 30; b.f = f; b.dmg = dmg;
     b.img.setPosition(x, b.y0).setTint(tint).setScale(0.12).setVisible(true);
   }
+
+  /** Out of sight, and nothing in the air (while he ascends, or rises again). */
+  rest() { for (const m of this.members) m.img.setVisible(false); this.g.clear(); for (const b of this.bolts) { b.t = -1; b.img.setVisible(false); } }
 
   destroy() { for (const m of this.members) m.img.destroy(); this.g.destroy(); for (const b of this.bolts) b.img.destroy(); }
 }
