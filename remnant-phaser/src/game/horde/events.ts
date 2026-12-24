@@ -45,8 +45,9 @@ const OFF = 240;
 /** The altar: its ring, the seconds to hold it, how much faster it drains than it fills, and how long it waits. */
 export const SHRINE = { r: 46, hold: 8, drain: 1.25, wait: 40, press: 1 };
 /** The caravan: the road's length and the seconds to cross it, what it can bear, and the seconds between its raiders
- * (`raid` less a sixth of a second for each stage, down to one). */
-export const CARAVAN = { len: 460, time: 24, life: 40, raid: 1.9, bite: 0.5, r: 24 };
+ * (`raid` less a sixth of a second for each stage, down to one). It bears what the fuller field brings: with AUTO beside it about
+ * one in ten is lost, and left alone it is scattered. */
+export const CARAVAN = { len: 460, time: 24, life: 54, raid: 1.9, bite: 0.5, r: 24 };
 /** The brazier: its ring, the seconds to light it, how long it waits, how long it burns, and when its elites come. */
 export const BRAZIER = { r: 22, light: 1.2, wait: 30, burn: 20, elites: [0.6, 6.6, 12.6] };
 /** The last moment of an event, fading. */

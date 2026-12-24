@@ -1,6 +1,8 @@
 // The Horde as the field outside the gate (scenes/Horde.ts, src/game/horde/). Its first minute fights at once: a ring
 // climbs out of the ground, the first card is seconds away, and formations come on, each marked and each one that can
-// be walked out of (waves.ts). The scene is stepped by hand, so the times are the game's own and not the machine's.
+// be walked out of (waves.ts). Its nine lands are lit and furnished, and from the second stage each strikes in its own
+// way, hero and horde alike (lands.ts, light.ts, dangers.ts). A first run is a Sally: out from the gate, three lands by
+// the roads chosen, then dawn (gate.ts, roads.ts). The scene is stepped by hand, so the times are the game's own and not the machine's.
 // Run after `npm run build`.
 import { chromium } from '@playwright/test';
 import assert from 'node:assert/strict';
@@ -119,6 +121,175 @@ try {
       assert.ok(deals.held === 0 && deals.after === 1 && deals.late.join() === '0,0' && deals.boss.join() === '0,true', `none while the altar is held, in the last breath before a monarch, or beside one (${JSON.stringify(deals)})`);
     }
     await w.close();
+  }
+
+  // ---- nine lands: each with its own ground, lamps and landmarks, and its own danger, which can be walked out of
+  {
+    const p = await open({ width: 393, height: 852 });
+    const lands = await E(p, () => {
+      const h = window.__remnant.horde, F = window.F, out = [];
+      for (let stage = 1; stage <= 9; stage++) {
+        F.empty(stage); F.step(0.2);
+        const g = h.textures.get('hz-ground-' + h.biome.id).getSourceImage(), px = g.getContext('2d').getImageData(0, 0, g.width, g.height).data, sum = [0, 0, 0]; let n = 0;
+        for (let i = 0; i < px.length; i += 404) { for (let c = 0; c < 3; c++) sum[c] += px[i + c]; n++; }
+        const land = { id: h.biome.id, tile: g.width, look: sum.map((v) => Math.round(v / n)), kept: h.textures.getTextureKeys().filter((k) => k.startsWith('hz-ground-')).length, marks: h.terrain.marks.length, lamps: h.terrain.marks.filter((m) => m.lamp).length, lit: h.light.glows.filter((o) => o.visible).length, hits: 0, foes: 0, tell: 9, clear: h.terrain.marks.every((m) => Math.hypot(m.x, m.y) > 40) };
+        // Its danger, eight times over, on one who walks straight out of it one way or another (or, failing that, as AUTO reads the ground); no dash.
+        const hurt = h.hurtHero; let hits = 0; h.hurtHero = () => { hits++; return false; };
+        for (let i = 0; i < 8; i++) {
+          let best = 99;
+          for (let way = 0; way <= 12 && best; way++) {
+            h.event.seed = 'way' + i; h.dangers.stage(); h.hazards.clear(); h.hazards.update(0); h.swarm.clear(); h.hero.x = h.hero.y = 0; h.autoMx = h.autoMy = 0; hits = 0;
+            h.auto = way === 12; F.stick = h.auto ? null : [Math.cos(way * 2.618), Math.sin(way * 2.618)];
+            h.dangers.strike(h.biome.danger); for (const z of h.hazards.list) if (z.alive) land.tell = Math.min(land.tell, z.tell);
+            F.step(3.4, () => { h.cds.dash = 9; h.pickups.clear(); if (h.biome.id === 'graves') h.swarm.clear(); if (hits) return false; });
+            best = Math.min(best, hits);
+          }
+          land.hits += best;
+        }
+        F.stick = [0, 0];
+        // And on foes who stand in it.
+        h.auto = false; h.dangers.clear(); h.hazards.clear(); h.hazards.update(0); h.hero.x = h.hero.y = 0; h.dangers.strike(h.biome.danger);
+        const row = [], z = h.hazards.list.find((o) => o.alive && o.both);
+        for (let i = 0; i < 6; i++) { const on = z ? z.tell + 0.6 : 0, f = h.spawnFoe(z ? z.x + z.dx * z.len / 2 + z.vx * on + i * 3 : 260 + i * 9, z ? z.y + z.dy * z.len / 2 + z.vy * on : 0, h.biome.foes[2]); f.speed = 0; f.shootT = 99; row.push([f, f.hp]); }
+        if (land.id === 'graves') { h.swarm.clear(); F.step(3); land.foes = h.swarm.count; }
+        else { let wet = 0; F.step(3.2, () => { for (const [f] of row) { f.mt = 0; if (h.dangers.wet(f.x, f.y)) wet++; } }); land.foes = z ? row.filter(([f, hp]) => !f.alive || f.hp < hp).length : wet; }
+        h.hurtHero = hurt; out.push(land);
+      }
+      return out;
+    });
+    for (const l of lands) assert.ok(l.tile === 1024 && l.kept <= 2 && l.marks >= 12 && l.lamps >= 4 && l.lit >= 2 && l.clear, `${l.id}: its own ground, at most two kept, landmarks and lamps, one in view from the first, none on his feet (${JSON.stringify(l)})`);
+    for (const l of lands) assert.ok(l.hits === 0 && (l.tell >= 1.2 || l.id === 'mire') && l.foes > 0, `${l.id}: its danger is marked 1.2 s ahead, walked out of eight times of eight, and falls on the horde too (${JSON.stringify(l)})`);
+    for (let i = 0; i < 9; i++) for (let j = 0; j < i; j++) assert.ok(Math.hypot(...[0, 1, 2].map((c) => lands[i].look[c] - lands[j].look[c])) > 6, `${lands[i].id} is not ${lands[j].id} by its ground alone`);
+
+    // When it comes: twenty seconds in, then every 18 to 24; never in the first stage, with a monarch, or while an altar is held.
+    const when = await E(p, () => {
+      const h = window.__remnant.horde, F = window.F, D = h.dangers, out = { gaps: [] }, real = D.strike.bind(D); let last = 0; D.strike = () => { out.gaps.push(+(h.stageT - last).toFixed(1)); last = h.stageT; };
+      h.hurtHero = () => false; h.auto = false; F.stick = [0, 0];
+      const run = (stage) => { F.empty(stage); h.event.plan.at = 1e9; last = 0; for (let t = 0; t < 110 * 10; t++) { h.stageT = t / 10; D.due(0.1, 999); } };
+      run(1); out.first = out.gaps.length; run(3); out.third = out.gaps.slice();
+      out.gaps.length = 0; h.boss = {}; for (let i = 0; i < 400; i++) D.due(0.1, 999); h.boss = null; h.event.state = 'on'; h.event.plan.id = 'shrine'; h.event.inside = true; for (let i = 0; i < 400; i++) D.due(0.1, 999); out.held = out.gaps.length; h.event.inside = false; h.event.hide(); D.strike = real;
+      // The lights: a blow lights the ground and is gone; Low keeps the dark and the lantern; Reduce flashes softens.
+      F.empty(2); F.step(0.1); const lit = () => h.light.glows.slice(8).filter((o) => o.visible).length;
+      h.light.flash(20, 20, 60, 0xffffff, 0.3); F.step(0.02); out.flash = lit(); out.bright = Math.max(...h.light.glows.slice(8).map((o) => o.visible ? o.alpha : 0)); F.step(0.5); out.gone = lit();
+      return out;
+    });
+    assert.ok(when.first === 0 && when.third.length >= 4 && Math.abs(when.third[0] - 20) < 0.3 && when.third.slice(1).every((g) => g >= 17.8 && g <= 24.2) && when.held === 0, `a land strikes twenty seconds in and then every 18 to 24 (${JSON.stringify(when)})`);
+    assert.ok(when.flash === 1 && when.gone === 0 && when.bright > 0.5, `a blow lights the ground for a moment (${JSON.stringify(when)})`);
+
+    // ---- as many as there can ever be: what a step costs
+    const full = await E(p, () => {
+      const h = window.__remnant.horde, F = window.F; F.empty(3); h.hurtHero = () => false; h.hp = h.maxHp = 1e9;
+      for (let i = 0; i < 300; i++) { const a = i * 2.4, r = 90 + (i % 40) * 6; h.spawnFoe(Math.cos(a) * r, Math.sin(a) * r); }
+      const n = h.swarm.count, ms = []; for (let i = 0; i < 180; i++) { const t = performance.now(); F.step(1 / 60); ms.push(performance.now() - t); }
+      ms.sort((a, b) => a - b); return { n, p50: +ms[90].toFixed(1), p90: +ms[162].toFixed(1), objects: h.worldLayer.length };
+    });
+    assert.ok(full.n === 230 && full.p50 < 16, `the field holds 230, and a step of it fits a frame (${JSON.stringify(full)})`);
+    console.log(`Lands: nine grounds told apart, every danger walked out of; first at ${when.third[0]} s, then ${when.third.slice(1).join(', ')}; 230 foes cost ${full.p50} ms a step at the middle, ${full.p90} at the ninetieth`);
+    await p.close();
+
+    const low = await open({ width: 393, height: 852 }, '&nocamp&fresh', {}, () => localStorage.setItem('remnant-phaser.settings.v1', JSON.stringify({ quality: 'low', reduceFlashes: true, v: 5 })));
+    const dim = await E(low, () => { const h = window.__remnant.horde, F = window.F; F.empty(2); h.light.flash(0, 0, 60, 0xffffff, 0.5); F.step(0.1); const a = { glows: h.light.glows.filter((o) => o.visible).length, dark: h.light.dark.visible && h.light.dark.alpha > 0.4 }, was = h.light.glows[0].scaleX; F.step(0.7); a.steady = h.light.glows[0].scaleX === was; return a; });
+    assert.deepEqual(dim, { glows: 1, dark: true, steady: true }, 'at Low quality only the dark and his lantern are left, and with Reduce flashes it does not breathe');
+    await low.close();
+  }
+
+  // ---- a first run is a Sally: the gate, three lands and three monarchs by the roads taken, then dawn
+  {
+    const p = await open({ width: 393, height: 852 }, '&fresh');
+    const out = await E(p, () => {
+      const h = window.__remnant.horde, F = window.F, o = { sally: h.sally, camp: !!h.overlay, ends: [], bosses: [], roads: [], caravan: h.event.id, gate: h.gate.up, most: 0 };
+      F.step(1.5); o.quiet = h.swarm.count; o.clock = h.stageT; o.banner = h.ui.banner.text;
+      F.step(1.2); o.ring = h.swarm.count; h.auto = true;
+      let stage = 0; const t0 = F.clock;
+      // AUTO plays it all; it is not let fall, since what is under test is the run's road and not its luck.
+      F.step(900, () => {
+        if (!h.held) h.hp = Math.max(h.hp, h.maxHp * 0.35);
+        if (h.boss && o.bosses.length < h.stage) o.bosses.push(h.boss.name);
+        if (h.stage !== stage) { stage = h.stage; o.ends.push(h.stageEnd); }
+        if (document.querySelector('[data-k=hz_next]')) { const rows = [...document.querySelectorAll('[data-k=hz_next], [data-k^=hz_road_]')].map((b) => b.textContent); if (o.roads.length < h.stage) o.roads.push(rows); F.press(o.roads.length === 1 ? 'hz_next' : 'hz_road_1'); }
+        if (h.gate.up && h.held) o.dawn = Math.min(o.dawn ?? 1, h.light.depth);
+        if (document.querySelector('[data-k=hz_results]')) return false;
+      });
+      o.sec = Math.round(F.clock - t0); o.lands = [...h.crossed]; o.folk = h.folk; o.won = { ...h.event.won }; o.embers = h.embersWon; o.kills = h.kills; o.title = document.querySelector('[data-k=hz_results] h2')?.textContent; o.page = document.querySelector('[data-k=hz_results]')?.textContent ?? ''; o.rec = { ...h.save.horde };
+      return o;
+    });
+    assert.ok(out.sally && !out.camp && out.gate && out.caravan === 'caravan' && out.quiet === 0 && out.clock === 0 && out.ring >= 10 && out.banner === 'The Field', `a new save's first run sets out at once from the gate, with a caravan to come (${JSON.stringify({ ...out, page: '' })})`);
+    assert.ok(new Set(out.lands).size === 3 && new Set(out.bosses).size === 3 && out.ends.join() === '60,70,80' && out.roads.length === 2 && out.roads.every((r) => r.length === 2 && r[0] !== r[1]), `three lands, three monarchs, two roads between each (${out.lands}, ${out.bosses}, ${out.ends})`);
+    assert.ok(out.title === 'The field is held' && /came in at the gate/.test(out.page) && /Psalm 3:6 \(KJV\)/.test(out.page) && /The camp is open/.test(out.page) && out.dawn < 0.2, `then dawn, and the results count the people (${out.title}, the dark at ${out.dawn})`);
+    assert.ok(out.folk >= 9 + 6 * out.won.caravan && out.rec.folk === out.folk && out.rec.sallies === 1 && !out.rec.nights && out.rec.mode === 'sally', `they are banked, and the Sally with them (${JSON.stringify(out.rec)}, ${out.folk})`);
+    const plain = Math.round((out.kills / 20 + 2 * 12 + 3 * 4) * 1.2);
+    assert.ok(out.embers - plain >= 0 && out.embers - plain <= 40, `a Sally held pays ×1.2 embers, and its caravans' (${out.embers}, ${plain} without)`);
+    console.log(`The Sally: ${out.lands.join(', ')} (${out.bosses.join(', ')}) in ${out.sec} s of play, ${out.folk} brought in, ${out.kills} felled, +${out.embers} embers`);
+
+    // ---- the ways out: home from home, the journey from the journey, and the same after Fight again
+    await E(p, () => { window.F.press('hz_again'); window.F.draw(); window.F.draw(); window.F.hold(); });
+    const camp = await E(p, () => ({ from: window.__remnant.horde.from, modes: [...document.querySelectorAll('[data-k^=hz_mode_]')].map((b) => b.dataset.k.slice(8)), on: document.querySelector('[data-k^=hz_mode_].primary').dataset.k }));
+    assert.deepEqual(camp, { from: 'title', modes: ['sally', 'night', 'day', 'endless'], on: 'hz_mode_sally' }, 'the next opens at the camp, with four kinds of run');
+    const way = async (from, k, ready) => {
+      await E(p, ([from, k]) => { const h = window.__remnant.horde, F = window.F; if (!h.sys.isActive()) { for (const s of h.game.scene.getScenes(true)) s.scene.stop(); h.game.scene.start('horde', { from }); F.draw(); F.draw(); } else F.again({ from }); if (k === 'hz_return') { F.press('hz_begin'); if (h.overlay) h.closeCard(); h.openPause(); F.press('hz_leave'); F.press('hz_again'); F.draw(); F.draw(); F.press('hz_begin'); if (h.overlay) h.closeCard(); h.openPause(); F.press('hz_leave'); } F.press(k); h.game.loop.wake(); }, [from, k]);
+      await until(p, ready); await E(p, () => window.__remnant.horde.game.loop.sleep());
+    };
+    const title = () => window.__remnant.horde.game.scene.isActive('title'), world = () => window.__remnant.horde.game.scene.isActive('world');
+    await way('title', 'hz_camp_leave', title); await way('world', 'hz_camp_leave', world); await way('title', 'hz_return', title); await way('world', 'hz_return', world);
+    console.log('Ways out: the camp and the results both go back where the run was begun from, after Fight again too');
+    await p.close();
+  }
+
+  // ---- the roads: neither crossed already nor the same, the same for everyone today, and each boon does what it says
+  {
+    const p = await open({ width: 375, height: 667 }, '&nocamp&fresh', {}, () => localStorage.setItem('remnant-phaser.settings.v1', JSON.stringify({ textSize: 'xxl', v: 5 })));
+    const deals = await E(p, () => {
+      const h = window.__remnant.horde, F = window.F, out = { bad: [], day: [], boons: {} };
+      const card = () => { h.cleared = true; h.openCleared({ silver: 5 }); return [...document.querySelectorAll('[data-k=hz_next], [data-k^=hz_road_]')].map((b) => b.textContent); };
+      const lands = {}; for (let s = 1; s <= 9; s++) { h.startStage(s); lands[h.biome.name] = h.biome; }
+      const named = (t) => Object.keys(lands).find((n) => t.startsWith(n));
+      for (let seed = 0; seed < 12; seed++) {
+        h.event.seed = 'run:' + seed; h.startStage(1); const seen = ['The Ashen Fields'];
+        for (let s = 2; s <= 12; s++) { const r = card().map(named), round = seen.slice(Math.floor((seen.length - 1) / 9) * 9); if (r.length !== 2 || r[0] === r[1] || r.includes(seen[seen.length - 1]) || (round.length < 8 && r.some((n) => round.includes(n)))) out.bad.push([seed, s, ...r]); F.press(seed % 2 ? 'hz_next' : 'hz_road_1'); seen.push(h.biome.name); }
+      }
+      for (let k = 0; k < 2; k++) { h.daily = true; h.event.seed = 'day:2026-11-10'; h.startStage(1); const path = []; for (let s = 2; s <= 6; s++) { const r = card(); path.push(r.length + r[0]); F.press('hz_next'); } out.day.push(path.join('|')); } h.daily = false;
+      // The boons, each found on some road.
+      for (let seed = 0; seed < 60 && Object.keys(out.boons).length < 5; seed++) {
+        h.event.seed = 'b' + seed; h.startStage(1); h.hp = h.maxHp * 0.2; const rows = card(), was = { folk: h.folk, re: h.rerolls, ban: h.banishes }, name = (rows[0].match(/A family|A relic|Rich ground|A well|An old store/) ?? [])[0];
+        F.press('hz_next'); const o = { hp: +(h.hp / h.maxHp).toFixed(2), folk: h.folk - was.folk, re: h.rerolls - was.re, ban: h.banishes - was.ban, rich: h.rich, gift: h.giftRelic };
+        if (o.gift) { h.openT = 0; h.pendingLevels = 1; h.openLevelUp(); o.offer = h.offer; h.closeCard(); h.pendingLevels = 0; }
+        out.boons[name] = o;
+      }
+      h.event.seed = 'run:4'; h.night = true; h.startStage(3); card(); h.night = false;
+      return out;
+    });
+    assert.deepEqual(deals.bad, [], 'two roads after every land, unlike each other, and neither one crossed already');
+    assert.ok(deals.day[0] === deals.day[1] && deals.day[0].split('|').every((r) => r[0] === '1'), 'today\'s Horde has one road, the same for everyone');
+    const B = deals.boons;
+    assert.ok(B['A family'].folk === 4 && B['A well'].hp === 0.7 && B['Rich ground'].hp === 0.5 && B['Rich ground'].rich === 1.25 && B['An old store'].re === 1 && B['An old store'].ban === 1 && B['A relic'].gift && B['A relic'].offer.length === 3, `each boon does what it says (${JSON.stringify(B)})`);
+    assert.ok(!B['A relic'].offer.some((n) => /Covenant Blade|Might|Swift|Haste|Reach|Vigor|Renewal|Gathering|Fortune|Precision|Plenty|Bulwark/.test(n)), 'and a relic\'s road offers relics');
+    await p.waitForTimeout(700);
+    const fit = await E(p, () => { const c = document.querySelector('[data-k=hz_cleared] .kcard'), b = c.getBoundingClientRect(), inn = c.querySelector('.in').getBoundingClientRect(), rows = ['hz_next', 'hz_road_1'].map((k) => document.querySelector(`[data-k=${k}]`)); return { on: document.activeElement.dataset.k, wide: rows.every((r) => r.scrollWidth <= r.clientWidth + 1), in: b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight, seen: rows.map((r) => r.getBoundingClientRect().bottom <= inn.bottom + 1) }; });
+    await p.screenshot({ path: 'qa/horde-roads.png' });
+    assert.ok(fit.on === 'hz_next' && fit.wide && fit.in && fit.seen[0], `the roads fit an iPhone SE at the largest text, the first in hand (${JSON.stringify(fit)})`);
+    await p.keyboard.press('ArrowDown'); assert.equal(await E(p, () => document.activeElement.dataset.k), 'hz_road_1', 'the keys move between them');
+    await p.keyboard.press('Enter'); await until(p, () => window.__remnant.horde.stage === 4 && !document.querySelector('[data-k=hz_cleared]'));
+    await E(p, () => { const h = window.__remnant.horde; h.cleared = true; h.openCleared({ silver: 5 }); }); await p.waitForTimeout(700); await p.locator('[data-k=hz_road_1]').tap(); await until(p, () => window.__remnant.horde.stage === 5);
+    console.log('Roads: 132 deals sound, today\'s the same twice, five boons as they say, by keys and by touch at the largest text');
+    await p.close();
+  }
+
+  // ---- Reduce motion: a short, still opening and dawn; and an older or damaged save is read for what it is
+  {
+    const p = await open({ width: 844, height: 390 }, '&fresh', { reducedMotion: 'reduce' });
+    const calm = await E(p, () => { const h = window.__remnant.horde, F = window.F, o = { open: h.openT }; const f = h.gate.folk[0].img, x = f.x; F.step(0.4); o.still = f.x === x && f.visible; o.dust = h.gate.dust.some((d) => d.visible); F.step(0.6); o.on = h.swarm.count > 0; h.stage = 3; h.cleared = true; h.openCleared({ silver: 5 }); let t = 0; F.step(4, () => { t += 1 / 60; return !document.querySelector('[data-k=hz_results]'); }); o.dawn = +t.toFixed(1); return o; });
+    assert.ok(calm.open <= 0.6 && calm.still && !calm.dust && calm.on && calm.dawn <= 0.9, `with Reduce motion both are a short cross-fade (${JSON.stringify(calm)})`);
+    const saves = await E(p, () => {
+      const h = window.__remnant.horde, F = window.F, out = [];
+      for (const horde of [{ best: 4, runs: 9, kills: 900, bestKills: 200, mode: 'night' }, { best: 2, runs: 3, kills: 9, bestKills: 9, mode: 'sally', sallies: 'x', folk: -4 }, { best: 2, runs: 3, kills: 9, bestKills: 9, mode: 'nonsense', sallies: 2.7, folk: 1e12 }]) {
+        const s = JSON.parse(localStorage.getItem('remnant-phaser.save.v2')); s.horde = horde; localStorage.setItem('remnant-phaser.save.v2', JSON.stringify(s));
+        F.again({}); const r = h.save.horde; out.push([r.mode, r.sallies, r.folk, document.querySelector('[data-k^=hz_mode_].primary')?.dataset.k]);
+      }
+      return out;
+    });
+    assert.deepEqual(saves, [['night', 0, 0, 'hz_mode_night'], ['sally', 0, 0, 'hz_mode_sally'], ['endless', 2, 1e7, 'hz_mode_endless']], 'a saved kind of run is kept, and odd amounts are repaired');
+    console.log('Reduce motion: a short, still opening and dawn; older and damaged records read');
+    await p.close();
   }
 
   assert.deepEqual(errors, [], 'no page errors');

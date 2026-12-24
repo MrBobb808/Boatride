@@ -100,7 +100,7 @@ export class Hazards {
     // Full (it is sized for the most a monarch lays at once): the oldest makes room.
     let z = this.list[0];
     for (const o of this.list) { if (!o.alive) { z = o; break; } if (o.t > z.t) z = o; }
-    z.kind = kind; z.alive = true; z.t = 0; z.tell = tell; z.dur = dur; z.x = x; z.y = y; z.r = r; z.dmg = dmg; z.hit = false; z.fire = z.soft = z.both = false; z.look = ''; z.vx = z.vy = z.cold = 0; z.gap = 0; z.missed = Math.random() < this.lapse;
+    z.kind = kind; z.alive = true; z.t = 0; z.tell = tell; z.dur = dur; z.x = x; z.y = y; z.r = r; z.dmg = dmg; z.hit = false; z.fire = z.soft = z.both = false; z.look = ''; z.vx = z.vy = z.cold = z.len = 0; z.gap = 0; z.missed = Math.random() < this.lapse;
     return z;
   }
   lane(x: number, y: number, dx: number, dy: number, len: number, half: number, tell: number, dur: number, dmg: number, fire = false) {

@@ -272,10 +272,13 @@ try {
   assert.equal(banked.rec.best, 2, 'the deepest stage is recorded');
   assert.ok(banked.uri.level > saved.uri.level || banked.uri.xp > saved.uri.xp, 'Uri earns XP of his own');
   await page.screenshot({ path: 'qa/horde-end.png' });
+  // Begun from the home screen, it goes back there (horde-field.mjs has the way back to the journey); the journey goes on from it.
   await page.locator('[data-k=hz_return]').click();
+  await until(page, () => window.__remnant.game.scene.isActive('title') && document.querySelector('[data-k=title_first]'));
+  await page.locator('[data-k=title_first]').click();
   await until(page, () => window.__remnant?.world?.player);
   assert.equal(await E(page, () => window.__remnant.world.save.horde.best), 2, 'the journey loads with the record');
-  console.log(`Fall: ${banked.run} silver, the gear and the XP banked (Uri level ${banked.uri.level}); best stage 2 recorded; back on the journey`);
+  console.log(`Fall: ${banked.run} silver, the gear and the XP banked (Uri level ${banked.uri.level}); best stage 2 recorded; back at the home screen, and on with the journey`);
 
   // ---- the ways in: the pause menu's Game modes and the title
   await E(page, () => window.__remnant.world.enterHorde());
