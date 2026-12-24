@@ -289,10 +289,18 @@ export class AscendShow {
     card.setAttribute('role', 'dialog'); card.setAttribute('aria-label', 'Renewed');
     this.root.appendChild(card);
     ok.focus({ preventScroll: true });
-    const H = window.innerHeight, wide = window.innerWidth > H * 1.1;
-    this.room = wide ? 0.7 : Math.max(0.3, Math.min(0.6, (card.getBoundingClientRect().top - 26) / H));
+    this.makeRoom();
     sfx('lootRare', { vol: 0.5 });
   }
+
+  /** Where the floor stands with the card under it. */
+  private makeRoom() {
+    if (!this.card) return;
+    const H = window.innerHeight, wide = window.innerWidth > H * 1.1;
+    this.room = wide ? 0.7 : Math.max(0.3, Math.min(0.6, (this.card.getBoundingClientRect().top - 26) / H));
+  }
+  /** The screen turned or changed its size: the whole of it again (nothing else would ask for it with Reduce motion). */
+  refit() { if (this.outT < 0) { this.makeRoom(); this.frame(this.calm ? 1 : smooth(part(this.t, 0, 0.8))); } }
 
   /** The card is answered (or the short one is over): the view goes back to the wall's own. */
   private close() {

@@ -254,7 +254,8 @@ export class Watch extends Phaser.Scene {
     this.wall = new WallFront(this, FLOOR);
     this.wall.light(A.lampsLit(this.w));
     this.worn = null; this.arm();
-    this.hx = HOME; this.cine = null; this.engaged = null; this.running = false; this.abilT = {};
+    // (Nothing of the fight he left is carried in: its foes are gone.)
+    this.hx = HOME; this.cine = null; this.engaged = null; this.shot = null; this.fallen = 0; this.awayRelics = []; this.running = false; this.abilT = {};
     this.hero = this.add.sprite(HOME, GROUND, this.keys.base, 'idle:0').setOrigin(0.5, ACTION_FOOT / ACTION_CELL).setScale(HERO).setDepth(5);
     this.aura = this.add.image(HOME, GROUND - 22, 'glow').setTint(0xb48cff).setBlendMode(Phaser.BlendModes.ADD).setScale(1.4).setAlpha(0).setDepth(4);
     this.hpBar = this.add.graphics().setDepth(8);
@@ -265,10 +266,11 @@ export class Watch extends Phaser.Scene {
     // The shade each stands in: his, then one a foe.
     this.shades = [];
     for (let i = 0; i < 7; i++) this.shades.push(this.add.image(0, GROUND + 1, 'glow').setTint(0x000000).setAlpha(0.55).setDepth(2.5).setVisible(false));
-    const host = this;
+    // (Asked every step: each host is answered in one array of its own, kept.)
+    const host = this, ours: WFoe[] = [], theirs: WFoe[] = [];
     this.band = new ShadowBand(this, {
       get hx() { return host.hx; },
-      foesAlive: () => this.foes.filter((f) => f.alive),
+      foesAlive: () => this.standing(ours),
       hit: (f, dmg, big) => this.damage(f as WFoe, dmg, big, true),
       heal: (frac) => { const max = this.stats().maxHp; this.hp = Math.min(max, this.hp + max * frac); },
       flare: (x, y, tint, scale) => this.burst(x, y, 0, scale, tint),
@@ -278,7 +280,7 @@ export class Watch extends Phaser.Scene {
     // Uri on the wall from Watch level 35 (game/watch/uriWall.ts), fed through the shadows' host.
     this.host = {
       get hx() { return host.hx; },
-      foesAlive: () => this.foes.filter((f) => f.alive),
+      foesAlive: () => this.standing(theirs),
       hit: (f, dmg, big) => this.damage(f as WFoe, dmg, big, true),
       heal: () => {},
       flare: (x, y, tint, scale) => this.burst(x, y, 0, scale, tint),
@@ -345,7 +347,7 @@ export class Watch extends Phaser.Scene {
     if (this.w.ascensions > 0 && this.w.risesSeen === undefined) {
       this.w.risesSeen = 0;
       const n = A.lampsLit(this.w);
-      this.time.delayedCall(2200, () => this.ui.toast(`The wall has kept count: ${n} ${n === 1 ? 'lamp' : 'lamps'} lit.`, 4));
+      this.time.delayedCall(2200, () => this.ui.tell(`The wall has kept count: ${n} ${n === 1 ? 'lamp' : 'lamps'} lit.`));
     }
     if (new URLSearchParams(location.search).has('debug')) (window as unknown as { __remnant: Record<string, unknown> }).__remnant = { ...((window as unknown as { __remnant?: Record<string, unknown> }).__remnant ?? {}), game: this.game, watch: this, watchPace: pace, watchPick: pickFoe, watchStats: D.watchStats, watchMigrate: D.migrateWatch, watchAscension: A, watchDefs: D, settings };
   }
@@ -368,6 +370,7 @@ export class Watch extends Phaser.Scene {
     if (Math.abs(sky - v.sky) > 0.5) { v.sky = sky; if (this.gate) this.buildScene(); }
     this.cameras.main.setViewport(0, 0, v.w, v.h);
     this.stepCam(0);
+    this.rising?.refit();
     this.ui.layout(v.h / k, (v.h - WALL_SEEN * v.zoom) / k, side, v.w / k);
   }
   /** The camera eases after him: a little ahead, further back when he does not stand alone, between him and a gate's
@@ -395,7 +398,7 @@ export class Watch extends Phaser.Scene {
   private startStage(n: number) {
     this.w.stage = n;
     this.need = D.killsFor(this.w, n); this.dropHaul();
-    this.fall = null; this.breakT = 0; this.holder.hide(); this.prize?.img.setVisible(false); this.prize?.t.setVisible(false);
+    this.fall = null; this.breakT = 0; this.holder.begin(); this.hidePrize();
     if (music.phase) music.bossPhase(0);
     this.kills = 0; this.spawned = 0;
     // (The last foe of a stage goes in its own time; a new place clears the wall.)
@@ -412,7 +415,7 @@ export class Watch extends Phaser.Scene {
       const id = sceneOf(gate).boss;
       this.bossName = WATCH_BOSSES[id].name;
       this.bossTimeLeft = this.bossTimeMax = D.watchStats(this.w).bossTime;
-      this.spawn(SW + 30, id); this.holder.begin();
+      this.spawn(SW + 30, id);
       this.ui.toast(`${this.bossName[0]} · ${this.bossName[1]} holds Gate ${gate}`);
       sfx('horn', { vol: 0.5 });
     }
@@ -479,6 +482,8 @@ export class Watch extends Phaser.Scene {
 
   /** A relic fell from a gate's holder: a moment, and a toast. */
   private relicWon(r: A.RelicDrop) {
+    // (Not over an Ascension: it is told on the new wall.)
+    if (this.rising) { this.time.delayedCall(1200, () => this.relicWon(r)); return; }
     sfx('lootRare', { vol: 0.7 }); this.land('medium');
     this.flash(180, 255, 215, 140);
     this.changed();
@@ -594,6 +599,9 @@ export class Watch extends Phaser.Scene {
     this.stepCam(dt);
     this.wall.tick(dt, calmMotion());
   }
+
+  /** The foes still standing, in the array given. */
+  private standing(out: WFoe[]) { out.length = 0; for (const f of this.foes) if (f.alive) out.push(f); return out; }
 
   /** His numbers now. Worked out again each frame, and at once by whatever changes them (`changed`). */
   private stats() { return (this.st ??= D.watchStats(this.w)); }
@@ -743,18 +751,21 @@ export class Watch extends Phaser.Scene {
   private how: WFoe['end'] = '';
 
   /** A tap on the wall (or the pad's own buttons): it answers a holder's great blow in time, sends its fall on, or is one
-   * more quick blow. */
-  tap() {
-    if (this.cards || this.rising) return;
-    if (this.fall) { if (this.fall.t > 0.3) this.fall.t = this.fall.dur; return; }
-    if (this.fallen <= 0 && !this.cine && this.answer()) return;
-    if (this.tapCd > 0 || this.fallen > 0 || this.rising) return;
+   * more quick blow. True when there was something to answer. */
+  tap(): boolean {
+    if (this.cards || this.rising) return false;
+    if (this.fall) { if (this.fall.t > 0.3) this.fall.t = this.fall.dur; return true; }
+    if (this.fallen <= 0 && !this.cine && this.answer()) return true;
+    // (A moment early or late for a great blow is still an answer to it.)
+    const close = this.holder.near;
+    if (this.tapCd > 0 || this.fallen > 0) return close;
     const f = this.front();
-    if (!f || f.x > this.hx + REACH + 30) return;
+    if (!f || f.x > this.hx + REACH + 30) return close;
     this.tapCd = 0.15;
     const st = this.stats();
     this.damage(f, st.atk * 0.5 * (this.mantleT > 0 ? D.MANTLE.dmg : 1), false, false);
     sfx('hit', { vol: 0.35, pitch: 1.2 });
+    return close;
   }
 
   private damage(f: WFoe, dmg: number, big: boolean, shadow: boolean, huge = false) {
@@ -813,7 +824,7 @@ export class Watch extends Phaser.Scene {
     const n = w.stage + 1;
     w.best = Math.max(w.best, n); w.bestEver = Math.max(w.bestEver, n); w.stage = n;
     this.persist();
-    this.dropHaul(); this.holder.hide(); this.breakT = 0;
+    this.dropHaul(); this.holder.begin(); this.breakT = 0;
     const blade = first && D.BLADES[gate - 1] ? gate - 1 : -1;
     this.fall = { f, t: 0, dur: first ? FALL : FALL_AGAIN, gate, blade, prize: !first ? '' : blade >= 0 ? D.BLADES[blade].name : `${int(D.silverFor(gate))} silver`, spark: 0, told: false, news };
     this.closingFx(f, false);
@@ -855,6 +866,7 @@ export class Watch extends Phaser.Scene {
     if (x.t >= x.dur) { f.dying = 0; f.img.setVisible(false); this.walkT = 0.8; this.startStage(w.stage); if (x.news) this.ui.toast(x.news, 3.6); }
     this.tail(dt);
   }
+  private hidePrize() { this.prize?.img.setVisible(false); this.prize?.t.setVisible(false); }
   private showPrize(blade: number, name: string) {
     if (!this.prize) {
       const tex = this.textures.get('watch-blades');
@@ -870,7 +882,9 @@ export class Watch extends Phaser.Scene {
 
   /** Its round goes on while he stands at its reach (game/watch/holder.ts). */
   private holderStep(f: WFoe, dt: number, st: D.WatchStats) {
-    const h = this.holder, was = h.next, hit = h.step(dt);
+    const h = this.holder, was = h.next;
+    h.pace = this.pace;
+    const hit = h.step(dt);
     // The first great blow anyone sees: how it is answered.
     if (!this.w.holderTold && h.next !== 'blow' && h.wind > 0) { this.w.holderTold = true; this.ui.toast('Gold: tap to turn it. Red: tap to slip it.', 4.5); }
     if (!hit) return;
@@ -955,7 +969,7 @@ export class Watch extends Phaser.Scene {
     // A new watch hears of its streak once the Daily tab is there to see it in.
     if (!r.newDay || !this.ui.dailyOpen) return;
     const msg = r.forgiven ? `Day ${r.streak} of your streak · a missed day forgiven (once a week)` : r.reset ? 'A new streak begins · Daily' : `Day ${r.streak} of your streak · Daily`;
-    if (!quiet) this.ui.toast(msg, 3); else this.time.delayedCall(1200, () => this.ui.toast(msg, 3));
+    if (!quiet) this.ui.toast(msg, 3); else this.time.delayedCall(1200, () => this.ui.tell(msg));
     this.ui.refresh();
   }
 
@@ -1137,7 +1151,8 @@ export class Watch extends Phaser.Scene {
         }
       }
     }
-    if (sh.t >= sh.dur) { this.cutClip = sh.clip; this.cutT = 0; this.shot = sh.then ?? null; }
+    // (An elite's execution begins with the blow that fells it.)
+    if (this.shot === sh && sh.t >= sh.dur) { this.cutClip = sh.clip; this.cutT = 0; this.shot = sh.then ?? null; }
   }
 
   /** Use an ability now if it is ready and has something to strike; `manual` from the skill bar asks less. */
@@ -1399,9 +1414,11 @@ export class Watch extends Phaser.Scene {
   /** The Ascension itself: the run given up, the Seals and what they bring his at once, and saved. `staged`: the show
    * sets the new wall in place in its own time (`settle`). */
   ascend(staged = false) {
-    const w = this.w, seals = D.sealsNow(w);
+    const w = this.w, seals = D.sealsNow(w), cape = A.riseLook(w.ascensions).cape;
     if (seals <= 0) return;
     w.seals += seals; w.ascensions++;
+    // A cape just earned is worn; one chosen before it can be put on again from Hero.
+    if (A.riseLook(w.ascensions).cape > cape) delete w.look;
     // The Forced March (the Ascension tree) begins the new watch further on; the road up to here is known now.
     const start = A.ascendBonus(w).start;
     w.lastBest = w.best;
@@ -1430,7 +1447,7 @@ export class Watch extends Phaser.Scene {
     this.ascend(true);
     // The fight stops where it stands.
     this.cine = null; this.shot = null; this.stopT = 0; this.mantleT = 0; this.tweens.killTweensOf(this.dim); this.dim.setAlpha(0);
-    this.fall = null; this.holder.hide(); this.arcs.clear();
+    this.fall = null; this.holder.begin(); this.arcs.clear(); this.hidePrize(); this.tirzah?.rest();
     this.dropHaul(); this.gift.hideWings(); this.kneelT = this.safeT = 0; this.wearyGate = 0;
     this.band.rest(); this.uri.tick(0, false, 0, false, false); this.hpBar.clear(); this.aura.setAlpha(0);
     for (const s of this.shades) s.setVisible(false);
@@ -1452,8 +1469,9 @@ export class Watch extends Phaser.Scene {
   /** Draw the look the next Ascension brings, some of it each frame. */
   private warmNext() {
     const w = this.w;
-    if (w.best < D.readyAt(w) || w.look !== undefined) return;
-    const cape = CAPE_STEPS[A.riseLook(w.ascensions + 1).cape].cape;
+    const next = A.riseLook(w.ascensions + 1).cape;
+    if (w.best < D.readyAt(w) || (w.look !== undefined && next === A.riseLook(w.ascensions).cape)) return;
+    const cape = CAPE_STEPS[next].cape;
     if (cape !== this.worn) warmAtlas(this, performance.now() + 3, () => actionAtlas(this, 'elior', 'blade', false, true, cape, D.bladeOf(w)));
   }
 

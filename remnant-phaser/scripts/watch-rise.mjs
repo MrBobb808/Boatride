@@ -81,7 +81,11 @@ try {
   assert.equal(await text(page, 'wt_ascend'), 'Tap again: begin a new watch');
   await page.waitForFunction(() => document.querySelector('[data-k=wt_ascend]')?.textContent === 'Ascend for 3 Seals', null, { timeout: 15000 });
   assert.equal(await E(page, () => window.__remnant.watch.w.ascensions), 0, 'one tap alone ascends nothing');
-  await page.click('[data-k=wt_ascend]'); await page.click('[data-k=wt_ascend]');
+  // Two quick taps are one; the second must come after what it says could be read.
+  const twice = await E(page, () => { const b = document.querySelector('[data-k=wt_ascend]'); b.click(); b.click(); return [b.textContent, window.__remnant.watch.w.ascensions]; });
+  assert.deepEqual(twice, ['Tap again: begin a new watch', 0], 'a double tap does not ascend');
+  await page.waitForTimeout(400);
+  await page.click('[data-k=wt_ascend]');
   // ---- done and saved before anything moves; then it is played out on the wall, once
   const kept = () => E(page, () => { const s = window.__remnant.watch; return { asc: s.w.ascensions, seals: s.w.seals, best: s.w.best, lastBest: s.w.lastBest, seen: s.w.risesSeen, saved: s.save.watch.ascensions }; });
   assert.deepEqual(await kept(), { asc: 1, seals: 3, best: 1, lastBest: 21, seen: 1, saved: 1 }, 'ascended and saved at the tap');
@@ -118,7 +122,7 @@ try {
   // ---- the show and its cost: skipped, watched and closed in the middle leave the same save; ten leave nothing behind
   const shows = await open({ viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true });
   const runs = await E(shows, () => {
-    const s = window.__remnant.watch, R = window.__remnant, out = {}, D = R.watchDefs, plain = (w) => { const { last, daily, feats, ...rest } = w; return JSON.stringify(rest); };
+    const s = window.__remnant.watch, R = window.__remnant, out = {}, D = R.watchDefs, plain = (w) => { const { last, daily, feats, ...rest } = w; return JSON.stringify(rest); }, A0 = (i) => Object.values(R.watchAscension.RELICS)[i];
     s.scene.pause(); delete s.w.fresh; R.settings.reduceFlashes = true;
     let flashes = 0; const cam = s.cameras.main, flash = cam.flash; cam.flash = (...a) => { flashes++; return flash.apply(cam, a); };
     const begin = (n, seen) => { const w = D.newWatch(1); Object.assign(w, { level: 30, ascensions: n, seals: n * 5, best: 70, bestEver: 70, risesSeen: seen }); delete w.fresh; s.w = s.save.watch = w; s.settle(); s.beginAscension(); };
@@ -129,6 +133,12 @@ try {
     // Seen three times and no gift in it: the short one, no card.
     begin(8, 5); let t = 0, card = false; while (s.rising) { s.tick(1 / 30); t += 1 / 30; card ||= !!document.querySelector('.wt-rose'); } out.short = t; out.card = card;
     // A gift always plays in full.
+    // Begun while a holder's fall is played: its prize goes with it, and a relic's news waits for the wall. A cape he
+    // chose before gives way to the one just earned (the fifth brings one), and stays when none is.
+    begin(2, 9); end(); s.w.stage = 30; s.w.paid = []; s.startStage(30); for (let i = 0; i < 5; i++) s.tick(1 / 30);
+    s.damage(s.foes.find((f) => f.boss && f.alive), 1e18, true, false); for (let i = 0; i < 40; i++) s.tick(1 / 30);
+    out.prize = [s.prize.img.visible]; s.w.best = 70; s.w.look = 1; s.beginAscension(); out.prize.push(s.prize.img.visible); s.ui.toast('before'); s.relicWon({ relic: A0(0), rank: 1, first: true }); out.waits = document.querySelector('.wt-toast').textContent; end(); out.stays = [s.w.ascensions, s.w.look ?? null];
+    s.w.best = 70; s.beginAscension(); end(); out.newest = [s.w.ascensions, s.w.look ?? null];
     begin(4, 9); out.gift = s.rising.full; s.rising.t = 1; s.rising.skip(); s.rising.close(); end();
     const count = () => [Object.keys(s.textures.list).length, s.children.length];
     begin(8, 9); end(); const first = count();
@@ -138,6 +148,7 @@ try {
     return out;
   });
   assert.ok(runs.skip && runs.same && runs.flashes === 0 && runs.short > 2.5 && runs.short < 3.5 && !runs.card && runs.gift, `skipping, watching and leaving give one save; short after three (${JSON.stringify(runs)})`);
+  assert.deepEqual([runs.prize, runs.waits, runs.stays, runs.newest], [[true, false], 'before', [4, 1], [5, null]], `begun in a holder's fall, nothing of it stays over the show; the newest cape is worn when it is earned (${JSON.stringify(runs)})`);
   assert.deepEqual(runs.count[1], runs.count[0], 'ten Ascensions leave no sprite and no texture behind');
   // How it shows afterwards: cape, lamps, stone and dawn told apart, and any earned cape worn again.
   const looks = await E(shows, () => { const s = window.__remnant.watch, A = window.__remnant.watchAscension; return { looks: [0, 1, 2, 3, 4, 5, 6, 8, 12].map((n) => Object.values(A.riseLook(n)).join()), worn: s.keys.base }; });
@@ -175,6 +186,21 @@ try {
   assert.ok(!gifts.three.arrows && !gifts.three.hauled && gifts.four.arrows > 15 && !gifts.four.hauled && gifts.five.hauled > 10, 'Tirzah at the fourth, the chains at the fifth');
   assert.ok(gifts.rates.every((r) => r.climb > 0.6 && r.climb < 1.3 && r.coins > 0.4 && r.coins < 1.3), `live and away stay together (${JSON.stringify(gifts.rates)})`);
   await shows.context().close();
+
+  // ---- Reduce motion: the whole screen from the first frame, and still the whole of it when the phone is turned
+  const calm = await open({ viewport: { width: 393, height: 852 }, reducedMotion: 'reduce' });
+  const share = () => E(calm, () => { const s = window.__remnant.watch, c = s.cameras.main; return [c.width / s.scale.width, c.height / s.scale.height].map((v) => +v.toFixed(2)); });
+  await E(calm, () => { const s = window.__remnant.watch; s.scene.pause(); delete s.w.fresh; s.w.best = 21; s.beginAscension(); s.tick(1 / 30); });
+  const upright = await share();
+  await calm.setViewportSize({ width: 852, height: 393 });
+  await calm.waitForFunction(() => window.__remnant.watch.scale.width > window.__remnant.watch.scale.height, null, { timeout: 20000 });
+  await waitFrames(calm, 2);
+  assert.deepEqual([upright, await share()], [[1, 1], [1, 1]], 'turned in the middle of it, the show keeps the whole screen');
+  // Left in the middle of a fight and opened again, nothing of that fight (or of an older welcome) is carried in.
+  await E(calm, () => { const s = window.__remnant.watch; while (s.rising) { s.rising.skip(); document.querySelector('[data-k=wt_rise_done]')?.click(); s.tick(1 / 30); } s.scene.resume(); s.startStage(2); s.engaged = s.foes[0]; s.foes[0].alive = true; s.shot = { clip: 'b1', t: 0, dur: 9, hitAt: 1, hit: false, mult: 1, target: s.foes[0] }; s.fallen = 1; s.awayRelics.push({ relic: Object.values(window.__remnant.watchAscension.RELICS)[0], rank: 1, first: true }); window.old = s.hero; s.scene.restart(); });
+  await calm.waitForFunction(() => window.__remnant.watch.hero !== window.old && window.__remnant.watch.w, null, { timeout: 30000 });
+  assert.deepEqual(await E(calm, () => { const s = window.__remnant.watch; return [s.engaged && s.foes.includes(s.engaged), s.shot?.dur === 9, s.fallen > 0, s.awayRelics.length].map((v) => v || 0); }), [0, 0, 0, 0], 'a new visit begins clean');
+  await calm.context().close();
 
   // ---- a pad, at Largest on a small phone: every new control in reach, nothing cut
   const small = await open({ viewport: { width: 375, height: 667 } }, true);

@@ -90,5 +90,8 @@ export class TirzahWall {
     }
   }
 
+  /** Nothing in the air (the Ascension is played over the wall). */
+  rest() { this.shot = false; this.loose = 0; this.target = null; this.arrow.setVisible(false); }
+
   destroy() { this.tower.destroy(); this.sprite.destroy(); this.arrow.destroy(); }
 }

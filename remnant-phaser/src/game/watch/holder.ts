@@ -1,8 +1,9 @@
 // A gate's holder, readable. Its fight goes round in 3.6 seconds and three parts of its strength, what its old blow every
 // 1.2 seconds came to: one Blow (a third of a second's warning) and one Heavy (0.7 s, a gold ring closing on it: turn it).
 // From half its health the Heavy takes turns with a Rush (0.7 s, a red lane along the wall: slip it). A tap, a key or a
-// button in the last 0.35 s answers it; left alone, the fight costs exactly what it always did. Its poses come from its
-// own sheet; the ring and the lane are the only things drawn for it.
+// button in the last 0.35 s answers it; left alone, the fight costs exactly what it always did. With the wall run at ×2
+// or ×3 its warnings begin that much sooner, so they last as long for the player (`pace`). Its poses come from its own
+// sheet; the ring and the lane are the only things drawn for it.
 import Phaser from 'phaser';
 import { TELL } from '../tells';
 
@@ -21,6 +22,8 @@ export class Holder {
   next: HolderBlow = 'blow';
   left = 0;
   dazed = 0;
+  /** How fast the wall runs (×1 to ×3): the player's 0.35 s is that many times as long on its clock. */
+  pace = 1;
   /** Answered already: the blow comes to nothing when it lands. */
   private answered: 'heavy' | 'rush' | null = null;
   private broke = false;
@@ -46,6 +49,7 @@ export class Holder {
     this.lane = sc.add.image(0, 0, 'wt-lane').setTint(TELL.dodge).setOrigin(0, 0.5).setDepth(3.2).setVisible(false);
   }
 
+  /** A fight begun, or over: nothing of the last one is left to answer. */
   begin() { this.t = 0; this.i = 0; this.great = 0; this.next = 'blow'; this.left = BEATS[0].at; this.dazed = 0; this.answered = null; this.broke = false; this.hide(); }
   hide() { this.ring.setVisible(false); this.lane.setVisible(false); }
 
@@ -53,7 +57,9 @@ export class Holder {
   breaks(hp: number) { if (this.broke || hp > 0.5) return false; this.broke = true; this.hide(); return true; }
 
   /** A great blow is coming and can be answered now. */
-  get open() { return this.next !== 'blow' && !this.answered && this.left > 0 && this.left <= ANSWER; }
+  get open() { return this.next !== 'blow' && !this.answered && this.left > 0 && this.left <= ANSWER * this.pace; }
+  /** A great blow wound up, or only just landed: a press now was meant for it. */
+  get near() { return this.next !== 'blow' ? this.wind > 0 : this.t < 0 && this.t + ROUND - BEATS[1].at < 0.4 * this.pace; }
   /** Answer it: what it was. */
   answer(): 'heavy' | 'rush' | null {
     if (!this.open) return null;
@@ -70,7 +76,7 @@ export class Holder {
     this.left = b.at - this.t;
     if (this.left > 0) return null;
     const kind = this.next, answered = this.answered;
-    this.tally[kind]++; this.tally.least = Math.min(this.tally.least, b.wind);
+    this.tally[kind]++; this.tally.least = Math.min(this.tally.least, this.warn(b) / this.pace);
     this.answered = null;
     if (++this.i >= BEATS.length) { this.i = 0; this.t -= ROUND; }
     // (Phases of its round: the Heavy, and from the half the Rush in turn.)
@@ -79,8 +85,10 @@ export class Holder {
     if (answered) { if (answered === 'heavy') this.dazed = DAZED; return { kind, parts: 0 }; }
     return HIT[kind];
   }
+  /** How long a blow is wound up, on its own clock: never past the blow before it. */
+  private warn(b: typeof BEATS[number]) { return Math.min(b.wind * this.pace, b === BEATS[0] ? b.at + ROUND - BEATS[1].at : b.at - BEATS[0].at); }
   /** Winding up now, and how far (0 to 1). */
-  get wind() { const w = BEATS[this.i].wind; return this.dazed > 0 || this.left > w ? 0 : 1 - Math.max(0, this.left) / w; }
+  get wind() { const w = this.warn(BEATS[this.i]); return this.dazed > 0 || this.left > w ? 0 : 1 - Math.max(0, this.left) / w; }
 
   /** Its tells: the ring closing on it, or the lane from it to him. */
   draw(x: number, y: number, hx: number, floor: number, calm: boolean) {

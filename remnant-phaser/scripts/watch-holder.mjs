@@ -12,6 +12,7 @@ const { base, close } = await serve();
 const browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}) });
 const failures = [];
 const E = (page, fn, arg) => page.evaluate(fn, arg);
+const frames = (page, n) => E(page, (n) => new Promise((done) => { const g = window.__remnant.game, from = g.loop.frame, look = () => (g.loop.frame - from >= n ? done() : setTimeout(look, 10)); look(); }), n);
 
 try {
   const context = await browser.newContext({ viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true }), page = await context.newPage();
@@ -88,6 +89,39 @@ try {
   });
   assert.ok(answers.early === null && answers.gold.clip === 'parry' && answers.gold.turned === 1 && answers.goldTook === 0 && answers.dazed, `the gold is turned (${JSON.stringify(answers)})`);
   assert.ok(answers.red.clip === 'roll' && answers.red.slipped === 1 && answers.redTook === 0 && answers.held && answers.on, `the red is slipped; at the half it staggers and its clock waits (${JSON.stringify(answers)})`);
+
+  // At ×2 and ×3 the player has as long to read a great blow and to answer it as at ×1, and it costs the same.
+  const fast = await E(page, () => {
+    const s = window.__remnant.watch, out = [];
+    for (const speed of [1, 2, 3]) {
+      at({ stage: 10, best: 20, level: 45, speed, up: { health: 300 } }); s.w.autoSkills = false; s.bossTimeLeft = 1e9;
+      const f = s.foes.find((o) => o.boss && o.alive), step = () => { f.hp = f.max = 1e15; s.stopT = 0; s.update(0, 1000 / 60); };
+      let took = 0; s.hurt = (d) => { took += d; };
+      for (let i = 0; i < 900 && f.x > s.hx + 48; i++) step();
+      s.holder.begin(); took = 0; let warn = 0, open = 0, blows = 0; const n0 = s.holder.tally.heavy;
+      for (let i = 0; i < 3600 / speed; i++) { step(); if (s.holder.next === 'heavy' && s.holder.wind > 0) warn++; if (s.holder.open) open++; }
+      blows = s.holder.tally.heavy - n0;
+      const cost = took / f.dmg / (1 - s.stats().dr);
+      for (let i = 0; i < 900 && !s.holder.open; i++) step();
+      out.push({ speed, warn: +(warn / blows / 60).toFixed(2), open: +(open / blows / 60).toFixed(2), cost: Math.round(cost), met: s.tap(), turned: s.ui.callEl.textContent });
+      delete s.hurt;
+    }
+    return out;
+  });
+  assert.ok(fast.every((r) => r.warn >= 0.64 && r.warn < 0.8 && r.open >= 0.3 && r.open < 0.42 && r.met && /turned/i.test(r.turned)) && Math.max(...fast.map((r) => r.cost)) - Math.min(...fast.map((r) => r.cost)) <= 3, `as long to answer at every speed, at the same cost (${JSON.stringify(fast)})`);
+  // ○ answers a holder without moving a controller off its place (it goes to Leave when there is nothing to answer),
+  // and a holder that has fallen leaves nothing to answer.
+  const circle = async () => { await E(page, () => { const b = window.__pad.buttons[1]; b.pressed = true; b.value = 1; window.__pad.timestamp++; }); await frames(page, 2); await E(page, () => { const b = window.__pad.buttons[1]; b.pressed = false; b.value = 0; window.__pad.timestamp++; }); await frames(page, 2); };
+  await E(page, () => { window.__pad = { index: 0, id: 'DualSense Wireless Controller', mapping: 'standard', connected: true, timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 18 }, () => ({ pressed: false, touched: false, value: 0 })) }; navigator.getGamepads = () => [window.__pad]; });
+  const back = () => E(page, () => { document.querySelector('[data-k=wt_tab_up]').focus(); });
+  const where = () => E(page, () => document.activeElement?.dataset.k);
+  await E(page, () => { const s = window.__remnant.watch; at({ stage: 10, best: 20, up: { health: 300 } }); s.bossTimeLeft = 1e9; const f = s.foes.find((o) => o.boss && o.alive); f.hp = f.max = 1e15; for (let i = 0; i < 1800 && !s.holder.open; i++) s.tick(1 / 60); s.scene.resume(); s.tick = () => {}; });
+  await back(); await circle(); await page.waitForFunction(() => window.__remnant.watch.holder.tally.turned > 0 && window.__remnant.watch.shot?.clip === 'parry', null, { timeout: 20000 });
+  assert.equal(await where(), 'wt_tab_up', 'the answer leaves the controller where it was');
+  const over = await E(page, () => { const s = window.__remnant.watch; delete s.tick; s.scene.pause(); at({ stage: 20, best: 20, level: 12 }); const f = s.foes.find((o) => o.boss && o.alive); s.bossTimeLeft = 1e9; for (let i = 0; i < 1800 && !s.holder.open; i++) { f.hp = f.max; s.tick(1 / 60); } s.damage(f, 1e15, true, false); for (let i = 0; i < 200; i++) s.tick(1 / 60); const met = s.tap(); s.scene.resume(); s.tick = () => {}; return { met, open: s.holder.open, stage: s.w.stage }; });
+  assert.deepEqual(over, { met: false, open: false, stage: 21 }, 'a holder that has fallen leaves no blow to answer');
+  await back(); await circle(); await page.waitForFunction(() => document.activeElement?.dataset.k === 'wt_leave', null, { timeout: 20000 });
+  await E(page, () => { const s = window.__remnant.watch; delete s.tick; s.scene.pause(); navigator.getGamepads = () => []; });
 
   // ---- the fall: paid and saved at once, played after; shorter at a gate won before; a tap sends it on
   const falls = await E(page, () => {

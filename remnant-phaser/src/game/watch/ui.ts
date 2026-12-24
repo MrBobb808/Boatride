@@ -152,17 +152,21 @@ export class WatchUI {
     this.buildBar();
     this.openTabs(true);
     this.show('up');
+    // ○ is also "back" and L1 also a tab: the press that answered a holder's blow does not do that as well.
+    let metAt = -9999;
+    const met = () => performance.now() - metAt < 60;
     // A controller (POLISH_PLAN §19 phase 5): the d-pad moves between every button, ✕ presses, L1/R1 change the tab,
     // and ○ goes to Leave (one more ✕ leaves), so a stray press never takes the player out.
     pushLayer({
       el: this.root, nav: 'button, select, summary',
-      onBack: () => { this.leave.focus(); },
+      onBack: () => { if (!met()) this.leave.focus(); },
       onAction: (a) => {
         // The Transform button answers what is due: his Mantle first, then the Ascension's button.
         if (a === 'transform') { if (!this.transform.hidden) this.transform.click(); else if (!this.riseGo.hidden) this.riseGo.click(); return true; }
         // The fight's own buttons answer a gate's holder, or strike once more (a mouse strikes on the wall itself).
-        if (a === 'parry' || a === 'dodge' || a === 'heavy') { this.sc.tap(); return a !== 'dodge'; }
+        if (a === 'parry' || a === 'dodge' || a === 'heavy') { if (this.sc.tap()) metAt = performance.now(); return true; }
         if (a !== 'tabL' && a !== 'tabR') return false;
+        if (met()) return true;
         const order = (Object.keys(this.tabs) as Tab[]).filter((t) => !this.tabs[t].hidden), k = order[(order.indexOf(HOME_OF[this.tab]) + (a === 'tabR' ? 1 : order.length - 1)) % order.length];
         sfx('ui'); this.show(k); this.tabs[k].focus();
         return true;
@@ -815,6 +819,9 @@ export class WatchUI {
     this.toastT = sec;
     this.placeNews();
   }
+
+  /** News that can wait: told when what is over the wall has passed. */
+  tell(text: string) { this.later.push(text); }
 
   tick(dt: number) {
     if (this.toastT > 0) { this.toastT -= dt; if (this.toastT <= 0) this.toastEl.classList.remove('on'); }

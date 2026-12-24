@@ -104,14 +104,16 @@ export function buildAscend(host: AscendHost): () => void {
 
   // ---- the button: two taps, and never a dead one
   const act = el('div', 'wt-rise-act' + (v.ready ? ' ready' : ''));
-  let armed = 0;
+  let armed = 0, since = 0;
   const rest = () => `Ascend for ${plural(D.ascendView(w).seals, 'Seal')}`;
   if (v.ready) {
     const go = el('button', 'wt-btn hot wt-big', rest()), no = el('button', 'wt-btn wt-big', 'Not yet');
     go.dataset.k = 'wt_ascend'; no.dataset.k = 'wt_not_yet';
     const disarm = () => { clearTimeout(armed); armed = 0; if (go.isConnected) { go.textContent = rest(); go.classList.remove('armed'); } };
     go.onclick = () => {
-      if (!armed) { sfx('uiOpen', { vol: 0.6 }); go.textContent = 'Tap again: begin a new watch'; go.classList.add('armed'); armed = window.setTimeout(disarm, 4000); return; }
+      // (Two quick taps are one: the second must have been able to read what it says.)
+      if (armed && performance.now() - since < 350) return;
+      if (!armed) { since = performance.now(); sfx('uiOpen', { vol: 0.6 }); go.textContent = 'Tap again: begin a new watch'; go.classList.add('armed'); armed = window.setTimeout(disarm, 4000); return; }
       clearTimeout(armed); armed = 0;
       sc.beginAscension();
       host.show('ascend');
