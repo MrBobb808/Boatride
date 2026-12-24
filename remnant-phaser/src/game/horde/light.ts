@@ -83,7 +83,7 @@ export class FieldLight {
       const r = m.lamp.r;
       if (m.ax + r < view.x || m.ax - r > view.right || m.ay + r < view.y || m.ay - r > view.bottom) continue;
       const waver = still ? 1 : 0.92 + 0.05 * Math.sin(T * 7 + m.x) + 0.04 * Math.sin(T * 12.7 + m.y);
-      this.glows[n++].setVisible(true).setPosition(m.ax, m.ay - 6).setTint(b.light).setScale((r / R) * waver, (r / R) * 0.85 * waver).setAlpha(0.62 * waver);
+      this.glows[n++].setVisible(true).setPosition(m.ax, m.ay - 6).setTint(b.light).setScale((r / R) * waver, (r / R) * 0.85 * waver).setAlpha(0.62 * waver * Math.max(0, m.img.alpha * 1.6 - 0.6));
     }
     for (; n < FLASH; n++) this.glows[n].setVisible(false);
     for (let i = 0; i < this.flashes.length; i++) {

@@ -37,8 +37,23 @@ export interface Readout {
   /** Each hero's gauge (Elior, Tirzah, Uri, Barak); three full with the hero in play's (the Trinity); a switch now lands as a tag combo. */
   gauges: number[]; trinity: boolean; tag: boolean;
   boss: { name: string; title: string; hp: number; max: number } | null;
+  /** People brought in this run. */
+  folk: number;
   /** The stage's event, in a few words (events.ts), or nothing. */
   event: string;
+}
+
+/** A figure in a hood, gold on black, for the count of the people brought in. */
+function personTexture(h: Horde, k: number) {
+  const key = 'hud-hz-person', W = 13, H = 17;
+  if (h.textures.exists(key)) return key;
+  const t = h.textures.createCanvas(key, Math.ceil(W * k), Math.ceil(H * k))!, g = t.getContext();
+  g.scale(k, k); g.lineJoin = 'round';
+  g.beginPath(); g.moveTo(6.5, 1.2); g.bezierCurveTo(9.4, 1.2, 9.8, 4, 9, 6.2); g.lineTo(11.6, 15.4); g.lineTo(1.4, 15.4); g.lineTo(4, 6.2); g.bezierCurveTo(3.2, 4, 3.6, 1.2, 6.5, 1.2); g.closePath();
+  g.strokeStyle = BLACK; g.lineWidth = 2.4; g.stroke(); g.fillStyle = css(GOLD); g.fill();
+  g.fillStyle = BLACK; g.beginPath(); g.ellipse(6.5, 4.7, 1.35, 1.7, 0, 0, Math.PI * 2); g.fill();
+  t.refresh();
+  return key;
 }
 
 export class HordeUI {
@@ -75,6 +90,10 @@ export class HordeUI {
   private autoIcon: Phaser.GameObjects.Image;
   private pauseBtn: Phaser.GameObjects.Image;
   private autoOn: boolean | null = null;
+  /** A small figure and a number beside the kills: the people brought in. It swells as more come. */
+  private folkIcon: Phaser.GameObjects.Image;
+  private folkT = 0;
+  count(_n: number) { this.folkT = 0.6; }
 
   constructor(private h: Horde) {
     if (!h.textures.exists('action-dodge')) bakeActionIcons(h);
@@ -91,6 +110,8 @@ export class HordeUI {
     this.texts.stage = text(font(14, BONE, '600'), 0.5, 0);
     this.texts.kills = text(font(14, SOFT), 1, 0);
     this.texts.hp = text(font(14));
+    this.texts.folk = text(font(14, BONE, '600'), 0, 0);
+    this.folkIcon = ul(h.add.image(0, 0, personTexture(h, this.k)).setOrigin(0, 0).setVisible(false));
     this.texts.event = text(font(14, GOLD, '600'), 0.5, 0);
     this.texts.boss = text(font(14, BONE, '600'), 0, 1);
     this.texts.pct = text(font(14), 1, 1);
@@ -155,6 +176,7 @@ export class HordeUI {
     // its second line ends over his head.
     const by0 = portrait ? H * 0.32 : row + (38 * this.T + 2 + 17 * this.T) * k;
     this.midX = portrait ? 0 : W / 2;
+    this.bannerY = by0; this.clearY = portrait ? Math.max(H * 0.215, under + (66 * this.T + 14) * k) : H * 0.7;
     this.banner.setPosition(W / 2, by0);
     this.bannerSub.setPosition(W / 2, by0 + 21 * this.T * k).setWordWrapWidth(Math.min(W - 32 * k, 560 * k));
     this.toastText.setPosition(W / 2, H * (portrait ? 0.62 : 0.72));
@@ -168,12 +190,15 @@ export class HordeUI {
   /** Where each button sits on screen, in CSS pixels (for the checks). */
   get spots() { const o: Record<string, { x: number; y: number; r: number }> = {}; for (const b of this.buttons) o[b.a] = { x: b.x / this.k, y: b.y / this.k, r: b.r / this.k }; o.pause = { x: this.pause.x / this.k, y: this.pause.y / this.k, r: this.pause.r / this.k }; return o; }
 
-  banners(title: string, sub = '', dur = 2.4) {
+  /** `clear`: out of the way of the gate, over it upright and under him sideways. */
+  banners(title: string, sub = '', dur = 2.4, clear = false) {
+    const y = clear ? this.clearY : this.bannerY; this.banner.setY(y); this.bannerSub.setY(y + 21 * this.T * this.k);
     this.banner.setText(calm(title)).setScale(1); this.bannerSub.setText(sub); this.bannerT = dur;
     const room = this.W - 32 * this.k; if (this.banner.width > room) this.banner.setScale(room / this.banner.width);
   }
   /** Sideways, the middle of the stage's lines: moved right, never back, where a long health figure reaches them. */
   private midX = 0;
+  private bannerY = 0; private clearY = 0;
   private left = 0; private right = 0; private row = 0; private lane = { x: 0, w: 0, y: 0 };
   toast(text: string) { this.toastText.setText(text); this.toastT = 2.6; }
 
@@ -250,6 +275,14 @@ export class HordeUI {
     put(T.level, String(s.level)); T.level.setScale(Math.min(1, (26 * k) / Math.max(1, T.level.width)));
     T.stage.setVisible(!s.boss); put(T.stage, `Stage ${s.stage}, ${mm}:${String(ss).padStart(2, '0')}`);
     T.kills.setVisible(!s.boss); put(T.kills, `${int(s.kills)} felled, ${num(s.silver, true)} silver`);
+    const some = s.folk > 0 && !s.boss;
+    this.folkIcon.setVisible(some); T.folk.setVisible(some);
+    if (some) {
+      this.folkT = Math.max(0, this.folkT - dt);
+      put(T.folk, int(s.folk));
+      const x = T.kills.x + T.kills.width * (1 - T.kills.originX) + 12 * k, up = 1 + Math.sin((this.folkT / 0.6) * Math.PI) * 0.35;
+      this.folkIcon.setPosition(x, T.kills.y + 1 * k).setScale(this.T * up); T.folk.setPosition(x + 15 * this.T * k, T.kills.y).setScale(up);
+    }
     put(T.hp, `${int(Math.ceil(s.hp))} of ${int(s.maxHp)}`);
     if (this.midX) {
       const x = Math.max(hx + hw, T.hp.x + T.hp.width) + 14 * k + Math.max(T.stage.width, T.kills.width, s.event ? T.event.width : 0) / 2;

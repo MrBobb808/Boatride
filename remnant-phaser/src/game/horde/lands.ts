@@ -230,3 +230,14 @@ export function markTexture(sc: Phaser.Scene, b: Biome, name: string) {
   t.refresh();
   return key;
 }
+
+/** A land in small, for the road's card: its ground under its own light, and what stands on it. */
+export function landPicture(sc: Phaser.Scene, b: Biome) {
+  const S = 34, { c, g } = layer(S, S), [name] = STANDS[b.id].find(([n]) => MARKS[n].lamp) ?? STANDS[b.id][0], f = sc.textures.getFrame(markTexture(sc, b, name)), light = `#${b.light.toString(16).padStart(6, '0')}`;
+  let q = 77; const r = () => { q = (q * 16807) % 2147483647; return q / 2147483647; };
+  g.fillStyle = b.ground[0]; g.fillRect(0, 0, S, S);
+  for (let i = 0; i < 90; i++) { g.fillStyle = b.ground[r() < 0.5 ? 1 : 2]; g.fillRect(Math.floor(r() * S), Math.floor(r() * S), 1 + Math.floor(r() * 3), 1); }
+  const lamp = g.createRadialGradient(17, 22, 1, 17, 22, 19); lamp.addColorStop(0, light); lamp.addColorStop(1, 'rgba(0,0,0,0)'); g.globalAlpha = 0.55; g.fillStyle = lamp; g.fillRect(0, 0, S, S); g.globalAlpha = 1;
+  if (f) { const k = Math.min(1, 28 / f.cutWidth, 30 / f.cutHeight), w = Math.round(f.cutWidth * k), t = Math.round(f.cutHeight * k); g.drawImage(f.source.image as CanvasImageSource, f.cutX, f.cutY, f.cutWidth, f.cutHeight, Math.round((S - w) / 2), S - 2 - t, w, t); }
+  return c;
+}

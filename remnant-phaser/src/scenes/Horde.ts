@@ -8,7 +8,7 @@ import Phaser from 'phaser';
 import { loadSave, newSave, writeSave, gainXp, stats, type PhaserSave } from '../game/save';
 import { settleDay } from '../game/day';
 import { shareButton } from '../../../remnant/src/ui/share';
-import { BOARD, MUTATORS, NIGHT_STAGES, NIGHT_BONUS, hordeOf, rank, costOf, buy, boardBonus, activeMuts, mutsOpen, toggleMut, mutBonus, embersFor, MUT_OPEN, dayHorde, dayRunUsed, recordDayRun, DAY_EMBERS, DEEDS, tally, deedDone, startRelic, chooseStart, bankEvents, caravanEmbers, type MutId, type BoardId } from '../game/horde/board';
+import { BOARD, MUTATORS, NIGHT_STAGES, NIGHT_BONUS, SALLY_TIMES, SALLY_STAGES, SALLY_BONUS, FOLK, hordeOf, rank, costOf, buy, boardBonus, activeMuts, mutsOpen, toggleMut, mutBonus, embersFor, MUT_OPEN, dayHorde, dayRunUsed, recordDayRun, DAY_EMBERS, DEEDS, tally, deedDone, startRelic, chooseStart, bankEvents, caravanEmbers, type MutId, type BoardId, type HordeMode } from '../game/horde/board';
 import { archerStats, archerGainXp, archerDrop, newArcher, heroLevelOf } from '../game/archer';
 import { makeItem, type Derived } from '../../../remnant/src/game/state';
 import { ITEMS, type Rarity } from '../../../remnant/src/game/data';
@@ -24,7 +24,7 @@ import { haptic } from '../../../remnant/src/core/haptics';
 import { input } from '../../../remnant/src/core/input';
 import { shakeScale } from '../classic/shim/settings';
 import { smoothShake, frameFreeFollow, impact, type Tier } from '../game/feel';
-import { BIOMES, BOSS_HP, FOES, HEROES, WEAPONS, EVOLUTIONS, PASSIVES, RELICS, RELIC_SLOTS, stageTime, stageHp, stageDmg, type Biome, type HeroId, type PassiveId, type WeaponId } from '../game/horde/defs';
+import { BIOMES, BOSS_HP, BOSS_NAMES, FOES, HEROES, WEAPONS, EVOLUTIONS, PASSIVES, RELICS, RELIC_SLOTS, stageTime, stageHp, stageDmg, type Biome, type HeroId, type LandId, type PassiveId, type WeaponId } from '../game/horde/defs';
 import { Terrain, hordeTextures } from '../game/horde/ground';
 import { Swarm, rimSheets, type Foe } from '../game/horde/foes';
 import { HordeHero } from '../game/horde/hero';
@@ -38,6 +38,9 @@ import { Hazards } from '../game/horde/hazards';
 import { Waves, FIELD } from '../game/horde/waves';
 import { FieldLight } from '../game/horde/light';
 import { Dangers, FLOOD } from '../game/horde/dangers';
+import { RestGate, OPENING_T, CALM_T } from '../game/horde/gate';
+import { roads, BOONS, BOON, type Road } from '../game/horde/roads';
+import { landPicture } from '../game/horde/lands';
 import { ccProps } from '../game/ccProps';
 import { StageEvents } from '../game/horde/events';
 import { Pickups, type DropKind } from '../game/horde/pickups';
@@ -106,6 +109,19 @@ export class Horde extends Phaser.Scene {
   /** The dark and the lamps (game/horde/light.ts), and what the land does of itself (game/horde/dangers.ts). */
   light!: FieldLight;
   dangers!: Dangers;
+  /** The gate of the Rest, as a run begins and as one is held (game/horde/gate.ts). */
+  gate!: RestGate;
+  /** Where this run was begun from: Leave goes back there. */
+  from: 'title' | 'world' = 'title';
+  /** Seconds left before the first ring rises, while he stands at the gate. */
+  private openT = 0;
+  /** The lands crossed in this run, the one ahead when a road was chosen, and the people brought in so far. */
+  crossed: LandId[] = [];
+  nextLand: Biome | null = null;
+  folk = 0;
+  /** What a shard is worth on this land's ground. */
+  private rich = 1;
+  private giftRelic = false;
   /** Seconds the field has run (it holds with it), and how long the hero is still chilled. */
   clock = 0;
   private chillT = 0;
@@ -169,6 +185,8 @@ export class Horde extends Phaser.Scene {
   private bb = boardBonus(undefined);
   private muts: MutId[] = [];
   private night = false;
+  private sally = false;
+  private firstRun = false;
   private held = false;
   private embersWon = 0;
   /** Today's Horde: the date's hardship, one ranked run (board.ts dayHorde). */
@@ -212,6 +230,9 @@ export class Horde extends Phaser.Scene {
 
   // ---------------------------------------------------------------- setting up
 
+  /** Phaser keeps the scene between runs, so where it was begun from is told afresh each time. */
+  init(data?: { from?: 'title' | 'world' }) { this.from = data?.from ?? 'title'; }
+
   /** The sheets the home screen did not wait for, when this scene comes before they are in (NEXT_PLAN A3). */
   preload() { lateArt(this); ccProps(this); }
 
@@ -225,7 +246,7 @@ export class Horde extends Phaser.Scene {
     this.heroD = { elior: eliorD, tirzah: archerStats(this.save, eliorD), uri: uriStats(this.save, eliorD), barak: kitStats(this.save, 'barak', eliorD) };
     this.runPower = Math.max(...HEROES.map((h) => this.power(h)));
     const hs = hordeOf(this.save);
-    this.bb = boardBonus(hs); this.muts = activeMuts(hs); this.night = hs.mode === 'night'; this.daily = false; this.held = false; this.embersWon = 0;
+    this.bb = boardBonus(hs); this.muts = activeMuts(hs); this.night = this.sally = false; this.daily = false; this.held = false; this.embersWon = 0; this.firstRun = hs.runs === 0;
     this.reset();
     hordeTextures(this);
     this.worldLayer = this.add.layer();
@@ -242,6 +263,7 @@ export class Horde extends Phaser.Scene {
     this.waves = new Waves(this);
     this.light = new FieldLight(this);
     this.dangers = new Dangers(this);
+    this.gate = new RestGate(this);
     this.event.seed = `run:${Math.random()}`;
     // The scene object outlives a run left mid-fight.
     this.boss = null;
@@ -278,8 +300,13 @@ export class Horde extends Phaser.Scene {
     // A run begun as Uri brings his shaman from the start.
     this.shaman.show(this.heroId === 'uri');
     this.startStage(1);
-    // The camp: from the second run on, the board, the hardships and the kind of run are chosen before the first foe.
-    const open = () => { if (hs.runs > 0 && !new URLSearchParams(location.search).has('nocamp')) this.openCamp(); else this.pendingLevels += this.bb.levels; };
+    // The first run is a Sally, begun at once. From the second on, the board, the hardships and the kind of run are
+    // chosen at the camp before the first foe. (?nocamp: straight into the endless stages, for the checks.)
+    const open = () => {
+      if (new URLSearchParams(location.search).has('nocamp')) this.pendingLevels += this.bb.levels;
+      else if (hs.runs > 0) this.openCamp();
+      else { hs.mode = 'sally'; this.setOut('sally'); }
+    };
     // The first time: what to do, what grows and what ends it (game/firstCards.ts), before the first foe.
     if (cardsDue(this.save, 'horde')) {
       this.pauseField(true);
@@ -292,7 +319,7 @@ export class Horde extends Phaser.Scene {
   private reset() {
     this.stage = 1; this.stageT = 0; this.level = 1; this.xp = 0; this.kills = 0; this.silver = 0; this.gemXp = 0; this.loot = [];
     for (const k of Object.keys(this.passives) as PassiveId[]) this.passives[k] = 0;
-    this.gauges = { elior: 0, tirzah: 0, uri: 0, barak: 0 }; this.rerolls = 3 + this.bb.redraws; this.banishes = 3 + this.bb.banishes; this.banned = new Set(); this.tagUntil = 0; this.tags = this.trinities = this.evolutions = 0; this.formT = 0; this.formUses = 0; this.prayed = false; this.starred = false; this.uriLevels = 0; this.barakLevels = 0; this.dead = false; this.banked = false; this.pendingLevels = 0; this.eventEmbers = 0; this.deedNews = []; this.giftName = '';
+    this.gauges = { elior: 0, tirzah: 0, uri: 0, barak: 0 }; this.rerolls = 3 + this.bb.redraws; this.banishes = 3 + this.bb.banishes; this.banned = new Set(); this.tagUntil = 0; this.tags = this.trinities = this.evolutions = 0; this.formT = 0; this.formUses = 0; this.prayed = false; this.starred = false; this.uriLevels = 0; this.barakLevels = 0; this.dead = false; this.banked = false; this.pendingLevels = 0; this.eventEmbers = 0; this.deedNews = []; this.giftName = ''; this.giftRelic = false; this.crossed = []; this.nextLand = null; this.folk = 0; this.rich = 1; this.openT = 0;
     this.maxHp = this.hp = this.baseMaxHp();
     this.cds = { dash: 0, skill: 0, form: 0, switch: 0 };
   }
@@ -308,9 +335,26 @@ export class Horde extends Phaser.Scene {
 
   // ---------------------------------------------------------------- stages
 
-  private startStage(n: number) {
+  /** A stage's length: a Sally's are shorter than the rest. */
+  get stageEnd() { return this.sally ? SALLY_TIMES[Math.min(this.stage, SALLY_STAGES) - 1] : stageTime(this.stage); }
+
+  /** The run sets out: the kind it is, then the gate at his back and the horn before the first of them rise. */
+  private setOut(mode: HordeMode) {
+    this.sally = mode === 'sally'; this.night = mode === 'night'; this.daily = mode === 'day';
+    if (this.firstRun) this.event.stage(1, 'caravan');
+    this.openT = matchMedia('(prefers-reduced-motion: reduce)').matches ? CALM_T : OPENING_T;
+    this.gate.open(this.hero.x, this.hero.y);
+    if (this.night) this.ui.banners('The Long Night', 'Hold until the fifth monarch falls', 2.6, true);
+    else if (this.daily) this.ui.banners('Today\'s Horde', `${dayHorde().mut.name}, ${this.dayFirst ? 'your ranked run' : 'practice'}`, 2.6, true);
+    else this.ui.banners('The Field', 'Hold until the road is clear', 2.6, true);
+  }
+
+  private startStage(n: number, land: Biome = this.nextLand ?? BIOMES[(n - 1) % BIOMES.length]) {
     this.stage = n; this.stageT = 0; this.spawnT = 0; this.risen = 0; this.eliteT = n === 1 ? 24 : 28; this.cleared = false;
-    this.biome = BIOMES[(n - 1) % BIOMES.length];
+    this.biome = land; this.nextLand = null; this.rich = 1; this.openT = 0;
+    if (n === 1) this.crossed = [];
+    this.crossed.push(land.id);
+    this.gate.hide();
     this.terrain.set(this.biome); rimSheets(this, this.biome.foes); this.light.set(this.biome); this.chillT = 0;
     this.event.stage(n);
     this.waves.stage(); this.dangers.stage();
@@ -371,9 +415,11 @@ export class Horde extends Phaser.Scene {
   get standing() { return !this.dead; }
   /** A level-up card with no level (the altar's). */
   gift(name: string) { this.pendingLevels++; this.giftName = name; }
+  /** People brought in at the gate. */
+  welcome(n: number) { this.folk += n; this.ui.count(n); }
 
   private spawning(dt: number) {
-    if (this.cleared) return;
+    if (this.cleared || this.openT > 0) return;
     const n = this.stage, t = this.stageT;
     this.event.due(t);
     const cap = Math.min(FIELD, 34 + n * 16 + t * 1.1) * (this.boss ? 0.45 : 1);
@@ -388,15 +434,15 @@ export class Horde extends Phaser.Scene {
     }
     this.spawnT -= dt * (2.6 + n * 0.45 + t / 28) * (this.boss ? 0.5 : 1) * (this.muts.includes('legion') ? 1.4 : 1);
     while (this.spawnT <= 0) { this.spawnT += 1; if (this.swarm.count < cap) this.spawnFoe(); }
-    this.waves.update(dt);
-    this.dangers.due(dt, stageTime(n));
+    this.waves.update(dt, this.stageEnd);
+    this.dangers.due(dt, this.stageEnd);
     this.eliteT -= dt;
     if (this.eliteT <= 0 && !this.boss) {
       this.eliteT = 34;
       const id = this.biome.foes[2 + Math.floor(Math.random() * (this.biome.foes.length - 2))];
       if (this.spawnFoe(undefined, undefined, id, true)) this.ui.toast('An elite approaches · it carries a chest');
     }
-    if (!this.boss && t >= stageTime(n)) this.raiseBoss();
+    if (!this.boss && t >= this.stageEnd) this.raiseBoss();
   }
 
   private raiseBoss() {
@@ -428,6 +474,7 @@ export class Horde extends Phaser.Scene {
     // A broken crown evolves a ready weapon too, and grants a redraw and a banish.
     this.evolve();
     this.rerolls++; this.banishes++;
+    this.welcome(FOLK.monarch);
     this.ui.banners(`${b.name} falls`, 'Its crown is broken', 2.2);
     if (spoil.legend && LEGENDS[spoil.legend]) { const id = spoil.legend; this.time.delayedCall(1300, () => { sfx('lootRare'); this.ui.banners(`${rankedName(this.save, id).toUpperCase()}`, `${ITEMS[spoil.item!].name} · a Legendary Power, banked with the run. ${teachLine(this.save, spoil)}`, 2.4); }); }
     b.destroy();
@@ -443,7 +490,8 @@ export class Horde extends Phaser.Scene {
     if (this.overlay) { input.poll(); this.terrain.update(0, this.cameras.main.worldView, this.hero.x, this.hero.y); this.light.update(0, 0, this.terrain, this.cameras.main.worldView); this.ui.update(0, this.readout(), true); return; }
     if (this.slowT > 0) { this.slowT -= raw; if (this.slowT <= 0) this.slow = 1; }
     const dt = raw * this.slow;
-    this.stageT += dt; this.clock += dt; this.chillT = Math.max(0, this.chillT - dt);
+    if (this.openT > 0) this.openT -= dt; else this.stageT += dt;
+    this.clock += dt; this.chillT = Math.max(0, this.chillT - dt);
     if (this.ui.pressed.size) this.acts();
     for (const k of Object.keys(this.cds) as Act[]) this.cds[k] = Math.max(0, this.cds[k] - dt);
     this.invuln = Math.max(0, this.invuln - dt);
@@ -454,7 +502,7 @@ export class Horde extends Phaser.Scene {
       // Moving, except for a moment after a blink and while a Phantom chain carries the hero.
       mx = this.ui.mx; my = this.ui.my;
       // AUTO steers while the stick rests (a thumb on it takes over at once).
-      if (this.auto && !mx && !my) { this.steered = true; this.autoSteer(dt); mx = this.autoMx; my = this.autoMy; }
+      if (this.auto && !this.held && !mx && !my) { this.steered = true; this.autoSteer(dt); mx = this.autoMx; my = this.autoMy; }
       this.dashT = Math.max(0, this.dashT - dt); this.lockT = Math.max(0, this.lockT - dt); this.impactCd = Math.max(0, this.impactCd - raw);
       if (this.dashT > 0 || this.lockT > 0) mx = my = 0;
       this.hero.vx = mx * this.speed; this.hero.vy = my * this.speed;
@@ -471,7 +519,7 @@ export class Horde extends Phaser.Scene {
     this.shaman.update(dt);
     this.boss?.update(dt);
     this.hazards.update(dt); this.dangers.update(dt);
-    this.event.update(dt);
+    this.event.update(dt); this.gate.update(dt);
     if (this.boss && !this.boss.alive) this.bossFell();
     this.pickups.update(dt, this.hero.x, this.hero.y, this.reach);
     this.terrain.update(dt, view, this.hero.x, this.hero.y);
@@ -483,14 +531,15 @@ export class Horde extends Phaser.Scene {
       this.hpBar.fillStyle(0x07060a, 0.7).fillRect(x, y, w, 3).fillStyle(0xd8384a, 1).fillRect(x, y, w * (this.hp / this.maxHp), 3).setDepth(this.hero.y + 1);
     }
     this.ui.update(raw, this.readout());
-    if (this.pendingLevels > 0 && !this.overlay && !this.dead) this.openLevelUp();
+    if (this.held && this.gate.risen && !this.overlay) this.openResults(true);
+    else if (this.pendingLevels > 0 && !this.overlay && !this.dead && !this.held && this.openT <= 0) this.openLevelUp();
   }
 
   private readout() {
     const other = this.nextHero;
     return {
       hp: this.hp, maxHp: this.maxHp, xp: this.xp, xpNext: this.xpNext, level: this.level,
-      stage: this.stage, time: Math.max(0, stageTime(this.stage) - this.stageT), stageTime: stageTime(this.stage), kills: this.kills, silver: this.silver,
+      stage: this.stage, time: Math.max(0, this.stageEnd - this.stageT), stageTime: this.stageEnd, folk: this.folk, kills: this.kills, silver: this.silver,
       hero: KIT[this.heroId].name, heroId: this.heroId, other: KIT[other].name,
       cd: { dash: this.cds.dash / (1.8 * this.cdMult), skill: this.cds.skill / this.skillCd(), form: 0, switch: this.cds.switch / 5 },
       gauge: this.gauge, form: this.formT / FORM_TIME, gauges: HEROES.map((id) => this.gauges[id]), trinity: this.trinityReady && this.formT <= 0, tag: this.tagOpen,
@@ -849,7 +898,7 @@ export class Horde extends Phaser.Scene {
 
   collect(kind: DropKind, v: number) {
     if (kind === 'gem') {
-      const xp = v * this.fortune * GEM;
+      const xp = v * this.fortune * GEM * this.rich;
       this.xp += xp; this.gemXp += xp;
       sfx('pickup', { vol: 0.15, gap: 40, pitch: 1 + Math.min(0.5, v * 0.05) });
       while (this.xp >= this.xpNext) { this.xp -= this.xpNext; this.level++; this.pendingLevels++; }
@@ -894,17 +943,22 @@ export class Horde extends Phaser.Scene {
 
   // ---------------------------------------------------------------- level-ups
 
-  private choices(): Choice[] {
+  /** Three to choose from; `relics` alone where one was promised, while the run has room for one or one can still grow. */
+  private choices(relics = false): Choice[] {
+    const three = this.deal(relics);
+    return relics && three.every((c) => c.kind === 'boon') ? this.deal(false) : three;
+  }
+  private deal(only: boolean): Choice[] {
     const a = this.arsenal, own = KIT[this.heroId].weapon, all: { c: Choice; w: number }[] = [];
     const pool = { push: (o: { c: Choice; w: number }) => { if (!this.banned.has(key(o.c))) all.push(o); } };
-    if (a.level(own) < 6) pool.push({ c: { kind: 'weapon', id: own }, w: 4 });
+    if (!only && a.level(own) < 6) pool.push({ c: { kind: 'weapon', id: own }, w: 4 });
     const relics = a.relics();
     for (const id of RELICS) {
       const lv = a.level(id);
       if (lv > 0 && lv < 6) pool.push({ c: { kind: 'weapon', id }, w: 3 });
       else if (!lv && relics.length < RELIC_SLOTS) pool.push({ c: { kind: 'weapon', id }, w: 2 });
     }
-    for (const id of Object.keys(PASSIVES) as PassiveId[]) if (this.passives[id] < PASSIVES[id].max) pool.push({ c: { kind: 'passive', id }, w: 2 });
+    if (!only) for (const id of Object.keys(PASSIVES) as PassiveId[]) if (this.passives[id] < PASSIVES[id].max) pool.push({ c: { kind: 'passive', id }, w: 2 });
     const out: Choice[] = [];
     while (out.length < 3 && all.length) {
       let r = Math.random() * all.reduce((s, p) => s + p.w, 0), i = 0;
@@ -943,16 +997,17 @@ export class Horde extends Phaser.Scene {
   private openLevelUp() {
     this.pendingLevels--;
     const title = calm(this.giftName) || `Level ${this.level - this.pendingLevels}`; this.giftName = '';
-    let opts = this.choices(), banishing = false;
+    const relic = this.giftRelic; this.giftRelic = false;
+    let opts = this.choices(relic), banishing = false;
     sfx('levelup', { vol: 0.6 }); haptic('select');
     this.pauseField(true);
     const pick = (c: Choice) => {
       if (!banishing) { this.chose(c); return; }
       // A banished choice never comes again this run; the offer is drawn afresh.
       this.banned.add(key(c)); this.banishes--; banishing = false;
-      opts = this.choices(); sfx('uiBack'); draw('hz_card_0');
+      opts = this.choices(relic); sfx('uiBack'); draw('hz_card_0');
     };
-    const reroll = () => { if (this.rerolls <= 0) return; this.rerolls--; banishing = false; opts = this.choices(); sfx('uiConfirm'); draw(); };
+    const reroll = () => { if (this.rerolls <= 0) return; this.rerolls--; banishing = false; opts = this.choices(relic); sfx('uiConfirm'); draw(); };
     const banish = () => { if (this.banishes <= 0 && !banishing) return; banishing = !banishing; draw(); };
     const left = (word: string, n: number) => [word, h('small', null, `${n} left`)];
     const parts = () => ({ k: 'hz_level', sudden: true, title, sub: banishing ? 'Choose one to banish from this run' : 'Choose one', body: [h('div', { class: 'three' }, opts.map((c, i) => {
@@ -1011,26 +1066,25 @@ export class Horde extends Phaser.Scene {
     const hs = hordeOf(this.save), td = dayHorde(), keep = () => { writeSave(this.save); page.draw(parts()); };
     const begin = () => {
       this.closeCard();
-      this.bb = boardBonus(hs); this.muts = activeMuts(hs); this.night = hs.mode === 'night'; this.daily = hs.mode === 'day';
-      if (this.daily) { this.muts = [dayHorde().mut.id]; this.dayFirst = !dayRunUsed(hs); }
+      this.bb = boardBonus(hs); this.muts = activeMuts(hs);
+      const mode = hs.mode ?? 'endless';
+      if (mode === 'day') { this.muts = [dayHorde().mut.id]; this.dayFirst = !dayRunUsed(hs); }
       this.rerolls = 3 + this.bb.redraws; this.banishes = 3 + this.bb.banishes; this.pendingLevels += this.bb.levels;
       const relic = startRelic(hs);
       if (relic) this.arsenal.raise(relic);
       // Today's stages hold the same events, in the same places, for everyone.
-      if (this.daily) { this.event.seed = `day:${dayHorde().key}`; this.event.stage(this.stage); }
-      this.maxHp = this.hp = this.baseMaxHp();
-      if (this.night) this.ui.banners('The Long Night', 'Hold until the fifth monarch falls', 2.4);
-      if (this.daily) this.ui.banners('Today\'s Horde', `${dayHorde().mut.name}, ${this.dayFirst ? 'your ranked run' : 'practice'}`, 2.4);
+      if (mode === 'day') { this.event.seed = `day:${dayHorde().key}`; this.event.stage(this.stage); }
+      this.setOut(mode);
       // From the camp, a hardship's own ×1.x already counts; today's run adds its own on top.
       this.maxHp = this.hp = this.baseMaxHp();
     };
     const parts = () => {
       const mode = hs.mode ?? 'endless', used = dayRunUsed(hs), embers = hs.embers ?? 0, relic = startRelic(hs), done = DEEDS.filter((d) => deedDone(hs, d)).length;
-      const way = (id: 'endless' | 'night' | 'day', name: string, says: string) => { const r = offer({ k: `hz_mode_${id}`, name, says, on: mode === id, go: () => { hs.mode = id; keep(); } }); if (mode === id) r.classList.add('primary'); return r; };
-      const muts = mode === 'day' ? [td.mut] : MUTATORS.filter((m) => (hs.muts ?? []).includes(m.id) && mutsOpen(hs)), gain = mutBonus(muts.map((m) => m.id)) * (mode === 'day' ? DAY_EMBERS : mode === 'night' ? NIGHT_BONUS : 1);
-      return { k: 'hz_camp', title: 'The camp', sub: `Best stage ${hs.best}${hs.nights ? `, ${count(hs.nights, 'Night')} held` : ''}`, purse: [ic('ember'), h('b', { 'data-k': 'hz_camp_embers' }, int(embers)), 'embers'],
+      const way = (id: HordeMode, name: string, says: string) => { const r = offer({ k: `hz_mode_${id}`, name, says, on: mode === id, go: () => { hs.mode = id; keep(); } }); if (mode === id) r.classList.add('primary'); return r; };
+      const muts = mode === 'day' ? [td.mut] : MUTATORS.filter((m) => (hs.muts ?? []).includes(m.id) && mutsOpen(hs)), gain = mutBonus(muts.map((m) => m.id)) * (mode === 'day' ? DAY_EMBERS : mode === 'night' ? NIGHT_BONUS : mode === 'sally' ? SALLY_BONUS : 1);
+      return { k: 'hz_camp', title: 'The camp', sub: `Best stage ${hs.best}${hs.nights ? `, ${count(hs.nights, 'Night')} held` : ''}${hs.folk ? `, ${int(hs.folk)} brought in` : ''}`, purse: [ic('ember'), h('b', { 'data-k': 'hz_camp_embers' }, int(embers)), 'embers'],
         body: [h('div', { class: 'cols2' }, h('section', null, head('This run'),
-          way('endless', 'Endless', 'Stages without end'), way('night', 'The Long Night', `Ends with its fifth monarch, embers ×${NIGHT_BONUS}`), way('day', 'Today\'s Horde', `${td.mut.name}, embers ×${DAY_EMBERS}. ${used ? 'Practice: today\'s run is spent' : 'Ranked: one run'}`),
+          way('sally', 'The Sally', `Three lands, then dawn, embers ×${SALLY_BONUS}`), way('night', 'The Long Night', `Ends with its fifth monarch, embers ×${NIGHT_BONUS}`), way('day', 'Today\'s Horde', `${td.mut.name}, embers ×${DAY_EMBERS}. ${used ? 'Practice: today\'s run is spent' : 'Ranked: one run'}`), way('endless', 'Endless', 'Lands without end'),
           head('Hardships', mutsOpen(hs) ? 'more embers' : `from a best stage of ${MUT_OPEN}`), mutsOpen(hs) ? MUTATORS.map((m) => tickRow({ k: `hz_mut_${m.id}`, name: m.name, says: m.says, side: `+${Math.round(m.embers * 100)}%`, on: (hs.muts ?? []).includes(m.id), go: () => { toggleMut(hs, m.id); keep(); } })) : null),
         h('section', null, head('Kept for every run'), BOARD.map((b) => {
           const r = rank(hs, b.id), c = costOf(b.id, r), full = r >= b.max;
@@ -1042,8 +1096,8 @@ export class Horde extends Phaser.Scene {
           const open = deedDone(hs, d), on = relic === d.relic, n = tally(hs, d.id);
           return offer({ k: `hz_deed_${d.id}`, name: open ? `Begin with ${d.name}` : d.name, says: open ? WEAPONS[d.relic].desc : d.says, on, icon: on ? 'check' : PICTURE[d.relic], shut: !open, price: open ? (on ? 'Chosen' : undefined) : `${n} of ${d.goal}`, go: () => { chooseStart(hs, d.relic); keep(); } });
         }))))],
-        note: `${mode === 'day' ? 'Today\'s Horde' : mode === 'night' ? 'The Long Night' : 'Endless'}${muts.length ? ` with ${muts.map((m) => m.name).join(', ')}` : ''}${gain > 1 ? `, embers +${pct(gain - 1)}` : ''}`,
-        foot: [button('Leave', () => { this.closeCard(); void startScene(this, 'title'); }, { k: 'hz_camp_leave' }), primary('Begin', begin, { k: 'hz_begin', auto: true })] };
+        note: `${mode === 'day' ? 'Today\'s Horde' : mode === 'night' ? 'The Long Night' : mode === 'sally' ? 'The Sally' : 'Endless'}${muts.length ? ` with ${muts.map((m) => m.name).join(', ')}` : ''}${gain > 1 ? `, embers +${pct(gain - 1)}` : ''}`,
+        foot: [button('Leave', () => { this.closeCard(); this.leave(); }, { k: 'hz_camp_leave' }), primary('Begin', begin, { k: 'hz_begin', auto: true })] };
     };
     const page = sheet(true, parts(), undefined, 'camp');
     this.overlay = page.close;
@@ -1059,39 +1113,66 @@ export class Horde extends Phaser.Scene {
   private openCleared(spoil: Loot) {
     if (this.dead) return;
     if (this.overlay) { this.time.delayedCall(300, () => this.openCleared(spoil)); return; }
-    // The Long Night ends here: its last monarch has fallen.
-    if (this.night && this.stage >= NIGHT_STAGES) { this.held = true; this.openResults(true); return; }
+    // A run with an end is held here: its last monarch has fallen, and the dark lifts.
+    if ((this.night && this.stage >= NIGHT_STAGES) || (this.sally && this.stage >= SALLY_STAGES)) {
+      this.held = true;
+      this.gate.dawn(this.hero.x, this.hero.y);
+      this.ui.banners('Dawn', 'The road is clear', 2.4, true); sfx('gatesOpen', { vol: 0.6 }); haptic('phase');
+      return;
+    }
     this.pauseField(true);
-    this.overlay = sheet(false, { k: 'hz_cleared', sudden: true, title: `Stage ${this.stage} cleared`, sub: `Spoils: ${this.lootName(spoil)}`, body: [this.statRows()], foot: [button('Leave with the spoils', () => { this.closeCard(); this.openResults(true); }, { k: 'hz_leave' }),
-      primary(`Onward to stage ${this.stage + 1}`, () => { this.closeCard(); this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.3); this.startStage(this.stage + 1); }, { k: 'hz_next', auto: true })] }).close;
-    // AUTO goes on to the next stage once the spoils have been seen.
-    if (this.auto) { const card = this.overlay; window.setTimeout(() => { if (this.overlay === card && this.auto && this.scene.isActive()) (document.querySelector('[data-k=hz_next]') as HTMLButtonElement | null)?.click(); }, 2600); }
+    const on = roads(this.event.seed, this.crossed, this.sally).slice(0, this.daily ? 1 : 2);
+    const take = (r: Road) => {
+      this.closeCard();
+      this.heal(r.boon === 'well' ? BOON.well : BOON.rest);
+      this.nextLand = r.land; this.startStage(this.stage + 1);
+      if (r.boon === 'family') this.welcome(BOON.family);
+      else if (r.boon === 'relic') { this.gift('A relic by the road'); this.giftRelic = true; }
+      else if (r.boon === 'rich') this.rich = BOON.rich;
+      else if (r.boon === 'store') { this.rerolls++; this.banishes++; }
+      this.ui.toast(BOONS[r.boon].name);
+    };
+    const row = (r: Road, i: number) => offer({ k: i ? `hz_road_${i}` : 'hz_next', auto: !i, name: r.land.name, pic: landPicture(this, r.land), go: () => take(r),
+      says: [`${calm(BOSS_NAMES[r.land.boss][0])} waits there, and ${r.land.says}. `, h('b', { class: 'gold', style: 'display:block;font-weight:600' }, `${BOONS[r.boon].name}: ${BOONS[r.boon].says}`)] });
+    this.overlay = sheet(false, { k: 'hz_cleared', sudden: true, title: `Stage ${this.stage} cleared`, sub: `Spoils: ${this.lootName(spoil)}`, body: [head(on.length > 1 ? 'Two roads on' : 'The road on', this.sally ? `land ${this.stage + 1} of ${SALLY_STAGES}` : this.night ? `land ${this.stage + 1} of ${NIGHT_STAGES}` : undefined), ...on.map(row), head('The run so far'), this.statRows()],
+      foot: [button('Leave with the spoils', () => { this.closeCard(); this.openResults(true); }, { k: 'hz_leave' })] }).close;
+    const card = this.overlay;
+    // The likelier road's ground is painted while the card is read, so taking it does not hitch.
+    window.setTimeout(() => { if (this.overlay === card && this.scene.isActive()) this.terrain.bake(on[0].land); }, 250);
+    // AUTO takes the first road once the spoils have been seen.
+    if (this.auto) window.setTimeout(() => { if (this.overlay === card && this.auto && this.scene.isActive()) (document.querySelector('[data-k=hz_next]') as HTMLButtonElement | null)?.click(); }, 2600);
   }
+
+  /** Back to where this run was begun from. */
+  private leave() { void (this.from === 'world' ? startScene(this, 'world', { fresh: false }) : startScene(this, 'title')); }
 
   private openResults(left: boolean) {
     if (this.overlay) return;
     const reached = this.stage, best = this.bank();
     this.pauseField(true);
-    const mode = this.daily ? 'Today\'s Horde' : this.night ? 'The Long Night' : 'The Horde', name = KIT[this.heroId].name, bonus = [this.muts.length ? `+${pct(mutBonus(this.muts) - 1)} for the hardships` : '', this.held ? '+50% for the Night held' : '', this.eventEmbers ? `${int(this.eventEmbers)} of them the caravans'` : ''].filter(Boolean);
+    const mode = this.daily ? 'Today\'s Horde' : this.night ? 'The Long Night' : this.sally ? 'The Sally' : 'The Horde', name = KIT[this.heroId].name, bonus = [this.muts.length ? `+${pct(mutBonus(this.muts) - 1)} for the hardships` : '', this.held ? (this.night ? '+50% for the Night held' : '+20% for the field held') : '', this.eventEmbers ? `${int(this.eventEmbers)} of them the caravans'` : ''].filter(Boolean);
+    const rec = hordeOf(this.save), held = this.night ? `${count(rec.nights ?? 0, 'Night')} held.` : `${rec.sallies === 1 ? 'One Sally' : `${int(rec.sallies ?? 0)} Sallies`} held.`;
     const said = (k: string, line: string) => h('p', { class: 'dim', 'data-k': k }, line);
-    const page = resultPage({ k: 'hz_results', sudden: !left || this.held, over: `${mode}, as ${name}`, title: this.held ? 'The Night is held' : left ? 'The Remnant withdraws' : 'The Horde prevails', figure: int(reached), unit: reached === 1 ? 'stage reached' : 'stages reached', best: best ? h('span', { class: 'new-best' }, 'A new best') : `Your best is ${this.save.horde?.best ?? reached}.`,
+    const page = resultPage({ k: 'hz_results', sudden: !left || this.held, over: `${mode}, as ${name}`, title: this.held ? (this.night ? 'The Night is held' : 'The field is held') : left ? 'Back within the gate' : 'Carried back to the gate',
+      figure: int(this.held ? this.folk : reached), unit: this.held ? 'came in at the gate' : reached === 1 ? 'stage reached' : 'stages reached', best: this.held ? held : best ? h('span', { class: 'new-best' }, 'A new best') : `Your best is ${this.save.horde?.best ?? reached}.`,
       takings: this.stats(true), more: [h('div', { class: 'kv2', 'data-k': 'hz_embers' }, h('span', null, 'Embers'), h('b', { class: 'gold' }, `+${int(this.embersWon)}`, h('small', null, `${int(hordeOf(this.save).embers ?? 0)} to spend`))), bonus.length ? said('hz_bonus', bonus.join(', ')) : null,
+        left ? null : said('hz_kept', 'What you gathered is kept. The gate held.'), this.firstRun ? said('hz_open', 'The camp is open: spend embers there before the next.') : null,
         this.daily ? said('hz_day_said', this.dayFirst ? `Today's Horde: stage ${reached}, ${int(this.kills)} foes. That is today's ranked run.` : 'Today\'s Horde: practice. Your ranked run for today is already spent.') : null, ...this.deedNews.map((l) => said('hz_deed_done', l)), ...this.dayNews.map((l) => said('hz_day', l))],
-      verse: left && !this.held ? undefined : this.held ? '“weeping may endure for a night, but joy cometh in the morning.” — Psalm 30:5 (KJV)' : '“Rejoice not against me, O mine enemy: when I fall, I shall arise” — Micah 7:8 (KJV)',
-      main: { text: 'Fight again', k: 'hz_again', go: () => { this.closeCard(); this.scene.restart(); } },
-      others: [shareButton({ mode: this.daily ? `Today's Horde · ${dayHorde().key}` : mode, big: `${reached}`, unit: this.held ? 'THE NIGHT HELD' : 'STAGE REACHED', lines: [['Foes', int(this.kills)], ['Embers', int(this.embersWon)]], rules: this.muts.length ? MUTATORS.filter((m) => this.muts.includes(m.id)).map((m) => m.name).join(' · ') : undefined }),
-        button('Leave', () => { this.closeCard(); void startScene(this, 'world', { fresh: false }); }, { k: 'hz_return' })] });
+      verse: left && !this.held ? undefined : this.held && this.sally ? '“I will not be afraid of ten thousands of people, that have set themselves against me round about.” — Psalm 3:6 (KJV)' : this.held ? '“weeping may endure for a night, but joy cometh in the morning.” — Psalm 30:5 (KJV)' : '“Rejoice not against me, O mine enemy: when I fall, I shall arise” — Micah 7:8 (KJV)',
+      main: { text: 'Fight again', k: 'hz_again', go: () => { this.closeCard(); this.scene.restart({ from: this.from }); } },
+      others: [shareButton({ mode: this.daily ? `Today's Horde · ${dayHorde().key}` : mode, big: `${reached}`, unit: this.held ? (this.night ? 'THE NIGHT HELD' : 'THE FIELD HELD') : 'STAGE REACHED', lines: [['Foes', int(this.kills)], ['Embers', int(this.embersWon)]], rules: this.muts.length ? MUTATORS.filter((m) => this.muts.includes(m.id)).map((m) => m.name).join(' · ') : undefined }),
+        button('Leave', () => { this.closeCard(); this.leave(); }, { k: 'hz_return' })] });
     this.overlay = page.close;
   }
 
   /** What the run has brought, as rows. */
   private stats(spoils = false): [string, string][] {
-    const out: [string, string][] = [['Foes felled', int(this.kills)], ['Level', int(this.level)], ['Silver', int(this.silver)], ['Journey XP', int(this.bankXp())]], row = (k: string, v: string) => { out.push([k, v]); };
+    const out: [string, string][] = [['Foes felled', int(this.kills)], ...(this.held ? [] : [['Level', int(this.level)] as [string, string]]), ['Silver', int(this.silver)], ['Journey XP', int(this.bankXp())]], row = (k: string, v: string) => { out.push([k, v]); };
     const ev = this.event.won, held = ([['altars', ev.shrine], ['caravans', ev.caravan], ['braziers', ev.brazier]] as [string, number][]).filter(([, n]) => n > 0);
     if (held.length) row('Events', held.map(([k, n]) => `${k} ${n}`).join(', '));
-    if (this.banked) row('Uri', `level ${uriOf(this.save).level}${this.uriLevels ? `, +${this.uriLevels}` : ''}`);
-    if (this.banked) row('Barak', `level ${kitOf(this.save, 'barak').level}${this.barakLevels ? `, +${this.barakLevels}` : ''}`);
-    if (spoils || this.loot.length) row('Gear', this.loot.length > 3 ? `${this.loot.length} pieces${this.loot.some((l) => l.legend) ? `, ${count(this.loot.filter((l) => l.legend).length, 'power')}` : ''}` : this.loot.length ? this.loot.map((l) => this.lootName(l)).join(', ') : 'none yet');
+    if (this.folk && !this.held) row('Brought in', `${int(this.folk)} people`);
+    if (this.uriLevels || this.barakLevels) row('Uri and Barak', `level ${uriOf(this.save).level}${this.uriLevels ? ` (+${this.uriLevels})` : ''} and ${kitOf(this.save, 'barak').level}${this.barakLevels ? ` (+${this.barakLevels})` : ''}`);
+    if (this.loot.length) row('Gear', this.loot.length > (spoils ? 1 : 3) ? `${this.loot.length} pieces${this.loot.some((l) => l.legend) ? `, ${count(this.loot.filter((l) => l.legend).length, 'power')}` : ''}` : this.loot.map((l) => this.lootName(l)).join(', '));
     if (!spoils) { const weapons = [...this.arsenal.lv.entries()].filter(([id]) => !WEAPONS[id].hero || this.arsenal.evolved.has(id)).map(([id, lv]) => this.arsenal.evolved.has(id) ? EVOLUTIONS[id].name : `${WEAPONS[id].name} ${lv}`); if (weapons.length) row('Relics', weapons.join(', ')); }
     return out;
   }
@@ -1121,11 +1202,13 @@ export class Horde extends Phaser.Scene {
       s.inventory.push(it);
     }
     const rec = hordeOf(s), fresh = this.stage > rec.best;
-    this.embersWon = Math.round(embersFor(this.kills, this.stage, this.muts, this.held) * (this.daily ? DAY_EMBERS : 1)) + this.eventEmbers;
+    this.embersWon = Math.round(embersFor(this.kills, this.stage, this.muts, this.held && this.night) * (this.daily ? DAY_EMBERS : 1) * (this.held && this.sally ? SALLY_BONUS : 1)) + this.eventEmbers;
     this.deedNews = bankEvents(rec, this.event.won).map((d) => `A deed is done: ${d.name} can begin a run, at the camp`);
     if (this.daily && this.dayFirst) { recordDayRun(rec, this.stage, this.kills); (s.flags as Record<string, number>).day_horde_runs = Number(s.flags.day_horde_runs ?? 0) + 1; }
     rec.embers = (rec.embers ?? 0) + this.embersWon;
-    if (this.held) rec.nights = (rec.nights ?? 0) + 1;
+    if (this.held && this.night) rec.nights = (rec.nights ?? 0) + 1;
+    if (this.held && this.sally) rec.sallies = (rec.sallies ?? 0) + 1;
+    rec.folk = Math.min(1e7, (rec.folk ?? 0) + this.folk);
     rec.runs++; rec.kills += this.kills; rec.best = Math.max(rec.best, this.stage); rec.bestKills = Math.max(rec.bestKills, this.kills);
     s.kills += this.kills;
     // The Day's calls for the Horde are answered as the run banks.

@@ -28,7 +28,12 @@ export const MUTATORS: MutDef[] = [
 export const MUT_OPEN = 3;
 /** The Long Night: a run with an end. Held when this stage's monarch falls. */
 export const NIGHT_STAGES = 5, NIGHT_BONUS = 1.5;
-export type HordeMode = 'endless' | 'night' | 'day';
+/** The Sally: three lands, three monarchs, then dawn. Shorter stages than the rest, and a bonus when it is held. */
+export const SALLY_TIMES = [60, 70, 80], SALLY_STAGES = SALLY_TIMES.length, SALLY_BONUS = 1.2;
+export type HordeMode = 'sally' | 'night' | 'day' | 'endless';
+const MODES: HordeMode[] = ['sally', 'night', 'day', 'endless'];
+/** The people brought in at the gate: a caravan brought through, a monarch's fall that frees the road. */
+export const FOLK = { caravan: 6, monarch: 3 };
 
 /** A stage's events (events.ts): an altar held, a caravan brought through, a cursed brazier lit and outlived. */
 export type EventId = 'shrine' | 'caravan' | 'brazier';
@@ -41,6 +46,8 @@ export const DEEDS: DeedDef[] = [
 ];
 
 export interface HordeSave { best: number; runs: number; kills: number; bestKills: number; embers?: number; board?: Partial<Record<BoardId, number>>; muts?: MutId[]; mode?: HordeMode; nights?: number;
+  /** Sallies held, and the people brought in at the gate over every run. */
+  sallies?: number; folk?: number;
   /** Today's Horde: the day its one ranked run was spent, and the best of each day's (key, stage, foes). */
   dayRun?: string; dayBest?: { key: string; stage: number; kills: number };
   /** Events won over every run, and the relic a run begins with (one a deed has opened). */
@@ -107,12 +114,12 @@ export function settleHorde(s: PhaserSave) {
   const h = s.horde as HordeSave | undefined;
   if (!h) return;
   const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
-  h.embers = n(h.embers); h.nights = n(h.nights);
+  h.embers = n(h.embers); h.nights = n(h.nights); h.sallies = n(h.sallies); h.folk = Math.min(1e7, n(h.folk));
   const b: Partial<Record<BoardId, number>> = {};
   for (const d of BOARD) { const r = Math.min(d.max, n(h.board?.[d.id])); if (r) b[d.id] = r; }
   h.board = b;
   h.muts = Array.isArray(h.muts) ? MUTATORS.map((m) => m.id).filter((m) => h.muts!.includes(m)) : [];
-  h.mode = h.mode === 'night' || h.mode === 'day' ? h.mode : 'endless';
+  h.mode = MODES.includes(h.mode!) ? h.mode : 'endless';
   const ev: Partial<Record<EventId, number>> = {}, had = h.events as Partial<Record<EventId, unknown>> | undefined;
   for (const d of DEEDS) { const v = Math.min(1e6, n(had?.[d.id])); if (v) ev[d.id] = v; }
   if (Object.keys(ev).length) h.events = ev; else delete h.events;

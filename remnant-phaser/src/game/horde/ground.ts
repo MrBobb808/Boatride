@@ -188,6 +188,8 @@ export class Terrain {
   private decor: { img: Phaser.GameObjects.Image; x: number; y: number }[] = [];
   /** What stands in the land: nothing stops at them, and one in front of the hero turns glassy. */
   readonly marks: Landmark[] = [];
+  /** Nothing stands here while the gate does (gate.ts): its middle, on the ground. */
+  clearing: { x: number; y: number } | null = null;
   private motes: Phaser.GameObjects.Image[] = [];
   private moteT = 0;
   private land: Biome | null = null;
@@ -264,7 +266,8 @@ export class Terrain {
     for (const m of this.marks) {
       m.ax = Math.round(m.x + Math.round((cx - m.x) / MARKSPAN) * MARKSPAN); m.ay = Math.round(m.y + Math.round((cy - m.y) / MARKSPAN) * MARKSPAN);
       // Whoever stands behind one is seen through it.
-      const hides = hy < m.ay && hy > m.ay - Math.max(46, m.h * 0.95) && Math.abs(hx - m.ax) < Math.max(24, m.w * 0.42), a = m.img.alpha + ((hides ? 0.35 : 1) - m.img.alpha) * Math.min(1, dt * 9);
+      const hides = hy < m.ay && hy > m.ay - Math.max(46, m.h * 0.95) && Math.abs(hx - m.ax) < Math.max(24, m.w * 0.42), c = this.clearing, off = !!c && Math.abs(m.ax - c.x) < 150 + m.w / 2 && m.ay > c.y - 130 && m.ay < c.y + 70 + m.h * 0.7;
+      const a = off && !dt ? 0 : m.img.alpha + ((off ? 0 : hides ? 0.35 : 1) - m.img.alpha) * Math.min(1, dt * (off ? 30 : hides ? 9 : 3));
       m.img.setPosition(m.ax, m.ay).setDepth(m.ay).setAlpha(a);
       if (m.flame) m.flame.setPosition(m.ax, m.ay - m.lamp!.up + 4).setDepth(m.ay + 0.1).setAlpha(a).setFrame(Math.floor(this.moteT * 9 + m.x) % 4);
     }
