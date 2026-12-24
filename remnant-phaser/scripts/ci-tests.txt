@@ -72,6 +72,7 @@ backup.mjs
 day.mjs
 horde-board.mjs
 horde-field.mjs
+horde-power.mjs
 wilderness.mjs
 wilderness-roads.mjs
 wilderness-ground.mjs
