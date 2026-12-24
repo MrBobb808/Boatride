@@ -158,6 +158,13 @@ try {
 
   // The way through: Mara goes to it once her board is read, and the run's card opens where he stands.
   await E(page, () => { const w = window.__remnant.world; Object.assign(w.save.flags, { ch3_done: true, captives_freed: true }); window.__remnant.posts.latchPosts(w.save); w.loadRoom('remnant_rest', 'wilds'); }); await free(page, 'remnant_rest');
+  // News of what has grown takes the camera only from one who stands at nothing: at a post it is told, and his press is his own.
+  const news = async (x) => {
+    await E(page, (x) => { const w = window.__remnant.world; delete w.save.posts.shown.sign_camp; w.loadRoom('remnant_rest', 'wilds'); w.player.body.reset(x * 16, w.player.rect.y); }, x);
+    await until(page, () => window.__remnant.world.save.posts.shown.sign_camp);
+    const taken = await E(page, () => window.__remnant.G.inCutscene); await free(page, 'remnant_rest'); return taken;
+  };
+  assert.deepEqual([await news(110), await news(118.6)], [true, false], 'a look at the new tents from the road, none while he stands at the waymark');
   await use(page, 118.6, 'Cross the Wilderness', 'pad');
   await skipTo(page, asks, 'I will find it'); await say(page, 'I will find it');
   await until(page, () => document.querySelector('[data-k=wild_start]'));

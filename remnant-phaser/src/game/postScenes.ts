@@ -519,7 +519,8 @@ async function look(w: World) {
   if (!alive() || !w.canUseKit) return;
   const [k, x, lift, count, text] = first;
   shown[`sign_${k}`] = count(now); w.persist();
-  if (!calm()) await cinema.run(async (c) => { await c.pan(x * TILE, restY(x) - lift, 0.8); sfx('bell', { vol: 0.35, pitch: 1.25 }); G.ui.caption(text); await c.hold(1.8); }, alive).finally(() => G.ui.caption(null));
+  // Standing at a post he is about to press it, and the look would swallow the press: then he is only told.
+  if (!calm() && !w.classic.updateInteract()) await cinema.run(async (c) => { await c.pan(x * TILE, restY(x) - lift, 0.8); sfx('bell', { vol: 0.35, pitch: 1.25 }); G.ui.caption(text); await c.hold(1.8); }, alive).finally(() => G.ui.caption(null));
   else { sfx('bell', { vol: 0.35, pitch: 1.25 }); w.toast(text); }
 }
 
