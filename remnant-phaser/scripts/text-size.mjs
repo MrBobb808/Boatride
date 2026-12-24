@@ -86,7 +86,7 @@ try {
 
   // ---- the home screen and the Watch, upright
   {
-    const page = await open('iPhone SE', 'xxl', '?debug');
+    const page = await open('iPhone SE', 'xxl', '?debug&posts');
     await page.waitForFunction(() => window.__remnant?.game?.scene?.isActive('title') && document.querySelector('.hm-card'), null, { timeout: 60000 });
     const home = await E(page, (o) => new Function(`return (${o})`)()('.hm'), OVERFLOW.toString());
     assert.deepEqual([home.off, home.clip], [[], []], `the home screen at Largest (${JSON.stringify(home)})`);

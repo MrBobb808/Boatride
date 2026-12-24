@@ -463,12 +463,16 @@ export class World extends Phaser.Scene implements WorldApi {
     // The fetters of Tyrus, broken, kindle them (Chapter XIII).
     if (s.flags.sundered_chains && (s.flags.ch13_done || fellBefore(s, 'tyrus_prince')) && !s.flags.chains_kindled) {
       s.flags.chains_kindled = true;
-      this.time.delayedCall(1400, () => { this.banner('THE CHAINS ARE KINDLED', 'The fetters of Tyrus burn in them now'); this.toast('The Sundered Chains burn deeper and hook from further off.'); });
+      this.outOfScene(() => { this.banner('THE CHAINS ARE KINDLED', 'The fetters of Tyrus burn in them now'); this.toast('The Sundered Chains burn deeper and hook from further off.'); });
     }
     if (s.flags.sundered_chains || !(CHAPTERS[0].done() || s.ng > 0)) return;
     s.flags.sundered_chains = true;
-    this.time.delayedCall(1400, () => { this.banner('THE SUNDERED CHAINS', 'The chains that held the captives, forged into twin blades'); this.toast('Chains. Press the Chains button, or hold Down and press Heavy. A far foe is hooked.'); });
+    this.outOfScene(() => { this.banner('THE SUNDERED CHAINS', 'The chains that held the captives, forged into twin blades'); this.toast('Chains. Press the Chains button, or hold Down and press Heavy. A far foe is hooked.'); });
   }
+
+  /** News that keeps: told a moment after the room opens, or some while after the scene that opens with it, whose own last
+   * word comes first. */
+  private outOfScene(fn: () => void, after = 1400) { this.time.delayedCall(after, () => { if (G.inCutscene) this.outOfScene(fn, 5000); else fn(); }); }
 
   loadRoom(id: string, spawnName: string) {
     this.clearRoom();

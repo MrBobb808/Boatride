@@ -26,7 +26,7 @@ const open = async (ctx, settings) => {
     navigator.getGamepads = () => [pad];
     if (st) localStorage.setItem('remnant-phaser.settings.v1', JSON.stringify(st));
   }, settings ?? null);
-  await page.goto(base + '?debug');
+  await page.goto(base + '?debug&posts');
   await page.waitForFunction(() => window.__remnant?.game?.scene?.isActive('title') && document.querySelector('.hm-card'), null, { timeout: 60000 });
   await page.waitForTimeout(300);
   return page;

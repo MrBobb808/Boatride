@@ -266,7 +266,7 @@ try {
   await story.goto(base + '?debug&autostart&fresh');
   await story.waitForFunction(() => window.__remnant?.world?.player, null, { timeout: 60000 });
   await story.evaluate(() => { const w = window.__remnant.world; Object.assign(w.save.flags, { intro_done: true, relic_taken: true, ch10_intro: true, ch1_done: true, ending_done: true }); w.save.level = 40; w.persist(); });
-  await story.goto(base + '?debug&autostart');
+  await story.goto(base + '?debug&posts&autostart');
   await story.waitForFunction(() => window.__remnant?.world?.player && !window.__remnant.G.inCutscene, null, { timeout: 60000 });
   await story.evaluate(() => window.__remnant.G.ui.openMenu('modes'));
   await story.click('[data-k=mode_extreme]'); await story.click('[data-k=extreme_start]');

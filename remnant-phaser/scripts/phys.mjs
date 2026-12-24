@@ -123,7 +123,7 @@ try {
 
   // ---- a Trial round: the shared foes move, look and fit through the core
   await E(() => { const w = window.__remnant.world; Object.assign(w.save.flags, { intro_done: true, relic_taken: true, ch10_intro: true, ch1_done: true, ending_done: true }); w.persist(); });
-  await p.goto(base + '?debug&autostart');
+  await p.goto(base + '?debug&posts&autostart');
   await until(() => window.__remnant?.world?.player && !window.__remnant.G.inCutscene, null, 60000);
   await E(() => { window.__remnant.phys.resetStats(); window.__remnant.G.ui.openMenu('modes'); });
   await p.click('[data-k="mode_trial"]');

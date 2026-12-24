@@ -9,10 +9,10 @@ const until = (fn, arg) => p.waitForFunction(fn, arg, { timeout: 20000 });
 const menu = async (mode) => { await p.evaluate(() => window.__remnant.G.ui.openMenu('modes')); await p.click(`[data-k="mode_${mode}"]`); };
 async function leave() { await p.evaluate(() => window.__remnant.world.player.die()); await p.waitForSelector('[data-k="go_leave"]', { timeout: 20000 }); await p.click('[data-k="go_leave"]'); await until(() => window.__remnant.world.room.id !== 'trial_arena' && !window.__remnant.G.inCutscene); }
 try {
-  await p.goto(base + '?debug&autostart&fresh'); await until(() => window.__remnant?.world?.player);
+  await p.goto(base + '?debug&posts&autostart&fresh'); await until(() => window.__remnant?.world?.player);
   // Reload a progressed save, after cancelling the fresh opening through navigation.
   await p.evaluate(() => { const w = window.__remnant.world; w.save.flags.intro_done = true; w.save.flags.relic_taken = true; w.save.flags.ch10_intro = true; w.save.flags.ch1_done = true; w.save.flags.ending_done = true; w.persist(); });
-  await p.goto(base + '?debug&autostart'); await until(() => window.__remnant?.world?.player && !window.__remnant.G.inCutscene);
+  await p.goto(base + '?debug&posts&autostart'); await until(() => window.__remnant?.world?.player && !window.__remnant.G.inCutscene);
   for (const room of ['sunken_temple','drowned_library']) {
     await p.evaluate(room => {
       const w = window.__remnant.world; w.loadRoom(room,'start'); const g = w.classic.grid;
