@@ -21,6 +21,7 @@ import { FEATS, MEASURE, checkFeats, featBonus, measure, titleOf, type FeatMeasu
 import { input } from '../../../../remnant/src/core/input';
 import { pushLayer, popLayer } from '../../../../remnant/src/ui/dom';
 import * as A from './ascension';
+import { CAPE_STEPS } from './capes';
 import { el, svg, say, heading } from './bits';
 import { buildAscend, plural, riseAway, riseLabel, RiseBar } from './ascendTab';
 
@@ -336,6 +337,7 @@ export class WatchUI {
       el('p', 'dim', w.ascensions ? `${A.lampsLit(w)} lamp${A.lampsLit(w) === 1 ? '' : 's'} lit on the wall` : 'No lamp lit on the wall yet'));
     top.append(pic, words);
     this.body.appendChild(top);
+    if (w.ascensions) this.buildCapes(w);
     this.live = () => {
       say(lv, `Watch level ${w.level} · ${D.fmt(w.xp)} of ${D.fmt(D.watchXpNext(w.level))}`);
       f.style.width = `${Math.min(100, (w.xp / D.watchXpNext(w.level)) * 100)}%`;
@@ -383,6 +385,27 @@ export class WatchUI {
     row('Damage a second', D.fmt(D.dpsOf(s))); row('Coins a second', D.fmt(w.rate)); row('Coins', `×${s.coinMult.toFixed(2)}`); row('Shadows', `${(w.team ?? []).length} of ${D.shadowsAt(w.level)}`);
     more.append(el('summary', '', 'All his numbers'), st);
     this.body.appendChild(more);
+  }
+
+  /** The capes his Ascensions gave him: any earned one may be worn. */
+  private buildCapes(w: D.WatchSave) {
+    const row = el('div', 'wt-capes'), top = A.riseLook(w.ascensions).cape, on = A.capeOf(w), name = el('span', '', CAPE_STEPS[on].name);
+    CAPE_STEPS.forEach((c, i) => {
+      const b = el('button', i === on ? 'on' : i > top ? 'shut' : ''), cloth = el('i');
+      b.dataset.k = `wt_look_${i}`; b.setAttribute('aria-pressed', String(i === on));
+      b.setAttribute('aria-label', i > top ? `${c.name}: the ${A.nth(c.at)} Ascension` : c.name);
+      cloth.style.background = c.dye;
+      b.appendChild(cloth);
+      if (i > top) b.appendChild(el('small', '', ['', 'I', '', 'III', '', 'V', '', '', 'VIII'][c.at]));
+      b.onclick = () => {
+        if (i > top) { this.toast(`${c.name} · the ${A.nth(c.at)} Ascension`, 2); return; }
+        sfx('ui'); this.sc.wearCape(i); this.show('hero');
+        if (input.lastDevice !== 'touch') this.body.querySelector<HTMLElement>(`[data-k=wt_look_${i}]`)?.focus();
+      };
+      row.appendChild(b);
+    });
+    const say_ = el('p', 'wt-capename', 'His cape · '); say_.appendChild(name);
+    this.body.append(say_, row);
   }
 
   /** What his levels open: the next two, and the whole list on asking. */
@@ -820,6 +843,10 @@ export class WatchUI {
     // Over the panel: a controller is on Collect, and ○ collects too.
     pushLayer({ el: layer, nav: 'button', onBack: () => ok.click() });
   }
+
+  /** Everything over the wall and under it out of sight, while he ascends. */
+  hush(on: boolean) { this.root.classList.toggle('wt-hush', on); this.riseGo.hidden = true; if (on) { this.toastT = 0; this.toastEl.classList.remove('on'); this.callEl.classList.remove('on'); } else this.refresh(); }
+  get ascendOpen() { return this.tab === 'ascend'; }
 
   /** A card stands over the wall. */
   get covered() { return !!this.overlayEl; }

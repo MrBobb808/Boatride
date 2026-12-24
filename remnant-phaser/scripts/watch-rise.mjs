@@ -2,7 +2,7 @@
 // bar says how far the next one is and follows a gate's fall within a second; when it is ready a light stands on the
 // wall, the watch is told once, and a gold button opens the Ascend tab (never ascending by itself); the tab shows what it
 // asks for, before and after, what stays, the ladder, and takes two taps; "Not yet" folds the button away until a third
-// more Seals are on offer; a pad reaches all of it; and at Largest on a small phone nothing is cut. Run after
+// more Seals are on offer; the Ascension is done at the tap and then played out (ascendShow.ts); a pad reaches all of it; and at Largest on a small phone nothing is cut. Run after
 // `npm run build`.
 import assert from 'node:assert/strict';
 import { chromium } from '@playwright/test';
@@ -82,7 +82,21 @@ try {
   await page.waitForFunction(() => document.querySelector('[data-k=wt_ascend]')?.textContent === 'Ascend for 3 Seals', null, { timeout: 15000 });
   assert.equal(await E(page, () => window.__remnant.watch.w.ascensions), 0, 'one tap alone ascends nothing');
   await page.click('[data-k=wt_ascend]'); await page.click('[data-k=wt_ascend]');
-  await page.waitForFunction(() => window.__remnant.watch.w.ascensions === 1, null, { timeout: 30000 });
+  // ---- done and saved before anything moves; then it is played out on the wall, once
+  const kept = () => E(page, () => { const s = window.__remnant.watch; return { asc: s.w.ascensions, seals: s.w.seals, best: s.w.best, lastBest: s.w.lastBest, seen: s.w.risesSeen, saved: s.save.watch.ascensions }; });
+  assert.deepEqual(await kept(), { asc: 1, seals: 3, best: 1, lastBest: 21, seen: 1, saved: 1 }, 'ascended and saved at the tap');
+  await page.waitForFunction(() => window.__remnant.watch.rising?.t > 0, null, { timeout: 30000 });
+  const at = (t) => E(page, (t) => { const s = window.__remnant.watch; while (s.rising && !s.rising.waiting && s.rising.t < t) s.tick(1 / 60); return { t: s.rising?.t, hushed: document.querySelector('.wt-root').classList.contains('wt-hush'), wings: s.rising?.wings.filter((w) => w.visible).length, up: s.rising && 146 - s.hero.y, lamps: s.wall.lit, wall: s.cameras.main.height / innerHeight, kills: s.kills, verse: document.querySelector('.wt-show .verse')?.textContent, card: !!document.querySelector('.wt-rose') }; }, t);
+  const kneel = await at(1.5), held = await kept(), wings = await at(3.2), aloft = await at(4.3), down = await at(5.2);
+  assert.ok(kneel.hushed && kneel.verse === '“But they that wait upon the LORD shall renew their strength; they shall mount up with wings as eagles; they shall run, and not be weary; and they shall walk, and not faint.”Isaiah 40:31 (KJV)' && !kneel.card, `he kneels under the verse, the bar and panel gone (${JSON.stringify(kneel)})`);
+  assert.ok(wings.wings >= 2 && wings.up === 0 && aloft.up > 120 && aloft.lamps === 0 && aloft.wall > 0.95 && down.up === 0 && down.lamps === 1 && down.wings === 0, `wings, borne up, down again, a lamp lit (${JSON.stringify([wings, aloft, down])})`);
+  await at(6);
+  assert.deepEqual(held, await kept(), 'nothing is given twice while it plays');
+  const card = await E(page, () => ({ said: document.querySelector('.wt-rose').textContent, focus: document.activeElement?.dataset.k, muted: !!window.__remnant.watch.rising }));
+  assert.ok(card.said.startsWith('RenewedThe second watch') && card.said.includes('+3Seals') && card.said.includes('Not Weary') && card.focus === 'wt_rise_done', `the card (${JSON.stringify(card)})`);
+  await page.click('[data-k=wt_rise_done]');
+  await E(page, () => { const s = window.__remnant.watch; for (let i = 0; i < 60 && s.rising; i++) s.tick(1 / 60); });
+  assert.ok(await E(page, () => !window.__remnant.watch.rising && !document.querySelector('.wt-show') && !document.querySelector('.wt-hush')), 'the wall goes on');
   await page.waitForFunction(() => document.querySelector('[data-k=wt_back]'), null, { timeout: 30000 });
   await ff(page, 0.3);
   const after = await E(page, () => { const s = window.__remnant.watch, q = (k) => document.querySelector(`[data-k=${k}]`); return { seals: s.w.seals, stage: s.w.stage, light: s.riseLight.alpha, ascend: !!q('wt_ascend'), go: q('wt_rise_go').hidden, head: q('wt_track').querySelector('.wt-h span').textContent, ladder: [...q('wt_ladder').children].map((l) => l.className), tree: !!q('wt_seals') }; });
@@ -101,6 +115,37 @@ try {
   assert.deepEqual(away, ['Three gates to the next Ascension', 'One gate to the next Ascension', 'Ascension ready']);
   await page.context().close();
 
+  // ---- the show and its cost: skipped, watched and closed in the middle leave the same save; ten leave nothing behind
+  const shows = await open({ viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true });
+  const runs = await E(shows, () => {
+    const s = window.__remnant.watch, R = window.__remnant, out = {}, D = R.watchDefs, plain = (w) => { const { last, daily, feats, ...rest } = w; return JSON.stringify(rest); };
+    s.scene.pause(); delete s.w.fresh; R.settings.reduceFlashes = true;
+    let flashes = 0; const cam = s.cameras.main, flash = cam.flash; cam.flash = (...a) => { flashes++; return flash.apply(cam, a); };
+    const begin = (n, seen) => { const w = D.newWatch(1); Object.assign(w, { level: 30, ascensions: n, seals: n * 5, best: 70, bestEver: 70, risesSeen: seen }); delete w.fresh; s.w = s.save.watch = w; s.settle(); s.beginAscension(); };
+    const end = () => { for (let i = 0; i < 900 && s.rising; i++) s.tick(1 / 30); };
+    begin(0, 0); const early = (s.tick(0.1), s.rising.skip(), s.rising.waiting); while (s.rising.t < 1) s.tick(1 / 30); const mid = plain(JSON.parse(JSON.stringify(s.save.watch)));
+    s.rising.skip(); out.skip = s.rising.waiting && !early; document.querySelector('[data-k=wt_rise_done]').click(); end(); const skipped = plain(s.w);
+    begin(0, 0); end(); out.same = plain(s.w) === skipped && mid === skipped; out.flashes = flashes;
+    // Seen three times and no gift in it: the short one, no card.
+    begin(8, 5); let t = 0, card = false; while (s.rising) { s.tick(1 / 30); t += 1 / 30; card ||= !!document.querySelector('.wt-rose'); } out.short = t; out.card = card;
+    // A gift always plays in full.
+    begin(4, 9); out.gift = s.rising.full; s.rising.t = 1; s.rising.skip(); s.rising.close(); end();
+    const count = () => [Object.keys(s.textures.list).length, s.children.length];
+    begin(8, 9); end(); const first = count();
+    for (let i = 0; i < 10; i++) { begin(8 + i, 9); end(); }
+    out.count = [first, count()];
+    R.settings.reduceFlashes = false; cam.flash = flash;
+    return out;
+  });
+  assert.ok(runs.skip && runs.same && runs.flashes === 0 && runs.short > 2.5 && runs.short < 3.5 && !runs.card && runs.gift, `skipping, watching and leaving give one save; short after three (${JSON.stringify(runs)})`);
+  assert.deepEqual(runs.count[1], runs.count[0], 'ten Ascensions leave no sprite and no texture behind');
+  // How it shows afterwards: cape, lamps, stone and dawn told apart, and any earned cape worn again.
+  const looks = await E(shows, () => { const s = window.__remnant.watch, A = window.__remnant.watchAscension; return { looks: [0, 1, 2, 3, 4, 5, 6, 8, 12].map((n) => Object.values(A.riseLook(n)).join()), worn: s.keys.base }; });
+  assert.equal(new Set(looks.looks).size, 9, `each looks different (${looks.looks.join(' ')})`);
+  const cape = await E(shows, () => { const s = window.__remnant.watch; s.w.ascensions = 5; s.scene.resume(); s.ui.show('hero'); const q = (k) => document.querySelector(`[data-k=${k}]`); q('wt_look_1').click(); const linen = s.keys.base; q('wt_look_4').click(); const shut = s.keys.base === linen; q('wt_look_3').click(); return { linen, shut, now: s.keys.base, look: s.w.look ?? null, left: s.textures.exists(linen) }; });
+  assert.ok(cape.linen.includes('wt-linen') && cape.shut && cape.now.includes('wt-white') && cape.look === null && !cape.left, `an earned cape is worn, a locked one is not (${JSON.stringify(cape)})`);
+  await shows.context().close();
+
   // ---- a pad, at Largest on a small phone: every new control in reach, nothing cut
   const small = await open({ viewport: { width: 375, height: 667 } }, true);
   await E(small, () => { const s = window.__remnant.watch, w = s.w; w.coins = 98765; w.rate = 4321; w.level = 12; w.up = { attack: 60, health: 60 }; w.best = 24; s.startStage(24); });
@@ -118,7 +163,7 @@ try {
   assert.ok(reach.has('wt_rise') && reach.has('wt_ascend'), `the arrows reach the bar and the button (${[...reach].join()})`);
   await small.context().close();
   assert.deepEqual(failures, []);
-  console.log("phaser watch rise: the way to the next Ascension in sight; gate 2's fall tells it within a second, with a light and a button; the tab's numbers, ladder and two taps; Not yet folds it; the welcome card's line; nothing cut at Largest; the arrows reach it; all checks passed");
+  console.log("phaser watch rise: the way to the next Ascension in sight; gate 2's fall tells it within a second, with a light and a button; the tab's numbers, ladder and two taps; the Ascension played out, saved once however it ends, nothing left behind; its capes; Not yet folds it; the welcome card's line; nothing cut at Largest; the arrows reach it; all checks passed");
 } finally {
   await browser.close();
   close();

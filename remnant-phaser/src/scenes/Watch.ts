@@ -9,7 +9,7 @@ import { int } from '../../../remnant/src/core/fmt';
 import Phaser from 'phaser';
 import { loadSave, newSave, writeSave, type PhaserSave } from '../game/save';
 import { settleDay } from '../game/day';
-import { actionAtlas, actionFrame, ACTION_FOOT, ACTION_CELL } from '../game/actionArt';
+import { actionAtlas, actionFrame, freeAtlas, warmAtlas, ACTION_FOOT, ACTION_CELL } from '../game/actionArt';
 import { FOES, type BossId, type FoeKind } from '../game/horde/defs';
 import { sceneOf, LAYER_KEYS, WATCH_BOSSES, type Layer } from '../game/watch/scenes';
 import propsUrl from '../assets/cc0/props.png';
@@ -25,6 +25,7 @@ import { input } from '../../../remnant/src/core/input';
 import { safe, measureSafe } from '../../../remnant/src/ui/safe';
 import * as D from '../game/watch/defs';
 import { WatchUI } from '../game/watch/ui';
+import { plural } from '../game/watch/ascendTab';
 import { simulateAway, applyAway } from '../game/watch/offline';
 import { pace } from '../game/watch/balance';
 import * as A from '../game/watch/ascension';
@@ -33,6 +34,9 @@ import { climb, runDungeon, migrateTower, type Climb, type DungeonId, type Dunge
 import { smoothShake, impact, type Tier } from '../game/feel';
 import { UriWall } from '../game/watch/uriWall';
 import { WallFront, WALL_SEEN } from '../game/watch/wall';
+import { CAPE_STEPS } from '../game/watch/capes';
+import { AscendShow } from '../game/watch/ascendShow';
+import { paintSky } from '../game/watch/dawn';
 import { ShadowBand, pickFoe, SHADOW_ORDER, ESSENCE_OF, BOSS_ESSENCE, UNLOCK_COST, SHADOW_MAX, levelCost, owned, shadowName, type ShadowId } from '../game/watch/shadows';
 import type { EchoRole } from '../../../remnant/src/game/data';
 import { startScene } from '../game/scenes';
@@ -134,6 +138,10 @@ export class Watch extends Phaser.Scene {
   /** The view: its size on the canvas, the zoom it rests at, how much sky stands over the floor (in units), and where the
    * camera is now: it eases after him, and draws in for a staged combo. */
   private view = { w: 1, h: 1, zoom: 1, sky: 0, x: SW / 2, z: 1, hud: 0 };
+  /** The Ascension being played out (game/watch/ascendShow.ts): the wall waits while it is. */
+  rising: AscendShow | null = null;
+  /** The dawn his Ascensions have brought, over each place's furthest layer. */
+  private dawn: Phaser.GameObjects.GameObject[] = [];
   /** What is seen now, in units: the left and right edges, and just under the bar. */
   private seen = { l: 0, r: SW, t: 0 };
   /** The front of the wall, with its lamps. */
@@ -195,13 +203,13 @@ export class Watch extends Phaser.Scene {
     smoothShake(this);
     this.wall = new WallFront(this, FLOOR);
     this.wall.light(A.lampsLit(this.w));
-    this.arm();
+    this.worn = null; this.arm();
     this.hx = HOME; this.cine = null; this.engaged = null; this.running = false; this.abilT = {};
     this.hero = this.add.sprite(HOME, GROUND, this.keys.base, 'idle:0').setOrigin(0.5, ACTION_FOOT / ACTION_CELL).setScale(HERO).setDepth(5);
     this.aura = this.add.image(HOME, GROUND - 22, 'glow').setTint(0xb48cff).setBlendMode(Phaser.BlendModes.ADD).setScale(1.4).setAlpha(0).setDepth(4);
     this.hpBar = this.add.graphics().setDepth(8);
     this.riseLight = this.add.image(40, GROUND + 4, 'glow').setOrigin(0.5, 0.92).setTint(0xffd98a).setBlendMode(Phaser.BlendModes.ADD).setScale(0.85, 4.2).setAlpha(0).setDepth(1);
-    this.riseTold = false;
+    this.riseTold = false; this.rising = null; this.dawn = [];
     this.foes = [];
     for (let i = 0; i < 6; i++) this.foes.push({ img: this.add.image(0, GROUND, 'foes-ashen', 0).setVisible(false).setDepth(4), kind: FOES.husk, id: 'husk', x: 0, hp: 0, max: 1, dmg: 0, speed: 0, alive: false, dying: 0, atkT: 0, animT: 0, flash: 0, strikeT: 0, boss: null, elite: false, chill: 0, liftT: 0 });
     // The shade each stands in: his, then one a foe.
@@ -225,7 +233,7 @@ export class Watch extends Phaser.Scene {
       heal: () => {},
       flare: (x, y, tint, scale) => this.burst(x, y, 0, scale, tint),
     }, GROUND);
-    this.events.once('shutdown', () => { this.uri.destroy(); this.wall.destroy(); });
+    this.events.once('shutdown', () => { this.rising?.destroy(); this.rising = null; this.uri.destroy(); this.wall.destroy(); });
     this.nums = [];
     for (let i = 0; i < 20; i++) this.nums.push({ t: this.add.text(0, 0, '', { fontFamily: READ, fontStyle: '700', fontSize: '22px', color: '#ffffff', stroke: '#0e0d27', strokeThickness: 5 }).setOrigin(0.5).setScale(0.4).setDepth(20).setVisible(false), life: 0, vy: 0 });
     this.bursts = [];
@@ -277,7 +285,13 @@ export class Watch extends Phaser.Scene {
     // The first time: what to do, what grows and what ends it (game/firstCards.ts). The wall waits behind them.
     else if (cardsDue(this.save, 'watch')) { this.cards = firstCards(this.save, 'watch', () => { this.cards = null; }); this.persist(); }
     this.events.once('shutdown', () => { this.cards?.(); this.cards = null; });
-    if (new URLSearchParams(location.search).has('debug')) (window as unknown as { __remnant: Record<string, unknown> }).__remnant = { ...((window as unknown as { __remnant?: Record<string, unknown> }).__remnant ?? {}), game: this.game, watch: this, watchPace: pace, watchPick: pickFoe, watchStats: D.watchStats, watchMigrate: D.migrateWatch, watchAscension: A, watchDefs: D };
+    // A watch that ascended before the wall kept count hears once that it did.
+    if (this.w.ascensions > 0 && this.w.risesSeen === undefined) {
+      this.w.risesSeen = 0;
+      const n = A.lampsLit(this.w);
+      this.time.delayedCall(2200, () => this.ui.toast(`The wall has kept count: ${n} ${n === 1 ? 'lamp' : 'lamps'} lit.`, 4));
+    }
+    if (new URLSearchParams(location.search).has('debug')) (window as unknown as { __remnant: Record<string, unknown> }).__remnant = { ...((window as unknown as { __remnant?: Record<string, unknown> }).__remnant ?? {}), game: this.game, watch: this, watchPace: pace, watchPick: pickFoe, watchStats: D.watchStats, watchMigrate: D.migrateWatch, watchAscension: A, watchDefs: D, settings };
   }
 
   /** The wall fills the top half of an upright phone, the bar over its sky and the panel below; sideways, the left half,
@@ -364,14 +378,38 @@ export class Watch extends Phaser.Scene {
       this.props.push(img.setOrigin(0.5, 1).setScale(p.s * PROP).setDepth(p.front ? 6 : 2));
     }
     this.cameras.main.setBackgroundColor(sc.back ?? 0x07060a);
-    this.wall.build(sc.ground);
+    const look = A.riseLook(this.w.ascensions);
+    this.wall.build(sc.ground, look.course, CAPE_STEPS[A.capeOf(this.w)].dye);
+    // The dawn, thin over the furthest layer: a rose edge at first, gold by the eighth, and the sun behind it.
+    for (const o of this.dawn) o.destroy();
+    this.dawn = [];
+    if (look.sky > 0) {
+      const key = paintSky(this, 'wt-dawn', 4, 64, look.sky), sun = 0.1 + 0.24 * look.sky;
+      this.dawn.push(this.add.image(SW / 2, FLOOR, key).setOrigin(0.5, 1).setDisplaySize(SW + OVER * 2, sky).setAlpha(0.1 + 0.25 * look.sky).setDepth(-8.95),
+        this.add.image(212, FLOOR - 24 - 34 * look.sky, 'glow').setTint(0xffd890).setBlendMode(Phaser.BlendModes.ADD).setScale(3.4, 2.6).setAlpha(sun).setDepth(-8.94));
+    }
   }
 
-  /** His sword: the blade he wields from the armoury, baked into his atlas (and the Mantle's). */
+  /** Him as he stands now: the blade he wields from the armoury and the cape his Ascensions gave him, baked into his
+   * atlas (the Mantle's is its own cape). The sheet of a cape taken off is let go. */
   arm() {
-    const b = D.bladeOf(this.w);
-    this.keys.base = actionAtlas(this, 'elior', 'blade', false, true, null, b);
+    const b = D.bladeOf(this.w), old = this.keys.base, was = this.worn;
+    this.worn = CAPE_STEPS[A.capeOf(this.w)].cape;
+    this.keys.base = actionAtlas(this, 'elior', 'blade', false, true, this.worn, b);
     this.keys.mantle = actionAtlas(this, 'elior', 'blade', true, true, null, b);
+    if (!was || was === this.worn) return;
+    this.hero?.setTexture(this.keys.base, 'idle:0');
+    for (const g of this.ghosts) { g.life = 0; g.img.setTexture(this.keys.base, 'idle:0').setVisible(false); }
+    freeAtlas(this, old, was);
+  }
+  private worn: string | null = null;
+  /** Wear a cape he has earned (a step of CAPE_STEPS); the newest follows the Ascensions on. */
+  wearCape(step: number) {
+    const top = A.riseLook(this.w.ascensions).cape;
+    if (step > top) return;
+    if (step === top) delete this.w.look; else this.w.look = step;
+    this.arm(); this.buildScene();
+    this.persist();
   }
 
   /** The sheet he is drawn from now (the Hero tab's picture reads it too). */
@@ -476,6 +514,14 @@ export class Watch extends Phaser.Scene {
     // A controller's buttons drive the panel (the shared menu navigation; game/watch/ui.ts).
     input.poll(); input.flush();
     if (this.cards) return;
+    if (this.rising) {
+      const dt = Math.min(delta / 1000, 0.05);
+      if (this.stopT > 0) this.stopT -= dt; else this.tick(dt);
+      this.wall.tick(dt, calmMotion());
+      return;
+    }
+    // His next look is drawn a little at a time while the Ascend tab is open, so the Ascension need not stop for it.
+    if (this.ui.ascendOpen) this.warmNext();
     const dt = Math.min(delta / 1000, 0.05), n = this.cine ? 1 : this.w.speed ?? 1;
     // A heavy ability's blow holds the world a moment (its light plays on).
     if (this.stopT > 0) { this.stopT -= dt; this.stepFx(dt); this.stepCam(dt); return; }
@@ -494,6 +540,7 @@ export class Watch extends Phaser.Scene {
 
   /** One step of the wall (tests call it directly to fast-forward). */
   tick(dt: number) {
+    if (this.rising) { this.stepFx(dt); this.rising.tick(dt); return; }
     if (!this.inFrame) this.st = null;
     const w = this.w, st = this.stats();
     const mantle = this.mantleT > 0;
@@ -610,7 +657,7 @@ export class Watch extends Phaser.Scene {
 
   /** A tap on the wall: one more quick blow. */
   private tap() {
-    if (this.tapCd > 0 || this.fallen > 0) return;
+    if (this.tapCd > 0 || this.fallen > 0 || this.rising) return;
     const f = this.front();
     if (!f || f.x > this.hx + REACH + 30) return;
     this.tapCd = 0.15;
@@ -1098,27 +1145,63 @@ export class Watch extends Phaser.Scene {
     return true;
   }
 
-  ascend() {
+  /** The Ascension itself: the run given up, the Seals and what they bring his at once, and saved. `staged`: the show
+   * sets the new wall in place in its own time (`settle`). */
+  ascend(staged = false) {
     const w = this.w, seals = D.sealsNow(w);
     if (seals <= 0) return;
     w.seals += seals; w.ascensions++;
-    // The Forced March (the Ascension tree) begins the new watch further on.
+    // The Forced March (the Ascension tree) begins the new watch further on; the road up to here is known now.
     const start = A.ascendBonus(w).start;
+    w.lastBest = w.best;
     w.stage = start; w.best = start; w.coins = 0; w.up = {}; w.auto = true;
-    this.changed(); this.wall.light(A.lampsLit(w));
-    this.hp = D.watchStats(w).maxHp; this.mantleT = 0; this.fallen = 0;
-    this.gate = 0; this.riseTold = false; this.tweens.killTweensOf(this.riseLight); this.riseLight.setAlpha(0);
-    this.startStage(start);
-    this.flash(260, 255, 230, 170);
-    sfx('levelup'); this.ui.toast(`Ascended · ${w.seals} Seals strengthen every blow and coin`, 3.2);
+    this.changed();
     this.persist();
+    if (!staged) this.settle();
   }
 
-  /** The Ascend tab's second tap: the staged Ascension hangs here, between what he was and what he is. */
+  /** The new watch on the wall: his look, its stone and lamps, its first stage. */
+  private settle() {
+    const w = this.w;
+    this.arm(); this.wall.light(A.lampsLit(w));
+    this.hp = D.watchStats(w).maxHp; this.mantleT = 0; this.fallen = 0; this.shot = null; this.engaged = null; this.hx = HOME; this.face = 1;
+    this.gate = 0; this.riseTold = false; this.tweens.killTweensOf(this.riseLight); this.riseLight.setAlpha(0);
+    this.startStage(w.stage);
+    music.play(sceneOf(this.gate).music);
+  }
+
+  /** The Ascend tab's second tap: he ascends (done and saved before anything moves), and it is played out on the wall. */
   beginAscension() {
     const v = D.ascendView(this.w);
-    if (!v.ready) return;
-    this.ascend();
+    if (!v.ready || this.rising) return;
+    const w = this.w, seen = w.risesSeen ?? 0, n = w.ascensions + 1, full = seen < 3 || (!!v.gift && (v.gift.id !== 'lamp' || n === A.LAMPS_MAX));
+    w.risesSeen = seen + 1;
+    this.ascend(true);
+    // The fight stops where it stands.
+    this.cine = null; this.shot = null; this.stopT = 0; this.mantleT = 0; this.tweens.killTweensOf(this.dim); this.dim.setAlpha(0);
+    this.band.rest(); this.uri.tick(0, false, 0, false, false); this.hpBar.clear(); this.aura.setAlpha(0);
+    for (const s of this.shades) s.setVisible(false);
+    this.ui.hush(true);
+    const watch = this;
+    this.rising = new AscendShow({
+      sc: this, hero: this.hero, shade: this.shades[0], ground: GROUND, floor: FLOOR, get hx() { return watch.hx; },
+      key: () => this.lookNow(), foes: this.foes, front: () => this.props.filter((p) => p.depth > 5), wall: this.wall, sparks: this.sparks,
+      rest: () => { const c = this.view; return { w: c.w, h: c.h, zoom: c.zoom, x: c.x, floor: c.h - WALL_SEEN * c.zoom, sky: c.sky }; },
+      settle: () => this.settle(), flash: (ms, r, g, b) => this.flash(ms, r, g, b), land: () => this.land('huge'),
+      done: () => {
+        this.rising = null; this.fit(); this.ui.hush(false);
+// The full one has said it on its card.
+        if (!full) this.ui.toast(`The ${A.nth(n + 1)} watch · +${plural(v.seals, 'Seal')}${v.gift ? ` · ${v.gift.name}` : ''}`, 3.4);
+      },
+    }, v, n, full);
+  }
+
+  /** Draw the look the next Ascension brings, some of it each frame. */
+  private warmNext() {
+    const w = this.w;
+    if (w.best < D.readyAt(w) || w.look !== undefined) return;
+    const cape = CAPE_STEPS[A.riseLook(w.ascensions + 1).cape].cape;
+    if (cape !== this.worn) warmAtlas(this, performance.now() + 3, () => actionAtlas(this, 'elior', 'blade', false, true, cape, D.bladeOf(w)));
   }
 
   leave() {

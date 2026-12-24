@@ -239,5 +239,8 @@ export class ShadowBand {
     b.img.setPosition(x, b.y0).setTint(tint).setScale(0.12).setVisible(true);
   }
 
+  /** Out of sight, and nothing in the air (while he ascends, or rises again). */
+  rest() { for (const m of this.members) m.img.setVisible(false); this.g.clear(); for (const b of this.bolts) { b.t = -1; b.img.setVisible(false); } }
+
   destroy() { for (const m of this.members) m.img.destroy(); this.g.destroy(); for (const b of this.bolts) b.img.destroy(); }
 }

@@ -5,6 +5,7 @@
 // kind for each of the eight places, and rise in rank as they drop again; he wears a few at a time. Pure numbers and the
 // save (type-only import from defs, so no import cycle); the stats fold the bonuses in (defs.ts watchStats).
 import type { WatchSave } from './defs';
+import { CAPE_STEPS } from './capes';
 
 // ---------------------------------------------------------------- what each Ascension brings
 
@@ -33,6 +34,19 @@ export function giftAt(n: number): Gift | null {
   return { at: n, id: 'lamp', name: `The ${nth(n)} lamp`, line: n === LAMPS_MAX ? 'Every lamp on the wall is lit.' : 'One more lamp burns on the wall.', icon: 'M12 3c3.5 4 3.5 7 0 10-3.5-3-3.5-6 0-10zM6 15h12l-2.5 5h-7z' };
 }
 export const nextGift = (w: WatchSave) => giftAt(w.ascensions + 1);
+
+// ---------------------------------------------------------------- how it shows
+
+/** What `n` Ascensions leave to be seen, on him and on his wall. `cape`: a step of CAPE_STEPS. `sky`: how far the dawn has
+ * come, 0 to 1. `course`: the wall mended (1), its banners hung (2), its carved course (3), gold along the walk (4), and
+ * gold on every merlon (5). */
+export interface RiseLook { cape: number; lamps: number; sky: number; course: number }
+const COURSES = [2, 4, 6, 8, 12];
+export function riseLook(n: number): RiseLook {
+  return { cape: CAPE_STEPS.filter((c) => n >= c.at).length - 1, lamps: Math.min(n, LAMPS_MAX), sky: Math.min(1, n / 8), course: COURSES.filter((at) => n >= at).length };
+}
+/** The cape he wears on the wall: the last one earned, or the earned one the player chose. */
+export const capeOf = (w: WatchSave) => Math.min(w.look ?? 99, riseLook(w.ascensions).cape);
 
 // ---------------------------------------------------------------- the tree
 

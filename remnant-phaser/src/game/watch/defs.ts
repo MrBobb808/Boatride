@@ -7,7 +7,7 @@ import type { EchoRole } from '../../../../remnant/src/game/data';
 import type { ShadowId } from './shadows';
 import type { DailySave, TallyId } from './daily';
 import { featBonus, FEAT } from './feats';
-import { ascendBonus, migrateAscension, nextGift, type Gift, type NodeId, type RelicId } from './ascension';
+import { ascendBonus, hasGift, migrateAscension, nextGift, riseLook, type Gift, type NodeId, type RelicId } from './ascension';
 
 /** What the Watch keeps in the journey's save (`PhaserSave.watch`, optional, so saves stay compatible). */
 export interface WatchSave {
@@ -63,6 +63,14 @@ export interface WatchSave {
   relics?: Partial<Record<RelicId, number>>;
   worn?: RelicId[];
   relicPity?: number;
+  /** The best stage of the watch before this one (the Known Road is known up to there). */
+  lastBest?: number;
+  /** Tobiah buys the cheapest upgrade by himself (the third Ascension's gift; off until asked for). */
+  autoBuy?: boolean;
+  /** The cape chosen on the Hero tab (a step of CAPE_STEPS), or none for the last one earned. */
+  look?: number;
+  /** Ascensions seen played out (the first three play in full). None on a save from before they were staged. */
+  risesSeen?: number;
   /** The tower's floors cleared, and today's dungeon keys (tower.ts). */
   tower?: number;
   keys?: import('./tower').KeysSave;
@@ -88,6 +96,11 @@ export function migrateWatch(w: WatchSave) {
   if (w.feats !== undefined) w.feats = Array.isArray(w.feats) ? [...new Set(w.feats.filter((id) => typeof id === 'string' && FEAT[id]))] : [];
   if (w.title !== undefined && !w.feats?.includes(w.title)) delete w.title;
   if (w.fresh !== true) delete w.fresh;
+  // The watch before this one: a save from before it was kept knows only the best of them all.
+  w.lastBest = w.ascensions > 0 ? Math.min(w.bestEver, Math.floor(typeof w.lastBest === 'number' ? n(w.lastBest) : w.bestEver)) : 0;
+  w.autoBuy = w.autoBuy === true && hasGift(w, 'count');
+  if (w.look !== undefined && !(Number.isInteger(w.look) && w.look >= 0 && w.look < riseLook(w.ascensions).cape)) delete w.look;
+  if (w.risesSeen !== undefined) w.risesSeen = Math.floor(n(w.risesSeen));
   migrateAscension(w);
   // Shadows used to join by level alone: an older watch keeps as many as it had, raised and in the team.
   if (!w.shadows) {
