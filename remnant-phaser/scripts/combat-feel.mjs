@@ -20,7 +20,8 @@ try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('404')) errors.push(m.text()); });
-  await page.goto(base + '?debug&nostory&autostart&fresh');
+  // fixedstep: a frame is 1/60 s of game however long this machine takes to draw it, so an effect is seen in all its steps.
+  await page.goto(base + '?debug&nostory&autostart&fresh&fixedstep');
   await until(page, () => window.__remnant?.world?.player?.onGround);
   await E(page, () => window.__remnant.world.loadRoom('ashen_road', 'left'));
   await until(page, () => { const p = window.__remnant.world.player; return p.onGround && p.state === 'free' && !window.__remnant.world.transitioning; });
@@ -78,10 +79,11 @@ try {
   const arc = await E(page, async () => {
     const w = window.__remnant.world, seen = new Set();
     w.player.placeAt(window.target.x - 22, window.target.y, 1);
-    await new Promise((r) => setTimeout(r, 300));
-    const stop = Date.now() + 1200;
+    const frame = () => new Promise((r) => requestAnimationFrame(r));
+    for (let i = 0; i < 90 && !(w.player.state === 'free' && w.player.onGround && !w.player.slash.visible); i++) await frame();
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyJ' }));
-    while (Date.now() < stop) { if (w.player.slash.visible) seen.add(Number(w.player.slash.frame.name)); await new Promise((r) => requestAnimationFrame(r)); }
+    // From the press until the arc has come and gone.
+    for (let i = 0; i < 90 && (!seen.size || w.player.slash.visible); i++) { if (w.player.slash.visible) seen.add(Number(w.player.slash.frame.name)); await frame(); }
     w.burst(w.player.x, w.player.feet - 30, 3);
     const parry = w.visuals.bursts.find((b) => b.t >= 0 && b.row === 3);
     return { frames: [...seen].sort((a, b) => a - b), parry: !!parry };
