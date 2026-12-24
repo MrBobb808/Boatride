@@ -22,7 +22,7 @@ import { music } from '../classic/shim/music';
 import { sfx } from '../../../remnant/src/audio/audio';
 import { haptic } from '../../../remnant/src/core/haptics';
 import { input } from '../../../remnant/src/core/input';
-import { shakeScale } from '../classic/shim/settings';
+import { settings, shakeScale } from '../classic/shim/settings';
 import { smoothShake, frameFreeFollow, impact, type Tier } from '../game/feel';
 import { BIOMES, BOSS_HP, BOSS_NAMES, FOES, HEROES, WEAPONS, EVOLUTIONS, PASSIVES, RELICS, RELIC_SLOTS, stageTime, stageHp, stageDmg, type Biome, type HeroId, type BossId, type LandId, type PassiveId, type WeaponId } from '../game/horde/defs';
 import { Terrain, hordeTextures } from '../game/horde/ground';
@@ -37,6 +37,8 @@ import { monarch } from '../game/horde/monarchs';
 import { Hazards } from '../game/horde/hazards';
 import { Elites } from '../game/horde/elites';
 import { Fall } from '../game/horde/fall';
+import { GIFTS, GIFTS_MOST, GIFT_IDS, GIFT_LEVELS, Gleaner, GLEAN_HEAL, LAMP, STILL, TWO, type GiftId } from '../game/horde/gifts';
+import { cardTile, kindMark, type Kind } from '../game/horde/cards';
 import { Waves, FIELD } from '../game/horde/waves';
 import { FieldLight } from '../game/horde/light';
 import { Dangers, FLOOD } from '../game/horde/dangers';
@@ -79,7 +81,7 @@ const PICTURE: Record<WeaponId | PassiveId, string> = { blade: 'sword', bow: 'bo
   might: 'aggressive', swift: 'boot', haste: 'rush', reach: 'reach', vigor: 'heart', renewal: 'heal', magnet: 'recall', fortune: 'star', precision: 'target', plenty: 'plus', armor: 'shield' };
 const KEPT: Record<BoardId, string> = { might: 'sword', vigor: 'heart', haste: 'gauntlet', reach: 'reach', redraw: 'recall', banish: 'defensive', headstart: 'jump' };
 
-type Choice = { kind: 'weapon'; id: WeaponId } | { kind: 'passive'; id: PassiveId } | { kind: 'boon'; id: 'heal' | 'silver' };
+type Choice = { kind: 'weapon'; id: WeaponId } | { kind: 'passive'; id: PassiveId } | { kind: 'boon'; id: 'heal' | 'silver' } | { kind: 'gift'; id: GiftId };
 /** A choice's name for banishing. */
 const key = (c: Choice) => `${c.kind}:${c.id}`;
 
@@ -141,6 +143,15 @@ export class Horde extends Phaser.Scene {
   private deedNews: string[] = [];
   /** The next card is a gift, not a level: its title. */
   private giftName = '';
+  /** The run's gifts (game/horde/gifts.ts), those still to be offered, and what two of them count: gems, and seconds stood still. */
+  gifts = new Set<GiftId>();
+  private giftsDue = 0;
+  private gleaner = new Gleaner();
+  gleaned = 0;
+  private stillT = 0;
+  private get stood() { return this.gifts.has('still') && this.stillT >= STILL.after; }
+  private stillRing!: Phaser.GameObjects.Image;
+  private get switchCd() { return 5 * (this.gifts.has('two') ? TWO.cd : 1); }
   /** AUTO did the walking this frame. */
   steered = false;
   /** A card is open: the field holds still. */
@@ -223,9 +234,9 @@ export class Horde extends Phaser.Scene {
   private get d() { return this.heroD[this.heroId]; }
   /** A hero's strength from the journey: its attack, compressed so a strong save is strong but never untouchable. */
   private power(id: HeroId) { return Math.pow(Math.max(1, this.heroD[id].atk / 10), 0.8); }
-  get dmgMult() { return this.power(this.heroId) * (1 + 0.12 * this.passives.might) * this.bb.dmg * (this.formT > 0 ? KIT[this.heroId].form[0] : 1); }
+  get dmgMult() { return this.power(this.heroId) * (1 + 0.12 * this.passives.might) * this.bb.dmg * (this.formT > 0 ? KIT[this.heroId].form[0] : 1) * (this.stood ? STILL.more : 1); }
   get cdMult() { return (1 - 0.08 * this.passives.haste) * this.bb.cd * (this.formT > 0 ? KIT[this.heroId].form[1] : 1); }
-  get areaMult() { return 1 + 0.12 * this.passives.reach; }
+  get areaMult() { return (1 + 0.12 * this.passives.reach) * (this.stood ? STILL.more : 1); }
   get plenty() { return this.passives.plenty; }
   private get speed() { return 96 * (this.chillT > 0 ? 0.55 : 1) * (this.dangers.wet(this.hero.x, this.hero.y) ? FLOOD.slow : 1) * (1 + 0.08 * this.passives.swift) * (this.formT > 0 ? KIT[this.heroId].form[2] : 1); }
   private get crit() { return Math.min(0.6, this.d.crit + 0.06 * this.passives.precision); }
@@ -277,6 +288,7 @@ export class Horde extends Phaser.Scene {
     this.dangers = new Dangers(this);
     this.gate = new RestGate(this);
     this.elites = new Elites(this);
+    this.stillRing = this.wl(this.add.image(0, 0, 'hz-ring').setVisible(false).setTint(0xfff0b8).setBlendMode(Phaser.BlendModes.ADD).setDepth(-28500));
     this.fallen = new Fall(this);
     this.event.seed = `run:${Math.random()}`;
     // The scene object outlives a run left mid-fight.
@@ -334,6 +346,7 @@ export class Horde extends Phaser.Scene {
     this.stage = 1; this.stageT = 0; this.level = 1; this.xp = 0; this.kills = 0; this.silver = 0; this.gemXp = 0; this.loot = [];
     for (const k of Object.keys(this.passives) as PassiveId[]) this.passives[k] = 0;
     this.gauges = { elior: 0, tirzah: 0, uri: 0, barak: 0 }; this.rerolls = 3 + this.bb.redraws; this.banishes = 3 + this.bb.banishes; this.banned = new Set(); this.tagUntil = 0; this.tags = this.trinities = this.evolutions = 0; this.formT = 0; this.formUses = 0; this.prayed = false; this.starred = false; this.uriLevels = 0; this.barakLevels = 0; this.dead = false; this.banked = false; this.pendingLevels = 0; this.eventEmbers = 0; this.deedNews = []; this.giftName = ''; this.giftRelic = false; this.crossed = []; this.nextLand = null; this.folk = 0; this.rich = 1; this.openT = 0; this.met = {}; this.cine = 0;
+    this.gifts.clear(); this.giftsDue = 0; this.gleaner.clear(); this.gleaned = 0; this.stillT = 0;
     this.maxHp = this.hp = this.baseMaxHp();
     this.cds = { dash: 0, skill: 0, form: 0, switch: 0 };
   }
@@ -510,11 +523,11 @@ export class Horde extends Phaser.Scene {
     this.loot.push(spoil);
     this.silver += Math.round(40 * this.stage * this.fortune);
     // A broken crown evolves a ready weapon too, and grants a redraw and a banish.
-    this.evolve();
+    const grew = this.evolve(true);
     this.rerolls++; this.banishes++;
     this.welcome(FOLK.monarch);
     this.ui.banners(`${b.name[0]}${b.name.slice(1).toLowerCase()} falls`, 'Its crown is broken', 2.2, 'foe');
-    if (spoil.legend && LEGENDS[spoil.legend]) { const id = spoil.legend; this.time.delayedCall(1300, () => { sfx('lootRare'); this.ui.banners(`${rankedName(this.save, id).toUpperCase()}`, `${ITEMS[spoil.item!].name} · a Legendary Power, banked with the run. ${teachLine(this.save, spoil)}`, 2.4, 'foe'); }); }
+    if (!grew && spoil.legend && LEGENDS[spoil.legend]) { const id = spoil.legend; this.time.delayedCall(1300, () => { sfx('lootRare'); this.ui.banners(`${rankedName(this.save, id).toUpperCase()}`, `${ITEMS[spoil.item!].name} · a Legendary Power, banked with the run. ${teachLine(this.save, spoil)}`, 2.4, 'foe'); }); }
     this.boss = null;
     music.play('victory');
     // Every foe on the field falls with it, swept away from where it stood, and every gem flies home.
@@ -550,8 +563,13 @@ export class Horde extends Phaser.Scene {
       this.hero.x += this.hero.vx * dt; this.hero.y += this.hero.vy * dt;
       this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.005 * this.passives.renewal * dt);
       this.spawning(dt);
-      this.arsenal.update(dt);
+      // Stand Still: half a second without a step.
+      const was = this.stood; this.stillT = mx || my || this.dashT > 0 ? 0 : this.stillT + dt;
+      if (!was && this.stood) { this.arsenal.wave(this.hero.x, this.hero.y, 0.7, 0xfff0b8); sfx('shieldFaith', { vol: 0.3 }); }
+      this.arsenal.update(dt, raw);
     }
+    this.stillRing.setVisible(this.stood && !this.dead);
+    if (this.stood) this.stillRing.setPosition(this.hero.x, this.hero.y).setScale(0.72, 0.58).setAlpha(0.55);
     this.hero.update(dt, mx, my, this.dashT > 0, this.invuln > 0);
     const view = this.cameras.main.worldView;
     this.stageLight(real);
@@ -583,7 +601,7 @@ export class Horde extends Phaser.Scene {
       hp: this.hp, maxHp: this.maxHp, xp: this.xp, xpNext: this.xpNext, level: this.level,
       stage: this.stage, time: Math.max(0, this.stageEnd - this.stageT), stageTime: this.stageEnd, folk: this.folk, kills: this.kills, silver: this.silver,
       hero: KIT[this.heroId].name, heroId: this.heroId, other: KIT[other].name,
-      cd: { dash: this.cds.dash / (1.8 * this.cdMult), skill: this.cds.skill / this.skillCd(), form: 0, switch: this.cds.switch / 5 },
+      cd: { dash: this.cds.dash / (1.8 * this.cdMult), skill: this.cds.skill / this.skillCd(), form: 0, switch: this.cds.switch / this.switchCd },
       gauge: this.gauge, form: this.formT / FORM_TIME, gauges: HEROES.map((id) => this.gauges[id]), trinity: this.trinityReady && this.formT <= 0, tag: this.tagOpen,
       boss: this.boss && this.boss.known > 0 ? { name: this.boss.name, title: this.boss.title, hp: this.boss.hp * this.boss.known, max: this.boss.maxHp } : null,
       event: this.event.line,
@@ -735,6 +753,8 @@ export class Horde extends Phaser.Scene {
     for (let i = 0; i < 3; i++) this.hero.ghost(x0 + (x1 - x0) * (i / 3), y0 + (y1 - y0) * (i / 3), 0.18 + i * 0.06);
     this.hero.x = x1; this.hero.y = y1;
     if (Math.abs(dx) > 0.1) this.hero.face = dx > 0 ? 1 : -1;
+    // A Lamp to the Feet: the way he went burns.
+    if (this.gifts.has('lamp')) for (let i = 0; i < 4; i++) this.arsenal.burn(x0 + (x1 - x0) * (i / 3), y0 + (y1 - y0) * (i / 3), LAMP.r * this.areaMult, LAMP.dmg, LAMP.sec);
     this.dashT = 0.1; this.invuln = Math.max(this.invuln, 0.35); this.cds.dash = 1.8 * this.cdMult;
     this.swarm.clearShots(x0, y0 - 10, 30); this.swarm.clearShots(x1, y1 - 10, 30);
     if (this.heroId === 'elior') this.arsenal.phantomStep(x0, y0, x1, y1);
@@ -787,7 +807,7 @@ export class Horde extends Phaser.Scene {
     // The hero in play carries back to the journey, Uri too now that he fights there.
     this.save.playableHero = next;
     this.shaman.show(next === 'uri');
-    this.cds.switch = 5; this.cds.skill = Math.min(this.cds.skill, 2);
+    this.cds.switch = this.switchCd; this.cds.skill = Math.min(this.cds.skill, 2);
     this.invuln = Math.max(this.invuln, 0.5);
     this.arsenal.landing();
     sfx('teleport', { vol: 0.6 }); haptic('select');
@@ -797,7 +817,7 @@ export class Horde extends Phaser.Scene {
   }
 
   /** A switch lands as a tag combo for the next moment or two after a skill, a transformation or a Phantom chain. */
-  tagWindow(sec = 1.6) { this.tagUntil = this.time.now / 1000 + sec; }
+  tagWindow(sec = 1.6) { this.tagUntil = this.time.now / 1000 + sec + (this.gifts.has('two') ? TWO.tag : 0); }
   get tagOpen() { return this.time.now / 1000 < this.tagUntil; }
 
   /**
@@ -826,7 +846,7 @@ export class Horde extends Phaser.Scene {
     }
     // A good tag feeds the one arriving, and the switch comes back sooner.
     this.gauges[next] = Math.min(1, this.gauges[next] + 0.15);
-    this.cds.switch = 3;
+    this.cds.switch = Math.min(3, this.switchCd);
     this.ui.banners('TAG COMBO', name, 1.2);
     this.impact(x, y - 16, 1);
   }
@@ -871,7 +891,7 @@ export class Horde extends Phaser.Scene {
   /** A weapon's blow on a foe: the hero's strength, the run's Might, a chance to strike true. True if it fell. */
   damage(f: Foe, base: number, dx: number, dy: number, knock: number) {
     if (!f.alive || this.hush) return false;
-    const crit = Math.random() < this.crit, dmg = base * this.dmgMult * (crit ? 1.6 + this.d.critDmg * 0.5 : 1);
+    const crit = Math.random() < this.crit, dmg = base * this.dmgMult * (crit ? 1.6 + this.d.critDmg * 0.5 : 1) * (this.gifts.has('firstfruits') && f.hp >= f.maxHp ? 2 : 1);
     f.hp -= dmg; f.flashT = 0.06;
     // A ward holds its bearer where it stands, until it is struck through.
     if (f.ward > 0) { f.slowT = 0; if ((f.ward -= dmg) <= 0) this.elites.broke(f); }
@@ -949,7 +969,8 @@ export class Horde extends Phaser.Scene {
       const xp = v * this.fortune * GEM * this.rich;
       this.xp += xp; this.gemXp += xp;
       sfx('pickup', { vol: 0.15, gap: 40, pitch: 1 + Math.min(0.5, v * 0.05) });
-      while (this.xp >= this.xpNext) { this.xp -= this.xpNext; this.level++; this.pendingLevels++; }
+      while (this.xp >= this.xpNext) { this.xp -= this.xpNext; this.level++; this.pendingLevels++; if (GIFT_LEVELS.includes(this.level)) this.giftsDue++; }
+      if (this.gifts.has('gleaning') && this.gleaner.gem(this.clock)) { this.gleaned++; this.heal(GLEAN_HEAL); this.arsenal.wave(this.hero.x, this.hero.y, 0.6, 0x9cf0b4); sfx('heal', { vol: 0.35 }); }
     } else if (kind === 'coin') { this.silver += v; sfx('loot', { vol: 0.25, gap: 50 }); }
     else if (kind === 'heart') { this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.2); sfx('heal', { vol: 0.5 }); }
     else if (kind === 'cache') this.openCache();
@@ -977,15 +998,19 @@ export class Horde extends Phaser.Scene {
   }
 
   /** Evolve the first ready weapon: its banner, its verse (if it has one), an impact frame. False if none was ready. */
-  evolve() {
+  /** `fell`: a monarch's fall brings it, which is already slow. */
+  evolve(fell = false) {
     const id = this.evolvable();
     if (!id) return false;
     this.arsenal.evolved.add(id); this.evolutions++;
     const e = EVOLUTIONS[id];
-    this.ui.banners(e.name.toUpperCase(), e.verse ?? e.desc, 2.6);
-    this.ui.toast(`${WEAPONS[id].name} evolved · ${e.desc}`);
+    const still = calmMotion(), x = this.hero.x, y = this.hero.y;
+    // The world waits a second while a sun opens behind him and the horde is thrown back; then it is named.
+    this.arsenal.dawning(x, y, still); this.arsenal.shove(x, y, 120, 340); this.arsenal.wave(x, y, 1.6, 0xffe0a0, true);
     sfx('levelup'); sfx('transform', { vol: 0.5 }); haptic('phase');
-    this.impact(this.hero.x, this.hero.y - 16, 1);
+    this.invuln = Math.max(this.invuln, 0.6);
+    this.time.delayedCall(still ? 1 : fell ? 1300 : 450, () => { this.ui.banners(e.name.toUpperCase(), e.verse ?? e.desc, 2.6, 'foe'); this.ui.toast(`${WEAPONS[id].name} evolved · ${e.desc}`); });
+    if (!fell && !still) { this.impactCd = 0; this.impact(x, y - 16, 1); this.slowMo(0.15, 0.7); }
     return true;
   }
 
@@ -995,6 +1020,17 @@ export class Horde extends Phaser.Scene {
   private choices(relics = false): Choice[] {
     const three = this.deal(relics);
     return relics && three.every((c) => c.kind === 'boon') ? this.deal(false) : three;
+  }
+  /** The weapon carried whose partner this passive is, not yet evolved. */
+  private pairOf(id: PassiveId) { return (Object.keys(EVOLUTIONS) as WeaponId[]).find((w) => EVOLUTIONS[w].with === id && this.arsenal.level(w) > 0 && !this.arsenal.evolved.has(w)); }
+  /** Is a weapon at its last level waiting for this passive? */
+  private waits(id: PassiveId) { return (Object.keys(EVOLUTIONS) as WeaponId[]).some((w) => EVOLUTIONS[w].with === id && this.arsenal.level(w) >= 6 && !this.arsenal.evolved.has(w)); }
+  /** Three gifts not yet had (nor banished); fewer than three left and the usual card comes instead. */
+  private giftDeal(): Choice[] {
+    const left = this.gifts.size >= GIFTS_MOST ? [] : GIFT_IDS.filter((id) => !this.gifts.has(id) && !this.banned.has(key({ kind: 'gift', id }))), out: Choice[] = [];
+    if (left.length < 3) return [];
+    while (out.length < 3) out.push({ kind: 'gift', id: left.splice(Math.floor(Math.random() * left.length), 1)[0] });
+    return out;
   }
   private deal(only: boolean): Choice[] {
     const a = this.arsenal, own = KIT[this.heroId].weapon, all: { c: Choice; w: number }[] = [];
@@ -1006,7 +1042,8 @@ export class Horde extends Phaser.Scene {
       if (lv > 0 && lv < 6) pool.push({ c: { kind: 'weapon', id }, w: 3 });
       else if (!lv && relics.length < RELIC_SLOTS) pool.push({ c: { kind: 'weapon', id }, w: 2 });
     }
-    if (!only) for (const id of Object.keys(PASSIVES) as PassiveId[]) if (this.passives[id] < PASSIVES[id].max) pool.push({ c: { kind: 'passive', id }, w: 2 });
+    // The partner a finished weapon still waits for comes three times as often.
+    if (!only) for (const id of Object.keys(PASSIVES) as PassiveId[]) if (this.passives[id] < PASSIVES[id].max) pool.push({ c: { kind: 'passive', id }, w: 2 * (!this.passives[id] && this.waits(id) ? 3 : 1) });
     const out: Choice[] = [];
     while (out.length < 3 && all.length) {
       let r = Math.random() * all.reduce((s, p) => s + p.w, 0), i = 0;
@@ -1019,18 +1056,18 @@ export class Horde extends Phaser.Scene {
   }
 
   /** A choice as its card says it: its name and picture, how far it has come, what this step does, what it can become. */
-  private describe(c: Choice): { name: string; icon: string; tag: string; have: number; max: number; does: string; last: string } {
+  private describe(c: Choice): { name: string; icon: string; kind: Kind; tag: string; have: number; max: number; does: string; last: string } {
     if (c.kind === 'weapon') {
-      const def = WEAPONS[c.id], lv = this.arsenal.level(c.id), e = EVOLUTIONS[c.id], max = def.levels.length + 1;
-      return { name: def.name, icon: PICTURE[c.id], tag: lv ? `Level ${lv + 1} of ${max}` : 'New', have: lv, max, does: lv ? def.levels[lv - 1] : def.desc, last: `With ${PASSIVES[e.with].name}, becomes ${e.name}` };
+      const def = WEAPONS[c.id], lv = this.arsenal.level(c.id), e = EVOLUTIONS[c.id], max = def.levels.length + 1, has = this.passives[e.with] > 0, partner = PASSIVES[e.with].name;
+      return { name: def.name, icon: PICTURE[c.id], kind: 'weapon', tag: lv ? `Level ${lv + 1} of ${max}` : 'New', have: lv, max, does: lv ? def.levels[lv - 1] : def.desc, last: has ? `${partner}: you have it. ${lv + 1 >= max ? 'The next chest evolves it' : `Evolves at level ${max}`}` : `Needs ${partner} to evolve` };
     }
     if (c.kind === 'passive') {
-      const p = PASSIVES[c.id], lv = this.passives[c.id];
+      const p = PASSIVES[c.id], lv = this.passives[c.id], pair = this.pairOf(c.id), at = pair ? this.arsenal.level(pair) : 0;
       // A passive that will evolve a weapon already carried says so.
-      const pair = (Object.keys(EVOLUTIONS) as WeaponId[]).find((w) => EVOLUTIONS[w].with === c.id && this.arsenal.level(w) > 0 && !this.arsenal.evolved.has(w));
-      return { name: p.name, icon: PICTURE[c.id], tag: lv ? `Level ${lv + 1} of ${p.max}` : 'New', have: lv, max: p.max, does: p.desc, last: pair ? `With ${WEAPONS[pair].name}, becomes ${EVOLUTIONS[pair].name}` : '' };
+      return { name: p.name, icon: PICTURE[c.id], kind: pair ? 'partner' : 'passive', tag: lv ? `Level ${lv + 1} of ${p.max}` : 'New', have: lv, max: p.max, does: p.desc, last: pair ? (at >= 6 ? `${WEAPONS[pair].name} waits only for this` : `${WEAPONS[pair].name} evolves with it at level 6`) : '' };
     }
-    return c.id === 'heal' ? { name: 'Rest', icon: 'heart', tag: 'Boon', have: 0, max: 0, does: 'Recover half your health', last: '' } : { name: 'Silver', icon: 'store', tag: 'Boon', have: 0, max: 0, does: `+${int(30 * this.stage)} silver`, last: '' };
+    if (c.kind === 'gift') { const g = GIFTS[c.id]; return { name: g.name, icon: g.icon, kind: 'gift', tag: 'Gift', have: 0, max: 0, does: g.desc, last: '' }; }
+    return c.id === 'heal' ? { name: 'Rest', icon: 'heart', kind: 'boon', tag: 'Boon', have: 0, max: 0, does: 'Recover half your health', last: '' } : { name: 'Silver', icon: 'store', kind: 'boon', tag: 'Boon', have: 0, max: 0, does: `+${int(30 * this.stage)} silver`, last: '' };
   }
 
   take(c: Choice) {
@@ -1038,30 +1075,37 @@ export class Horde extends Phaser.Scene {
     else if (c.kind === 'passive') {
       this.passives[c.id]++;
       if (c.id === 'vigor') { const before = this.maxHp; this.maxHp = this.baseMaxHp(); this.hp = Math.min(this.maxHp, this.hp + (this.maxHp - before) + this.maxHp * 0.2); }
-    } else if (c.id === 'heal') this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.5);
+    } else if (c.kind === 'gift') this.gifts.add(c.id);
+    else if (c.id === 'heal') this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.5);
     else this.silver += 30 * this.stage;
   }
 
   private openLevelUp() {
     this.pendingLevels--;
-    const title = calm(this.giftName) || `Level ${this.level - this.pendingLevels}`; this.giftName = '';
+    const title0 = calm(this.giftName), title = title0 || `Level ${this.level - this.pendingLevels}`; this.giftName = '';
     const relic = this.giftRelic; this.giftRelic = false;
-    let opts = this.choices(relic), banishing = false;
+    // The sixth level and the twelfth bring a gift (a chest's or an altar's card never does).
+    const gifted = !relic && this.giftsDue > 0 && !title0 && this.giftDeal().length > 0;
+    if (gifted) this.giftsDue--;
+    const offers = () => { const g = gifted ? this.giftDeal() : []; return g.length ? g : this.choices(relic); };
+    let opts = offers(), banishing = false;
     sfx('levelup', { vol: 0.6 }); haptic('select');
     this.pauseField(true);
     const pick = (c: Choice) => {
       if (!banishing) { this.chose(c); return; }
       // A banished choice never comes again this run; the offer is drawn afresh.
       this.banned.add(key(c)); this.banishes--; banishing = false;
-      opts = this.choices(relic); sfx('uiBack'); draw('hz_card_0');
+      opts = offers(); sfx('uiBack'); draw('hz_card_0');
     };
-    const reroll = () => { if (this.rerolls <= 0) return; this.rerolls--; banishing = false; opts = this.choices(relic); sfx('uiConfirm'); draw(); };
+    const reroll = () => { if (this.rerolls <= 0) return; this.rerolls--; banishing = false; opts = offers(); sfx('uiConfirm'); draw(); };
     const banish = () => { if (this.banishes <= 0 && !banishing) return; banishing = !banishing; draw(); };
-    const left = (word: string, n: number) => [word, h('small', null, `${n} left`)];
-    const parts = () => ({ k: 'hz_level', sudden: true, title, sub: banishing ? 'Choose one to banish from this run' : 'Choose one', body: [h('div', { class: 'three' }, opts.map((c, i) => {
+    // At the largest text there is room for the three, or for the word and the steps beside them, not both.
+    const big = settings.textSize === 'xl' || settings.textSize === 'xxl';
+    const left = (word: string, n: number) => [word, h('small', null, big ? `${n}` : `${n} left`)];
+    const parts = () => ({ k: 'hz_level', sudden: true, title: opts[0].kind === 'gift' ? 'A gift' : title, sub: banishing ? 'Choose one to banish from this run' : opts[0].kind === 'gift' ? 'One of three' : 'Choose one', body: [h('div', { class: 'three' }, opts.map((c, i) => {
       const d = this.describe(c);
       return h('button', { type: 'button', class: 'way hz-card' + (banishing ? ' hz-banish' : ''), 'data-nav': '', 'data-k': `hz_card_${i}`, 'data-autofocus': i === 0 ? '' : undefined, onclick: () => pick(c) },
-        h('span', { class: 'hd' }, h('span', { class: 'tile dark' }, ic(d.icon)), h('span', null, h('b', null, d.name), d.tag)), d.max ? cells(d.max, d.have) : null, h('span', { class: 'does' }, d.does), d.last ? h('span', { class: 'last' }, d.last) : null);
+        h('span', { class: 'hd' }, cardTile(this, d.kind, d.icon, c.kind === 'weapon' ? c.id : undefined), h('span', null, h('b', null, d.name), h('span', null, kindMark(d.kind), d.tag))), d.max && !big ? cells(d.max, d.have) : null, h('span', { class: 'does' }, d.does), d.last ? h('span', { class: 'last' }, d.last) : null);
     }))], foot: [button(left('Reroll', this.rerolls), reroll, { k: 'hz_reroll' }), button(banishing ? 'Cancel banish' : left('Banish', this.banishes), banish, { k: 'hz_banish' })] });
     const card = sheet(false, parts(), undefined, 'bare');
     const draw = (focus?: string) => {
@@ -1090,6 +1134,8 @@ export class Horde extends Phaser.Scene {
   private chose(c: Choice) {
     this.take(c);
     this.closeCard();
+    // The card never gives him back to a foe already on him.
+    this.arsenal.shove(this.hero.x, this.hero.y, 80, 220); this.arsenal.wave(this.hero.x, this.hero.y, 1, 0xe8dcc0); this.invuln = Math.max(this.invuln, 0.3);
   }
 
   private closeCard() {
@@ -1222,6 +1268,7 @@ export class Horde extends Phaser.Scene {
     if (this.uriLevels || this.barakLevels) row('Uri and Barak', `level ${uriOf(this.save).level}${this.uriLevels ? ` (+${this.uriLevels})` : ''} and ${kitOf(this.save, 'barak').level}${this.barakLevels ? ` (+${this.barakLevels})` : ''}`);
     if (this.loot.length) row('Gear', this.loot.length > (spoils ? 1 : 3) ? `${this.loot.length} pieces${this.loot.some((l) => l.legend) ? `, ${count(this.loot.filter((l) => l.legend).length, 'power')}` : ''}` : this.loot.map((l) => this.lootName(l)).join(', '));
     if (!spoils) { const weapons = [...this.arsenal.lv.entries()].filter(([id]) => !WEAPONS[id].hero || this.arsenal.evolved.has(id)).map(([id, lv]) => this.arsenal.evolved.has(id) ? EVOLUTIONS[id].name : `${WEAPONS[id].name} ${lv}`); if (weapons.length) row('Relics', weapons.join(', ')); }
+    if (this.gifts.size) row(this.gifts.size > 1 ? 'Gifts' : 'Gift', [...this.gifts].map((id) => GIFTS[id].name).join(', '));
     return out;
   }
   private statRows() { return h('div', { class: 'cols2 even stats' }, this.stats().map(([k, v]) => h('div', { class: 'kv2' }, h('span', null, k), h('b', null, v)))); }

@@ -118,7 +118,7 @@ export class HordeUI {
     this.texts.pct = text(font(14), 1, 1);
     this.banner = text(font(28, BONE, '', TITLE), 0.5, 0.5).setAlpha(0);
     this.bannerSub = text({ ...font(16, SOFT), align: 'center' }, 0.5, 0).setAlpha(0);
-    this.toastText = text({ ...font(14, BONE, '600'), strokeThickness: 0, backgroundColor: 'rgba(16,15,22,0.9)', padding: { x: 12 * this.k, y: 7 * this.k } }, 0.5, 0.5).setAlpha(0);
+    this.toastText = text({ ...font(14, BONE, '600'), strokeThickness: 0, align: 'center', backgroundColor: 'rgba(16,15,22,0.9)', padding: { x: 12 * this.k, y: 7 * this.k } }, 0.5, 0.5).setAlpha(0);
     this.pauseBtn = ul(h.add.image(0, 0, pausePlate(h, 24 * this.k)));
     this.autoBtn = ul(h.add.image(0, 0, plate(h, 'small', 22 * this.k)).setName('hz_auto')); this.autoIcon = ul(h.add.image(0, 0, glyph(h, 'play', css(BONE), 24 * this.k)));
     this.texts.auto = text(font(12, BONE, '600'), 0.5, 0);
@@ -180,7 +180,8 @@ export class HordeUI {
     this.bannerY = by0; this.clearY = portrait ? Math.max(H * 0.215, under + (66 * this.T + 14) * k) : H * 0.7;
     this.banner.setPosition(W / 2, by0);
     this.bannerSub.setPosition(W / 2, by0 + 21 * this.T * k).setWordWrapWidth(Math.min(W - 32 * k, 560 * k));
-    this.toastText.setPosition(W / 2, H * (portrait ? 0.62 : 0.72));
+    this.toastY = H * (portrait ? 0.62 : 0.72);
+    this.toastText.setPosition(W / 2, this.toastY).setWordWrapWidth(Math.min(W - 56 * k, 460 * k));
   }
 
   /** The box an event's arrow keeps to, and the corner (`bx`, `by`) the buttons keep for themselves. */
@@ -193,7 +194,7 @@ export class HordeUI {
 
   /** `at` 'gate': out of the way of the gate, over it upright and under him sideways; 'foe': under him, so a monarch is seen. */
   banners(title: string, sub = '', dur = 2.4, at: 'gate' | 'foe' | '' = '') {
-    const y = at === 'gate' ? this.clearY : at === 'foe' ? this.H * (this.H > this.W ? 0.575 : 0.66) : this.bannerY; this.banner.setY(y); this.bannerSub.setY(y + 21 * this.T * this.k);
+    const y = at === 'gate' ? this.clearY : at === 'foe' ? this.H * (this.H > this.W ? 0.575 : 0.66) : this.bannerY; this.under = at === 'foe'; this.banner.setY(y); this.bannerSub.setY(y + 21 * this.T * this.k);
     this.banner.setText(calm(title)).setScale(1); this.bannerSub.setText(sub); this.bannerT = dur;
     const room = this.W - 32 * this.k; if (this.banner.width > room) this.banner.setScale(room / this.banner.width);
   }
@@ -204,6 +205,8 @@ export class HordeUI {
   private midX = 0;
   private bannerY = 0; private clearY = 0;
   private left = 0; private right = 0; private row = 0; private lane = { x: 0, w: 0, y: 0 };
+  /** Where the short lines stand, and that a banner stands there now: then they go above. */
+  private toastY = 0; private under = false;
   toast(text: string) { this.toastText.setText(text); this.toastT = 2.6; }
 
   private hitButton(x: number, y: number): Act | 'pause' | null {
@@ -331,6 +334,7 @@ export class HordeUI {
     }
 
     this.bannerT -= dt; this.toastT -= dt;
+    this.toastText.setY(this.under && this.bannerT > 0 ? this.H * 0.235 : this.toastY);
     const ba = Math.max(0, Math.min(1, this.bannerT * 2, (2.4 - this.bannerT) * 4));
     // A card covers the middle of the screen; the banner waits behind it.
     this.banner.setAlpha(this.h.overlay ? 0 : ba); this.bannerSub.setAlpha(this.h.overlay ? 0 : ba);

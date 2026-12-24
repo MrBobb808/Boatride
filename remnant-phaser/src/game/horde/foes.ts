@@ -99,6 +99,9 @@ export class Swarm {
   /** Empty (-1) from the start: a relic can look for foes before the first step has filled it. */
   private head = new Int32Array(BUCKETS).fill(-1);
   private next = new Int32Array(MAX_FOES);
+  /** The cell each foe was filed under: it may have stepped over a border since, and must still be found. */
+  private cx = new Int32Array(MAX_FOES);
+  private cy = new Int32Array(MAX_FOES);
   private shots: { img: Phaser.GameObjects.Image; x: number; y: number; vx: number; vy: number; t: number; dmg: number }[] = [];
 
   constructor(private h: Horde) {
@@ -184,7 +187,7 @@ export class Swarm {
     for (const f of this.list) {
       if (!f.alive) continue;
       const b = this.bucket(f.x, f.y);
-      this.next[f.i] = this.head[b]; this.head[b] = f.i;
+      this.cx[f.i] = Math.floor(f.x / CELL); this.cy[f.i] = Math.floor(f.y / CELL); this.next[f.i] = this.head[b]; this.head[b] = f.i;
     }
   }
 
@@ -196,7 +199,7 @@ export class Swarm {
       while (i >= 0) {
         const f = this.list[i];
         // Buckets are shared by distant cells; the distance check settles it.
-        if (f.alive && f.riseT <= 0 && Math.floor(f.x / CELL) === cx && Math.floor(f.y / CELL) === cy) {
+        if (f.alive && f.riseT <= 0 && this.cx[i] === cx && this.cy[i] === cy) {
           const d2 = (f.x - x) ** 2 + (f.y - y) ** 2;
           if (d2 <= r2 + f.r * f.r && fn(f, d2)) return;
         }

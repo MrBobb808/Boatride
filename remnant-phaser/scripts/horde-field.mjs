@@ -3,7 +3,7 @@
 // be walked out of (waves.ts). Its nine lands are lit and furnished, and from the second stage each strikes in its own
 // way, hero and horde alike (lands.ts, light.ts, dangers.ts). A first run is a Sally: out from the gate, three lands by
 // the roads chosen, then dawn (gate.ts, roads.ts). Monarchs come in state and sweep the field as they fall, and elites have natures
-// (boss.ts, fall.ts, elites.ts). The scene is stepped by hand, so the times are the game's own and not the machine's.
+// (boss.ts, fall.ts, elites.ts); evolved weapons look it, and the sixth and twelfth levels bring gifts (weapons.ts, gifts.ts). The scene is stepped by hand, so the times are the game's own and not the machine's.
 // Run after `npm run build`.
 import { chromium } from '@playwright/test';
 import assert from 'node:assert/strict';
@@ -43,7 +43,7 @@ async function open(size, query = '&nocamp&fresh', context = {}, save) {
     F.press = (k) => { const b = document.querySelector(`[data-k=${k}]`); if (b) { window.dispatchEvent(new Event('pointerdown')); b.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 })); } return !!b; };
     F.draw = () => { F.t += 1000 / 60; game.step(F.t, 1000 / 60); };
     /** An empty field on a stage, its trickle, first ring and formations held back. */
-    F.empty = (stage) => { h.boss?.destroy(); h.boss = null; h.startStage(stage); h.spawning = (dt) => h.waves.update(dt); h.waves.wait = 1e9; h.swarm.clear(); h.hazards.clear(); h.pickups.clear(); h.arsenal.lv.clear(); h.auto = false; F.stick = null; h.hp = h.maxHp; h.invuln = 0; h.hero.x = h.hero.y = 0; h.cameras.main.preRender(); };
+    F.empty = (stage) => { h.boss?.destroy(); h.boss = null; h.startStage(stage); h.spawning = (dt) => h.waves.update(dt); h.waves.wait = 1e9; h.swarm.clear(); h.hazards.clear(); h.pickups.clear(); h.arsenal.lv.clear(); h.gifts.clear(); h.giftsDue = 0; h.auto = false; F.stick = null; h.hp = h.maxHp; h.invuln = 0; h.hero.x = h.hero.y = 0; h.cameras.main.preRender(); };
   });
   return page;
 }
@@ -247,7 +247,8 @@ try {
       const h = window.__remnant.horde, F = window.F, o = {}, make = (stage, t, x = 90, y = -60) => { F.empty(stage); h.elites.clear(); const f = h.spawnFoe(x, y, h.biome.foes[0], true); const sp = f.speed; h.elites.name(f, t); f.was = sp; return f; };
       h.hurtHero = () => false;
       let f = make(6, 'swift'); o.swift = +(f.speed / f.was).toFixed(2); F.step(0.1); o.tag = [h.elites.tags[0].text.text, h.elites.tags[0].text.visible, h.elites.tags[0].light.visible];
-      f = make(6, 'warded'); f.speed = 0; h.damage(f, f.maxHp * 0.2, 1, 0, 200); o.held = f.kx === 0 && f.ward > 0; h.damage(f, f.maxHp * 0.1, 1, 0, 200); o.broke = f.ward === 0 && f.slowT > 0.9;
+      // (The blow is what lands: no critical, and nothing of the cards this run has taken.)
+      Object.defineProperty(h, 'crit', { get: () => 0, configurable: true }); f = make(6, 'warded'); f.speed = 0; h.damage(f, (f.maxHp * 0.2) / h.dmgMult, 1, 0, 200); o.held = f.kx === 0 && f.ward > 0; h.damage(f, (f.maxHp * 0.1) / h.dmgMult, 1, 0, 200); o.broke = f.ward === 0 && f.slowT > 0.9; delete h.crit;
       f = make(6, 'caller'); f.speed = 0; const got = []; F.step(13, () => { got.push(h.swarm.count - 1); }); o.called = [got[115], got[130], got[500], got.at(-1)];
       f = make(6, 'burning', 300, 0); let most = 0; F.step(9, () => { most = Math.max(most, h.hazards.list.filter((z) => z.alive && z.look === 'embers').length); }); o.fires = [most, h.elites.burning];
       f = make(6, 'splitting'); F.step(0.1); h.kill(f, true); o.split = h.swarm.count; o.untag = h.elites.tags.every((t) => !t.foe || t.foe === null);
@@ -268,6 +269,91 @@ try {
     const still = await E(calm, (crowd) => { const h = window.__remnant.horde, F = window.F; F.empty(1); eval(crowd)(30); h.raiseBoss(); const v = h.cameras.main.worldView, t0 = F.clock, zoom = h.cameras.main.zoom, o = { bars: 0, zoom: true }; F.step(3, () => { if (h.ui.frame[0].visible) o.bars++; if (h.cameras.main.zoom !== zoom) o.zoom = false; return !!h.boss.entering; }); o.sec = +(F.clock - t0).toFixed(2); o.in = h.boss.x > v.x + 30 && h.boss.x < v.right - 30 && h.boss.y - 90 > v.y - 40 && h.boss.y < v.bottom; const f = h.swarm.list.find((q) => q.alive), sy = f.img.scaleY; h.swarm.burn(f); h.swarm.ashes(0.1); o.fade = f.img.scaleY === sy && f.img.visible; return o; }, crowd);
     assert.ok(still.sec <= 0.86 && still.bars === 0 && still.zoom && still.in && still.fade, `with Reduce motion it is there in 0.8 s, with no bars and no drawing in, in view sideways too (${JSON.stringify(still)})`);
     await calm.close();
+  }
+
+  // ---- power that can be seen: an evolved weapon has a look of its own, nothing crescent-shaped flies from a hero, the
+  // evolution is a moment, and the cards say what a choice is
+  {
+    const p = await open({ width: 393, height: 852 });
+    const evo = await E(p, () => {
+      const h = window.__remnant.horde, F = window.F, A = h.arsenal, out = { looks: {}, crescents: 0 };
+      h.hurtHero = () => false;
+      const field = (hero) => { F.empty(3); A.clear(); A.evolved.clear(); h.hero.hero = hero; h.shaman.show(false); for (let i = 0; i < 34; i++) { const a = i * 2.4, r = 40 + (i * 17) % 130, f = h.spawnFoe(Math.cos(a) * r, Math.sin(a) * r, h.biome.foes[i % 3]); f.speed = 0; f.hp = f.maxHp = 1e9; } };
+      // What is drawn, by sheet and row, over two seconds.
+      const seen = () => { const s = new Set(); F.step(2, () => { for (const a of A.anims) if (a.t >= 0) s.add(`${a.img.texture.key}:${a.f0}`); for (const m of A.missiles) if (m.t >= 0) { s.add(`${m.img.texture.key}:fly`); if (m.kind === 'crescent') out.crescents++; } for (const f of A.fires) if (f.t >= 0) s.add(`${f.img.texture.key}:ground`); for (const [k, f0, n] of [['vfx-abilities-2', 40, 8], ['vfx-abilities-1', 24, 4]]) if (A.anims.filter((a) => a.t >= 0 && a.img.texture.key === k && a.f0 === f0).length >= n) s.add(`${k}:${f0} all round`); if (A.halo.visible) s.add('halo'); if (A.seal.visible) s.add('seal'); if (A.linked) s.add('links'); if (A.bolts.some((b) => b.t >= 0)) s.add('bolt'); }); return [...s]; };
+      for (const [w, hero] of [['blade', 'elior'], ['bow', 'tirzah'], ['flame', 'uri'], ['spark', 'barak'], ['seraphs', 'elior'], ['pillar', 'elior'], ['lion', 'elior'], ['chains', 'elior'], ['hallowed', 'elior'], ['frost', 'elior']]) {
+        field(hero); A.lv.set(w, 6); A.t.set(w, 0); const was = seen(); field(hero); A.lv.set(w, 6); A.t.set(w, 0); A.evolved.add(w); const now = seen();
+        out.looks[w] = [was, now.filter((k) => !was.includes(k))];
+      }
+      // The moment: the horde thrown back, the world slowed, named a breath later.
+      field('elior'); F.step(1 / 60); h.closeCard(); h.ui.bannerT = 0; h.passives.might = 1; A.evolved.clear(); A.lv.clear(); A.lv.set('blade', 6); const near = h.swarm.list.filter((f) => f.alive && Math.hypot(f.x, f.y) < 60), at = near.map((f) => Math.hypot(f.x, f.y)), hp = near.map((f) => f.hp);
+      out.evolved = h.evolve(); out.slow = h.slow; F.step(0.2, null, false); out.unnamed = h.ui.bannerT <= 0; A.lv.clear(); F.step(0.9, null, false); out.named = h.ui.banner.text; out.thrown = near.every((f, i) => Math.hypot(f.x, f.y) > at[i] + 12 && f.hp <= hp[i]); out.back = h.slow;
+      // Every weapon at once, evolved, in the thick of it: what a step costs, and no more shown at once than the pool holds.
+      F.empty(3); h.hurtHero = () => false; for (let i = 0; i < 200; i++) { const a = i * 2.4, r = 50 + (i % 40) * 5, f = h.spawnFoe(Math.cos(a) * r, Math.sin(a) * r); f.hp = f.maxHp = 1e9; }
+      for (const w of ['blade', 'seraphs', 'pillar', 'lion', 'chains', 'hallowed', 'frost']) { A.lv.set(w, 6); A.evolved.add(w); }
+      const ms = []; let most = 0; for (let i = 0; i < 240; i++) { const t = performance.now(); F.step(1 / 60); ms.push(performance.now() - t); most = Math.max(most, A.anims.filter((a) => a.t >= 0).length); } ms.sort((a, b) => a - b); out.cost = [+ms[120].toFixed(1), +ms[216].toFixed(1), most]; A.evolved.clear(); A.lv.clear(); h.pendingLevels = 0;
+      return out;
+    });
+    for (const [w, [was, now]] of Object.entries(evo.looks)) assert.ok(now.length > 0, `${w}: evolved, it is drawn as it was not before (${was} | ${now})`);
+    assert.equal(evo.crescents, 0, 'nothing crescent-shaped flies from a hero');
+    assert.ok(evo.evolved && evo.slow === 0.15 && evo.unnamed && evo.named === 'Sword of the Spirit' && evo.thrown && evo.back === 1, `an evolution slows the world, throws the horde back unhurt, and is then named (${JSON.stringify({ ...evo, looks: 0 })})`);
+    assert.ok(evo.cost[0] < 5 && evo.cost[2] <= 56, `all of them evolved among two hundred foes cost under 5 ms a step at the middle (${evo.cost})`);
+
+    // The card: three unlike choices, each with its picture, its kind by shape and colour, and what it still needs.
+    const cards = await E(p, () => {
+      const h = window.__remnant.horde, F = window.F, A = h.arsenal, out = {}, real = h.choices, kinds = () => [...document.querySelectorAll('.hz-card')].map((c) => [c.querySelector('.hd b').textContent, c.querySelector('[data-kind]').dataset.kind, c.querySelector('.last')?.textContent ?? '', (() => { const v = c.querySelector('canvas'); if (!v) return 0; const d = v.getContext('2d').getImageData(0, 0, v.width, v.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) n++; return n; })()]);
+      const show = (set) => { h.closeCard(); h.choices = () => set.map(([kind, id]) => ({ kind, id })); h.pendingLevels = 1; h.giftsDue = 0; h.openLevelUp(); h.choices = real; return kinds(); };
+      F.empty(1); h.hero.hero = 'elior'; for (const k in h.passives) h.passives[k] = 0; A.lv.set('blade', 5); h.passives.reach = 1; A.lv.set('flame', 2);
+      out.one = show([['weapon', 'blade'], ['weapon', 'flame'], ['passive', 'might']]); out.two = show([['weapon', 'pillar'], ['weapon', 'lion'], ['passive', 'swift']]); out.three = show([['weapon', 'seraphs'], ['weapon', 'chains'], ['weapon', 'hallowed']]); out.four = show([['weapon', 'frost'], ['weapon', 'spark'], ['weapon', 'bow']]);
+      // What touches him as the card opens is thrown off as it closes, and none is hurt.
+      h.closeCard(); F.empty(1); A.clear(); A.evolved.clear(); const f = h.spawnFoe(10, 0, 'knight'); f.hp = f.maxHp = 1e6; h.hurtHero = () => false; F.step(1 / 60); h.choices = () => ['swift', 'vigor', 'armor'].map((id) => ({ kind: 'passive', id })); h.pendingLevels = 1; F.step(1 / 60); const open = !!h.overlay; F.press('hz_card_0'); h.choices = real; F.step(0.15); out.off = [open, Math.hypot(f.x, f.y) > 20, f.hp === f.maxHp, f.maxHp - f.hp, [...A.lv].join()]; h.swarm.clear();
+      // The partner a finished weapon waits for comes about three times as often.
+      const share = () => { let n = 0; for (let i = 0; i < 1500; i++) if (h.choices().some((c) => c.id === 'might')) n++; return n / 1500; };
+      A.lv.clear(); A.lv.set('blade', 5); for (const k in h.passives) h.passives[k] = 0; const before = share(); A.lv.set('blade', 6); out.share = [+before.toFixed(2), +share().toFixed(2)];
+      let twice = 0; for (let i = 0; i < 400; i++) { const c = h.choices(); if (new Set(c.map((o) => o.kind + o.id)).size !== 3) twice++; } out.twice = twice;
+      return out;
+    });
+    assert.deepEqual(cards.one.map((c) => c.slice(0, 3)), [['Covenant Blade', 'weapon', 'Needs Might to evolve'], ['Hand of Flame', 'weapon', 'Reach: you have it. Evolves at level 6'], ['Might', 'partner', 'Covenant Blade evolves with it at level 6']], 'a card says what it still needs, and a partner is shown as one');
+    for (const c of [...cards.one, ...cards.two, ...cards.three, ...cards.four]) assert.ok(c[1] !== 'weapon' ? c[3] === 0 : c[3] > 300, `${c[0]}: a weapon's picture is cut from its own effect (${c})`);
+    assert.ok(cards.two[2][1] === 'passive' && cards.off.slice(0, 3).every(Boolean) && cards.twice === 0 && cards.share[1] > cards.share[0] * 1.7, `the horde is thrown off as a card closes, a finished weapon's partner comes oftener, and no card offers one thing twice (${JSON.stringify(cards.share)}, ${cards.off})`);
+
+    // ---- the gifts: at the sixth level and the twelfth, one of three, two a run, and each does what it says
+    const gifts = await E(p, () => {
+      const h = window.__remnant.horde, F = window.F, out = {};
+      F.again(); const A = h.arsenal; F.empty(1); const offers = []; h.level = 5; h.xp = 0;
+      for (let n = 0; n < 9; n++) { const at = h.level; while (h.level === at) h.collect('gem', 3); while (h.pendingLevels && !h.overlay) { h.openLevelUp(); offers.push([document.querySelector('[data-k=hz_level] h2').textContent, document.querySelectorAll('.hz-card [data-kind=gift]').length, new Set(h.offer).size]); F.press('hz_card_0'); } }
+      out.offers = offers; out.had = h.gifts.size; out.rows = h.stats().find(([k]) => k === 'Gifts')?.[1].split(', ').length;
+      // A chest's card is never one, and with two had none is offered.
+      h.giftsDue = 1; h.pendingLevels = 1; h.openLevelUp(); out.third = document.querySelectorAll('.hz-card [data-kind=gift]').length; h.closeCard(); h.giftsDue = 0; h.pendingLevels = 0;
+      const only = (id, hero = 'elior') => { F.empty(1); A.clear(); h.hero.hero = hero; h.gifts.clear(); h.gifts.add(id); h.hurtHero = () => false; h.stillT = 0; for (const k in h.cds) h.cds[k] = 0; h.tagUntil = 0; for (const k in h.passives) h.passives[k] = 0; };
+      only('trumpets'); A.lv.set('blade', 1); A.volleys = 0; A.trumpets = 0; const f = h.spawnFoe(40, 0); f.speed = 0; f.hp = f.maxHp = 1e9; f.mass = 1; F.step(20, () => { if (A.trumpets) return false; f.x = 40; f.y = 0; f.kx = f.ky = 0; }); out.trumpets = [A.volleys, f.kx > 100]; F.step(0.3); out.trumpets.push(f.x > 80);
+      only('lamp'); h.hero.look(1); h.ui.pressed.add('dash'); F.step(0.3); out.lamp = [A.fires.filter((q) => q.t >= 0).length]; const g = h.spawnFoe(40, 0); g.speed = 0; g.hp = g.maxHp = 1e9; F.step(0.6); out.lamp.push(g.hp < g.maxHp); F.step(2.2); out.lamp.push(A.fires.filter((q) => q.t >= 0).length);
+      const sw = () => { h.cds.switch = 0; h.tagUntil = 0; h.switchHero(); const c = h.cds.switch; h.tagWindow(); return [c, +(h.tagUntil - h.time.now / 1000).toFixed(1)]; };
+      only('two'); const quick = sw(); h.gifts.clear(); out.two = [quick, sw()];
+      const crit = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(h), 'crit'); Object.defineProperty(h, 'crit', { get: () => 0, configurable: true });
+      only('firstfruits'); const q = h.spawnFoe(40, 0); q.hp = q.maxHp = 1e6; h.damage(q, 10, 0, 0, 0); const a = 1e6 - q.hp; h.damage(q, 10, 0, 0, 0); out.first = +(a / (1e6 - q.hp - a)).toFixed(2);
+      only('still'); h.auto = false; F.stick = [0, 0]; const d0 = h.dmgMult, r0 = h.areaMult; F.step(0.45); const wait = h.dmgMult === d0; F.step(0.1); out.still = [wait, +(h.dmgMult / d0).toFixed(2), +(h.areaMult / r0).toFixed(2), h.stillRing.visible]; F.stick = [1, 0]; F.step(0.05); out.still.push(h.dmgMult === d0, h.stillRing.visible); F.stick = null;
+      only('gleaning'); h.hp = h.maxHp * 0.5; h.xp = 0; for (let i = 0; i < 24; i++) h.collect('gem', 0); const none = h.hp; h.collect('gem', 0); out.glean = [+(none / h.maxHp).toFixed(2), +(h.hp / h.maxHp).toFixed(2)]; h.clock += 1; for (let i = 0; i < 24; i++) { h.clock += 0.2; h.collect('gem', 0); } h.collect('gem', 0); out.glean.push(+(h.hp / h.maxHp).toFixed(2));
+      delete h.crit; h.gifts.clear(); h.pendingLevels = 0;
+      return out;
+    });
+    assert.ok(gifts.offers.filter((o) => o[1] === 3).length === 2 && gifts.offers[0][0] === 'A gift' && gifts.offers[0][1] === 3 && gifts.offers.every((o) => o[2] === 3 && (o[1] === 3 || o[1] === 0)) && gifts.had === 2 && gifts.rows === 2 && gifts.third === 0, `gifts come at the sixth and the twelfth level, three to choose from, two a run (${JSON.stringify(gifts)})`);
+    assert.ok(gifts.trumpets[0] === 10 && gifts.trumpets[1] && gifts.trumpets[2] && gifts.lamp[0] === 4 && gifts.lamp[1] && gifts.lamp[2] === 0, `the Trumpets sound at the tenth volley, and the dash leaves burning ground for a while (${JSON.stringify(gifts)})`);
+    assert.deepEqual([gifts.two, gifts.first, gifts.still, gifts.glean], [[[2.5, 2.6], [5, 1.6]], 2, [true, 1.3, 1.3, true, true, false], [0.5, 0.54, 0.54]], 'and the other four do what they say');
+    console.log(`Power: ten weapons look other when evolved; all at once among 200 foes ${evo.cost[0]} ms a step at the middle, ${evo.cost[1]} at the ninetieth, ${evo.cost[2]} effects at most; six gifts, each as it says; a waited-for partner ${cards.share.join(' to ')}`);
+    await p.close();
+
+    // The largest text on the smallest phone: a gift card and a weapon card, all three reached by keys and in the page.
+    const se = await open({ width: 375, height: 667 }, '&nocamp&fresh', { reducedMotion: 'reduce' }, () => localStorage.setItem('remnant-phaser.settings.v1', JSON.stringify({ textSize: 'xxl', reduceFlashes: true, v: 5 })));
+    for (const gift of [1, 0]) {
+      await E(se, (gift) => { const h = window.__remnant.horde; window.F.empty(1); h.closeCard(); h.giftsDue = gift; h.pendingLevels = 1; h.openLevelUp(); }, gift); await se.waitForTimeout(700);
+      const fit = []; for (let i = 0; i < 3; i++) { fit.push(await E(se, (i) => { const c = document.querySelector(`[data-k=hz_card_${i}]`); c.focus(); c.scrollIntoView({ block: 'nearest' }); const b = c.getBoundingClientRect(), n = document.querySelector('[data-k=hz_level] .in').getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth && b.top >= n.top - 2 && b.bottom <= n.bottom + 2 && c.scrollWidth <= c.clientWidth + 1 && [...c.querySelectorAll('b, .does, .last')].every((e) => e.scrollWidth <= e.clientWidth + 1); }, i)); }
+      assert.deepEqual(fit, [true, true, true], `each card fits an iPhone SE at the largest text (${gift ? 'gifts' : 'weapons'}: ${fit})`);
+      await se.keyboard.press('Digit3'); assert.ok(await E(se, () => !window.__remnant.horde.overlay), 'and is taken by its number');
+    }
+    const calm = await E(se, () => { const h = window.__remnant.horde, F = window.F, A = h.arsenal; F.empty(1); A.evolved.clear(); A.lv.set('blade', 6); h.passives.might = 1; const zoom = h.cameras.main.zoom; h.evolve(); const o = [h.slow, h.cameras.main.zoom === zoom]; F.step(0.1); o.push(h.ui.banner.text, A.anims.some((a) => a.t >= 0 && a.img.texture.key === 'arts-tirzah')); return o; });
+    assert.deepEqual(calm, [1, true, 'Sword of the Spirit', true], 'with Reduce motion an evolution is its light alone');
+    await se.close();
   }
 
   // ---- a first run is a Sally: the gate, three lands and three monarchs by the roads taken, then dawn
