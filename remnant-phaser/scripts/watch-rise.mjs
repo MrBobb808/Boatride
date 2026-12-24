@@ -81,6 +81,17 @@ try {
   assert.equal(await text(page, 'wt_ascend'), 'Tap again: begin a new watch');
   await page.waitForFunction(() => document.querySelector('[data-k=wt_ascend]')?.textContent === 'Ascend for 3 Seals', null, { timeout: 15000 });
   assert.equal(await E(page, () => window.__remnant.watch.w.ascensions), 0, 'one tap alone ascends nothing');
+  // The battle is seen whole behind the bar with the button standing (a browser once left a strip of it out, unpainted).
+  await waitFrames(page, 3);
+  const strip = await E(page, async (png) => {
+    const img = new Image(); img.src = 'data:image/png;base64,' + png; await img.decode();
+    const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = img.width; c.height = img.height; g.drawImage(img, 0, 0);
+    // (Left of the bar, from the top of the screen to the wall: what is not painted is clear in the picture.)
+    const k = img.width / innerWidth, d = g.getImageData(Math.round(3 * k), 0, 1, Math.round(300 * k)).data; let blank = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3] < 255) blank++;
+    return [blank, d.length / 4];
+  }, (await page.screenshot()).toString('base64'));
+  assert.equal(strip[0], 0, `nothing of the battle is left unpainted on the Ascend tab (${strip})`);
   // Two quick taps are one; the second must come after what it says could be read.
   const twice = await E(page, () => { const b = document.querySelector('[data-k=wt_ascend]'); b.click(); b.click(); return [b.textContent, window.__remnant.watch.w.ascensions]; });
   assert.deepEqual(twice, ['Tap again: begin a new watch', 0], 'a double tap does not ascend');
