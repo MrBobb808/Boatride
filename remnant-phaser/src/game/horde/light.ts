@@ -1,7 +1,7 @@
 // The Horde's light. The land lies dark at the rim of the view and lit where the hero stands; its lamps and fires throw
 // their colour on the ground, and blows light it for a moment. One dark picture with a clear middle, and a fixed pool of
-// soft glows added over the ground: no filter, no render texture, no per-pixel light, and nothing drawn over a figure, so
-// the foes stay bright on it. At Low quality only the dark and the hero's lantern are left.
+// soft glows added over the ground: no filter, no render texture, no per-pixel light, and nothing drawn over a figure (but on a
+// moonless field), so the foes stay bright on it. At Low quality only the dark and the hero's lantern are left.
 import Phaser from 'phaser';
 import { settings } from '../../classic/shim/settings';
 import { FrameBudget } from '../../../../remnant/src/core/frameBudget';
@@ -14,6 +14,8 @@ export const GLOWS = 16;
 const LAMPS = 7, FLASH = 1 + LAMPS;
 /** Over the ground and what lies flat on it; under the shadows, the gems, the marks and every figure. */
 export const DARK_DEPTH = -49000, GLOW_DEPTH = -45000;
+/** Over every figure in the world and under the numbers on it. */
+const NIGHT_DEPTH = 79000, NIGHT = 0.68;
 /** How far the hero's lantern reaches, in px. */
 const LANTERN = 150;
 /** The glow picture's radius. */
@@ -37,6 +39,9 @@ interface Flash { t: number; dur: number; a: number; r: number }
 
 export class FieldLight {
   readonly dark: Phaser.GameObjects.Image;
+  /** The night over the figures too, on a moonless field alone. */
+  readonly night: Phaser.GameObjects.Image;
+  private nightA = 0;
   readonly glows: Phaser.GameObjects.Image[] = [];
   private flashes: Flash[] = [];
   private at = 0;
@@ -47,13 +52,13 @@ export class FieldLight {
   depth = 1;
   /** How far the lantern reaches, of its usual. */
   reach = 1;
-
-  /** A moonless field: the hardship's share of the lantern's reach, and the dark closes in with it. */
+  /** A moonless field: the hardship's share of the lantern's reach. The dark closes in with it, over the figures too. */
   veil = 1;
 
   constructor(private h: Horde) {
     lightTextures(h);
     this.dark = h.wl(h.add.image(0, 0, 'hz-dark').setDepth(DARK_DEPTH));
+    this.night = h.wl(h.add.image(0, 0, 'hz-dark').setDepth(NIGHT_DEPTH).setTint(0x04050a).setVisible(false));
     for (let i = 0; i < GLOWS; i++) this.glows.push(h.wl(h.add.image(0, 0, 'hz-light').setBlendMode(Phaser.BlendModes.ADD).setDepth(GLOW_DEPTH).setVisible(false)));
     for (let i = FLASH; i < GLOWS; i++) this.flashes.push({ t: 1, dur: 0, a: 0, r: 0 });
   }
@@ -78,6 +83,10 @@ export class FieldLight {
     // Round, whatever the screen's shape: the picture is a square far wider than the view.
     const side = Math.max(view.width, view.height, 700) * 1.8 * (this.veil < 1 ? 0.72 : 1);
     this.dark.setPosition(x, y).setDisplaySize(side, side).setAlpha(Math.min(1, b.deep * this.depth));
+    // It lifts a little while a monarch comes, so its arrival is seen; the marks on the ground can be read through it.
+    const want = this.veil < 1 ? (this.h.hush ? 0.3 : NIGHT) * Math.min(1, this.depth) : 0;
+    this.nightA += (want - this.nightA) * Math.min(1, dt * 4);
+    this.night.setVisible(this.nightA > 0.01).setPosition(x, y).setDisplaySize(side, side).setAlpha(this.nightA);
     const l = LANTERN * this.reach * this.veil * (still ? 1 : 1 + 0.03 * Math.sin(T * 1.7));
     this.glows[0].setVisible(true).setPosition(x, y - 4).setTint(0xffd2a0).setScale(l / R, (l / R) * 0.85).setAlpha(0.3);
     let n = 1;

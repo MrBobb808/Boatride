@@ -158,7 +158,7 @@ try {
       const p = document.querySelector('[data-k=hz_camp] .fpage'), g = q('hz_begin').getBoundingClientRect(); out.fits = p.scrollWidth <= innerWidth + 1 && g.bottom <= innerHeight && [...p.querySelectorAll('[data-k=hz_standards] span')].every((e) => e.scrollWidth <= e.clientWidth + 1);
       open(3); F.press('hz_start_lion'); out.three = [q('hz_start_lion').getAttribute('aria-pressed'), h.save.horde.start]; F.press('hz_begin'); out.lion = h.arsenal.level('lion');
       open(11); out.eleven = [q('hz_start_chains').disabled, q('hz_start_frost').disabled, !!q('hz_mut_moonless')];
-      open(18); F.press('hz_mut_moonless'); out.moon = [...h.save.horde.muts]; F.press('hz_begin'); out.veil = [h.light.veil, h.muts.join()]; F.empty(1); F.step(0.1); const r = h.light.glows[0].scaleX; h.light.veil = 1; F.step(1 / 60); out.reach = +(r / h.light.glows[0].scaleX).toFixed(2);
+      open(18); F.press('hz_mut_moonless'); out.moon = [...h.save.horde.muts]; F.press('hz_begin'); out.veil = [h.light.veil, h.muts.join()]; F.empty(1); F.step(0.1); const N = h.light.night; F.step(2); const r = h.light.glows[0].scaleX; out.night = [N.visible && N.alpha > 0.6, N.displayList === h.worldLayer]; h.light.veil = 1; F.step(1 / 60); out.reach = +(r / h.light.glows[0].scaleX).toFixed(2); F.step(2); out.night.push(N.visible);
       // Eighteen: a gift at the third level too, and a third road (one alone in Today's Horde).
       h.level = 2; h.xp = 0; h.giftsDue = 0; while (h.level < 3) h.collect('gem', 3); out.gift = h.giftsDue; h.pendingLevels = 0; h.giftsDue = 0;
       h.openCleared({ silver: 1 }); out.roads = document.querySelectorAll('[data-k=hz_next],[data-k^=hz_road_]').length; h.closeCard(); h.daily = true; h.openCleared({ silver: 1 }); out.day = document.querySelectorAll('[data-k=hz_next],[data-k^=hz_road_]').length; h.closeCard(); h.daily = false;
@@ -167,6 +167,7 @@ try {
     });
     assert.ok(camp.two[0] && !camp.two[1] && camp.two[2] === 9 && camp.two[3].startsWith('At 3') && camp.fits && camp.order.every((n, i, a) => n >= 0 && (!i || n > a[i - 1])), `the camp: the run, the standards, then what is kept, the hardships and the deeds, fitting an iPhone SE at the largest text (${JSON.stringify(camp)})`);
     assert.deepEqual([camp.three, camp.lion, camp.eleven, camp.moon, camp.veil, camp.reach], [['true', 'lion'], 1, [false, true, false], ['moonless'], [0.6, 'moonless'], 0.6], 'three open the Lion, nine the Chains, twelve Moonless, whose lantern reaches less far');
+    assert.deepEqual(camp.night, [true, true, false], 'the dark lies over the foes too on a moonless field, and nowhere else');
     assert.deepEqual([camp.gift, camp.roads, camp.day, camp.sally, camp.shut], [1, 3, 1, true, true], 'eighteen a gift at the third level, six a third road, and a Sally held the hardships');
     // Older and damaged records, read as the game reads them.
     const reads = (horde) => E(p, (horde) => { const h = window.__remnant.horde; h.closeCard(); h.bank(); const k = 'remnant-phaser.save.v2', s = JSON.parse(localStorage.getItem(k)); s.horde = horde; localStorage.setItem(k, JSON.stringify(s)); window.F.again({}); return h.save.horde; }, horde);
