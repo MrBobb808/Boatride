@@ -24,9 +24,9 @@ import { haptic } from '../../../remnant/src/core/haptics';
 import { input } from '../../../remnant/src/core/input';
 import { shakeScale } from '../classic/shim/settings';
 import { smoothShake, frameFreeFollow, impact, type Tier } from '../game/feel';
-import { BIOMES, BOSS_HP, HEROES, WEAPONS, EVOLUTIONS, PASSIVES, RELICS, RELIC_SLOTS, stageTime, stageHp, stageDmg, type Biome, type HeroId, type PassiveId, type WeaponId } from '../game/horde/defs';
+import { BIOMES, BOSS_HP, FOES, HEROES, WEAPONS, EVOLUTIONS, PASSIVES, RELICS, RELIC_SLOTS, stageTime, stageHp, stageDmg, type Biome, type HeroId, type PassiveId, type WeaponId } from '../game/horde/defs';
 import { Terrain, hordeTextures } from '../game/horde/ground';
-import { Swarm, type Foe } from '../game/horde/foes';
+import { Swarm, rimSheets, type Foe } from '../game/horde/foes';
 import { HordeHero } from '../game/horde/hero';
 import { Arsenal } from '../game/horde/weapons';
 import { Shaman } from '../game/horde/shaman';
@@ -36,6 +36,9 @@ import type { HordeBoss } from '../game/horde/boss';
 import { monarch } from '../game/horde/monarchs';
 import { Hazards } from '../game/horde/hazards';
 import { Waves, FIELD } from '../game/horde/waves';
+import { FieldLight } from '../game/horde/light';
+import { Dangers, FLOOD } from '../game/horde/dangers';
+import { ccProps } from '../game/ccProps';
 import { StageEvents } from '../game/horde/events';
 import { Pickups, type DropKind } from '../game/horde/pickups';
 import { cardsDue, firstCards } from '../game/firstCards';
@@ -100,6 +103,12 @@ export class Horde extends Phaser.Scene {
   event!: StageEvents;
   /** The formations that come between (game/horde/waves.ts). */
   waves!: Waves;
+  /** The dark and the lamps (game/horde/light.ts), and what the land does of itself (game/horde/dangers.ts). */
+  light!: FieldLight;
+  dangers!: Dangers;
+  /** Seconds the field has run (it holds with it), and how long the hero is still chilled. */
+  clock = 0;
+  private chillT = 0;
   private eventEmbers = 0;
   private deedNews: string[] = [];
   /** The next card is a gift, not a level: its title. */
@@ -188,7 +197,7 @@ export class Horde extends Phaser.Scene {
   get cdMult() { return (1 - 0.08 * this.passives.haste) * this.bb.cd * (this.formT > 0 ? KIT[this.heroId].form[1] : 1); }
   get areaMult() { return 1 + 0.12 * this.passives.reach; }
   get plenty() { return this.passives.plenty; }
-  private get speed() { return 96 * (1 + 0.08 * this.passives.swift) * (this.formT > 0 ? KIT[this.heroId].form[2] : 1); }
+  private get speed() { return 96 * (this.chillT > 0 ? 0.55 : 1) * (this.dangers.wet(this.hero.x, this.hero.y) ? FLOOD.slow : 1) * (1 + 0.08 * this.passives.swift) * (this.formT > 0 ? KIT[this.heroId].form[2] : 1); }
   private get crit() { return Math.min(0.6, this.d.crit + 0.06 * this.passives.precision); }
   /** His own reduction counts for little here; the Ward line past his tree counts whole (state.ts HONE_IDS). */
   private get armor() { return 1 - (1 - Math.min(0.65, 0.08 * this.passives.armor + Math.min(0.3, this.d.dr * 0.5))) * this.d.ward; }
@@ -204,7 +213,7 @@ export class Horde extends Phaser.Scene {
   // ---------------------------------------------------------------- setting up
 
   /** The sheets the home screen did not wait for, when this scene comes before they are in (NEXT_PLAN A3). */
-  preload() { lateArt(this); }
+  preload() { lateArt(this); ccProps(this); }
 
   create() {
     finishLateArt(this);
@@ -231,6 +240,8 @@ export class Horde extends Phaser.Scene {
     this.hazards = new Hazards(this);
     this.event = new StageEvents(this);
     this.waves = new Waves(this);
+    this.light = new FieldLight(this);
+    this.dangers = new Dangers(this);
     this.event.seed = `run:${Math.random()}`;
     // The scene object outlives a run left mid-fight.
     this.boss = null;
@@ -300,9 +311,9 @@ export class Horde extends Phaser.Scene {
   private startStage(n: number) {
     this.stage = n; this.stageT = 0; this.spawnT = 0; this.risen = 0; this.eliteT = n === 1 ? 24 : 28; this.cleared = false;
     this.biome = BIOMES[(n - 1) % BIOMES.length];
-    this.terrain.set(this.biome);
+    this.terrain.set(this.biome); rimSheets(this, this.biome.foes); this.light.set(this.biome); this.chillT = 0;
     this.event.stage(n);
-    this.waves.stage();
+    this.waves.stage(); this.dangers.stage();
     music.play(this.biome.music);
     this.ui.banners(`STAGE ${n}`, this.biome.name);
     sfx('horn', { vol: 0.5 });
@@ -311,7 +322,7 @@ export class Horde extends Phaser.Scene {
   /** Foes for this stage: health and harm by stage, measured against the run's starting strength. */
   private get foeHp() { return stageHp(this.stage) * Math.pow(this.runPower, 0.6) * (this.muts.includes('iron') ? 1.35 : 1); }
   /** The first land's foes strike a little softer: it is where the game is learned. */
-  private get foeDmg() { return stageDmg(this.stage) * (this.stage === 1 ? 0.8 : 1); }
+  get foeDmg() { return stageDmg(this.stage) * (this.stage === 1 ? 0.8 : 1); }
 
   /** What the view spans in world px, whatever a punch of the camera does to it for a moment. */
   readonly span = { w: 0, h: 0 };
@@ -378,6 +389,7 @@ export class Horde extends Phaser.Scene {
     this.spawnT -= dt * (2.6 + n * 0.45 + t / 28) * (this.boss ? 0.5 : 1) * (this.muts.includes('legion') ? 1.4 : 1);
     while (this.spawnT <= 0) { this.spawnT += 1; if (this.swarm.count < cap) this.spawnFoe(); }
     this.waves.update(dt);
+    this.dangers.due(dt, stageTime(n));
     this.eliteT -= dt;
     if (this.eliteT <= 0 && !this.boss) {
       this.eliteT = 34;
@@ -404,7 +416,7 @@ export class Horde extends Phaser.Scene {
     this.slowMo(0.25, 1.2);
     // Every foe on the field falls with it, and every gem flies home.
     for (const f of this.swarm.list) if (f.alive) this.kill(f, false);
-    this.swarm.clearShots(b.x, b.y, 1e5); this.hazards.clear(); this.hazards.update(0);
+    this.swarm.clearShots(b.x, b.y, 1e5); this.hazards.clear(); this.hazards.update(0); this.dangers.clear();
     this.pickups.gather();
     const tier = Math.min(4, 1 + Math.floor(this.stage / 2));
     // A monarch's spoil always carries a Legendary Power (game/legendary.ts), banked with the run.
@@ -428,10 +440,10 @@ export class Horde extends Phaser.Scene {
 
   update(_t: number, delta: number) {
     const raw = Math.min(delta / 1000, 1 / 20);
-    if (this.overlay) { input.poll(); this.terrain.update(0, this.cameras.main.worldView); this.ui.update(0, this.readout(), true); return; }
+    if (this.overlay) { input.poll(); this.terrain.update(0, this.cameras.main.worldView, this.hero.x, this.hero.y); this.light.update(0, 0, this.terrain, this.cameras.main.worldView); this.ui.update(0, this.readout(), true); return; }
     if (this.slowT > 0) { this.slowT -= raw; if (this.slowT <= 0) this.slow = 1; }
     const dt = raw * this.slow;
-    this.stageT += dt;
+    this.stageT += dt; this.clock += dt; this.chillT = Math.max(0, this.chillT - dt);
     if (this.ui.pressed.size) this.acts();
     for (const k of Object.keys(this.cds) as Act[]) this.cds[k] = Math.max(0, this.cds[k] - dt);
     this.invuln = Math.max(0, this.invuln - dt);
@@ -458,11 +470,12 @@ export class Horde extends Phaser.Scene {
     if (!this.dead) this.touchDamage();
     this.shaman.update(dt);
     this.boss?.update(dt);
-    this.hazards.update(dt);
+    this.hazards.update(dt); this.dangers.update(dt);
     this.event.update(dt);
     if (this.boss && !this.boss.alive) this.bossFell();
     this.pickups.update(dt, this.hero.x, this.hero.y, this.reach);
-    this.terrain.update(dt, view);
+    this.terrain.update(dt, view, this.hero.x, this.hero.y);
+    this.light.update(dt, raw, this.terrain, view);
     this.numbers(raw);
     this.hpBar.clear();
     if (this.hp < this.maxHp && !this.dead) {
@@ -653,7 +666,7 @@ export class Horde extends Phaser.Scene {
     this.tweens.killTweensOf(cam);
     cam.setZoom(this.baseZoom * (1 + 0.07 * power));
     this.tweens.add({ targets: cam, zoom: this.baseZoom, duration: 280, ease: 'Cubic.easeOut' });
-    this.arsenal.boom('vfx-impacts', 18, 6, x, y + 10, 0.3, 0.5 * power);
+    this.arsenal.boom('vfx-impacts', 18, 6, x, y + 10, 0.3, 0.5 * power); this.light.flash(x, y + 14, 110 + 50 * power, 0xffe0b0, 0.35, 0.8);
     this.shake(0.006 * power, 160);
     sfx('hitHeavy', { vol: 0.6 }); haptic('heavy');
   }
@@ -785,6 +798,14 @@ export class Horde extends Phaser.Scene {
     if (single || this.numT <= 0) this.number(b.x + (Math.random() - 0.5) * 30, b.y - 60, dealt, crit);
     return true;
   }
+
+  /** A land's danger strikes a foe: a share of what a common one here can bear. */
+  scald(f: Foe, share: number) {
+    f.hp -= FOES[this.biome.foes[0]].hp * this.foeHp * share; f.flashT = 0.06;
+    if (f.hp <= 0) this.kill(f, true);
+  }
+  /** The cold slows him. */
+  chill(sec: number) { this.chillT = sec; }
 
   private kill(f: Foe, reward: boolean) {
     const x = f.x, y = f.y, xp = f.xp * (f.cursed ? 2 : this.event.gems), more = f.more;

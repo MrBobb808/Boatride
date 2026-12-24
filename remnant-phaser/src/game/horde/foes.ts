@@ -2,6 +2,7 @@
 // cheap), kept apart by a spatial hash, and their shots. Weapons find their targets through the same hash.
 import Phaser from 'phaser';
 import { FOES, type FoeKind } from './defs';
+import { FLOOD } from './dangers';
 import type { Horde } from '../../scenes/Horde';
 
 export interface Foe {
@@ -43,8 +44,39 @@ const SHOTS = 64;
 export const RISE = 0.5;
 const UNSEEN = 2;
 
+/** The pale line round every foe, so a dark one stands off dark ground, and the gold one round an elite. */
+const RIMS: [string, string][] = [['~r', '#c2cbe4'], ['~g', '#ffd87a']];
+/**
+ * A foe sheet's twins with a line round each figure: its own shape, tinted, laid a pixel out on four sides, then the
+ * figure over it, one cell at a time so none reaches into the next. Painted once.
+ */
+export function rimSheets(sc: Phaser.Scene, foes: string[]) {
+  for (const id of foes) {
+    const { sheet, cell = 96 } = FOES[id];
+    if (sc.textures.exists(sheet + '~r')) continue;
+    const src = sc.textures.get(sheet).getSourceImage() as HTMLImageElement, W = src.width, H = src.height, shape = document.createElement('canvas');
+    shape.width = W; shape.height = H;
+    const s = shape.getContext('2d')!;
+    for (const [mark, colour] of RIMS) {
+      s.globalCompositeOperation = 'source-over'; s.clearRect(0, 0, W, H); s.drawImage(src, 0, 0);
+      s.globalCompositeOperation = 'source-in'; s.fillStyle = colour; s.fillRect(0, 0, W, H);
+      const t = sc.textures.createCanvas(sheet + mark, W, H)!, g = t.getContext();
+      for (let y = 0, n = 0; y + cell <= H; y += cell) for (let x = 0; x + cell <= W; x += cell, n++) {
+        g.save(); g.beginPath(); g.rect(x, y, cell, cell); g.clip();
+        for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) g.drawImage(shape, x, y, cell, cell, x + ox, y + oy, cell, cell);
+        g.drawImage(src, x, y, cell, cell, x, y, cell, cell);
+        g.restore();
+        t.add(n, 0, x, y, cell, cell);
+      }
+      t.refresh();
+    }
+  }
+}
+
 export class Swarm {
   readonly list: Foe[] = [];
+  /** The ground outside this ring is under water, and slows whoever wades it (dangers.ts). */
+  flood: { x: number; y: number; r: number } | null = null;
   /** Live count (the pool keeps the dead). */
   count = 0;
   /** What a third of the horde (and every raider) goes for instead of the hero: the caravan. */
@@ -81,7 +113,8 @@ export class Swarm {
     f.riseT = f.mt = f.mv = f.ms = f.mp = f.mdx = f.mdy = 0; f.band = f.more = 0;
     if (f.img.isCropped) f.img.setCrop();
     const scale = k.scale * (elite ? 1.6 : 1);
-    f.img.setTexture(k.sheet, k.row * 4).setOrigin(k.ox / (k.cell ?? 96), k.oy / (k.cell ?? 96)).setScale(scale).setVisible(true).setAlpha(1).clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
+    const sheet = k.sheet + (elite ? '~g' : '~r');
+    f.img.setTexture(this.h.textures.exists(sheet) ? sheet : k.sheet, k.row * 4).setOrigin(k.ox / (k.cell ?? 96), k.oy / (k.cell ?? 96)).setScale(scale).setVisible(true).setAlpha(1).clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
     if (elite) f.img.setTint(0xffe2a0).setTintMode(Phaser.TintModes.MULTIPLY);
     f.shadow.setVisible(true).setScale(scale * 1.2 * (k.r / 9), scale * 1.1);
     this.count++;
@@ -160,7 +193,7 @@ export class Swarm {
       }
       f.slowT = Math.max(0, f.slowT - dt);
       // Out of sight it hurries: what the hero cannot see should not be a wait.
-      const held = (f.slowT > 0 ? f.slowK : 1) * h.foeSpeed, spd = f.speed * held * (f.x < l || f.x > r || f.y < t || f.y > b ? UNSEEN : 1);
+      const held = (f.slowT > 0 ? f.slowK : 1) * h.foeSpeed * (this.flood && k.mode !== 'drift' && h.dangers.wet(f.x, f.y) ? FLOOD.slow : 1), spd = f.speed * held * (f.x < l || f.x > r || f.y < t || f.y > b ? UNSEEN : 1);
       let mx = dx * spd, my = dy * spd;
       f.atkT -= dt;
       if (f.mt > 0) {

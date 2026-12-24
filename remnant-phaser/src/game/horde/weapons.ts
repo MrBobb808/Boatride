@@ -476,6 +476,7 @@ export class Arsenal {
     this.anim('vfx-status', 0, 8, x, y + 4, 0.35, r / 34, { originY: 0.75 });
     this.burst(x, y, r, dmg, 70);
     if (burn) { const fire = this.fires.find((f) => f.t < 0); if (fire) { fire.x = x; fire.y = y; fire.t = 0.5; fire.r = r * 0.8; fire.dmg = dmg * 0.2; } }
+    this.h.light.flash(x, y, r * 1.6 + 26, 0xff9040, 0.28, 0.55);
     this.h.sfx('fireBurst', 0.25);
   }
 
@@ -496,7 +497,7 @@ export class Arsenal {
       b.glow.setPosition(x, y).setTint(tint).setScale(r / 18).setAlpha(0.9).setVisible(true).setDepth(y + 39);
     }
     this.later(0.04, () => {
-      this.burst(x, y, r, dmg, big ? 200 : 60);
+      this.burst(x, y, r, dmg, big ? 200 : 60); h.light.flash(x, y, r * 2 + 50, tint, big ? 0.5 : 0.35, 0.7);
       this.anim('vfx-impacts', 18, 6, x, y - 4, 0.32, (r / 40) * (big ? 1.3 : 1), { tint, alpha: 0.9 });
       if (kind === 'fire') this.anim('vfx-status', 0, 8, x, y + 4, 0.5, r / 36, { originY: 0.75, alpha: 0.85 });
       else this.anim('vfx-impacts', 0, 6, x, y - 6, 0.26, r / 50);
@@ -701,17 +702,18 @@ export class Arsenal {
   /** The switch: the hero arriving lands with a ring of light. */
   landing() {
     const h = this.h;
-    this.anim('vfx-impacts', 18, 6, h.hero.x, h.hero.y - 12, 0.4, 1.1);
+    this.anim('vfx-impacts', 18, 6, h.hero.x, h.hero.y - 12, 0.4, 1.1); h.light.flash(h.hero.x, h.hero.y, 130, 0xffe6c0, 0.4, 0.6);
     this.burst(h.hero.x, h.hero.y - 8, 74 * h.areaMult, 16, 260);
   }
 
   /** The Mantle's kills burst in violet; the forms' arrival flares. */
   formBurst(x: number, y: number) {
-    this.anim('vfx-abilities-2', 24, 8, x, y - 10, 0.4, 0.4);
+    this.anim('vfx-abilities-2', 24, 8, x, y - 10, 0.4, 0.4); this.h.light.flash(x, y, 70, 0x9060ff, 0.3, 0.5);
     this.burst(x, y, 36, 6, 60);
   }
   forming(hero: 'elior' | 'tirzah' | 'uri' | 'barak') {
     const h = this.h;
+    h.light.flash(h.hero.x, h.hero.y, 210, { elior: 0xa070ff, tirzah: 0xffe6a0, uri: 0xff8a3a, barak: 0x9fe6ff }[hero], 0.9, 0.9);
     if (hero === 'barak') { this.anim('vfx-transform', 8, 8, h.hero.x, h.hero.y - 24, 0.7, 0.8, { follow: true, tint: 0x9fe6ff }); this.lightning(h.hero.x, h.hero.y - 20, 6, 18, true, 120); return; }
     if (hero === 'uri') { this.anim('vfx-transform', 16, 8, h.hero.x, h.hero.y - 24, 0.7, 0.9, { follow: true, tint: 0xff8a3a }); this.anim('vfx-status', 0, 8, h.hero.x, h.hero.y + 6, 0.7, 2, { follow: true, originY: 0.7 }); return; }
     this.anim('vfx-transform', hero === 'tirzah' ? 24 : 8, 8, h.hero.x, h.hero.y - 24, 0.7, 0.8, { follow: true });
