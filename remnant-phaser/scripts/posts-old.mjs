@@ -68,6 +68,20 @@ try {
   assert.ok(await E(() => { const { world: w, posts: P } = window.__remnant; return w.night < 0.9 && !w.save.posts.seen.field && P.postState(w.save, 'field') === 'kept'; }), 'put off, the field is open to an old save as it always was');
   console.log('Later in the same journey Tobiah does come; barred or in a run, nobody is called away');
 
+  // ---- held sideways two answers stand side by side, and the keys reach both
+  await E(() => { void window.__remnant.world.classic.story.say([{ who: 'mara', text: 'So?', choices: [{ label: 'One' }, { label: 'Two' }] }]); });
+  await until(() => document.querySelectorAll('.choices button').length === 2);
+  await page.keyboard.press('ArrowRight'); await frames(3); await page.keyboard.press('ArrowRight'); await frames(3);
+  const beside = await E(() => { const [a, b] = [...document.querySelectorAll('.choices button')], r = a.getBoundingClientRect(), q = b.getBoundingClientRect(); return { row: Math.abs(r.top - q.top) < 1 && q.left > r.right, on: document.activeElement?.textContent }; });
+  assert.deepEqual(beside, { row: true, on: 'Two' }, 'side by side, and the second is reached');
+  await E(() => document.querySelectorAll('.choices button')[1].click()); await free('remnant_rest');
+
+  // ---- with Reduce motion a scene's camera cuts to its place, and the picture is there
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const cut = await E(async () => { const { world: w, G } = window.__remnant, seen = []; let on = true; const t = () => { if (on) { const v = w.cameras.main; seen.push(Number.isFinite(v.scrollX) && Number.isFinite(v.scrollY)); requestAnimationFrame(t); } }; t(); const st = w.classic.story, say = st.say; let n = 0; st.say = async () => { n++; await new Promise((r) => setTimeout(r, 300)); return 1; }; w.save.posts.shown = {}; delete w.save.posts.told; await st.talk(st.npc('tobiah')); st.say = say; on = false; return { n, whole: seen.length > 5 && seen.every(Boolean), cut: G.inCutscene }; });
+  assert.ok(cut.n >= 3 && cut.whole && !cut.cut, `the camera is always somewhere (${JSON.stringify(cut)})`);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+
   // ---- a scene that loses its stage lets him go
   const freed = await E(async () => { const w = window.__remnant.world, st = w.classic.story, say = st.say; st.say = async () => { st.say = say; w.loadRoom('ashen_road', 'left'); return 0; }; const t = st.npc('tobiah'); await st.talk(t); await new Promise((r) => setTimeout(r, 400)); return { room: w.room.id, cut: window.__remnant.G.inCutscene, night: w.night, seen: !!w.save.posts.seen.field }; });
   assert.deepEqual(freed, { room: 'ashen_road', cut: false, night: 0, seen: false }, 'taken from the Rest in the middle of a scene, he can move, by daylight');
