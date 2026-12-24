@@ -63,7 +63,7 @@ export class Title extends Phaser.Scene {
       horde: () => go(() => startScene(this, 'horde', { from: 'title' })),
     });
     // The night behind it all, its near ridge where Elior stands.
-    { const r = this.home.stage.getBoundingClientRect(), k = W / window.innerWidth; this.night = new HomeBackdrop(this, W, H, r.bottom * k); }
+    { const r = this.home.stage.getBoundingClientRect(), k = W / window.innerWidth; this.night = new HomeBackdrop(this, W, H, r.bottom * k, ...(this.home.lights as [number, number])); }
     this.cameras.main.fadeIn(500, 5, 4, 8);
     // The modes' chunks and the sheets the home screen does not draw load while it idles (NEXT_PLAN A3).
     preloadScenes(this.game);

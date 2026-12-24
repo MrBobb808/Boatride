@@ -68,6 +68,8 @@ export class Home {
   readonly root: HTMLElement;
   /** The ground Elior stands on, over the wordmark (CSS px), for the canvas to place him. */
   readonly stage: HTMLElement;
+  /** What the night behind it shows of the Rest: its tier (-1 with no journey) and the wall's lamps. */
+  lights = [-1, 0];
   private foot: HTMLElement;
 
   constructor(private h: HomeHooks) {
@@ -153,6 +155,7 @@ export class Home {
     const there = !!s && (s.visited?.includes('remnant_rest') || (s.settlement?.seen ?? -1) >= 0);
     const tier = there ? tierAt(scoreOf(s.flags, withSave(s, () => CHAPTERS.filter((c) => c.done()).length))) : 0;
     const w = s?.watch, horde = s?.horde?.best, best = Number(s?.flags.trial_best) || 0, run = s?.wild?.run, chests = w?.daily?.chests ?? 0, lamps = Math.min(w?.ascensions ?? 0, 12);
+    this.lights = [s ? tier : -1, Math.max(0, Math.floor(lamps) || 0)];
     const add = (id: PostId, mode: HomeMode, k: string, icon: string, name: string, says: string, on: boolean, go: () => void) => {
       const state = postState(s, id);
       // One still asking goes through the journey, so whoever asks is met first (postScenes.ts).

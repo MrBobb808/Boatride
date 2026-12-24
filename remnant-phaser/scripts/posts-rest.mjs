@@ -197,6 +197,9 @@ try {
 
   // ---- from home, a trial that is left goes home
   await E(page, () => window.__remnant.world.persist()); await page.goto(base + '?debug'); await until(page, () => document.querySelector('[data-k=title_proving]'));
+  // Behind it, far off, more windows are lit the more came home, and a lamp stands on the wall for each Ascension.
+  const night = await until(page, () => { const t = window.__remnant.game.scene.getScene('title'); return t.night && [...t.home.lights, t.night.windows.length]; }).then((h) => h.jsonValue());
+  assert.ok(night[0] >= 0 && night[1] === 12 && night[2] === [3, 5, 8, 12, 16][night[0]] + 12, `the far lights are what the Rest is (${night})`);
   await page.click('[data-k=title_proving]'); await until(page, () => document.querySelector('[data-k=title_trial]')); await page.click('[data-k=title_trial]');
   await until(page, () => window.__remnant?.world?.room?.id === 'trial_arena' && !window.__remnant.world.transitioning, null, 120000);
   await E(page, () => { void window.__remnant.world.classic.afterRun('leave'); });
