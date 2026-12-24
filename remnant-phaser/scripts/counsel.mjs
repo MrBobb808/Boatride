@@ -32,12 +32,12 @@ const open = async (viewport, difficulty = 'hard', quality = 'low', extra = {}, 
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('404')) errors.push(m.text()); });
   await page.addInitScript(([bossDifficulty, quality]) => localStorage.setItem('remnant-phaser.settings.v1', JSON.stringify({ fps: 'auto', quality, bossDifficulty })), [difficulty, quality]);
-  await page.goto(base + `?debug${story ? '' : '&nostory'}&autostart&fresh&fixedstep`);
+  await page.goto(base + `?debug&posts${story ? '' : '&nostory'}&autostart&fresh&fixedstep`);
   await page.waitForFunction(() => window.__remnant?.world?.player?.onGround, null, { timeout: 60000 });
   if (story) {
     // The modes run on the story: a journey past its opening, with two of the five beaten.
     await page.evaluate(() => { const w = window.__remnant.world; Object.assign(w.save.flags, { intro_done: true, relic_taken: true, ch10_intro: true, ch1_done: true, ending_done: true }); w.save.defeated = ['marshal', 'locust_king']; w.persist(); });
-    await page.goto(base + '?debug&autostart&fixedstep');
+    await page.goto(base + '?debug&posts&autostart&fixedstep');
     await page.waitForFunction(() => window.__remnant?.world?.player?.onGround && !window.__remnant.G.inCutscene, null, { timeout: 60000 });
   }
   await page.evaluate(() => {

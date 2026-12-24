@@ -73,6 +73,7 @@ day.mjs
 posts.mjs
 posts-rest.mjs
 posts-old.mjs
+posts-ways.mjs
 horde-board.mjs
 horde-field.mjs
 horde-power.mjs

@@ -135,6 +135,9 @@ function markReturn() {
   const W = G.world;
   if (W.room.id === 'trial_arena' && W.story.ch3.rounds.active) W.story.ch3.rounds.stop();
   if (W.room.id === 'trial_arena') return;
+  // A room the save does not stand in is a run's own (the Phaser build's Wilderness), gone when the run is: the way back
+  // is where the journey stands.
+  if (G.save.room !== W.room.id) { if (G.save.room !== 'trial_arena') G.save.flags.trial_return = `${G.save.room}|${G.save.spawn}`; return; }
   // Come back through the nearest named spawn of the room you left.
   const p = W.player;
   let best = 'start', bd = Infinity;

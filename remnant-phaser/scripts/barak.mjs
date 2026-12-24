@@ -23,7 +23,7 @@ try {
     w.save.playableHero = 'uri';
     w.persist();
   });
-  await page.goto(base + '?debug&autostart&fixedstep');
+  await page.goto(base + '?debug&posts&autostart&fixedstep');
   await ready();
   await page.waitForFunction(() => window.__remnant.world.canUseKit);
   await page.keyboard.press('KeyN');

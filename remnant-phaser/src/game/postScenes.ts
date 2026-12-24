@@ -10,7 +10,7 @@ import { ROOMS, TILE } from '../shared';
 import { G } from '../classic/shim/ctx';
 import { sfx } from '../classic/shim/audio';
 import { storyHost } from '../../../remnant/src/game/story';
-import { restHost } from '../../../remnant/src/game/settlement';
+import { restHost, restTier } from '../../../remnant/src/game/settlement';
 import { REST_ID, REST_BOARD_X } from '../../../remnant/src/game/restRoom';
 import { cinema } from '../../../remnant/src/game/cinema';
 import { sceneSkip } from '../../../remnant/src/game/sceneSkip';
@@ -65,7 +65,7 @@ function aside(w: World, who: string) {
 
 /** Scene A: he walks in among them while the camera goes ahead to the well and comes back. */
 async function arrival(w: World) {
-  const st = w.classic.story, alive = here(w), y = restY(20) - 60;
+  const st = w.classic.story, alive = here(w), y = restY(20) - 60, grown = restTier() > 0;
   st.cine(true);
   await cinema.run(async (c) => {
     await c.hold(0.6);
@@ -75,9 +75,9 @@ async function arrival(w: World) {
     await c.pan(25.5 * TILE, y, calm() ? 0 : 1.4);
     if (!c.ok()) return;
     await st.say([
-      { who: 'narrator', text: 'A few people, a few tents, and a fire someone has kept in.' },
+      { who: 'narrator', text: grown ? 'Roofs where the map had only a margin, and a fire someone has kept in.' : 'A few people, a few tents, and a fire someone has kept in.' },
       { who: 'mara', text: 'You found it. I had it in the margin. I will have to write it properly now.' },
-      { who: 'tobiah', text: 'It is not much of a town.' },
+      { who: 'tobiah', text: grown ? 'It was not much of a town. We had time.' : 'It is not much of a town.' },
       { who: 'mara', text: 'It is a town if people come home to it. That is the only part of it you have to do, Elior.' },
     ]);
   }, alive);
@@ -380,7 +380,9 @@ export async function askAt(w: World, id: PostId, start: () => void) {
   if (!waits(w, id)) { start(); return; }
   if (ONCE[id]) { mark(w, id); if (await once(w, id)) start(); return; }
   const scene = SCENES[id]!, away = w.room.id !== REST_ID;
-  if (away || Math.abs(w.player.x / TILE - POST_X[id]!) > 18) {
+  // Whoever asks may be at another post of theirs: then it is a walk behind the fade, not one across the whole Rest.
+  const n = w.classic.story.npc(WHO[id]!), far = !!n && Math.abs(n.x / TILE - POST_X[id]!) > 8;
+  if (away || far || Math.abs(w.player.x / TILE - POST_X[id]!) > 18) {
     const no = away && held(w);
     if (no) { w.toast(no); return; }
     // Where the road was left, to be gone back to.
@@ -415,6 +417,8 @@ async function walkOut(w: World, room: string, spawn: string) {
 }
 /** The scene the Rest opened with, while it plays. */
 let arriving: Promise<void> | null = null;
+/** True from the moment he walks in on one, before its first word too: a mode asked for on the home screen waits for it. */
+export const sceneNow = { coming: false };
 
 /** Who is asking for the hero, or null: the posts of the Rest in the order they opened. */
 const asking = (w: World) => (['wall', 'board', 'field', 'proving', 'wilds'] as const).find((id) => waits(w, id)) ?? null;
@@ -490,7 +494,7 @@ export function tickMessenger(w: World, dt: number) {
 /** A line each, once, as what has been won there is counted: said when they are next spoken to. */
 const FIELD_BACK = { in: 'They are inside. One of them asked your name and I told her.', out: 'Some of them came another way. Not all. We go again.' };
 const LINES_ONCE: [k: string, who: 'azriel' | 'tobiah' | 'mara', when: (w: World) => boolean, text: string][] = [
-  ['had_wall', 'azriel', (w) => !!w.save.posts!.had && !!w.save.flags.ending_done, 'The wall has been yours a while. I only never said so.'],
+  ['had_wall', 'azriel', (w) => !!w.save.posts!.had && !w.save.posts!.told?.wall && !!w.save.flags.ending_done, 'The wall has been yours a while. I only never said so.'],
   ['wall30', 'azriel', (w) => restSigns(w.save).wall >= 2, 'The children have stopped asking if the wall will hold.'],
   ['asc1', 'azriel', (w) => restSigns(w.save).lamps >= 1, 'I lit a lamp for the watch you finished. It stays lit.'],
   ['asc12', 'azriel', (w) => restSigns(w.save).lamps >= 12, 'Twelve lamps on the wall. I counted them twice. Tobiah counted them nine times.'],
@@ -574,7 +578,8 @@ export function installPosts(w: World) {
     const p = w.save.posts!, back = p.seen.field && Number(fieldOf(w.save).runs) > 0 && !p.shown?.field_back && !p.had && !w.save.ng && !allPosts;
     const play = waits(w, 'wall') && (w.save.settlement?.seen ?? -1) < 0 ? arrival : p.seen.wall && p.told?.wall && !p.shown?.morning && !w.save.ng ? morning : back ? fieldBack : null;
     if (!play) { if (!allPosts && w.save.replay === undefined && (w.save.settlement?.seen ?? -1) >= 0) void look(w); return null; }
-    arriving = play(w).finally(() => { arriving = null; });
+    sceneNow.coming = true;
+    arriving = play(w).finally(() => { arriving = null; sceneNow.coming = false; });
     return arriving;
   };
   restHost.talk = (who) => {
@@ -606,7 +611,7 @@ export function installPosts(w: World) {
     storyHost.endLabels = storyHost.afterChapter = storyHost.aside = null;
     restHost.arrive = restHost.talk = restHost.board = boardHost.above = boardHost.folk = null;
     modeHost.label = modeHost.hidden = modeHost.next = modeHost.asks = modeHost.enter = modeHost.ring = altarHost.first = hintHost.line = null;
-    caller = null;
+    caller = null; sceneNow.coming = false;
     G.ui?.caption(null);
   });
 }

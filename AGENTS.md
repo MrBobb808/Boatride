@@ -740,7 +740,8 @@ Never ship files from `art/incoming/` directly.
   mode it had. A new mode adds a `PostId`, a rule in `met`, a hint and a scene. `?debug&posts` opens every post with no
   scene: use it in any check that presses a mode. The shared hooks (`modeHost`, `storyHost`, `restHost`, `boardHost`,
   `altarHost`) do nothing unset, so the original edition is unchanged. Verified by `scripts/posts.mjs`,
-  `scripts/posts-rest.mjs` and `scripts/posts-old.mjs` (saves from before the posts).
+  `scripts/posts-rest.mjs`, `scripts/posts-old.mjs` (saves from before the posts) and `scripts/posts-ways.mjs` (every way
+  between the journey and the other modes).
 - **Home screen (Phaser build):** `remnant-phaser/src/scenes/Title.ts` and
   `src/game/home.ts` (styles `home.css`): on one side the night, the wordmark and the journey (Continue, or Begin); on
   the other, or under it upright, today's next call and every open place of the Rest as a row that starts it straight away

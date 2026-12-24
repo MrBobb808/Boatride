@@ -598,7 +598,7 @@ Measured by `scripts/first-session.mjs`, reading the talk at 200 words a minute:
 - **What is won shows** (`restPosts.ts` `restSigns`, `restArt.ts`): the wall's stages and lamps, the field's pennants, the
   camp and the people brought in, the ring's stones, the waymark's roses. The Watch and the Horde return to the post they
   were begun from (`save.spawn`).
-- **Checks:** `scripts/posts.mjs`, `scripts/posts-rest.mjs` and `scripts/posts-old.mjs`. `?debug&posts` opens everything with no scene.
+- **Checks:** `scripts/posts.mjs`, `scripts/posts-rest.mjs`, `scripts/posts-old.mjs` and `scripts/posts-ways.mjs` (every way between the modes). `?debug&posts` opens everything with no scene.
 
 ## The shade and the altar
 

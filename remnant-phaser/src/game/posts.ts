@@ -76,6 +76,8 @@ export function postOpen(s: PhaserSave | null, id: PostId): boolean {
 export function postState(s: PhaserSave | null, id: PostId): 'shut' | 'asked' | 'kept' {
   return !postOpen(s, id) ? 'shut' : allPosts || s!.ng || s!.replay !== undefined || s!.posts?.had || s!.posts?.seen?.[id] ? 'kept' : 'asked';
 }
+/** Whether what the Day pays is spoken of: it is paid from the first, and said once Mara has shown him her board. */
+export const dayTold = (s: PhaserSave) => postState(s, 'board') !== 'asked';
 /** Write down whatever is open and not yet written; returns those posts. */
 export function latchPosts(s: PhaserSave): PostId[] {
   const p = (s.posts ??= { open: {}, seen: {} }), now = allPosts ? [] : ALL.filter((id) => !p.open[id] && postOpen(s, id));
