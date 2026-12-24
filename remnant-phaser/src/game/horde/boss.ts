@@ -5,10 +5,14 @@
 // ground in hazards.ts.
 import Phaser from 'phaser';
 import { bossScale } from '../bosses';
+import { GLOW_DEPTH } from './light';
 import { BOSS_NAMES, type BossId } from './defs';
 import type { Horde } from '../../scenes/Horde';
 
 const TEX: Record<BossId, string> = { beast_monarch: 'varkhos', plague_monarch: 'morvane', cinder_monarch: 'azkar' };
+/** The light each stands in, and the edge drawn round it: so it is picked out of its own horde at a glance. */
+const AURA: Record<BossId, number> = { beast_monarch: 0xff6a4a, plague_monarch: 0xb4e860, cinder_monarch: 0xffa23c };
+const EDGE = [[-1.3, 0], [1.3, 0], [0, -1.3], [0, 1.3]] as const;
 /** Each monarch's frames by what it is doing (bossFrames.ts): standing, winding up, striking, calling, spent. */
 const POSES: Record<BossId, Record<Pose, number>> = {
   beast_monarch: { stand: 0, wind: 1, strike: 2, call: 4, spent: 6 },
@@ -57,6 +61,9 @@ export abstract class HordeBoss {
   private img: Phaser.GameObjects.Image;
   private shadow: Phaser.GameObjects.Image;
   private feet: Phaser.GameObjects.Graphics;
+  /** Its light on the ground, and four copies of it a step out each way, in one colour behind it: its edge. */
+  private aura: Phaser.GameObjects.Image;
+  private edge: Phaser.GameObjects.Image[];
   /** Seconds in this state. */
   protected st = 0;
   /** Where the move under way has got to: a step for the monarch's own use, and when that step began. */
@@ -97,6 +104,8 @@ export abstract class HordeBoss {
     this.shadow = h.wl(h.add.image(x, y, 'hz-shadow').setScale(3.2, 2.6));
     this.img = h.wl(h.add.image(x, y, TEX[id], `${id}-0`).setScale(bossScale(h, id) * 0.7));
     this.feet = h.wl(h.add.graphics().setDepth(-19000));
+    this.aura = h.wl(h.add.image(x, y, 'hz-light').setBlendMode(Phaser.BlendModes.ADD).setDepth(GLOW_DEPTH + 1).setTint(AURA[id]).setScale(1.7, 1.3));
+    this.edge = EDGE.map(() => h.wl(h.add.image(x, y, TEX[id], `${id}-0`).setScale(this.img.scaleX).setTint(AURA[id]).setTintMode(Phaser.TintModes.FILL).setVisible(false)));
   }
 
   // ---------------------------------------------------------------- its coming
@@ -237,6 +246,19 @@ export abstract class HordeBoss {
     return dmg;
   }
 
+  /** Its light goes with it, and its edge once it stands whole. */
+  private drawEdge(whole: boolean, seen: number) {
+    this.aura.setPosition(this.x, this.y - 6).setAlpha(0.5 * seen).setVisible(!this.h.light.low);
+    const b = this.img, crop = b.isCropped;
+    for (let i = 0; i < 4; i++) {
+      const e = this.edge[i].setVisible(whole);
+      if (!whole) continue;
+      if (e.frame !== b.frame) e.setTexture(b.texture.key, b.frame.name);
+      if (crop) { const w = b.frame.width; e.setCrop(w * 0.17, 0, w, b.frame.height); } else if (e.isCropped) e.setCrop();
+      e.setPosition(b.x + EDGE[i][0], b.y + EDGE[i][1]).setFlipX(b.flipX).setDepth(this.y - 0.01);
+    }
+  }
+
   private drawBody() {
     const f = POSES[this.id][this.pose], m = this.feet.clear();
     const bob = this.state === 'walk' ? Math.abs(Math.sin(this.animT * 6)) * 3 : 0;
@@ -255,12 +277,14 @@ export abstract class HordeBoss {
       this.img.setAlpha(this.seen).clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
       this.shadow.setPosition(this.x, this.y + 2).setScale(3.2 * this.shade, 2.6 * this.shade).setAlpha(Math.max(this.seen, this.shade < 1 ? 1 : 0)).setDepth(-40000 + this.y * 0.001);
       this.omen(m, clamp01((this.st - a) / (b - a)), clamp01((this.st - b) / (c - b)));
+      this.drawEdge(this.named, this.seen);
       return;
     }
     if (this.flashT > 0) this.img.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
     else if (this.phase > 1) this.img.setTint(this.phase === 3 ? 0xff8f80 : 0xffc4b4).setTintMode(Phaser.TintModes.MULTIPLY);
     else this.img.clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
     this.shadow.setPosition(this.x, this.y + 2).setScale(3.2 - this.lift * 0.02, 2.6 - this.lift * 0.018).setDepth(-40000 + this.y * 0.001);
+    this.drawEdge(true, 1);
     if (!this.open) return;
     // Spent: a gold ring closes round its feet as the opening runs out, and three sparks turn over its head.
     const left = Math.max(0, 1 - this.st / this.openFor);
@@ -278,9 +302,9 @@ export abstract class HordeBoss {
     const ash = clamp01((t - WRECK.ash) / (WRECK.gone - WRECK.ash));
     if (t < 0.16 && !still) this.img.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
     else { const v = Math.round(255 - 205 * clamp01((t - WRECK.crown) / 0.7)); this.img.setTint((v << 16) | (Math.round(v * 0.86) << 8) | Math.round(v * 0.84)).setTintMode(Phaser.TintModes.MULTIPLY); }
-    this.img.setAlpha(1 - ash); this.shadow.setAlpha(1 - ash);
+    this.drawEdge(false, 1 - ash); this.img.setAlpha(1 - ash); this.shadow.setAlpha(1 - ash);
     return t < WRECK.gone;
   }
 
-  destroy() { this.gone(); this.img.destroy(); this.shadow.destroy(); this.feet.destroy(); }
+  destroy() { this.gone(); this.img.destroy(); this.shadow.destroy(); this.feet.destroy(); this.aura.destroy(); for (const e of this.edge) e.destroy(); }
 }

@@ -86,6 +86,9 @@ function face(f: Foe) {
   f.img.setFlipX(l).setOrigin((l ? c - f.kind.ox : f.kind.ox) / c, f.kind.oy / c);
 }
 
+/** Nearer than this a foe comes straight at him. */
+const ABREAST = 44;
+
 export class Swarm {
   readonly list: Foe[] = [];
   /** The ground outside this ring is under water, and slows whoever wades it (dangers.ts). */
@@ -251,6 +254,8 @@ export class Swarm {
       // Out of sight it hurries: what the hero cannot see should not be a wait.
       const held = (f.slowT > 0 ? f.slowK : 1) * h.foeSpeed * (this.flood && k.mode !== 'drift' && h.dangers.wet(f.x, f.y) ? FLOOD.slow : 1), spd = f.speed * held * (f.x < l || f.x > r || f.y < t || f.y > b ? UNSEEN : 1);
       let mx = dx * spd, my = dy * spd;
+      // Each comes in a little to its own side until it is near, so a chase is a wide front and not one heap.
+      if (!prey && d > ABREAST) { const w = (((f.i * 0.618) % 1) - 0.5) * 1.5 * Math.min(1, (d - ABREAST) / 110); mx -= dy * spd * w; my += dx * spd * w; }
       f.atkT -= dt;
       if (f.mt > 0) {
         // In formation: straight on, whoever is in the way; a flock weaves as one body.

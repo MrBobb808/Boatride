@@ -139,6 +139,9 @@ export class RestGate {
     if (this.mode === 'dawn') {
       const u = Math.min(1, this.t / (calm ? CALM_T : DAWN_T)), k = u * u * (3 - 2 * u);
       this.a = Math.min(1, this.t / (calm ? CALM_T : 0.5)); h.light.depth = 1 - 0.92 * k; h.light.reach = 1 + k;
+      const { width, height } = this.h.scale;
+      // The phone may be turned while the sky lightens.
+      if (this.warm.width !== width || this.warm.height !== height) this.warm.setSize(width, height);
       this.warm.setAlpha(0.18 * k);
     } else {
       // The horn, then the dust at the far edge rolls in; the leaves shut behind the last of them.
