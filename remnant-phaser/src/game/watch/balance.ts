@@ -29,15 +29,9 @@ export function pace(ascensions = 5, cap = 90 * 86400): Pace {
   let t = 0, lastBuy = 0, runStart = 0, lastGain = 0;
   const buy = () => {
     for (;;) {
-      let best: D.TrackId | null = null, price = Infinity;
-      for (const tr of D.TRACKS) {
-        const lv = D.lvlOf(w, tr.id);
-        if (!D.isOpen(w, tr) || (tr.max !== undefined && lv >= tr.max)) continue;
-        const p = D.costN(tr.id, lv, 1);
-        if (p < price) { price = p; best = tr.id; }
-      }
-      if (!best || price > w.coins) return;
-      w.coins -= price; w.up[best] = D.lvlOf(w, best) + 1;
+      const c = D.cheapest(w);
+      if (!c || c.price > w.coins) return;
+      w.coins -= c.price; w.up[c.id] = D.lvlOf(w, c.id) + 1;
       if (out.firstBuys.length < 10 && w.ascensions === 0) { out.firstBuys.push(t - lastBuy); lastBuy = t; }
     }
   };
@@ -69,6 +63,7 @@ export function pace(ascensions = 5, cap = 90 * 86400): Pace {
         for (const n of NODES) if (!blocked(w, n.id) && (!pick || nodeCost(n.id, rankOf(w, n.id)) < nodeCost(pick.id, rankOf(w, pick.id)))) pick = n;
         if (!pick || !buyNode(w, pick.id)) break;
       }
+      w.lastBest = w.best;
       w.stage = w.best = ascendBonus(w).start; w.coins = 0; w.up = {};
       runStart = t; lastGain = t;
     }

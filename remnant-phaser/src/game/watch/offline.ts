@@ -5,7 +5,8 @@
 import * as D from './defs';
 import { sceneOf } from './scenes';
 import { ESSENCE_OF, BOSS_ESSENCE, type ShadowId } from './shadows';
-import { rankOf } from './ascension';
+import { hasGift, rankOf } from './ascension';
+import { TIRZAH_EVERY, TIRZAH_SHARE } from './share';
 
 /** Away, the wall runs at half speed, for twelve hours at most. */
 export const AWAY_RATE = 0.5, AWAY_CAP = 12 * 3600;
@@ -42,25 +43,25 @@ function eliteOf(stage: number) {
   return foes[r < 0.35 ? 0 : r < 0.6 ? 1 : r < 0.8 ? 2 : r < 0.93 ? 3 : 4];
 }
 
-export interface StageRun { ok: boolean; time: number; loss: number; heal: number; max: number; coins: number; xp: number; kills: number; essence: [ShadowId, number][] }
+export interface StageRun { /** `kills`: the foes it counts for (ten a stage, on the Known Road too). */ ok: boolean; time: number; loss: number; heal: number; max: number; coins: number; xp: number; kills: number; essence: [ShadowId, number][] }
 
-/** One stage on the wall at his strength now: whether he clears it, how long it takes, and what it pays. */
-/** His whole fight's damage a second: his own blows, his shadows' and his abilities' share. */
+/** His whole fight's damage a second: his own blows, his shadows' and his abilities' share, and Tirzah's arrows. */
 export function fightDps(w: D.WatchSave, st = D.watchStats(w)) {
-  return D.dpsOf(st) * (1 + PER_SHADOW * st.shadow * (w.team?.length ?? 0) + PER_ABILITY * (w.loadout?.length ?? 0) / st.cdMult);
+  return D.dpsOf(st) * (1 + PER_SHADOW * st.shadow * (w.team?.length ?? 0) + PER_ABILITY * (w.loadout?.length ?? 0) / st.cdMult) + (hasGift(w, 'tirzah') ? (st.atk * TIRZAH_SHARE) / TIRZAH_EVERY : 0);
 }
 
+/** One stage on the wall at his strength now: whether he clears it, how long it takes, and what it pays. */
 export function runStage(w: D.WatchSave, stage: number): StageRun {
   const st = D.watchStats(w), boss = D.isBoss(stage);
   const dps = fightDps(w, st);
-  const kills = boss ? 1 : D.KILLS_PER_STAGE, kill = D.foeHp(stage) / (dps * (boss ? st.holder : 1));
+  const kills = boss ? 1 : D.killsFor(w, stage), pays = boss ? 1 : D.KILLS_PER_STAGE, kill = D.foeHp(stage) / (dps * (boss ? st.holder : 1));
   // The foe before him strikes on its clock while he cuts; his regeneration answers some of it.
   const drain = Math.max(0, (D.foeDmg(stage) * (1 - st.dr)) / D.FOE_RATE - st.maxHp * st.regen);
   // A holder must fall within its time; the health he loses carries from stage to stage (see simulateAway).
   const ok = !boss || kill <= st.bossTime;
   const walk = PER_FOE * kills + STAGE_WALK, time = kill * kills + walk;
   const essence: [ShadowId, number][] = [];
-  let coins = D.foeCoins(stage) * st.coinMult * kills;
+  let coins = D.foeCoins(stage) * st.coinMult * pays;
   if (boss) {
     const holder = sceneOf(D.gateOf(stage)).boss;
     essence.push([BOSS_ESSENCE[holder] ?? 'knight', 3], ['marshal', 1]);
@@ -69,7 +70,7 @@ export function runStage(w: D.WatchSave, stage: number): StageRun {
     coins += D.foeCoins(stage) * st.coinMult * 4;
     essence.push([ESSENCE_OF[eliteOf(stage)] ?? 'sentinel', 1]);
   }
-  return { ok, time, loss: drain * kill * kills, heal: st.maxHp * st.regen * walk, max: st.maxHp, coins, xp: D.foeXp(stage) * kills, kills, essence };
+  return { ok, time, loss: drain * kill * kills, heal: st.maxHp * st.regen * walk, max: st.maxHp, coins, xp: D.foeXp(stage) * pays, kills: pays, essence };
 }
 
 /** The wall while he was away `secs` seconds. The Watch itself is untouched (see applyAway). */

@@ -144,6 +144,36 @@ try {
   assert.equal(new Set(looks.looks).size, 9, `each looks different (${looks.looks.join(' ')})`);
   const cape = await E(shows, () => { const s = window.__remnant.watch; s.w.ascensions = 5; s.scene.resume(); s.ui.show('hero'); const q = (k) => document.querySelector(`[data-k=${k}]`); q('wt_look_1').click(); const linen = s.keys.base; q('wt_look_4').click(); const shut = s.keys.base === linen; q('wt_look_3').click(); return { linen, shut, now: s.keys.base, look: s.w.look ?? null, left: s.textures.exists(linen) }; });
   assert.ok(cape.linen.includes('wt-linen') && cape.shut && cape.now.includes('wt-white') && cape.look === null && !cape.left, `an earned cape is worn, a locked one is not (${JSON.stringify(cape)})`);
+  // ---- the gifts: each at its number and not before
+  const gifts = await E(shows, () => {
+    const s = window.__remnant.watch, R = window.__remnant, D = R.watchDefs, out = {};
+    s.scene.pause(); R.settings.reduceFlashes = true;
+    const at = (n, more = {}) => { const w = D.newWatch(1); Object.assign(w, { level: 12, ascensions: n, best: 40, bestEver: 80, lastBest: 80, risesSeen: 9 }, more); delete w.fresh; s.w = s.save.watch = w; s.settle(); s.wearyGate = 0; s.tirzah?.destroy(); s.tirzah = null; return w; };
+    const run = (secs) => { for (let i = 0; i < secs * 30; i++) s.tick(1 / 30); };
+    // Not Weary: a deadly blow, before and after; once a gate.
+    const down = () => { s.hp = 1; s.hurt(1e9); const knee = s.kneelT > 0; run(0.9); return { knee, up: s.fallen <= 0, hp: s.hp / D.watchStats(s.w).maxHp, safe: s.safeT > 0, auto: s.w.auto }; };
+    at(0, { stage: 23 }); s.startStage(23); out.weak = down(); at(1, { stage: 23 }); s.startStage(23); out.weary = down(); out.twice = down();
+    // The Known Road: four foes, ten foes' pay.
+    const pay = (n) => { const w = at(n, { level: 60, up: { attack: 120, health: 120 } }); s.startStage(23); const xp = () => { let t = w.xp; for (let l = 60; l < w.level; l++) t += D.watchXpNext(l); return t; }, need = s.need, c0 = w.coins, x0 = xp(), k0 = w.tally?.kills ?? 0; let t = 0; while (w.stage === 23 && t < 120) { s.tick(1 / 30); t += 1 / 30; } return { need, coins: (w.coins - c0) / D.watchStats(w).coinMult, xp: xp() - x0, kills: (w.tally?.kills ?? 0) - k0, essence: Object.values(w.essence ?? {}).reduce((a, b) => a + b, 0), t }; };
+    out.slow = pay(1); out.road = pay(2);
+    out.edge = [69, 70, 20].map((n) => D.killsFor(s.w, n));
+    // Tobiah: off until asked, and he spends only on upgrades.
+    let w = at(3, { coins: 1e6, seals: 9 }); run(2.2); out.idle = Object.keys(w.up).length; s.ui.show('up'); document.querySelector('[data-k=wt_autobuy]').click(); run(3.2); out.bought = Object.values(w.up).reduce((a, b) => a + b, 0); out.kept = [w.seals, w.skills ? Object.keys(w.skills).length : 0];
+    at(2); s.ui.show('up'); out.noSwitch = !document.querySelector('[data-k=wt_autobuy]');
+    // Tirzah and the chains.
+    const watchFor = (n) => { at(n, { stage: 3, up: { health: 60 } }); s.startStage(3); let hauled = 0; for (let i = 0; i < 1500; i++) { s.tick(1 / 30); if (s.haul) hauled++; } return { arrows: s.tirzah?.tally.landed ?? 0, hauled }; };
+    out.three = watchFor(3); out.four = watchFor(4); out.five = watchFor(5);
+    // Live against away, at half the pace, at 0, 2 and 4.
+    out.rates = [0, 2, 4].map((n) => { const w = at(n, { stage: 15, up: { attack: 40, health: 40, speed: 20 }, lastBest: 34 }); s.startStage(15); const a = s.awayReport(480); run(240); return { climb: +((a.to - 15) / Math.max(1, w.stage - 15)).toFixed(2), coins: +(a.coins / w.coins).toFixed(2) }; });
+    R.settings.reduceFlashes = false; s.scene.resume();
+    return out;
+  });
+  assert.ok(!gifts.weak.knee && gifts.weary.knee && gifts.weary.up && Math.abs(gifts.weary.hp - 0.5) < 0.06 && gifts.weary.safe && gifts.weary.auto && !gifts.twice.knee && !gifts.twice.up, 'Not Weary: from the first Ascension, once a gate');
+  assert.ok(gifts.slow.need === 10 && gifts.road.need === 4 && gifts.road.kills === 10 && gifts.road.essence === gifts.slow.essence && Math.abs(gifts.road.coins / gifts.slow.coins - 1) < 0.01 && Math.abs(gifts.road.xp / gifts.slow.xp - 1) < 0.01 && gifts.road.t < gifts.slow.t * 0.75, 'the Known Road: four foes, the same pay, sooner');
+  assert.deepEqual(gifts.edge, [4, 10, 10], 'known up to ten below the last best, and a holder is one all the same');
+  assert.ok(gifts.idle === 0 && gifts.bought >= 3 && gifts.bought <= 4 && gifts.kept.join() === '9,0' && gifts.noSwitch, "Tobiah's Count: off until asked, upgrades only");
+  assert.ok(!gifts.three.arrows && !gifts.three.hauled && gifts.four.arrows > 15 && !gifts.four.hauled && gifts.five.hauled > 10, 'Tirzah at the fourth, the chains at the fifth');
+  assert.ok(gifts.rates.every((r) => r.climb > 0.6 && r.climb < 1.3 && r.coins > 0.4 && r.coins < 1.3), `live and away stay together (${JSON.stringify(gifts.rates)})`);
   await shows.context().close();
 
   // ---- a pad, at Largest on a small phone: every new control in reach, nothing cut
@@ -163,7 +193,7 @@ try {
   assert.ok(reach.has('wt_rise') && reach.has('wt_ascend'), `the arrows reach the bar and the button (${[...reach].join()})`);
   await small.context().close();
   assert.deepEqual(failures, []);
-  console.log("phaser watch rise: the way to the next Ascension in sight; gate 2's fall tells it within a second, with a light and a button; the tab's numbers, ladder and two taps; the Ascension played out, saved once however it ends, nothing left behind; its capes; Not yet folds it; the welcome card's line; nothing cut at Largest; the arrows reach it; all checks passed");
+  console.log("phaser watch rise: the way to the next Ascension in sight; gate 2's fall tells it within a second, with a light and a button; the tab's numbers, ladder and two taps; the Ascension played out, saved once however it ends, nothing left behind; its capes; the five gifts, each at its number; Not yet folds it; the welcome card's line; nothing cut at Largest; the arrows reach it; all checks passed");
 } finally {
   await browser.close();
   close();

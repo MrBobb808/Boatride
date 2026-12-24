@@ -98,7 +98,7 @@ export function migrateWatch(w: WatchSave) {
   if (w.fresh !== true) delete w.fresh;
   // The watch before this one: a save from before it was kept knows only the best of them all.
   w.lastBest = w.ascensions > 0 ? Math.min(w.bestEver, Math.floor(typeof w.lastBest === 'number' ? n(w.lastBest) : w.bestEver)) : 0;
-  w.autoBuy = w.autoBuy === true && hasGift(w, 'count');
+  if (w.autoBuy !== true || !hasGift(w, 'count')) delete w.autoBuy;
   if (w.look !== undefined && !(Number.isInteger(w.look) && w.look >= 0 && w.look < riseLook(w.ascensions).cape)) delete w.look;
   if (w.risesSeen !== undefined) w.risesSeen = Math.floor(n(w.risesSeen));
   migrateAscension(w);
@@ -128,6 +128,12 @@ export const newWatch = (): WatchSave => ({ v: 1, stage: 1, best: 1, bestEver: 1
 
 /** Ten foes to a stage; every tenth stage is a gate's boss. */
 export const KILLS_PER_STAGE = 10;
+/** The Known Road (the second Ascension's gift): more than ten stages below the last watch's best, four foes stand for a
+ * stage's ten and pay for them. The days' quests and the feats still count ten. */
+const ROAD_FOES = 4, ROAD_BELOW = 10;
+export const onKnownRoad = (w: WatchSave, stage: number) => hasGift(w, 'road') && !isBoss(stage) && stage < (w.lastBest ?? 0) - ROAD_BELOW;
+/** Foes to fell on a stage, and how many foes' pay each brings. */
+export const killsFor = (w: WatchSave, stage: number) => (onKnownRoad(w, stage) ? ROAD_FOES : KILLS_PER_STAGE);
 export const BOSS_TIME = 30;
 export const isBoss = (stage: number) => stage % 10 === 0;
 export const gateOf = (stage: number) => Math.ceil(stage / 10);
@@ -382,4 +388,16 @@ export function fmt(n: number) {
     const k = e - SUFFIX.length;
     return s + String.fromCharCode(97 + Math.floor(k / 26)) + String.fromCharCode(97 + (k % 26));
   }
+}
+
+/** The cheapest upgrade open to him that is not at its last level (Tobiah's Count buys it, and a plain player). */
+export function cheapest(w: WatchSave): { id: TrackId; price: number } | null {
+  let id: TrackId | null = null, price = Infinity;
+  for (const t of TRACKS) {
+    const lv = lvlOf(w, t.id);
+    if (!isOpen(w, t) || (t.max !== undefined && lv >= t.max)) continue;
+    const p = costN(t.id, lv, 1);
+    if (p < price) { price = p; id = t.id; }
+  }
+  return id && { id, price };
 }

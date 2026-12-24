@@ -322,7 +322,17 @@ export class WatchUI {
       this.cards.set(t.id, { root, lvl, now, next, note, cost: cst, n: num });
     }
     head.append(title, amt);
-    this.body.append(head, help, grid);
+    this.body.append(head, help);
+    if (A.hasGift(this.sc.w, 'count')) {
+      const b = el('button', 'wt-count'), ic = el('i'), t = el('span'), sw = el('em');
+      ic.innerHTML = svg(A.GIFTS[2].icon);
+      t.append(el('b', '', "Tobiah's Count"), el('small', '', 'Buys the cheapest upgrade'));
+      b.dataset.k = 'wt_autobuy'; b.setAttribute('role', 'switch');
+      const set = () => { const on = !!this.sc.w.autoBuy; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); sw.textContent = on ? 'On' : 'Off'; };
+      b.onclick = () => { this.sc.setAutoBuy(!this.sc.w.autoBuy); sfx('ui'); set(); };
+      set(); b.append(ic, t, sw); this.body.appendChild(b);
+    }
+    this.body.appendChild(grid);
   }
 
   /** The Hero tab: his picture as he stands now with his name, level and five numbers, then his feats, what his levels
@@ -699,9 +709,9 @@ export class WatchUI {
     say(this.purse, D.fmt(w.coins));
     say(this.rate, w.rate > 0 ? `+${D.fmt(w.rate * (w.speed ?? 1))}/s` : '');
     const boss = D.isBoss(w.stage);
-    say(this.stage, `Gate ${D.gateOf(w.stage)} · ${boss ? 'the holder' : `Stage ${w.stage} · ${sc.kills}/${D.KILLS_PER_STAGE}`}`);
+    say(this.stage, `Gate ${D.gateOf(w.stage)} · ${boss ? 'the holder' : `Stage ${w.stage} · ${sc.kills}/${sc.need}${sc.need < D.KILLS_PER_STAGE && !/text-x/.test(document.documentElement.className) ? ' · Known Road' : ''}`}`);
     this.bar.classList.toggle('boss', boss);
-    this.barFill.style.width = `${Math.max(0, Math.min(1, boss ? sc.bossTimeLeft / sc.bossTimeMax : sc.kills / D.KILLS_PER_STAGE)) * 100}%`;
+    this.barFill.style.width = `${Math.max(0, Math.min(1, boss ? sc.bossTimeLeft / sc.bossTimeMax : sc.kills / sc.need)) * 100}%`;
     // The way to the next Ascension, and (ready) its button, unless "Not yet" folded it and the Seals have not grown by a third.
     const v = D.ascendView(w);
     this.riseBar.set(v);
