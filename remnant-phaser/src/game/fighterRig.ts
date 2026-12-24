@@ -6,6 +6,7 @@ import { drawWeapon, type HumanStyle } from '../../../remnant/src/render/actors'
 import type { WeaponFamily } from '../../../remnant/src/game/data';
 import type { RigHero } from './style';
 import { CAPES, type CapeLook } from '../../../remnant/src/game/valor';
+import { WATCH_CAPES } from './watch/capes';
 
 // Source rectangle; proximal/distal joint in source pixels; transverse width.
 type Part = readonly [number,number,number,number,number,number,number,number,number];
@@ -129,7 +130,7 @@ export class FighterRig {
   constructor(sc: Phaser.Scene, readonly hero: RigHero | 'barak', family: WeaponFamily, readonly mantle: boolean, cape: string | null = null, readonly unshorn = false, private blade: { img: HTMLCanvasElement; gx: number; gy: number; h: number } | null = null, readonly risen = false) {
     this.offset = hero === 'tirzah' ? 10 : 0;
     this.weapon = {...WEAPON,weapon:family,weaponColor:mantle?'#d5a1ff':'#e3dfdb',weaponGlow:mantle?'#b45cff':null,weaponGlowAmt:mantle?0.65:0};
-    const look=cape&&!mantle?CAPES[cape]:null;
+    const look=cape&&!mantle?CAPES[cape]??WATCH_CAPES[cape]??null:null;
     const fire=hero==='uri'||hero==='shaman';
     const third=risen&&hero!=='elior'&&hero!=='shaman'?RISEN[hero]:null;
     const key=third?'risen-'+hero:`fighter-parts-${hero}${unshorn?'-unshorn':mantle?'-mantle':''}${look?'-cape-'+cape:''}`;

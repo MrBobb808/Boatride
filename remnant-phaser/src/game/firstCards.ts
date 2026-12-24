@@ -24,12 +24,12 @@ const CARDS: Record<CardMode, { name: string; cards: Card[] }> = {
   horde: { name: 'The Horde', cards: [
     { icon: 'step', head: 'What you do', title: 'Keep moving', text: () => `Your weapons strike by themselves. You steer ${touch() ? 'with your left thumb' : 'with the arrows or the stick'}, and press ${touch() ? 'Dash' : input.label('dodge')} to slip out of a closing ring.` },
     { icon: 'shard', head: 'What grows', title: 'Gather what falls', text: () => 'Every foe leaves a shard of light. Enough of them is a level, and each level is a choice of three: a weapon, a gift, or a stronger one.' },
-    { icon: 'crown', head: 'What ends it', title: 'Until you fall', text: () => 'A monarch closes each stage, and the next is harder. The run ends when your health does. The silver, experience and gear you found go home with you.' },
+    { icon: 'crown', head: 'What ends it', title: 'Three lands, then dawn', text: () => 'Hold three lands and the road is clear. Fall, and you are carried back with what you gathered.' },
   ] },
   watch: { name: 'The Watch', cards: [
     { icon: 'blade', head: 'What you do', title: 'He fights, you build', text: () => `Elior holds the wall by himself, even while the game is closed. ${touch() ? 'Tap the wall' : 'Click the wall'} for an extra blow.` },
     { icon: 'climb', head: 'What grows', title: 'Coins into strength', text: () => 'Foes drop coins. Spend them in Upgrades, under the wall, as often as you can: each step makes the next foes fall sooner.' },
-    { icon: 'lamp', head: 'What ends it', title: 'Nothing does', text: () => 'Every tenth stage a boss holds the gate against a clock. If he is too slow he steps back, grows, and tries again. You cannot lose what you have won.' },
+    { icon: 'lamp', head: 'What comes round', title: 'He rises renewed', text: () => 'When gate 2 falls, the watch can be relieved. Elior begins the wall again, stronger than before, and what he is keeps growing. You cannot lose what you have won.' },
   ] },
 };
 

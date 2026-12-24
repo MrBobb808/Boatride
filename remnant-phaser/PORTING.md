@@ -583,6 +583,23 @@ Measured by `scripts/first-session.mjs`, reading the talk at 200 words a minute:
   once (`flags.lessons_v1`). Coaching tips off turns the lessons and cards off, Replay tutorials brings them back, and
   scripted `?debug` runs see them only with `&coach`.
 
+## One story: the posts of the Rest
+
+- **Why:** the game had four ways to play and no reason for them. Now each is a place of Remnant's Rest and a person who
+  asks for help there, and a new player meets them one at a time.
+- **The rule** (`src/game/posts.ts`): the only place that says whether a mode is open. The wall (the Watch) and Mara's
+  board (the Day) with Chapter I's end; the field (the Horde) with the Gatekeeper's fall; the ring (the Trial) with
+  Chapter III begun; the way through (the Wilderness) with Chapter III done; the Daily Challenge at five rounds, the Boss
+  Rush when the captives are free, the Gauntlet at ten rounds or Chapter IV, Extreme at twenty or Chapter VI.
+- **Old saves:** a save begun before the posts is marked `had` and keeps what it had; damage falls to that too, never to
+  shut. New Game+ carries open posts over and nobody asks twice.
+- **Scenes** (`postScenes.ts`): `askAt(world, id, start)` takes the player to the post, plays its scene and starts the
+  mode. A messenger comes once on the road for the field and the way through. Refusing leaves the post open and marked.
+- **What is won shows** (`restPosts.ts` `restSigns`, `restArt.ts`): the wall's stages and lamps, the field's pennants, the
+  camp and the people brought in, the ring's stones, the waymark's roses. The Watch and the Horde return to the post they
+  were begun from (`save.spawn`).
+- **Checks:** `scripts/posts.mjs`, `scripts/posts-rest.mjs` and `scripts/posts-old.mjs`. `?debug&posts` opens everything with no scene.
+
 ## The shade and the altar
 
 POLISH_PLAN §12b.
@@ -916,8 +933,8 @@ The run mode of the fast roguelite overhaul (POLISH_PLAN §22 phases 2 to 5). It
 menu styles). The canvas keeps the night and Elior idling behind the wordmark (his action atlas, placed on the DOM's
 `.hm-stage` box); the rest is DOM (`hm-` classes). On one side the journey: where you are, level, New Game+, silver, a cell
 a chapter, Continue (or Begin), then New journey (a second press), Back up and Restore, and any live-game slots to bring
-over. On the other, or under it upright, today's next call and ten rows: the nine ways to play and the Chronicle, each with
-its record, or what opens it (the shared checks run against the save through `withSave`). A new save sees only what is open.
+over. On the other, or under it upright, today's next call and a row for each open place of the Rest (`posts.ts`), each with
+its record, then what opens the next (the shared checks run against the save through `withSave`). A new save sees only what is open.
 A row for a journey mode starts the world with `{ mode }`; `World.startMode` waits for the room to settle, then enters it. All
 calls and the Chronicle are `homeCards.ts`, fetched when opened. `data-k` hooks: `title_first`, `title_second`,
 `title_live_<i>`, `title_<mode>`. A mode's start fades the page and the camera before the scene changes (`Home.leave`).
@@ -1000,7 +1017,7 @@ POLISH_PLAN §18. An idle game of its own (`src/scenes/Watch.ts`, scene key `wat
 - **His levels** (`UNLOCKS`): Covenant Strike at 5, the Pillar of Fire at 10, a shadow at 8, 20, 40, 70, 110 and 150 (`SHADOW_LEVELS`), the Shadow Mantle at 25 (a gauge from kills; ×1.7 blows, ×1.2 swings for 15 s). Tirzah (150) and Uri (300) are listed for later phases.
 - **The view:** the wall is a 300 × 176 world shown through a camera viewport (`fit`): upright, a strip under the coin bar; sideways, the left half. The panel, tabs (Upgrades, Hero, Ascend), toasts and the welcome card are DOM (`src/game/watch/ui.ts`, classes `wt-`, `data-k` hooks `wt_*`). Art is the main game's: Elior's action atlas (and its Mantle bake), the Horde's lands and foe sheets, the Fallen Crowns as gate bosses, the shared impact and ability sheets.
 - **Away:** `offlinePay` pays half the recent coin rate (an average kept every 10 s) for up to eight hours, on a welcome card when the player was gone a minute or more. The scene saves on hide and on leaving.
-- **Ascension:** from stage 60, two taps trade the run (stage, coins, upgrades) for Seals (`sealsFor`); his level stays.
+- **Ascension** (`ascendShow.ts`, `ascension.ts` `GIFTS`): when gate 2 falls, then from stages 31, 41, 51 and 60 (`CALLS`), two taps trade the run (stage, coins, upgrades) for Seals (`sealsFor`); his level stays.
 - **The journey:** a gate's first fall pays 25 silver × the gate, once ever (`WatchSave.paid`), and Gates 10 and 25 add the Midnight and Lamp capes to `store.capes`. Nothing else crosses over.
 - **Save:** the optional `PhaserSave.watch` (`WatchSave`, `newWatch`; `blade` is optional).
 - **Places** (`src/game/watch/scenes.ts`): each gate (ten stages) stands in one of eight CC0 scenes (graves, autumn wood, mire, town at dusk, nave, sleeping town, broken quarter, castle depths), then round again. `buildScene` scales a scene's layers to stand on the floor (`FLOOR`, a little below the fighters' feet) as tile sprites, sets its props from the `watch-props` atlas and paints the ground band; clouds drift and, between stages, the layers pass by their `par` (he walks on). Each scene has its own five foes and gate holder (`WATCH_BOSSES`: a Fallen Crown, the winged demon `watch-demon`, or a great one of a foe sheet). The layers load in `Watch.preload`, the first time the Watch opens.

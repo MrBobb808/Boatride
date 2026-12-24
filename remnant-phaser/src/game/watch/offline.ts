@@ -5,7 +5,8 @@
 import * as D from './defs';
 import { sceneOf } from './scenes';
 import { ESSENCE_OF, BOSS_ESSENCE, type ShadowId } from './shadows';
-import { rankOf } from './ascension';
+import { hasGift, rankOf } from './ascension';
+import { TIRZAH_EVERY, TIRZAH_SHARE } from './share';
 
 /** Away, the wall runs at half speed, for twelve hours at most. */
 export const AWAY_RATE = 0.5, AWAY_CAP = 12 * 3600;
@@ -30,6 +31,8 @@ export interface AwayReport {
 /** What a stage costs besides the cutting: walking on, the foes coming up, the swing's wind-up (seconds, measured on
  * the live wall). */
 const STAGE_WALK = 3, PER_FOE = 1.1;
+/** A gate's holder staggers a second at half its health and takes this long to fall (less at a gate won before). */
+const FALLS = 3.6, FALLS_AGAIN = 2;
 /** His shadows and abilities add to his own swings on the live wall: about this much each. */
 const PER_SHADOW = 0.12, PER_ABILITY = 0.08;
 /** Holding back, he tries the stage that stopped him again once he has grown this many levels. */
@@ -42,25 +45,26 @@ function eliteOf(stage: number) {
   return foes[r < 0.35 ? 0 : r < 0.6 ? 1 : r < 0.8 ? 2 : r < 0.93 ? 3 : 4];
 }
 
-export interface StageRun { ok: boolean; time: number; loss: number; heal: number; max: number; coins: number; xp: number; kills: number; essence: [ShadowId, number][] }
+export interface StageRun { /** `kills`: the foes it counts for (ten a stage, on the Known Road too). */ ok: boolean; time: number; loss: number; heal: number; max: number; coins: number; xp: number; kills: number; essence: [ShadowId, number][] }
 
-/** One stage on the wall at his strength now: whether he clears it, how long it takes, and what it pays. */
-/** His whole fight's damage a second: his own blows, his shadows' and his abilities' share. */
+/** His whole fight's damage a second: his own blows, his shadows' and his abilities' share, and Tirzah's arrows. */
 export function fightDps(w: D.WatchSave, st = D.watchStats(w)) {
-  return D.dpsOf(st) * (1 + PER_SHADOW * st.shadow * (w.team?.length ?? 0) + PER_ABILITY * (w.loadout?.length ?? 0) / st.cdMult);
+  return D.dpsOf(st) * (1 + PER_SHADOW * st.shadow * (w.team?.length ?? 0) + PER_ABILITY * (w.loadout?.length ?? 0) / st.cdMult) + (hasGift(w, 'tirzah') ? (st.atk * TIRZAH_SHARE) / TIRZAH_EVERY : 0);
 }
 
+/** One stage on the wall at his strength now: whether he clears it, how long it takes, and what it pays. */
 export function runStage(w: D.WatchSave, stage: number): StageRun {
   const st = D.watchStats(w), boss = D.isBoss(stage);
   const dps = fightDps(w, st);
-  const kills = boss ? 1 : D.KILLS_PER_STAGE, kill = D.foeHp(stage) / (dps * (boss ? st.holder : 1));
+  const kills = boss ? 1 : D.killsFor(w, stage), pays = boss ? 1 : D.KILLS_PER_STAGE, kill = D.foeHp(stage) / (dps * (boss ? st.holder : 1));
   // The foe before him strikes on its clock while he cuts; his regeneration answers some of it.
   const drain = Math.max(0, (D.foeDmg(stage) * (1 - st.dr)) / D.FOE_RATE - st.maxHp * st.regen);
   // A holder must fall within its time; the health he loses carries from stage to stage (see simulateAway).
   const ok = !boss || kill <= st.bossTime;
-  const walk = PER_FOE * kills + STAGE_WALK, time = kill * kills + walk;
+  const show = !boss ? 0 : w.paid.includes(D.gateOf(stage)) ? FALLS_AGAIN : FALLS;
+  const walk = PER_FOE * kills + STAGE_WALK + show, time = kill * kills + walk;
   const essence: [ShadowId, number][] = [];
-  let coins = D.foeCoins(stage) * st.coinMult * kills;
+  let coins = D.foeCoins(stage) * st.coinMult * pays;
   if (boss) {
     const holder = sceneOf(D.gateOf(stage)).boss;
     essence.push([BOSS_ESSENCE[holder] ?? 'knight', 3], ['marshal', 1]);
@@ -69,7 +73,7 @@ export function runStage(w: D.WatchSave, stage: number): StageRun {
     coins += D.foeCoins(stage) * st.coinMult * 4;
     essence.push([ESSENCE_OF[eliteOf(stage)] ?? 'sentinel', 1]);
   }
-  return { ok, time, loss: drain * kill * kills, heal: st.maxHp * st.regen * walk, max: st.maxHp, coins, xp: D.foeXp(stage) * kills, kills, essence };
+  return { ok, time, loss: drain * kill * kills, heal: st.maxHp * st.regen * walk, max: st.maxHp, coins, xp: D.foeXp(stage) * pays, kills: pays, essence };
 }
 
 /** The wall while he was away `secs` seconds. The Watch itself is untouched (see applyAway). */
@@ -119,4 +123,21 @@ export function applyAway(w: D.WatchSave, r: AwayReport) {
   w.stage = r.to; w.best = Math.max(w.best, r.to); w.bestEver = Math.max(w.bestEver, r.to);
   w.coins += r.coins; w.level = r.level; w.xp = r.xp; w.auto = r.auto;
   for (const [id, n] of Object.entries(r.essence) as [ShadowId, number][]) (w.essence ??= {})[id] = (w.essence[id] ?? 0) + n;
+}
+
+/** What would have felled a holder that fled with `left` of its health: for each upgrade that adds to his blows, how many
+ * more levels, the cheapest first and the next if it costs near as little. */
+export function closeGap(w0: D.WatchSave, left: number): { id: D.TrackId; n: number; cost: number }[] {
+  const need = fightDps(w0) * D.watchStats(w0).holder / Math.max(0.02, 1 - left), out: { id: D.TrackId; n: number; cost: number }[] = [];
+  for (const t of D.TRACKS) {
+    const lv = D.lvlOf(w0, t.id), most = Math.min(400, (t.max ?? 1e9) - lv);
+    if (!D.isOpen(w0, t) || most < 1) continue;
+    const enough = (n: number) => { const w = { ...w0, up: { ...w0.up, [t.id]: lv + n } }, st = D.watchStats(w); return fightDps(w, st) * st.holder >= need; };
+    if (!enough(most)) continue;
+    let a = 0, b = most;
+    while (b - a > 1) { const m = (a + b) >> 1; if (enough(m)) b = m; else a = m; }
+    out.push({ id: t.id, n: b, cost: D.costN(t.id, lv, b) });
+  }
+  out.sort((x, y) => x.cost - y.cost);
+  return out.filter((o, i) => i < 2 && o.cost <= out[0].cost * 8);
 }

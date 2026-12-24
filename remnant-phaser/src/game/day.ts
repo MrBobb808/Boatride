@@ -15,6 +15,7 @@ import { ITEMS } from '../../../remnant/src/game/data';
 import { CAPES } from '../../../remnant/src/game/valor';
 import { rollLegend } from '../../../remnant/src/game/legendary';
 import { dayKey, weekKey, rollDays } from './watch/daily';
+import { postOpen, type PostId } from './posts';
 import type { PhaserSave } from './save';
 
 export type DayTally = 'foes' | 'bosses' | 'trialRounds' | 'dailyRuns' | 'hordeKills' | 'hordeRuns' | 'watchStages' | 'hooks' | 'parries' | 'dayBoss' | 'refined' | 'dayHorde' | 'wildRooms' | 'wildDay' | 'wildGates';
@@ -72,8 +73,6 @@ const snapshot = (s: PhaserSave) => Object.fromEntries(ALL.map((id) => [id, tall
 
 // ---------------------------------------------------------------- the calls
 
-/** The Trial and its kin open with the covenant relic (the home screen's rule). */
-const trialOpen = (s: PhaserSave) => !!s.flags.relic_taken || num((s.flags as Flags).trial_best) > 0 || num((s.flags as Flags).boss_trial_best) > 0;
 // ---------------------------------------------------------------- the day's boss
 
 /** Each chapter's last boss (game/fire.ts FINAL_BOSS), by the name the Today card shows. */
@@ -106,43 +105,49 @@ export function dayBossFell(s: PhaserSave, key: string, now = Date.now(), clean 
   return true;
 }
 
-type Def = Omit<DayCall, 'id' | 'paid'> & { group: string; open?: (s: PhaserSave) => boolean };
+/** `post` is the post a call is answered at: never drawn while it is shut (posts.ts). */
+type Def = Omit<DayCall, 'id' | 'paid'> & { group: string; post?: PostId; open?: (s: PhaserSave) => boolean };
 const DAILY: Def[] = [
   { group: 'journey', tally: 'foes', goal: 60, text: 'Fell 60 foes on the journey', mins: 12, mode: 'journey' },
   { group: 'journey', tally: 'parries', goal: 10, text: 'Parry 10 blows', mins: 8, mode: 'journey' },
   { group: 'journey', tally: 'hooks', goal: 15, text: 'Hook 15 foes with the Sundered Chains', mins: 8, mode: 'journey', open: (s) => !!s.flags.sundered_chains },
-  { group: 'boss', tally: 'bosses', goal: 1, text: 'Fell a boss (the Gauntlet, a replay or the story)', mins: 10, mode: 'gauntlet', open: (s) => trialOpen(s) && (s.defeated?.length ?? 0) > 0 },
+  { group: 'boss', tally: 'bosses', goal: 1, text: 'Fell a boss (the Gauntlet, a replay or the story)', mins: 10, mode: 'gauntlet', open: (s) => (s.defeated?.length ?? 0) > 0 },
   { group: 'dayboss', tally: 'dayBoss', goal: 1, text: 'Fell the day\'s boss', mins: 10, mode: 'dayboss', open: (s) => !!dayBoss(s) },
-  { group: 'trial', tally: 'trialRounds', goal: 8, text: 'Clear 8 rounds of the Trial', mins: 12, mode: 'trial', open: trialOpen },
-  { group: 'daily', tally: 'dailyRuns', goal: 1, text: 'Clear today\'s Daily Challenge', mins: 10, mode: 'daily', open: trialOpen },
-  { group: 'horde', tally: 'hordeKills', goal: 400, text: 'Fell 400 foes in the Horde', mins: 15, mode: 'horde' },
-  { group: 'horde', tally: 'hordeRuns', goal: 1, text: 'Finish a run of the Horde', mins: 15, mode: 'horde' },
-  { group: 'horde', tally: 'dayHorde', goal: 1, text: 'Run today\'s Horde (the camp\'s third choice)', mins: 15, mode: 'horde', open: (s) => (s.horde?.runs ?? 0) > 0 },
-  { group: 'wilds', tally: 'wildRooms', goal: 6, text: 'Clear 6 rooms of the Wilderness', mins: 12, mode: 'wilds', open: trialOpen },
-  { group: 'wilds', tally: 'wildDay', goal: 1, text: 'Run today\'s Wilderness', mins: 12, mode: 'wilds', open: trialOpen },
-  { group: 'watch', tally: 'watchStages', goal: 20, text: 'Clear 20 stages on the Watch', mins: 10, mode: 'watch' },
+  { group: 'trial', tally: 'trialRounds', goal: 8, text: 'Clear 8 rounds of the Trial', mins: 12, mode: 'trial', post: 'proving' },
+  { group: 'daily', tally: 'dailyRuns', goal: 1, text: 'Clear today\'s Daily Challenge', mins: 10, mode: 'daily', post: 'daily' },
+  { group: 'horde', tally: 'hordeKills', goal: 400, text: 'Fell 400 foes in the Horde', mins: 15, mode: 'horde', post: 'field' },
+  { group: 'horde', tally: 'hordeRuns', goal: 1, text: 'Finish a run of the Horde', mins: 15, mode: 'horde', post: 'field' },
+  { group: 'horde', tally: 'dayHorde', goal: 1, text: 'Run today\'s Horde (the camp\'s third choice)', mins: 15, mode: 'horde', post: 'field', open: (s) => (s.horde?.runs ?? 0) > 0 },
+  { group: 'wilds', tally: 'wildRooms', goal: 6, text: 'Clear 6 rooms of the Wilderness', mins: 12, mode: 'wilds', post: 'wilds' },
+  { group: 'wilds', tally: 'wildDay', goal: 1, text: 'Run today\'s Wilderness', mins: 12, mode: 'wilds', post: 'wilds' },
+  { group: 'watch', tally: 'watchStages', goal: 20, text: 'Clear 20 stages on the Watch', mins: 10, mode: 'watch', post: 'wall' },
 ];
 const WEEKLY: Def[] = [
   { group: 'journey', tally: 'foes', goal: 500, text: 'Fell 500 foes on the journey this week', mins: 0, mode: 'journey' },
-  { group: 'boss', tally: 'bosses', goal: 7, text: 'Fell 7 bosses this week', mins: 0, mode: 'gauntlet', open: (s) => trialOpen(s) && (s.defeated?.length ?? 0) > 0 },
-  { group: 'trial', tally: 'trialRounds', goal: 40, text: 'Clear 40 rounds of the Trial this week', mins: 0, mode: 'trial', open: trialOpen },
-  { group: 'daily', tally: 'dailyRuns', goal: 4, text: 'Clear the Daily Challenge on 4 days this week', mins: 0, mode: 'daily', open: trialOpen },
+  { group: 'boss', tally: 'bosses', goal: 7, text: 'Fell 7 bosses this week', mins: 0, mode: 'gauntlet', open: (s) => (s.defeated?.length ?? 0) > 0 },
+  { group: 'trial', tally: 'trialRounds', goal: 40, text: 'Clear 40 rounds of the Trial this week', mins: 0, mode: 'trial', post: 'proving' },
+  { group: 'daily', tally: 'dailyRuns', goal: 4, text: 'Clear the Daily Challenge on 4 days this week', mins: 0, mode: 'daily', post: 'daily' },
   { group: 'fire', tally: 'refined', goal: 1, text: 'Finish a chapter under the Refiner\'s Fire this week', mins: 0, mode: 'chapters', open: (s) => !!dayBoss(s) },
-  { group: 'horde', tally: 'hordeKills', goal: 3000, text: 'Fell 3,000 foes in the Horde this week', mins: 0, mode: 'horde' },
-  { group: 'wilds', tally: 'wildGates', goal: 2, text: 'Pass the Morning Gate twice this week', mins: 0, mode: 'wilds', open: trialOpen },
-  { group: 'watch', tally: 'watchStages', goal: 150, text: 'Clear 150 stages on the Watch this week', mins: 0, mode: 'watch' },
+  { group: 'horde', tally: 'hordeKills', goal: 3000, text: 'Fell 3,000 foes in the Horde this week', mins: 0, mode: 'horde', post: 'field' },
+  { group: 'wilds', tally: 'wildGates', goal: 2, text: 'Pass the Morning Gate twice this week', mins: 0, mode: 'wilds', post: 'wilds' },
+  { group: 'watch', tally: 'watchStages', goal: 150, text: 'Clear 150 stages on the Watch this week', mins: 0, mode: 'watch', post: 'wall' },
 ];
 export const CALLS = 5, WEEKLIES = 3;
 
 const seeded = (key: string) => { let h = 2166136261; for (const c of key) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return () => ((h = Math.imul(h ^ (h >>> 15), 2246822507) ^ Math.imul(h ^ (h >>> 13), 3266489909)) >>> 0) / 4294967296; };
+/** A definition as a call. Until the Gauntlet is open a boss is felled on the journey, and the call says no more than that. */
+function callOf(d: Def, key: string, s: PhaserSave): DayCall {
+  const road = d.mode === 'gauntlet' && !postOpen(s, 'gauntlet');
+  return { id: `${key}:${d.tally}`, tally: d.tally, goal: d.goal, text: road ? d.text.replace('the Gauntlet, ', '') : d.text, mins: d.mins, mode: road ? 'journey' : d.mode };
+}
 /** Draw up to `n` calls, one per kind of play, from the ones open to this player. The same day gives the same calls. */
 function draw(pool: Def[], n: number, key: string, s: PhaserSave): DayCall[] {
   const r = seeded(key), groups = new Map<string, Def[]>();
-  for (const d of pool) if (!d.open || d.open(s)) groups.set(d.group, [...(groups.get(d.group) ?? []), d]);
+  for (const d of pool) if ((!d.post || postOpen(s, d.post)) && (!d.open || d.open(s))) groups.set(d.group, [...(groups.get(d.group) ?? []), d]);
   const left = [...groups.values()], out: DayCall[] = [];
   while (out.length < n && left.length) {
     const g = left.splice(Math.floor(r() * left.length), 1)[0], d = g[Math.floor(r() * g.length)];
-    out.push({ id: `${key}:${d.tally}`, tally: d.tally, goal: d.goal, text: d.text, mins: d.mins, mode: d.mode });
+    out.push(callOf(d, key, s));
   }
   return out;
 }
@@ -157,6 +162,23 @@ export function redrawLocked(s: PhaserSave) {
     const locked = (c: DayCall) => (c.mode === 'dayboss' || c.mode === 'chapters') && !isDone(s, c, weekly);
     const spare = draw(pool, pool.length, key, s).filter((c) => !list.some((x) => group(x) === group(c)));
     for (let i = list.length - 1; i >= 0; i--) if (locked(list[i])) list.splice(i, 1, ...spare.splice(0, 1));
+  }
+}
+
+/** Posts that opened during the day: each brings one call of its own while fewer than five stand. One under way is never
+ * replaced. It counts from now, whatever was done there before,
+ * and the marks for answering them all are given once a day. */
+export function addCallsFor(s: PhaserSave, posts: PostId[]) {
+  const d = s.day;
+  if (!d) return;
+  for (const post of posts) {
+    if (d.calls.length >= CALLS) return;
+    const pool = DAILY.filter((x) => x.post === post);
+    if (!pool.length || d.calls.some((c) => pool.some((x) => x.tally === c.tally))) continue;
+    const [c] = draw(pool, 1, d.day, s);
+    if (!c) continue;
+    d.base[c.tally] = tallyNow(s, c.tally);
+    d.calls.push(c);
   }
 }
 
@@ -268,6 +290,8 @@ function payCall(s: PhaserSave, c: DayCall, weekly: boolean) {
  */
 export function settleDay(s: PhaserSave, now = Date.now(), rnd: () => number = Math.random): DayNews[] {
   const news: DayNews[] = [], today = dayKey(now), week = weekKey(now), month = monthKey(now);
+  // The calls are on Mara's board: the first day is drawn, and the streak begun, once there is one (posts.ts).
+  if (!s.day && !postOpen(s, 'board')) return news;
   // The Watch's days turn with the game's, so one streak serves both.
   const w = s.watch, wr = w ? rollDays(w, now) : null;
   if (!s.day) {

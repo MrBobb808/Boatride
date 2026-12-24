@@ -545,7 +545,7 @@ try {
     const words = (page, k) => E(page, (k) => { const l = document.querySelector(`[data-k=first_${k}]`); return l && { text: l.textContent, card: l.querySelector('[data-card]').dataset.card, ...(() => { const b = l.querySelector('.panel').getBoundingClientRect(), p = l.querySelector('.panel p'), f = l.querySelector('.fc-foot').getBoundingClientRect(); return { fits: b.top >= 0 && b.bottom <= innerHeight && l.scrollWidth <= innerWidth && p.scrollHeight <= p.clientHeight + 1 && f.bottom <= b.bottom, at: [p.scrollHeight, p.clientHeight, f.bottom, b.bottom] }; })() }; }, k);
     for (const [mode, opts] of [['horde', { viewport: { width: 402, height: 874 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }], ['watch', PC]]) {
       const page = await newPage(opts), sc = mode === 'horde' ? 'horde' : 'watch';
-      const enter = async () => { await page.goto(base + '?debug&coach'); await page.waitForSelector(`[data-k=title_${mode}]`); await E(page, (m) => document.querySelector(`[data-k=title_${m}]`).click(), mode); await until(page, (m) => window.__remnant?.[m]?.ui, sc); };
+      const enter = async () => { await page.goto(base + '?debug&posts&coach'); await page.waitForSelector(`[data-k=title_${mode}]`); await E(page, (m) => document.querySelector(`[data-k=title_${m}]`).click(), mode); await until(page, (m) => window.__remnant?.[m]?.ui, sc); };
       await enter();
       await page.waitForSelector(`[data-k=first_${mode}]`);
       const clock = () => E(page, (m) => { const s = window.__remnant[m]; return m === 'horde' ? { t: s.stageT, foes: s.swarm.count } : { t: s.foes.filter((f) => f.alive).length, foes: s.w.kills ?? 0 }; }, sc);
@@ -561,7 +561,7 @@ try {
         if (i === 1) assert.deepEqual(await clock(), { t: 0, foes: 0 }, `${mode}: nothing has begun behind the cards`);
       }
       assert.match(seen[0], mode === 'horde' ? /your left thumb.*Tap for the next/ : /Click the wall.*Press any button/, 'in the words of the device');
-      assert.ok(/What you do/.test(seen[0]) && /What grows/.test(seen[1]) && /What ends it/.test(seen[2]), 'what you do, what grows, what ends it');
+      assert.ok(/What you do/.test(seen[0]) && /What grows/.test(seen[1]) && (mode === 'horde' ? /What ends it/ : /What comes round/).test(seen[2]), 'what you do, what grows, what ends it or comes round');
       await until(page, (m) => !document.querySelector(`[data-k=first_${m}]`), mode);
       await until(page, (m) => { const s = window.__remnant[m]; return m === 'horde' ? s.stageT > 0.2 && !s.overlay : s.foes.some((f) => f.alive); }, sc);
       await page.screenshot({ path: `qa/first-${mode}-after.png` });
@@ -575,7 +575,7 @@ try {
     // On a pad, sideways: one press, one card, and the press goes no further.
     const page = await newPage({ viewport: { width: 667, height: 375 } });
     await page.addInitScript(() => { const pad = { index: 0, id: 'DualSense Wireless Controller', mapping: 'standard', connected: true, timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 18 }, () => ({ pressed: false, touched: false, value: 0 })) }; window.__pad = pad; navigator.getGamepads = () => [pad]; });
-    await page.goto(base + '?debug&coach'); await page.waitForSelector('[data-k=title_horde]'); await E(page, () => document.querySelector('[data-k=title_horde]').click());
+    await page.goto(base + '?debug&posts&coach'); await page.waitForSelector('[data-k=title_horde]'); await E(page, () => document.querySelector('[data-k=title_horde]').click());
     await page.waitForSelector('[data-k=first_horde]');
     for (const [i, b] of [0, 2, 12].entries()) {
       await page.waitForTimeout(250);
@@ -593,7 +593,7 @@ try {
     // At the largest text, on the smallest screens sideways, every word and the line that says how to go on still show.
     for (const [w, h] of [[568, 320], [667, 375]]) for (const mode of ['horde', 'watch']) {
       const p = await newPage({ viewport: { width: w, height: h } }, { textSize: 'xxl' });
-      await p.goto(base + '?debug&coach'); await p.waitForSelector(`[data-k=title_${mode}]`); await E(p, (m) => document.querySelector(`[data-k=title_${m}]`).click(), mode);
+      await p.goto(base + '?debug&posts&coach'); await p.waitForSelector(`[data-k=title_${mode}]`); await E(p, (m) => document.querySelector(`[data-k=title_${m}]`).click(), mode);
       await p.waitForSelector(`[data-k=first_${mode}]`);
       for (let i = 0; i < 3; i++) {
         const c = await words(p, mode);

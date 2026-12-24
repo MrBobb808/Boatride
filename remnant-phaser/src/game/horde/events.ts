@@ -9,7 +9,7 @@ import Phaser from 'phaser';
 import { sfx } from '../../../../remnant/src/audio/audio';
 import { haptic } from '../../../../remnant/src/core/haptics';
 import { rng } from './ground';
-import type { EventId } from './board';
+import { FOLK, type EventId } from './board';
 import type { Horde } from '../../scenes/Horde';
 
 export const EVENTS: EventId[] = ['shrine', 'caravan', 'brazier'];
@@ -45,15 +45,16 @@ const OFF = 240;
 /** The altar: its ring, the seconds to hold it, how much faster it drains than it fills, and how long it waits. */
 export const SHRINE = { r: 46, hold: 8, drain: 1.25, wait: 40, press: 1 };
 /** The caravan: the road's length and the seconds to cross it, what it can bear, and the seconds between its raiders
- * (`raid` less a sixth of a second for each stage, down to one). */
-export const CARAVAN = { len: 460, time: 24, life: 40, raid: 1.9, bite: 0.5, r: 24 };
+ * (`raid` less a sixth of a second for each stage, down to one). It bears what the fuller field brings: with AUTO beside it about
+ * one in ten is lost, and left alone it is scattered. */
+export const CARAVAN = { len: 460, time: 24, life: 54, raid: 1.9, bite: 0.5, r: 24 };
 /** The brazier: its ring, the seconds to light it, how long it waits, how long it burns, and when its elites come. */
 export const BRAZIER = { r: 22, light: 1.2, wait: 30, burn: 20, elites: [0.6, 6.6, 12.6] };
 /** The last moment of an event, fading. */
 const OUT = 1.6;
 
 type State = 'wait' | 'on' | 'lit' | 'won' | 'lost' | 'done';
-const FOLK = 3;
+const WALKERS = 3;
 /** Where the survivors walk beside the cart, and the sides of the road. */
 const FOLK_X = [-38, 6, -20], FOLK_Y = [4, 20, 24], SIDES = [-1, 1];
 
@@ -117,7 +118,7 @@ export function eventTextures(sc: Phaser.Scene) {
   });
   // A man with a staff, a woman with a bundle, a child; four steps each.
   const LOOKS: [string, string, string, number][] = [['#5b6f8e', '#8aa3c4', '#c9a25a', 0], ['#8a4a44', '#bf7a68', '#e8d8b8', 3], ['#6f7a3c', '#a3ae62', '#d8c48a', 11]];
-  sheet('hz-folk', 20, 34, FOLK * 4, (g, i) => {
+  sheet('hz-folk', 20, 34, WALKERS * 4, (g, i) => {
     const [robe, hi, veil, low] = LOOKS[Math.floor(i / 4)], step = [0, 1, 0, -1][i % 4], bob = i % 2 ? 1 : 0, top = low + bob, dark = '#17120f';
     const back = '#3a2c22', lo = ['#3c4c68', '#5f2f2c', '#4a5226'][Math.floor(i / 4)], hem = 30;
     P(g, dark, 6 + step, 30, 4, 4); P(g, dark, 11 - step, 30, 4, 4); P(g, '#a07a54', 7 + step, 31, 2, 2); P(g, '#a07a54', 12 - step, 31, 2, 2);
@@ -185,11 +186,11 @@ export class StageEvents {
     this.glow = h.wl(h.add.image(0, 0, 'glow').setVisible(false).setBlendMode(Phaser.BlendModes.ADD));
     this.flame = img('hz-flame').setBlendMode(Phaser.BlendModes.ADD);
     this.cart = img('hz-cart'); this.ass = img('hz-ass');
-    for (let i = 0; i < FOLK; i++) this.folk.push(img('hz-folk'));
+    for (let i = 0; i < WALKERS; i++) this.folk.push(img('hz-folk'));
   }
 
-  /** A stage begins: its event is dealt, and waits for its moment. */
-  stage(n: number) { this.plan = stageEvent(this.seed, n); this.hide(); this.state = 'wait'; }
+  /** A stage begins: its event is dealt (or is `id`), and waits for its moment. */
+  stage(n: number, id?: EventId) { this.plan = stageEvent(this.seed, n); if (id) this.plan.id = id; this.hide(); this.state = 'wait'; }
   get id() { return this.plan.id; }
   /** Here, and still to be won or lost. */
   get live() { return this.state === 'on' || this.state === 'lit'; }
@@ -223,7 +224,7 @@ export class StageEvents {
 
   private end(how: 'won' | 'lost') {
     this.state = how; this.outT = OUT; this.h.swarm.prey = null;
-    if (how === 'won') this.won[this.id]++;
+    if (how === 'won') { this.won[this.id]++; if (this.id === 'caravan') this.h.welcome(FOLK.caravan); }
   }
 
   private hide() {
@@ -289,7 +290,7 @@ export class StageEvents {
     } else if (this.t >= CARAVAN.time) {
       this.end('won');
       h.pickups.drop('cache', this.x, this.y + 8, 1);
-      h.ui.toast('They are through · they leave you a chest'); sfx('levelup', { vol: 0.6 }); haptic('phase');
+      h.ui.toast('They are through · six more go in at the gate'); sfx('levelup', { vol: 0.6 }); haptic('phase');
     }
   }
 
@@ -385,7 +386,7 @@ export class StageEvents {
     const x = this.x, y = this.y, flee = lost ? (OUT - this.outT) * 70 : 0, hurt = this.bitT > 0.08;
     this.cart.setVisible(true).setFrame(f).setFlipX(d < 0).setPosition(x - d * 8, y + 8).setDepth(y + 8).setAlpha(gone).setRotation(lost ? d * 0.35 * (1 - gone) : 0);
     this.ass.setVisible(true).setFrame(lost ? Math.floor(this.clock * 12) % 4 : f).setFlipX(d < 0).setPosition(x + d * (32 + flee), y + 8).setDepth(y + 8.5).setAlpha(gone);
-    for (let i = 0; i < FOLK; i++) {
+    for (let i = 0; i < WALKERS; i++) {
       const o = this.folk[i], ox = FOLK_X[i] * d, oy = FOLK_Y[i], away = i === 1 ? 1 : -1;
       o.setVisible(true).setFrame(i * 4 + (lost ? Math.floor(this.clock * 12 + i) % 4 : (f + i) % 4)).setFlipX(lost ? away * d < 0 : d < 0).setPosition(x + ox + away * d * flee, y + oy + (lost ? (i - 1) * flee * 0.4 : 0)).setDepth(y + oy).setAlpha(gone);
       if (hurt) o.setTint(0xff9a8a); else o.clearTint();

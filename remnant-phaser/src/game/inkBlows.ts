@@ -17,10 +17,12 @@ export function inkFrame(u: number) { let f = 0; while (f < 5 && u >= BEATS[f]) 
 /** The light, with its ink beneath: shown, hidden and destroyed as one. */
 export class InkImage extends Phaser.GameObjects.Image {
   declare ink: Phaser.GameObjects.Image;
-  constructor(sc: Phaser.Scene, depth: number) {
+  /** `place` puts each picture on a scene's own layer (the Horde has two cameras); without it they stand on the scene. */
+  constructor(sc: Phaser.Scene, depth: number, place?: (o: Phaser.GameObjects.Image) => unknown) {
     super(sc, 0, 0, INK_SHEET, FRAMES);
     this.ink = sc.add.image(0, 0, INK_SHEET, 0).setDepth(depth).setVisible(false);
     sc.add.existing(this);
+    if (place) { place(this.ink); place(this); }
     this.setDepth(depth + 0.01).setVisible(false);
   }
   override setVisible(v: boolean) { super.setVisible(v); this.ink?.setVisible(v); return this; }
@@ -63,8 +65,8 @@ export class InkBlows {
   readonly marks: Mark[];
   /** How many of each have been drawn (for the checks). */
   readonly drawn: Record<InkRow, number> = { cut: 0, back: 0, heavy: 0, rise: 0, spin: 0, thrust: 0, hit: 0, burst: 0, fell: 0 };
-  constructor(sc: Phaser.Scene, depth: number, n: number) {
-    this.marks = Array.from({ length: n }, () => ({ img: new InkImage(sc, depth), row: 'hit' as InkRow, t: -1, d: 1, x: 0, y: 0, size: 1, angle: 0, flip: false, tint: 0xffffff }));
+  constructor(sc: Phaser.Scene, depth: number, n: number, place?: (o: Phaser.GameObjects.Image) => unknown) {
+    this.marks = Array.from({ length: n }, () => ({ img: new InkImage(sc, depth, place), row: 'hit' as InkRow, t: -1, d: 1, x: 0, y: 0, size: 1, angle: 0, flip: false, tint: 0xffffff }));
   }
   put(row: InkRow, x: number, y: number, size: number, angle: number, flip: boolean, tint: number, d: number) {
     // The pool full, the mark nearest its end gives way.
@@ -90,7 +92,7 @@ const CUT_T = 0.62;
 export class CutIn {
   private img: Phaser.GameObjects.Image; private t = -1; private from = 1; private next = 0; private view = 0;
   shown = 0;
-  constructor(private sc: Phaser.Scene, depth: number) { this.img = sc.add.image(0, 0, CUTINS, 0).setDepth(depth).setVisible(false); }
+  constructor(private sc: Phaser.Scene, depth: number, place?: (o: Phaser.GameObjects.Image) => unknown) { this.img = sc.add.image(0, 0, CUTINS, 0).setDepth(depth).setVisible(false); place?.(this.img); }
   get active() { return this.t >= 0; }
   /** At most one in six seconds, so a run of executions does not hide the fight. It comes from behind the hero, who looks
    * toward `face`; on touch always from the stick's side, clear of the buttons. `view` is how much of the screen's height shows the world. */

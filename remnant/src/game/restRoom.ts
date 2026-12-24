@@ -7,6 +7,7 @@
 // game/settlement.ts), and residents carry `rest_npc_<kind>`.
 
 import { MapBuilder, type RoomDef, type EntDef, type NpcKind } from './tiles';
+import type { RNG } from '../core/math';
 
 export const REST_ID = 'remnant_rest';
 const W = 128, H = 26, F = 22;
@@ -29,6 +30,10 @@ export const REST_HOMES: [NpcKind, number, number][] = [
 
 /** The quest board's spot on the plaza (the board itself is an entity added on entry). */
 export const REST_BOARD_X = 34;
+
+/** A host build's own props of the Rest, by kind (`rest_...`): painted at the prop's foot and baked with the room's others
+ * (render/envRest.ts; the Phaser build's posts, its game/restPosts.ts). The original edition sets none. */
+export const restHostProps: Record<string, (ctx: CanvasRenderingContext2D, e: Extract<EntDef, { t: 'decor' }>, rng: RNG) => void> = {};
 
 type P = [k: string, x: number, o?: { v?: number; w?: number; h?: number; flip?: boolean; fg?: boolean; cond?: string; ncond?: string; dy?: number }];
 type L = [k: 'glow' | 'torch' | 'brazier' | 'forge' | 'candles', x: number, lift: number, cond?: string, r?: number, c?: string];

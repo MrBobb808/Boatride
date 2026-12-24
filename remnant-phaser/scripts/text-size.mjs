@@ -86,15 +86,17 @@ try {
 
   // ---- the home screen and the Watch, upright
   {
-    const page = await open('iPhone SE', 'xxl', '?debug');
+    const page = await open('iPhone SE', 'xxl', '?debug&posts');
     await page.waitForFunction(() => window.__remnant?.game?.scene?.isActive('title') && document.querySelector('.hm-card'), null, { timeout: 60000 });
     const home = await E(page, (o) => new Function(`return (${o})`)()('.hm'), OVERFLOW.toString());
     assert.deepEqual([home.off, home.clip], [[], []], `the home screen at Largest (${JSON.stringify(home)})`);
     await page.click('[data-k=title_watch]');
     await page.waitForFunction(() => window.__remnant?.watch?.w && document.querySelector('.wt-card'), null, { timeout: 30000 });
     await page.waitForTimeout(400);
-    for (const tab of ['up', 'skills', 'shadows', 'daily', 'feats', 'hero', 'ascend']) {
-      await page.click(`[data-k=wt_tab_${tab}]`);
+    // A new watch opens its tabs as it goes; here all five stand. Shadows is a page inside Skills, and Feats inside Hero.
+    await E(page, () => { delete window.__remnant.watch.w.fresh; window.__remnant.watch.ui.refresh(); });
+    for (const tab of ['up', 'skills', 'shadows', 'daily', 'hero', 'feats', 'ascend']) {
+      await page.locator(`[data-k=wt_tab_${tab}]`).first().click();
       await page.waitForTimeout(150);
       const r = await E(page, (o) => new Function(`return (${o})`)()('.wt-root'), OVERFLOW.toString());
       assert.deepEqual(r.off, [], `the Watch's ${tab} tab at Largest: nothing off the screen`);

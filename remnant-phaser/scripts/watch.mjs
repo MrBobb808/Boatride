@@ -23,7 +23,7 @@ try {
     await page.click('[data-k=title_watch]');
     await page.waitForFunction(() => window.__remnant?.watch?.w, null, { timeout: 30000 });
   };
-  await page.goto(base + '?debug');
+  await page.goto(base + '?debug&posts');
   await enter();
 
   // ---- a fresh Elior, and the curves
@@ -31,23 +31,28 @@ try {
   assert.deepEqual(fresh, { level: 1, stage: 1, coins: 0 }, 'a fresh Elior starts the Watch at level 1');
   const curve = await E(page, () => { const sc = window.__remnant.watch; sc.w.coins = 1000; const a = sc.buy('attack', 10); const crit = sc.buy('crit', 1); return { a, lvl: sc.w.up.attack, left: sc.w.coins, crit }; });
   assert.ok(curve.a && curve.lvl === 10 && curve.left === 1000 - 83 && !curve.crit, `ten Attack levels cost their geometric sum, and Critical Chance waits for Health 40 (${JSON.stringify(curve)})`);
-  // The cards show the stat itself, now and after the purchase; his numbers sit under the stage bar.
+  // The cards show the stat itself, now and after the purchase; his numbers sit on the Hero tab.
   await page.waitForTimeout(300);
-  const shown = await E(page, () => ({ atk: document.querySelector('[data-k=wt_val_attack]')?.textContent, hp: document.querySelector('[data-k=wt_val_health]')?.textContent, line: document.querySelector('[data-k=wt_stats]')?.textContent }));
+  const shown = await E(page, () => ({ atk: document.querySelector('[data-k=wt_val_attack]')?.textContent, hp: document.querySelector('[data-k=wt_val_health]')?.textContent }));
+  await page.click('[data-k=wt_tab_hero]');
+  shown.line = await E(page, () => document.querySelector('[data-k=wt_stats]')?.textContent);
+  await page.click('[data-k=wt_tab_up]');
   assert.ok(/^\S+ → \S+$/.test(shown.atk) && /^100 → 120$/.test(shown.hp) && /Attack.+Health.+Speed.+A second.+Coins/.test(shown.line), `upgrade cards show the value now and after; the stat line shows his numbers (${JSON.stringify(shown)})`);
 
-  // The wall starts below the bar over it (however that bar wraps on this phone), and the panel below the wall.
-  const fit = await E(page, () => { const sc = window.__remnant.watch, cam = sc.cameras.main, k = sc.scale.width / innerWidth;
-    return { hud: document.querySelector('.wt-hud').getBoundingClientRect().bottom, top: cam.y / k, bottom: (cam.y + cam.height) / k, panel: document.querySelector('.wt-panel').getBoundingClientRect().top }; });
-  assert.ok(fit.hud <= fit.top + 0.5 && Math.abs(fit.panel - fit.bottom) < 1.5, `nothing over the wall is cut off: the bar ends above it and the panel starts below it (${JSON.stringify(fit)})`);
+  // The wall fills the top half of the screen, the bar standing over its sky, and the panel starts at its foot; he stands
+  // large, his head below the bar, the skill bar on the stones under his feet.
+  const fit = await E(page, () => { const sc = window.__remnant.watch, cam = sc.cameras.main, k = sc.scale.width / innerWidth, floor = (cam.height - (cam.worldView.bottom - 150) * cam.zoom) / k, sk = document.querySelector('.wt-skillbar').getBoundingClientRect();
+    return { hud: document.querySelector('.wt-hud').getBoundingClientRect().bottom, top: cam.y / k, bottom: (cam.y + cam.height) / k, share: cam.height / k / innerHeight, panel: document.querySelector('.wt-panel').getBoundingClientRect().top, hero: (49 * sc.hero.scaleY * cam.zoom) / k, floor, skills: sk.top, foot: sk.bottom }; });
+  assert.ok(fit.top === 0 && fit.share >= 0.5 && Math.abs(fit.panel - fit.bottom) < 1.5, `the battle fills the top half and the panel starts at its foot (${JSON.stringify(fit)})`);
+  assert.ok(fit.hero >= 95 && fit.floor - fit.hero > fit.hud && fit.skills > fit.floor + 8 && Math.abs(fit.foot - fit.bottom) < 1.5, `he stands 95 px tall, clear of the bar, and the skill bar keeps to the wall's stones (${JSON.stringify(fit)})`);
   // The status bar and the Dynamic Island, reported after the Watch opened: the bar steps below them and the wall follows.
   const cdp = await ctx.newCDPSession(page);
   const inset = await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 59, bottom: 34 } }).then(() => true, () => false);
   if (inset) {
     await page.waitForTimeout(700);
     const late = await E(page, () => { const sc = window.__remnant.watch, k = sc.scale.width / innerWidth, h = document.querySelector('.wt-hud').getBoundingClientRect();
-      return { hudTop: h.top, hud: h.bottom, top: sc.cameras.main.y / k }; });
-    assert.ok(late.hudTop >= 59 && late.hud <= late.top + 0.5, `the bar sits below the status bar and the island, and the wall below the bar (${JSON.stringify(late)})`);
+      return { hudTop: h.top, hud: h.bottom, head: (sc.cameras.main.height - (sc.cameras.main.worldView.bottom - 82) * sc.cameras.main.zoom) / k }; });
+    assert.ok(late.hudTop >= 59 && late.hud <= late.head + 0.5, `the bar sits below the status bar and the island, and he stands clear below the bar (${JSON.stringify(late)})`);
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: {} }).catch(() => {});
   }
 
@@ -142,6 +147,7 @@ try {
   assert.ok(sh.team.join() === 'sentinel,archer' && sh.full.join() === 'sentinel,archer', `the team holds as many as his slots (two at 26) (${JSON.stringify(sh)})`);
   assert.ok(sh.roles.join() === 'sentinel:guardian,archer:mage' && sh.aegis > 0, `roles from the main game; a guardian takes a share of his blows (${JSON.stringify(sh)})`);
   assert.equal(sh.marshal, 1, 'a gate\'s holder leaves a measure of the Marshal\'s essence');
+  await page.click('[data-k=wt_tab_skills]');
   await page.click('[data-k=wt_tab_shadows]');
   await page.waitForSelector('[data-k=wt_raise_locust]');
   await page.screenshot({ path: 'qa/watch-shadows.png' });
@@ -242,7 +248,7 @@ try {
     delete raw.watch.shadows; delete raw.watch.team;
     localStorage.setItem('remnant-phaser.save.v2', JSON.stringify(raw));
   });
-  await page.goto(base + '?debug');
+  await page.goto(base + '?debug&posts');
   await enter();
   await page.waitForSelector('[data-k=wt_collect]', { timeout: 10000 });
   await page.screenshot({ path: 'qa/watch-welcome.png' });
@@ -288,7 +294,7 @@ try {
   // Big numbers round before they pick their suffix: 999,950 reads 1.00M, never "1000K" (the idle-economy skill's rollover).
   const shownAs = await E(page, () => {
     const sc = window.__remnant.watch, out = {};
-    for (const n of [9999, 99950, 999950, 999.9e6, 1234]) { sc.w.coins = n; sc.ui.refresh(); out[n] = document.querySelector('.wt-coins').textContent; }
+    for (const n of [9999, 99950, 999950, 999.9e6, 1234]) { sc.w.coins = n; sc.ui.refresh(); out[n] = [...document.querySelector('.wt-coins').childNodes].find((c) => c.nodeType === 3).data; }
     return out;
   });
   assert.deepEqual(shownAs, { 1234: '1.23K', 9999: '10.0K', 99950: '100K', 999950: '1.00M', 999900000: '1.00B' }, `big numbers round before they take a suffix (${JSON.stringify(shownAs)})`);
@@ -303,12 +309,12 @@ try {
     }, KEY);
     assert.ok(before.bak, 'each write keeps the save it replaces as the backup');
     await page.evaluate((KEY) => { window.__remnant.watch.persist = () => {}; localStorage.setItem(KEY, localStorage.getItem(KEY).slice(0, 200)); }, KEY);
-    await page.goto(base + '?debug');
+    await page.goto(base + '?debug&posts');
     await enter();
     const back = await E(page, (KEY) => { const w = window.__remnant.watch.w; let ok = false; try { ok = JSON.parse(localStorage.getItem(KEY)).version === 1; } catch {} return { coins: w.coins, level: w.level, healed: ok }; }, KEY);
     assert.ok(back.coins === 4321 && back.level === before.level && back.healed, `a save cut short loads its backup and is written back whole (${JSON.stringify(back)})`);
     await page.evaluate((KEY) => { window.__remnant.watch.persist = () => {}; const d = JSON.parse(localStorage.getItem(KEY)); Object.assign(d.watch, { coins: null, level: -4, xp: 'x' }); d.silver = null; localStorage.setItem(KEY, JSON.stringify(d)); }, KEY);
-    await page.goto(base + '?debug');
+    await page.goto(base + '?debug&posts');
     await enter();
     const fixed = await E(page, () => { const sc = window.__remnant.watch; return { coins: sc.w.coins, level: sc.w.level, xp: sc.w.xp, silver: sc.save.silver }; });
     assert.deepEqual(fixed, { coins: 0, level: 1, xp: 0, silver: 0 }, `damaged numbers are repaired on load (${JSON.stringify(fixed)})`);
@@ -321,7 +327,7 @@ try {
     await short.addInitScript(() => Object.defineProperty(navigator, 'standalone', { get: () => true }));
     const p2 = await short.newPage();
     p2.on('pageerror', (e) => errors.push(e.message));
-    await p2.goto(base + '?debug');
+    await p2.goto(base + '?debug&posts');
     await p2.waitForFunction(() => window.__remnant?.game?.scene?.isActive('title'), null, { timeout: 60000 });
     await p2.click('[data-k=title_watch]');
     await p2.waitForFunction(() => window.__remnant?.watch?.w, null, { timeout: 30000 });
@@ -330,7 +336,7 @@ try {
     assert.ok(Math.abs(foot.canvas - 852) < 1 && Math.abs(foot.tabs - 852) < 1, `a short installed-app window: the game and the tabs reach the screen's foot (${JSON.stringify(foot)})`);
     await short.close();
   }
-  console.log(`Watch: a fresh Elior; ${fight.stage - 1} stages in 2½ minutes; the boss's timer; Gate 1 paid once; the Mantle at 26; shadows raised with essence; Ascension for 9 Seals; stage ${back.stage} and ${back.coins} coins after 3 h away; new scenery each gate; the demon at Gate 1; its blade wielded; rush and holding stages; ×2 and ×3; abilities learned, levelled, staged and called; the wall under the bar, the bar under the island, the tabs at the screen's foot; numbers that round before their suffix; a save cut short restored from its backup; daily quests, a forgiving streak and chests with a pity`);
+  console.log(`Watch: a fresh Elior; ${fight.stage - 1} stages in 2½ minutes; the boss's timer; Gate 1 paid once; the Mantle at 26; shadows raised with essence; Ascension for 9 Seals; stage ${back.stage} and ${back.coins} coins after 3 h away; new scenery each gate; the demon at Gate 1; its blade wielded; rush and holding stages; ×2 and ×3; abilities learned, levelled, staged and called; the battle half the screen, the bar under the island, the tabs at the screen's foot; numbers that round before their suffix; a save cut short restored from its backup; daily quests, a forgiving streak and chests with a pity`);
 
   assert.deepEqual(errors, [], 'no page errors');
   console.log('phaser watch: all checks passed');

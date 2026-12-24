@@ -24,7 +24,7 @@ export const FEATS: Feat[] = [
   F('k3', 'A Great Host', 'Hostbreaker', 'kills', 1e5, 'atk', 0.04),
   F('k4', 'Beyond Counting', 'the Unwearied', 'kills', 1e6, 'atk', 0.05),
   F('s1', 'A Long Night', 'Night Watchman', 'stages', 100, 'coins', 0.02),
-  F('s2', 'A Thousand Nights', 'Keeper of the Wall', 'stages', 1e3, 'coins', 0.03),
+  F('s2', 'A Thousand Nights', 'Keeper of Nights', 'stages', 1e3, 'coins', 0.03),
   F('s3', 'Watch Without End', 'the Sleepless', 'stages', 1e4, 'coins', 0.05),
   F('g1', 'Gatebreaker', 'Gatebreaker', 'gates', 10, 'atk', 0.02),
   F('g2', 'Fifty Gates', 'Bane of Holders', 'gates', 50, 'atk', 0.03),
@@ -44,6 +44,8 @@ export const FEATS: Feat[] = [
   F('d4', 'Three Hundred', 'the Immovable', 'best', 300, 'hp', 0.05),
   F('a1', 'First Ascension', 'the Ascended', 'ascensions', 1, 'coins', 0.03),
   F('a2', 'Five Ascensions', 'Seal-bearer', 'ascensions', 5, 'coins', 0.04),
+  // Every lamp lit: the wall's own title (it was the thousand stages' before the lamps).
+  F('a4', 'Every Lamp Lit', 'Keeper of the Wall', 'ascensions', 12, 'coins', 0.05),
   F('a3', 'Fifteen Ascensions', 'Keeper of Seals', 'ascensions', 15, 'coins', 0.05),
   F('l1', 'Mantled', 'the Mantled', 'level', 25, 'hp', 0.02),
   F('l2', 'Seasoned', 'the Seasoned', 'level', 100, 'hp', 0.03),

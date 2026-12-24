@@ -15,6 +15,7 @@ import { type Npc } from './props';
 import { Enemy } from './enemies';
 import { LocustKing } from './bosses3';
 import { Rounds } from './rounds';
+import { modeHost } from './chapters';
 import { ECHO_SPECIES, xpToNext } from './data';
 import { rollGear } from './world';
 import { derive, makeItem, addMaterial } from './state';
@@ -164,14 +165,14 @@ export class Chapter3 {
     ]);
     await st.say([
       { who: 'mara', text: 'There is a hive in the far hillside, inside the bones of the largest giant. The swarm goes in at dusk and comes out at dawn.' },
-      { who: 'azriel', text: 'Then that is where we cut. Rest here first. And Elior, there is a ring of old stones by the altar. Mara says it is a proving ground.' },
-      { who: 'mara', text: 'The Trial of the Remnant. The old watch fought there until they could fight no more, and then a little longer. It will test you as long as you can stand.' },
+      { who: 'azriel', text: 'Then that is where we cut. Rest here first. And Elior, there is a ring of old stones ' + (modeHost.ring?.where ?? 'by the altar') + '. Mara says it is a proving ground.' },
+      { who: 'mara', text: 'The Trial of the Remnant. The old watch fought there until they could fight no more, and then a little longer. It will test you as long as you can stand.' + (modeHost.ring?.more ?? '') },
     ]);
     st.quest('m_valley', 0);
     st.quest('s_valley_words', 0);
     st.cine(false);
     G.world.autosave(true);
-    setTimeout(() => G.ui.hint('Rest at the altar to enter the Trial of the Remnant: endless waves that grow with you. The way to level 100.'), 1500);
+    setTimeout(() => G.ui.hint(modeHost.ring?.hint ?? 'Rest at the altar to enter the Trial of the Remnant: endless waves that grow with you. The way to level 100.'), 1500);
     setTimeout(() => G.ui.hint(null), 9000);
   }
 

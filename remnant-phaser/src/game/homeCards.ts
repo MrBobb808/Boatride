@@ -1,21 +1,47 @@
-// The two pages the home screen opens, fetched only then: All calls (the day's and the week's, each with its way in) and
-// the Chronicle (the month's thirty steps, and what an earlier month still owes).
+// The pages the home screen opens, fetched only then: the Proving (the ring of stones: the Trial and what is held in the
+// same ring), All calls (the day's and the week's, each with its way in) and the Chronicle (the month's thirty steps, and
+// what an earlier month still owes).
 import { CAPES } from '../../../remnant/src/game/valor';
+import './homeCards.css';
+import { rushRoster } from '../../../remnant/src/game/rushKeys';
+import { dailyFor, rankedUsed } from '../../../remnant/src/game/daily';
+import { ICON_PATHS } from '../../../remnant/src/ui/iconPaths';
 import { popLayer, pushLayer } from '../../../remnant/src/ui/dom';
 import { int, count } from '../../../remnant/src/core/fmt';
 import { dayBoss, progress, stepProgress, stepOf, stepText, monthName, buyOwed, MARKS, STEPS, STEP_MARKS, OWED_COST, type DayCall, type DayMode } from './day';
-import { el, pressable, callText } from './home';
+import { el, pressable, callText, row, type HomeMode } from './home';
+import { RING, hint, nextShut, postOpen } from './posts';
 import { writeSave, type PhaserSave } from './save';
 
 /** A full page with its title and Back in the head. */
 function page(k: string, title: string, sub: string, inner: HTMLElement) {
-  const root = el('div', 'hm-page'), back = pressable('hm-btn', k === 'chronicle' ? 'chron_back' : 'calls_back', () => close(), 'Back');
+  const root = el('div', 'hm-page'), back = pressable('hm-btn', k === 'chronicle' ? 'chron_back' : `${k}_back`, () => close(), 'Back');
   const close = () => popLayer(root);
-  root.dataset.k = k; root.setAttribute('role', 'dialog'); back.dataset.autofocus = '';
+  root.dataset.k = k; root.setAttribute('role', 'dialog'); if (k !== 'proving') back.dataset.autofocus = '';
   root.append(el('header', '', el('div', '', el('h1', '', title), el('p', 'hm-s', sub)), back), inner);
   document.body.appendChild(root);
   pushLayer({ el: root, nav: 'button', onBack: close });
   return close;
+}
+/** The ring: what is open in it, each row starting it, and a hint at one thing still to come. */
+export function openProving(s: PhaserSave, start: (mode: HomeMode) => void) {
+  const f = s.flags as Record<string, unknown>, best = (k: string, none: string) => (Number(f[k]) > 0 ? `Best round ${int(Number(f[k]))}` : none);
+  const used = rankedUsed(dailyFor().key), rush = rushRoster(s.defeated ?? []).length;
+  const list = el('div', 'hm-in hm-ring'), add = (mode: 'trial' | 'daily' | 'rush' | 'gauntlet' | 'extreme', icon: string, name: string, what: string, says: string, on = false) => {
+    if (!postOpen(s, mode === 'trial' ? 'proving' : mode)) return;
+    const b = row(`title_${mode}`, ICON_PATHS[icon], name, says, on, () => { close(); start(mode); });
+    b.lastElementChild!.append(el('small', '', what));
+    list.append(b);
+  };
+  add('trial', 'trial', 'Trial of the Remnant', 'Rounds without end, each harder.', best('trial_best', 'No round stood yet'));
+  add('daily', 'daily', 'Daily Challenge', 'Ten waves, the same for everyone today.', used ? 'Practice open' : 'Ranked run open', !used);
+  add('rush', 'rush', 'Boss Rush', 'Every boss you have beaten, in a row.', rush === 1 ? '1 boss ready' : `${rush} bosses ready`);
+  add('gauntlet', 'crown', 'Boss Gauntlet', 'A stronger boss each round.', best('boss_trial_best', 'No round stood yet'));
+  add('extreme', 'pillar', 'Extreme Survival', 'The Trial at its hardest, with no blessings dropped.', best('extreme_best', 'No round stood yet'));
+  const shut = nextShut(s, RING);
+  if (shut) { const p = el('p', 'hm-more hm-s hm-dim', hint(shut)); p.dataset.k = 'proving_shut'; list.append(p); }
+  const close = page('proving', 'The Proving', 'The ring of stones near the Rest.', list);
+  (list.querySelector('button') as HTMLElement).dataset.autofocus = '';
 }
 function tick() { const t = el('i', 'hm-tick'); t.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.500 4.500L19 7"/></svg>'; return t; }
 

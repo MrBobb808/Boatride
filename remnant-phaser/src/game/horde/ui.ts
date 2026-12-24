@@ -11,6 +11,8 @@ import { settings } from '../../classic/shim/settings';
 import { calm, int, num } from '../../../../remnant/src/core/fmt';
 import { heroFace } from '../heroFace';
 import { BLACK, BONE, DIM, GOLD, GROUND, INK, LIFE, READ, SOFT, TITLE, css, dropHudTextures, glyph, pausePlate, plate } from '../hud/kit';
+import { STREAK } from './streak';
+import { calmMotion } from '../ultimateFilm';
 import type { Horde } from '../../scenes/Horde';
 import type { HeroId } from './defs';
 
@@ -37,8 +39,23 @@ export interface Readout {
   /** Each hero's gauge (Elior, Tirzah, Uri, Barak); three full with the hero in play's (the Trinity); a switch now lands as a tag combo. */
   gauges: number[]; trinity: boolean; tag: boolean;
   boss: { name: string; title: string; hp: number; max: number } | null;
+  /** People brought in this run. */
+  folk: number;
   /** The stage's event, in a few words (events.ts), or nothing. */
-  event: string;
+  event: string; streak: number; streakLeft: number;
+}
+
+/** A figure in a hood, gold on black, for the count of the people brought in. */
+function personTexture(h: Horde, k: number) {
+  const key = 'hud-hz-person', W = 13, H = 17;
+  if (h.textures.exists(key)) return key;
+  const t = h.textures.createCanvas(key, Math.ceil(W * k), Math.ceil(H * k))!, g = t.getContext();
+  g.scale(k, k); g.lineJoin = 'round';
+  g.beginPath(); g.moveTo(6.5, 1.2); g.bezierCurveTo(9.4, 1.2, 9.8, 4, 9, 6.2); g.lineTo(11.6, 15.4); g.lineTo(1.4, 15.4); g.lineTo(4, 6.2); g.bezierCurveTo(3.2, 4, 3.6, 1.2, 6.5, 1.2); g.closePath();
+  g.strokeStyle = BLACK; g.lineWidth = 2.4; g.stroke(); g.fillStyle = css(GOLD); g.fill();
+  g.fillStyle = BLACK; g.beginPath(); g.ellipse(6.5, 4.7, 1.35, 1.7, 0, 0, Math.PI * 2); g.fill();
+  t.refresh();
+  return key;
 }
 
 export class HordeUI {
@@ -75,11 +92,22 @@ export class HordeUI {
   private autoIcon: Phaser.GameObjects.Image;
   private pauseBtn: Phaser.GameObjects.Image;
   private autoOn: boolean | null = null;
+  /** A small figure and a number beside the kills: the people brought in. It swells as more come. */
+  private folkIcon: Phaser.GameObjects.Image;
+  private folkT = 0;
+  count(_n: number) { this.folkT = 0.6; }
+
+  /** The streak: how many in a row, a thin bar of the time left, and a swell as it gives something back. */
+  private streakG: Phaser.GameObjects.Graphics;
+  private streakAt = { x: 0, y: 0, low: 0 };
+  private swellT = 0; private streakTold = 0;
+  swell() { this.swellT = 0.45; }
 
   constructor(private h: Horde) {
     if (!h.textures.exists('action-dodge')) bakeActionIcons(h);
     if (!h.textures.exists('ability-rain')) bakeAbilityIcons(h);
     const ul = <T extends Phaser.GameObjects.GameObject>(o: T) => h.ul(o);
+    for (let i = 0; i < 2; i++) this.frame.push(ul(h.add.image(0, 0, '__WHITE').setTint(0x000000).setVisible(false)));
     this.bars = ul(h.add.graphics());
     this.stickG = ul(h.add.graphics());
     dropHudTextures(h);
@@ -91,12 +119,16 @@ export class HordeUI {
     this.texts.stage = text(font(14, BONE, '600'), 0.5, 0);
     this.texts.kills = text(font(14, SOFT), 1, 0);
     this.texts.hp = text(font(14));
+    this.texts.folk = text(font(14, BONE, '600'), 0, 0);
+    this.folkIcon = ul(h.add.image(0, 0, personTexture(h, this.k)).setOrigin(0, 0).setVisible(false));
+    this.streakG = ul(h.add.graphics());
+    this.texts.streak = text(font(17, GOLD, '600'), 0, 0);
     this.texts.event = text(font(14, GOLD, '600'), 0.5, 0);
     this.texts.boss = text(font(14, BONE, '600'), 0, 1);
     this.texts.pct = text(font(14), 1, 1);
     this.banner = text(font(28, BONE, '', TITLE), 0.5, 0.5).setAlpha(0);
     this.bannerSub = text({ ...font(16, SOFT), align: 'center' }, 0.5, 0).setAlpha(0);
-    this.toastText = text({ ...font(14, BONE, '600'), strokeThickness: 0, backgroundColor: 'rgba(16,15,22,0.9)', padding: { x: 12 * this.k, y: 7 * this.k } }, 0.5, 0.5).setAlpha(0);
+    this.toastText = text({ ...font(14, BONE, '600'), strokeThickness: 0, align: 'center', backgroundColor: 'rgba(16,15,22,0.9)', padding: { x: 12 * this.k, y: 7 * this.k } }, 0.5, 0.5).setAlpha(0);
     this.pauseBtn = ul(h.add.image(0, 0, pausePlate(h, 24 * this.k)));
     this.autoBtn = ul(h.add.image(0, 0, plate(h, 'small', 22 * this.k)).setName('hz_auto')); this.autoIcon = ul(h.add.image(0, 0, glyph(h, 'play', css(BONE), 24 * this.k)));
     this.texts.auto = text(font(12, BONE, '600'), 0.5, 0);
@@ -146,6 +178,8 @@ export class HordeUI {
     this.lane = portrait ? { x: left, w: right - left - 60 * k, y: under + 20 * this.T * k } : { x: left + 46 * k + 212 * k + 30 * k, w: 0, y: row + 19 * this.T * k };
     if (!portrait) this.lane.w = Math.min(560 * k, right - 64 * k - this.lane.x);
     this.texts.event.setOrigin(portrait ? 0 : 0.5, 0).setPosition(portrait ? left + 46 * k : W / 2, (portrait ? under : row) + 38 * this.T * k);
+    // Upright under the kills (under an event's line, while there is one); sideways under the health.
+    const sy = portrait ? under + 38 * this.T * k + 2 * k : row + (22 + 19 * this.T) * k; this.streakAt = { x: left + 46 * k, y: sy, low: portrait ? sy + 19 * this.T * k : sy };
     this.barsKey = this.ringKey = '';
     // Where an event's arrow may stand: inside the bars, the buttons and the insets.
     this.edge.l = Math.max(safe.left * k, 0) + 40 * k; this.edge.r = W - Math.max(safe.right * k, 0) - 40 * k;
@@ -155,9 +189,11 @@ export class HordeUI {
     // its second line ends over his head.
     const by0 = portrait ? H * 0.32 : row + (38 * this.T + 2 + 17 * this.T) * k;
     this.midX = portrait ? 0 : W / 2;
+    this.bannerY = by0; this.clearY = portrait ? Math.max(H * 0.215, under + (66 * this.T + 14) * k) : H * 0.7;
     this.banner.setPosition(W / 2, by0);
     this.bannerSub.setPosition(W / 2, by0 + 21 * this.T * k).setWordWrapWidth(Math.min(W - 32 * k, 560 * k));
-    this.toastText.setPosition(W / 2, H * (portrait ? 0.62 : 0.72));
+    this.toastY = H * (portrait ? 0.62 : 0.72);
+    this.toastText.setPosition(W / 2, this.toastY).setWordWrapWidth(Math.min(W - 56 * k, 460 * k));
   }
 
   /** The box an event's arrow keeps to, and the corner (`bx`, `by`) the buttons keep for themselves. */
@@ -168,13 +204,21 @@ export class HordeUI {
   /** Where each button sits on screen, in CSS pixels (for the checks). */
   get spots() { const o: Record<string, { x: number; y: number; r: number }> = {}; for (const b of this.buttons) o[b.a] = { x: b.x / this.k, y: b.y / this.k, r: b.r / this.k }; o.pause = { x: this.pause.x / this.k, y: this.pause.y / this.k, r: this.pause.r / this.k }; return o; }
 
-  banners(title: string, sub = '', dur = 2.4) {
+  /** `at` 'gate': out of the way of the gate, over it upright and under him sideways; 'foe': under him, so a monarch is seen. */
+  banners(title: string, sub = '', dur = 2.4, at: 'gate' | 'foe' | '' = '') {
+    const y = at === 'gate' ? this.clearY : at === 'foe' ? this.H * (this.H > this.W ? 0.575 : 0.66) : this.bannerY; this.under = at === 'foe'; this.banner.setY(y); this.bannerSub.setY(y + 21 * this.T * this.k);
     this.banner.setText(calm(title)).setScale(1); this.bannerSub.setText(sub); this.bannerT = dur;
     const room = this.W - 32 * this.k; if (this.banner.width > room) this.banner.setScale(room / this.banner.width);
   }
+  /** The two bars that frame a coming monarch, under everything else on the screen: `u` of the way in. */
+  private frame: Phaser.GameObjects.Image[] = [];
+  letterbox(u: number) { const t = this.H * 0.1; this.frame.forEach((b, i) => b.setVisible(u > 0).setDisplaySize(this.W, t).setPosition(this.W / 2, i ? this.H + t / 2 - t * u : t * u - t / 2)); }
   /** Sideways, the middle of the stage's lines: moved right, never back, where a long health figure reaches them. */
   private midX = 0;
+  private bannerY = 0; private clearY = 0;
   private left = 0; private right = 0; private row = 0; private lane = { x: 0, w: 0, y: 0 };
+  /** Where the short lines stand, and that a banner stands there now: then they go above. */
+  private toastY = 0; private under = false;
   toast(text: string) { this.toastText.setText(text); this.toastT = 2.6; }
 
   private hitButton(x: number, y: number): Act | 'pause' | null {
@@ -250,6 +294,24 @@ export class HordeUI {
     put(T.level, String(s.level)); T.level.setScale(Math.min(1, (26 * k) / Math.max(1, T.level.width)));
     T.stage.setVisible(!s.boss); put(T.stage, `Stage ${s.stage}, ${mm}:${String(ss).padStart(2, '0')}`);
     T.kills.setVisible(!s.boss); put(T.kills, `${int(s.kills)} felled, ${num(s.silver, true)} silver`);
+    const some = s.folk > 0 && !s.boss;
+    this.folkIcon.setVisible(some); T.folk.setVisible(some);
+    if (some) {
+      this.folkT = Math.max(0, this.folkT - dt);
+      put(T.folk, int(s.folk));
+      const x = T.kills.x + T.kills.width * (1 - T.kills.originX) + 12 * k, up = 1 + Math.sin((this.folkT / 0.6) * Math.PI) * 0.35;
+      this.folkIcon.setPosition(x, T.kills.y + 1 * k).setScale(this.T * up); T.folk.setPosition(x + 15 * this.T * k, T.kills.y).setScale(up);
+    }
+    // Drawn while there is one, and written at most ten times a second.
+    this.streakTold -= dt; this.swellT = Math.max(0, this.swellT - dt);
+    const run = s.streak >= STREAK.shown; T.streak.setVisible(run); this.streakG.clear();
+    if (run) {
+      const at = this.streakAt, y = T.event.visible && s.event ? at.low : at.y, up = calmMotion() ? 1 : 1 + 0.15 * Math.sin((this.swellT / 0.45) * Math.PI);
+      if (this.streakTold <= 0) { this.streakTold = 0.1; put(T.streak, `${int(s.streak)} in a row`); }
+      T.streak.setPosition(at.x, y).setScale(up);
+      const w = 84 * this.T * k, by = y + 22 * this.T * k;
+      this.streakG.fillStyle(0x07060a, 0.7).fillRect(at.x - k, by - k, w + 2 * k, 5 * k).fillStyle(GOLD, 1).fillRect(at.x, by, w * Math.max(0, Math.min(1, s.streakLeft)), 3 * k);
+    }
     put(T.hp, `${int(Math.ceil(s.hp))} of ${int(s.maxHp)}`);
     if (this.midX) {
       const x = Math.max(hx + hw, T.hp.x + T.hp.width) + 14 * k + Math.max(T.stage.width, T.kills.width, s.event ? T.event.width : 0) / 2;
@@ -294,6 +356,7 @@ export class HordeUI {
     }
 
     this.bannerT -= dt; this.toastT -= dt;
+    this.toastText.setY(this.under && this.bannerT > 0 ? this.H * 0.235 : this.toastY);
     const ba = Math.max(0, Math.min(1, this.bannerT * 2, (2.4 - this.bannerT) * 4));
     // A card covers the middle of the screen; the banner waits behind it.
     this.banner.setAlpha(this.h.overlay ? 0 : ba); this.bannerSub.setAlpha(this.h.overlay ? 0 : ba);

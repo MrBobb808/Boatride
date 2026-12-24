@@ -112,7 +112,7 @@ class Cinema {
     });
   }
 
-  /** Ease the camera from where it is to (x, y) over `dur` seconds, and hold it there. */
+  /** Ease the camera from where it is to (x, y) over `dur` seconds (at once for 0), and hold it there. */
   pan(x: number, y: number, dur = 1.2) {
     const cam = G.camera;
     const x0 = cam.x, y0 = cam.y;
@@ -123,7 +123,7 @@ class Cinema {
     const start = performance.now();
     return new Promise<void>((resolve) => {
       const step = () => {
-        const k = sceneSkip.on ? 1 : Math.min(1, (performance.now() - start) / (dur * 1000));
+        const k = sceneSkip.on ? 1 : dur > 0 ? Math.min(1, (performance.now() - start) / (dur * 1000)) : 1;
         const e = easeInOut(k);
         this.pt.x = x0 + (x - x0) * e;
         this.pt.y = y0 + (y - y0) * e;

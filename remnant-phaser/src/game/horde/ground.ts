@@ -2,10 +2,10 @@
 // wrap around the camera so the field never runs out. Also the small shared textures (gems, coins, shadows).
 import Phaser from 'phaser';
 import type { Biome } from './defs';
+import { TILE, dot, paintLand, stands, MARK_COUNT, type Lamp } from './lands';
 
-const TILE = 512;
-/** Decor repeats over this span; wide enough that the repeat is never on screen twice. */
-const SPAN = 1024;
+/** Decor repeats over this span, and the landmarks over theirs; wide enough that the repeat is never on screen twice. */
+const SPAN = 1024, MARKSPAN = 1600;
 
 /** A small seeded random, so a place always lays out the same way. */
 export function rng(seed: number) {
@@ -19,43 +19,32 @@ function canvas(sc: Phaser.Scene, key: string, w: number, h: number) {
   return { t, g: t.getContext() };
 }
 
-/** Pixels that wrap at the tile's edges, so the tile repeats without a seam. */
-function dot(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, c: string) {
-  g.fillStyle = c;
-  for (const ox of [0, -TILE, TILE]) for (const oy of [0, -TILE, TILE]) {
-    const px = Math.round(x + ox), py = Math.round(y + oy);
-    if (px + w < 0 || py + h < 0 || px > TILE || py > TILE) continue;
-    g.fillRect(px, py, w, h);
-  }
-}
-
 function groundTexture(sc: Phaser.Scene, b: Biome) {
   const key = `hz-ground-${b.id}`;
   if (sc.textures.exists(key)) return key;
   const { t, g } = canvas(sc, key, TILE, TILE), r = rng(b.id.length * 7919 + b.id.charCodeAt(0));
   const [base, light, dark, vein] = b.ground;
+  const spot = (x: number, y: number, w: number, h: number, c: string) => { g.fillStyle = c; dot(g, x, y, w, h); };
   g.fillStyle = base; g.fillRect(0, 0, TILE, TILE);
   // Broad patches of lighter and darker earth, then the fine grain.
-  for (let i = 0; i < 70; i++) {
-    const cx = r() * TILE, cy = r() * TILE, rad = 10 + r() * 26, c = r() < 0.5 ? light : dark;
+  for (let i = 0; i < 240; i++) {
+    const cx = r() * TILE, cy = r() * TILE, rad = 12 + r() * 34, c = r() < 0.5 ? light : dark;
     g.globalAlpha = 0.18;
-    for (let k = 0; k < rad * 3; k++) { const a = r() * Math.PI * 2, d = Math.sqrt(r()) * rad; dot(g, cx + Math.cos(a) * d, cy + Math.sin(a) * d * 0.8, 3, 2, c); }
+    for (let k = 0; k < rad * 3; k++) { const a = r() * Math.PI * 2, d = Math.sqrt(r()) * rad; spot(cx + Math.cos(a) * d, cy + Math.sin(a) * d * 0.8, 3, 2, c); }
   }
   g.globalAlpha = 1;
-  for (let i = 0; i < 3600; i++) dot(g, r() * TILE, r() * TILE, 1, 1, r() < 0.55 ? dark : light);
-  for (let i = 0; i < 280; i++) dot(g, r() * TILE, r() * TILE, 2, 1, r() < 0.5 ? dark : light);
+  for (let i = 0; i < 12000; i++) spot(r() * TILE, r() * TILE, 1, 1, r() < 0.55 ? dark : light);
+  for (let i = 0; i < 1000; i++) spot(r() * TILE, r() * TILE, 2, 1, r() < 0.5 ? dark : light);
   // Cracks (or veins of ember, frost, bile) wandering across the tile.
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < 56; i++) {
     let x = r() * TILE, y = r() * TILE, a = r() * Math.PI * 2;
     // Most are dark cracks; a rare one carries the place's glow (ember, frost, bile), faintly.
-    const glow = i < 2, len = 14 + r() * 30;
-    for (let s = 0; s < len; s++) {
-      a += (r() - 0.5) * 1.1; x += Math.cos(a) * 1.5; y += Math.sin(a) * 1.5;
-      g.globalAlpha = glow ? 0.55 : 0.8;
-      dot(g, x, y, 1, 1, glow ? vein : dark);
-    }
+    const glow = i < 8, len = 14 + r() * 34;
+    g.globalAlpha = glow ? 0.55 : 0.8;
+    for (let s = 0; s < len; s++) { a += (r() - 0.5) * 1.1; x += Math.cos(a) * 1.5; y += Math.sin(a) * 1.5; spot(x, y, 1, 1, glow ? vein : dark); }
     g.globalAlpha = 1;
   }
+  paintLand(g, r, b);
   t.refresh();
   return key;
 }
@@ -190,24 +179,40 @@ export function hordeTextures(sc: Phaser.Scene) {
   });
 }
 
-/** The ground under the camera, and the decor wrapped around it. */
+/** A landmark: where it stands on its span and where that is now, how large it is, its light, and the flame that burns on it. */
+export interface Landmark { img: Phaser.GameObjects.Image; flame: Phaser.GameObjects.Image | null; x: number; y: number; w: number; h: number; ax: number; ay: number; lamp?: Lamp }
+
+/** The ground under the camera, and the decor and landmarks wrapped around it. */
 export class Terrain {
   private tile: Phaser.GameObjects.TileSprite;
   private decor: { img: Phaser.GameObjects.Image; x: number; y: number }[] = [];
+  /** What stands in the land: nothing stops at them, and one in front of the hero turns glassy. */
+  readonly marks: Landmark[] = [];
+  /** Nothing stands here while the gate does (gate.ts): its middle, on the ground. */
+  clearing: { x: number; y: number } | null = null;
   private motes: Phaser.GameObjects.Image[] = [];
   private moteT = 0;
+  private land: Biome | null = null;
 
   constructor(private sc: Phaser.Scene, private layer: Phaser.GameObjects.Layer) {
     this.tile = sc.add.tileSprite(0, 0, 16, 16, '__WHITE').setOrigin(0).setDepth(-100000);
     layer.add(this.tile);
   }
 
-  /** Lay out a place: its ground, and its rocks, bones and ruins. */
+  /** Paint a land's ground ahead of time (while a card is open). No more than two are kept: this one's and the present one's. */
+  bake(b: Biome) {
+    for (const k of this.sc.textures.getTextureKeys()) if (k.startsWith('hz-ground-') && k !== `hz-ground-${b.id}` && k !== `hz-ground-${this.land?.id}`) this.sc.textures.remove(k);
+    groundTexture(this.sc, b);
+  }
+
+  /** Lay out a place: its ground, its rocks, bones and ruins, and its landmarks. */
   set(b: Biome) {
     this.tile.setTexture(groundTexture(this.sc, b));
+    this.land = b; this.bake(b);
     for (const d of this.decor) d.img.destroy();
     for (const m of this.motes) m.destroy();
-    this.decor = []; this.motes = [];
+    for (const m of this.marks) { m.img.destroy(); m.flame?.destroy(); }
+    this.decor = []; this.motes = []; this.marks.length = 0;
     const r = rng(b.id.charCodeAt(1) * 977 + 3);
     for (let i = 0; i < 46; i++) {
       const kind = b.decor[Math.floor(r() * b.decor.length)], v = Math.floor(r() * 4);
@@ -217,6 +222,18 @@ export class Terrain {
       img.setData('flat', kind === 'ember' || kind === 'pool' || kind === 'bones');
       this.layer.add(img);
       this.decor.push({ img, x: r() * SPAN, y: r() * SPAN });
+    }
+    // The landmarks: one somewhere in each square of a four by four grid, none where the run begins.
+    const side = MARKSPAN / 4, all = stands(this.sc, b, r), first = all.findIndex((s) => s.lamp);
+    for (let i = 0; i < MARK_COUNT; i++) {
+      const s = all[i]; let x = ((i % 4) + 0.14 + r() * 0.72) * side - side / 2, y = (Math.floor(i / 4) + 0.14 + r() * 0.72) * side - side / 2;
+      // One of its lights is in view from the first.
+      if (i === first) { x = r() < 0.5 ? -128 : 132; y = -120 - r() * 40; }
+      if (Math.abs(x) < 110 && y > -110 && y < 60 + s.h) y = 90 + s.h;
+      const img = this.sc.add.image(0, 0, s.key).setOrigin(0.5, 1 - 5 / s.h).setFlipX(!s.lamp && r() < 0.5);
+      const flame = s.lamp?.flame ? this.sc.add.image(0, 0, 'hz-flame', 0).setOrigin(0.5, 1).setScale(s.lamp.flame).setTint(b.light).setBlendMode(Phaser.BlendModes.ADD) : null;
+      this.layer.add(img); if (flame) this.layer.add(flame);
+      this.marks.push({ img, flame, x, y, w: s.w, h: s.h, ax: x, ay: y, lamp: s.lamp });
     }
     for (let i = 0; i < 24; i++) {
       const m = this.sc.add.image(0, 0, 'glow').setTint(b.motes).setBlendMode(Phaser.BlendModes.ADD).setScale(0.05 + r() * 0.05).setAlpha(0).setDepth(100000);
@@ -237,7 +254,10 @@ export class Terrain {
     this.tile.tilePositionX = x; this.tile.tilePositionY = y;
   }
 
-  update(dt: number, view: Phaser.Geom.Rectangle) {
+  /** Someone else to be seen through whatever stands near: a monarch. */
+  shows: { x: number; y: number } | null = null;
+
+  update(dt: number, view: Phaser.Geom.Rectangle, hx = view.centerX, hy = view.centerY) {
     const cx = view.centerX, cy = view.centerY;
     for (const d of this.decor) {
       // Each piece sits at the copy of its spot nearest the camera.
@@ -246,6 +266,14 @@ export class Terrain {
       d.img.setDepth(d.img.getData('flat') ? -50000 + y * 0.001 : y);
     }
     this.moteT += dt;
+    for (const m of this.marks) {
+      m.ax = Math.round(m.x + Math.round((cx - m.x) / MARKSPAN) * MARKSPAN); m.ay = Math.round(m.y + Math.round((cy - m.y) / MARKSPAN) * MARKSPAN);
+      // Whoever stands behind one is seen through it.
+      const hides = (hy < m.ay && hy > m.ay - Math.max(46, m.h * 0.95) && Math.abs(hx - m.ax) < Math.max(24, m.w * 0.42)) || (!!this.shows && Math.abs(this.shows.x - m.ax) < 60 + m.w / 2 && this.shows.y < m.ay + 30 && this.shows.y > m.ay - m.h - 40), c = this.clearing, off = !!c && Math.abs(m.ax - c.x) < 150 + m.w / 2 && m.ay > c.y - 130 && m.ay < c.y + 70 + m.h * 0.7;
+      const a = off && !dt ? 0 : m.img.alpha + ((off ? 0 : hides ? 0.35 : 1) - m.img.alpha) * Math.min(1, dt * (off ? 30 : hides ? 9 : 3));
+      m.img.setPosition(m.ax, m.ay).setDepth(m.ay).setAlpha(a);
+      if (m.flame) m.flame.setPosition(m.ax, m.ay - m.lamp!.up + 4).setDepth(m.ay + 0.1).setAlpha(a).setFrame(Math.floor(this.moteT * 9 + m.x) % 4);
+    }
     for (const m of this.motes) {
       const v = m.getData('v') as { x: number; y: number; life: number; max: number };
       v.life += dt;

@@ -15,7 +15,7 @@ import { Player } from '../game/player';
 import { makeBoss, bossPorted, BOSS_CHAPTER, type Boss } from '../game/bosses';
 import { biomeTileset, tileIndex, backdropTextures, TI } from '../game/tileset';
 import { newSave, loadSave, writeSave, gainXp, stats, type PhaserSave } from '../game/save';
-import { settleDay, dayCount, dayBoss, dayBossFell } from '../game/day';
+import { addCallsFor, settleDay, dayCount, dayBoss, dayBossFell } from '../game/day';
 import { dayKey } from '../game/watch/daily';
 import { absorbEcho, makeItem, itemMods, addMaterial, echoMaxHp, type Derived } from '../../../remnant/src/game/state';
 import { ITEMS, ARCHER_SLOTS } from '../../../remnant/src/game/data';
@@ -114,8 +114,14 @@ import { isWild, startWilds, leftWilds, enteredWild, wildFoeDied, wildSpoils, co
 import { runPage } from '../game/wilderness/card';
 import { setHostMap } from '../../../remnant/src/ui/menus';
 import { chapterReplay } from '../../../remnant/src/ui/chapters';
-import { travelToChapter, trainingOpen, startTraining, startExtreme, startBossRush, rushOpen } from '../../../remnant/src/game/chapters';
+import { travelToChapter, modeHost, startTraining, startExtreme, startBossRush, rushCount, RUSH_MIN } from '../../../remnant/src/game/chapters';
 import type { HomeMode } from '../game/home';
+import * as posts from '../game/posts';
+import { restSigns } from '../game/restPosts';
+import { restTier, restStock, restNext } from '../../../remnant/src/game/settlement';
+import { openBoard } from '../../../remnant/src/ui/settlement';
+import { askAt, installPosts, postsEntered, restGuide, tickMessenger } from '../game/postScenes';
+import { POST_OF, hint, latchPosts, postOpen, postState, type PostId } from '../game/posts';
 import { guidePoint, setHostGuide } from '../../../remnant/src/game/guide';
 import { showHint } from '../game/guideHint';
 import { offlineReady, updatePending, checkForUpdates } from '../game/update';
@@ -123,7 +129,7 @@ import { placeLamps, strikeLamps } from '../../../remnant/src/game/lamps';
 import { blowTint } from '../game/inkBlows';
 import { Visuals } from '../game/visuals';
 import { Feedback } from '../game/feedback';
-import { startScene } from '../game/scenes';
+import { ensureScene, startScene } from '../game/scenes';
 import { lateArt, finishLateArt } from '../game/lateArt';
 import { SkipScene } from '../game/skipScene';
 import { installColdOpen, tickColdOpen, coldOpenOn } from '../game/coldOpen';
@@ -140,6 +146,9 @@ const PHYS_FPS = 120 / GAME_PACE;
 
 /** What taking heart changes (NEXT_PLAN E2). */
 const HEART = { hp: 0.9, dmg: 0.85 };
+
+/** Where he stood when he left for the Watch or the Horde from the menu: this visit only, never saved. */
+let stood: { room: string; x: number; feet: number; face: number; clock: number } | null = null;
 
 export class World extends Phaser.Scene implements WorldApi {
   controls!: Controls;
@@ -215,7 +224,7 @@ export class World extends Phaser.Scene implements WorldApi {
   private interactables: Interactable[] = [];
   private hints: { x0: number; x1: number; text: string; id: string }[] = [];
   private entrySpawn = 'start';
-  private transitioning = false;
+  transitioning = false;
   private hitstopT = 0;
   private saveT = 0;
   private deadT = 0;
@@ -255,15 +264,20 @@ export class World extends Phaser.Scene implements WorldApi {
     // Bosses beaten before Psalms existed leave theirs now.
     const late = syncPsalms(this.save);
     this.refreshStats();
+    // The posts of the Rest say which of the other ways to play are open (game/posts.ts); one that opened since is written down.
+    latchPosts(this.save);
+    // (The ring's contracts are taken once Azriel has been met there.)
+    modeHost.open = (id) => (POST_OF[id] ? postOpen(this.save, POST_OF[id]) && !(id === 'contracts' && postState(this.save, 'proving') === 'asked') : null);
+    modeHost.hint = (id) => (POST_OF[id] ? hint(POST_OF[id]) : '');
     addHeroMenus(this); addPsalmsMenu(this); addCodexMenu(); addRespec(this); addEliorMoves(this);
-    addMode({ id: 'wilds', name: 'The Wilderness', icon: 'wilds', shut: () => (trainingOpen() ? null : 'After the covenant relic, in Chapter I'),
+    addMode({ id: 'wilds', name: 'The Wilderness', icon: 'wilds', shut: () => (postOpen(this.save, 'wilds') ? null : hint('wilds').slice(0, -1)),
       best: () => { const w = this.save.wild, f = this.save.flags; return w?.run ? 'A run waits' : w?.heat ? `Heat ${w.heat} passed` : f.wild_wins ? 'The gate passed' : f.wild_best ? `Room ${f.wild_best}` : 'Not yet entered'; },
       says: () => 'A run through rooms made new each time: gather manna and Strands, rest at the wells, and stand before a boss at the Morning Gate.',
       start: { text: () => 'Enter the Wilderness', k: 'settings_wilds', go: () => wildsCard(this), off: () => notNow() ?? (isWild(this.room.id) || this.room.id === 'trial_arena' ? 'After this run' : null) } });
     // In the Wilderness the guide leads through its rooms, and the Map page shows the run's road.
-    setHostGuide(wildGuide); setHostMap(runPage);
-    addHordeMode(() => this.save, () => this.enterHorde());
-    addWatchMode(() => this.save, () => { this.persist(); this.scene.stop('hud'); void startScene(this, 'watch', { from: 'world' }); });
+    setHostGuide(() => wildGuide() ?? restGuide(this)); setHostMap(runPage);
+    addHordeMode(() => this.save, () => this.toPost('field', () => this.enterHorde()));
+    addWatchMode(() => this.save, () => this.toPost('wall', () => this.enterWatch()));
     if (late.length) this.time.delayedCall(2500, () => this.toast(`${late.length === 1 ? 'A Psalm' : `${late.length} Psalms`} from bosses you have beaten`));
     this.controls = new Controls(this);
     this.controls.bot = this.auto;
@@ -322,6 +336,7 @@ export class World extends Phaser.Scene implements WorldApi {
     this.skip = new SkipScene();
     this.events.once('shutdown', () => this.skip.destroy());
     installColdOpen(this);
+    installPosts(this);
     heroLessons(this);
     // A Wilderness run outlives no World: kept in the save (persist ran on the way out), let go from memory, so the
     // next World's first room does not end it and its card offers to take it up again.
@@ -334,6 +349,8 @@ export class World extends Phaser.Scene implements WorldApi {
     this.scene.launch('hud');
     this.scene.get('hud').events.once('create', () => {
       this.loadRoom(ROOMS[this.save.room] ? this.save.room : 'sanctuary', this.save.spawn);
+      if (stood && !this.fresh && !this.mode) this.standAgain(stood);
+      stood = null;
       this.cameras.main.fadeIn(400, 7, 6, 10);
       this.ready = true;
       if (this.mode) this.startMode(this.mode);
@@ -365,7 +382,7 @@ export class World extends Phaser.Scene implements WorldApi {
         hud: hudBoxes, audio, music, songs, settings, offlineReady, Proj,
         archer: { archerStats, archerDrop, archerGainXp, learnArcher, allocateArcher, trank, newArcher, keepReason },
         psalms: { grantForBoss, syncPsalms, wears, ...psalmApi },
-        normalsFrom, phys, foeTokens, REACTIONS, waymarkData: { WAYMARKS, addWaymarks }, secrets: SECRETS, chapterOf, lessons: LESSONS, num, int, dec, pct, cycle: { OWNERS, flagOwner, nextCycle },
+        normalsFrom, phys, foeTokens, REACTIONS, waymarkData: { WAYMARKS, addWaymarks }, secrets: SECRETS, chapterOf, lessons: LESSONS, num, int, dec, pct, cycle: { OWNERS, flagOwner, nextCycle }, posts, restSigns, settlement: { restTier, restStock, restNext },
         // Marks (the shared game/affixes.ts): marks.spawn('warded', 'soldier') sets a marked elite before the hero.
         marks: { MARKS, marksFor, rollMark, markFoe, markElite, markRoom, fireLines, STONE, WARD_GAP, LINE, spawn: (id?: MarkId, kind: EnemyKind = 'soldier', x = this.player.x + this.player.face * 110, y = this.player.feet) => { const e = this.classic.spawnEnemy(kind, x, y); markElite(e, id ?? rollMark(Math.random, kind)); return e; } },
         wilds: { start: (seed?: number, o?: { heat?: number; daily?: boolean }) => startWilds(this, seed, o), card: () => wildsCard(this), state: wildState, guide: wildGuide, resume: () => resumeWilds(this), abandon: () => abandonWilds(this), saved: () => this.save.wild?.run ?? null, plan: planRun, patterns: wildPatterns },
@@ -393,6 +410,8 @@ export class World extends Phaser.Scene implements WorldApi {
     this.layer.calculateFacesWithin(Math.max(0, x - 1), Math.max(0, y - 1), 3, 3);
   }
 
+  /** A scene's nightfall, 0 to 1: how far the room has gone dark (classic/art.ts; game/postScenes.ts). */
+  night = 0;
   private sector = -1;
   configureTrial(wave: number) {
     if (this.room.id !== 'trial_arena' || this.sector === trialSector(wave)) return false;
@@ -452,14 +471,24 @@ export class World extends Phaser.Scene implements WorldApi {
     // The fetters of Tyrus, broken, kindle them (Chapter XIII).
     if (s.flags.sundered_chains && (s.flags.ch13_done || fellBefore(s, 'tyrus_prince')) && !s.flags.chains_kindled) {
       s.flags.chains_kindled = true;
-      this.time.delayedCall(1400, () => { this.banner('THE CHAINS ARE KINDLED', 'The fetters of Tyrus burn in them now'); this.toast('The Sundered Chains burn deeper and hook from further off.'); });
+      this.outOfScene(() => { this.banner('THE CHAINS ARE KINDLED', 'The fetters of Tyrus burn in them now'); this.toast('The Sundered Chains burn deeper and hook from further off.'); });
     }
     if (s.flags.sundered_chains || !(CHAPTERS[0].done() || s.ng > 0)) return;
     s.flags.sundered_chains = true;
-    this.time.delayedCall(1400, () => { this.banner('THE SUNDERED CHAINS', 'The chains that held the captives, forged into twin blades'); this.toast('Chains. Press the Chains button, or hold Down and press Heavy. A far foe is hooked.'); });
+    this.outOfScene(() => { this.banner('THE SUNDERED CHAINS', 'The chains that held the captives, forged into twin blades'); this.toast('Chains. Press the Chains button, or hold Down and press Heavy. A far foe is hooked.'); });
   }
 
+  /** News that keeps: told a moment after the room opens, or some while after the scene that opens with it, whose own last
+   * word comes first. */
+  private outOfScene(fn: () => void, after = 1400) { this.time.delayedCall(after, () => { if (G.inCutscene) this.outOfScene(fn, 5000); else fn(); }); }
+
   loadRoom(id: string, spawnName: string) {
+    if (this.homeward && id !== 'trial_arena' && !isWild(id) && (this.room?.id === 'trial_arena' || isWild(this.room?.id))) {
+      leftWilds(this, id);
+      this.save.room = id; this.save.spawn = spawnName;
+      this.quitToTitle();
+      return;
+    }
     this.clearRoom();
     this.refreshStats();
     this.grantChains();
@@ -475,6 +504,7 @@ export class World extends Phaser.Scene implements WorldApi {
     // Take heart: a boss that has felled the hero three times, if the offer was taken, is a little lighter.
     const hearted = r0.ents.some((e) => e.t === 'boss' && this.save.flags[`heart_${e.k}`] === 'yes' && !this.save.defeated?.includes(e.k));
     setFire((burning?.hp ?? 1) * (hearted ? HEART.hp : 1), (burning?.dmg ?? 1) * (hearted ? HEART.dmg : 1));
+    this.tweens.killTweensOf(this); this.night = 0; // (nightfall's own tween, still on its way in the room left)
     if (r.music) music.play(r.music);
     // Fallen walls and the rooms behind them stand open in the rows; the rest is whole (game/waymarks.ts).
     this.waymarks.sync();
@@ -531,6 +561,7 @@ export class World extends Phaser.Scene implements WorldApi {
     // Chapter XIV's gift, and at once for a journey that has been there before (game/wings.ts).
     if (!wild) lendWings(this.save, id);
     teachWings(this);
+    postsEntered(this);
     this.classic.enter(first);
     if (wild) enteredWild(this, id);
     this.persist();
@@ -817,6 +848,8 @@ export class World extends Phaser.Scene implements WorldApi {
     this.player.update(dt);
     tickColdOpen(this, dt);
     wildTick(this, rawDt);
+    tickMessenger(this, rawDt);
+    if (this.homeward) this.homeAgain(rawDt);
     this.waymarks.update(dt);
     this.legends.update(dt);
     this.reactions.update(dt);
@@ -1068,6 +1101,8 @@ export class World extends Phaser.Scene implements WorldApi {
 
   private dayT = 0;
   private dayNews() {
+    const opened = latchPosts(this.save);
+    if (opened.length) { addCallsFor(this.save, opened); this.persist(); }
     const news = settleDay(this.save);
     news.forEach((n, i) => { if (n.kind !== 'day') this.time.delayedCall(i * 1600, () => this.toast(n.text)); });
     if (news.length) this.persist();
@@ -1182,7 +1217,6 @@ export class World extends Phaser.Scene implements WorldApi {
   wildBossFell() { if (!isWild(this.room.id)) return false; wildBossDown(this); return true; }
 
   /** Save and go back to the title. */
-  /** Leave the journey (saved where it stands) for the Horde. */
   /** A mode card on the home screen: once the room has settled, enter it (or open the page that holds it). */
   private startMode(mode: HomeMode) {
     this.mode = null;
@@ -1190,14 +1224,19 @@ export class World extends Phaser.Scene implements WorldApi {
       if (!this.scene.isActive()) return;
       if ((this.transitioning || G.inCutscene || !G.world) && left > 0) { this.time.delayedCall(150, () => tryStart(left - 1)); return; }
       const page = () => { showMode(mode); G.ui?.openMenu?.('modes'); };
-      switch (mode) {
+      const post = POST_OF[mode];
+      if (post && !postOpen(this.save, post)) { this.toast(hint(post)); return; }
+      const start = () => { switch (mode) {
+        case 'watch': this.enterWatch(); break;
+        case 'horde': this.enterHorde(); break;
+        case 'board': openBoard(); break;
         case 'chapters': G.ui?.openMenu?.('chapters'); break;
         case 'daily': page(); break;
-        case 'trial': if (trainingOpen()) startTraining(1); else page(); break;
-        case 'gauntlet': if (trainingOpen()) startTraining(1, true); else page(); break;
-        case 'extreme': if (trainingOpen()) startExtreme(); else page(); break;
-        case 'rush': if (rushOpen()) startBossRush(); else page(); break;
-        case 'wilds': if (trainingOpen()) wildsCard(this); else page(); break;
+        case 'trial': startTraining(1); break;
+        case 'gauntlet': startTraining(1, true); break;
+        case 'extreme': startExtreme(); break;
+        case 'rush': if (rushCount() >= RUSH_MIN) startBossRush(); else page(); break;
+        case 'wilds': wildsCard(this); break;
         case 'dayboss': {
           // The day's boss: its chapter replayed under the day's condition, straight to its door.
           const b = dayBoss(this.save), arena = b && Object.values(ROOMS).find((r) => r.ents.some((e) => e.t === 'boss' && e.k === b.key));
@@ -1210,18 +1249,57 @@ export class World extends Phaser.Scene implements WorldApi {
           this.persist();
           break;
         }
-      }
+      } };
+      // From here every exit goes home, once whoever asked for it has been met.
+      // (The ring's other trials are begun where he is, a line said first: they go home too.)
+      const home = !!post && (posts.RING.includes(post) || (post === 'proving' || post === 'wilds') && postState(this.save, post) === 'kept');
+      if (post) this.toPost(post, start); else start();
+      if (home) this.homeward = 1;
     };
     this.time.delayedCall(450, () => tryStart(40));
   }
 
-  enterHorde() {
+  /** To a post of the Rest: a kept one starts at once, one still asking has its scene first (game/postScenes.ts). */
+  toPost(id: PostId, start: () => void) { if (postState(this.save, id) === 'asked') void askAt(this, id, start); else start(); }
+  /** Leave the journey (saved where it stands, or at `spawn` of this room) for the Watch or the Horde; both come back to it. */
+  enterWatch(spawn?: string) { this.leaveFor('watch', spawn); }
+  enterHorde(spawn?: string) { this.leaveFor('horde', spawn); }
+  /** The first round of the Trial, from its scene at the ring. */
+  ring() { startTraining(1); }
+  private leaveFor(mode: 'watch' | 'horde', spawn?: string) {
+    // Back at this post, or on the ground he stood on when the menu was opened.
+    if (spawn && this.room.spawns[spawn]) { this.save.spawn = spawn; stood = null; }
+    else stood = !this.gateClosed && this.player.onGround && !this.player.dead ? { room: this.room.id, x: this.player.x, feet: this.player.feet, face: this.player.face, clock: this.save.playtime } : null;
     this.persist();
-    this.scene.stop('hud');
-    void startScene(this, 'horde');
+    // The HUD stays until the mode is in: this World goes on drawing it while the chunk loads.
+    void ensureScene(this.game, mode).then(() => {
+      if (!this.scene.isActive()) return;
+      // A scene that ends by going there takes its bars with it.
+      if (G.inCutscene) { G.inCutscene = false; G.ui.cinematicBars(false); }
+      this.scene.stop('hud');
+      void startScene(this, mode, { from: 'world' });
+    }).catch(() => { G.inCutscene = false; G.ui.cinematicBars(false); this.tweens.killTweensOf(this); this.night = 0; this.toast('That could not be loaded. Try again when you are connected.'); });
+  }
+
+  /** Back from the Watch or the Horde where he stood, if that ground is still there and clear; else he is at the door. */
+  private standAgain(at: NonNullable<typeof stood>) {
+    const g = this.classic, row = Math.round(at.feet / TILE), y = row * TILE;
+    // (Its clock tells this journey from another slot's: it stands still while he is away.)
+    if (at.room !== this.room.id || at.clock !== this.save.playtime || Math.abs(y - at.feet) > 3 || !(g.solidAt(at.x, y + 4) || this.tileAt(Math.floor(at.x / TILE), row) === T.OneWay) || g.solidAt(at.x, y - 8) || g.solidAt(at.x, y - 24)) return;
+    this.player.placeAt(at.x, y, at.face); this.player.grantInvuln(1.5);
+    this.cameras.main.centerOn(this.player.x, this.player.feet - 24);
+  }
+
+  /** A run begun on the home screen goes back there when it is left, or if the card it opened is put away. */
+  private homeward = 0;
+  private homeAgain(dt: number) {
+    if (this.room.id === 'trial_arena' || isWild(this.room.id) || this.transitioning || G.inCutscene) { this.homeward = 1; return; }
+    this.homeward -= dt;
+    if (this.homeward <= 0) this.quitToTitle();
   }
 
   quitToTitle() {
+    this.homeward = 0;
     this.persist();
     this.scene.stop('hud');
     this.scene.start('title');

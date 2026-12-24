@@ -103,6 +103,13 @@ export function warmAtlas(sc:Phaser.Scene,until:number,draw:()=>string){
   slice=until;
   try{return sc.textures.exists(draw())&&performance.now()<until;}finally{slice=Infinity;}
 }
+/** Let go of a sheet no longer worn, and the dyed parts it was drawn from. Nothing may still be showing it. */
+export function freeAtlas(sc:Phaser.Scene,key:string,cape:string){
+  if(sc.textures.exists(key))sc.textures.remove(key);
+  jobs.delete(key);
+  const parts='fighter-parts-elior-cape-'+cape;
+  (sc.registry.get(parts) as HTMLCanvasElement[]|undefined)?.forEach(releaseCanvas);sc.registry.remove(parts);
+}
 let slice=Infinity;
 const jobs=new Map<string,Generator<void,void>>();
 /** Goes on with a sheet until it is whole, or the slice is spent. */

@@ -272,17 +272,20 @@ try {
   assert.equal(banked.rec.best, 2, 'the deepest stage is recorded');
   assert.ok(banked.uri.level > saved.uri.level || banked.uri.xp > saved.uri.xp, 'Uri earns XP of his own');
   await page.screenshot({ path: 'qa/horde-end.png' });
+  // Begun from the home screen, it goes back there (horde-field.mjs has the way back to the journey); the journey goes on from it.
   await page.locator('[data-k=hz_return]').click();
+  await until(page, () => window.__remnant.game.scene.isActive('title') && document.querySelector('[data-k=title_first]'));
+  await page.locator('[data-k=title_first]').click();
   await until(page, () => window.__remnant?.world?.player);
   assert.equal(await E(page, () => window.__remnant.world.save.horde.best), 2, 'the journey loads with the record');
-  console.log(`Fall: ${banked.run} silver, the gear and the XP banked (Uri level ${banked.uri.level}); best stage 2 recorded; back on the journey`);
+  console.log(`Fall: ${banked.run} silver, the gear and the XP banked (Uri level ${banked.uri.level}); best stage 2 recorded; back at the home screen, and on with the journey`);
 
   // ---- the ways in: the pause menu's Game modes and the title
   await E(page, () => window.__remnant.world.enterHorde());
   await until(page, () => window.__remnant?.horde?.hero?.sprite && window.__remnant.game.scene.isActive('horde'));
   const t2 = await browser.newPage({ viewport: { width: 390, height: 844 } });
   t2.on('pageerror', (e) => errors.push(e.message));
-  await t2.goto(base + '?debug');
+  await t2.goto(base + '?debug&posts');
   await t2.waitForFunction(() => window.__remnant?.game?.scene?.isActive('title'), null, { timeout: 60000 });
   const label = await t2.evaluate(() => document.querySelector('[data-k=title_horde]')?.textContent);
   assert.ok(label?.startsWith('The Horde'), `the home offers the Horde (${label})`);
@@ -307,7 +310,7 @@ try {
       /** A monarch (by its stage) in a phase, `d` px from the hero at bearing `a`; nothing else on the field. */
       D.face = (stage, phase, d, a, dice) => {
         seed = dice; h.startStage(stage); h.boss?.destroy(); h.boss = null; h.hazards.clear(); h.swarm.clearShots(0, 0, 1e9); h.swarm.clear(); h.pickups.clear();
-        h.hero.x = h.hero.y = 0; h.hero.vx = h.hero.vy = 0; h.invuln = 0; h.dead = false; h.hp = h.maxHp; h.auto = false; h.autoMx = h.autoMy = 0; h.raiseBoss();
+        h.hero.x = h.hero.y = 0; h.hero.vx = h.hero.vy = 0; h.invuln = 0; h.dead = false; h.hp = h.maxHp; h.auto = false; h.autoMx = h.autoMy = 0; h.fastEntrance = true; h.raiseBoss();
         const b = h.boss; b.x = Math.cos(a) * d; b.y = Math.sin(a) * d; b.phase = phase; b.hp = b.maxHp * [0.9, 0.4, 0.15][phase - 1];
         D.hits = 0; D.first = 0; D.clock = 0;
         return b;
@@ -570,7 +573,7 @@ try {
       e.t = 23.99; e.life = 1; h.hero.x = e.x - 700; h.hero.y = e.y; const worth = D.xp(); D.step(0.05);
       out.won = e.won.caravan; out.live = h.pickups.list.filter((d) => d.alive).length; out.worth = [worth, D.xp()]; const c = cache(); out.chest = !!c && Math.hypot(c.x - e.x, c.y - e.y) < 20;
       const loot = h.loot.length, n = h.pickups.live, card = h.openCleared; let shown = null; h.openCleared = () => { shown = h.loot.length - loot; };
-      h.stageT = 200; D.step(0.1); h.boss.hit(1e12); D.step(0.05); h.boss?.hit(1e12); D.step(0.05); h.boss?.hit(1e12); D.step(4, () => shown === null); h.openCleared = card;
+      h.fastEntrance = true; h.stageT = 200; D.step(0.1); h.boss.hit(1e12); D.step(0.05); h.boss?.hit(1e12); D.step(0.05); h.boss?.hit(1e12); D.step(4, () => shown === null); h.openCleared = card;
       out.live2 = n; out.shown = shown; out.left = !!cache();
       return out;
     });

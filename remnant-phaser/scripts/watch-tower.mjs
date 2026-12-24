@@ -11,18 +11,20 @@ const { base, close } = await serve();
 const browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}) });
 const errors = [];
 const E = (page, fn, arg) => page.evaluate(fn, arg);
-const daily = async (page) => { await page.click('[data-k=wt_tab_up]'); await page.click('[data-k=wt_tab_daily]'); await page.waitForSelector('[data-k=wt_open]'); };
+const daily = async (page) => { await page.click('[data-k=wt_tab_up]'); await page.waitForSelector('[data-k=wt_tab_daily]'); await page.click('[data-k=wt_tab_daily]'); await page.waitForSelector('[data-k=wt_open]'); };
 
 try {
   const page = await (await browser.newContext({ ...devices['iPhone SE'] })).newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('404')) errors.push(m.text()); });
-  await page.goto(base + '?debug');
+  await page.goto(base + '?debug&posts');
   await page.waitForFunction(() => window.__remnant?.game?.scene?.isActive('title'), null, { timeout: 60000 });
   await page.click('[data-k=title_watch]');
   await page.waitForFunction(() => window.__remnant?.watch?.w && document.querySelector('.wt-card'), null, { timeout: 30000 });
 
-  // ---- closed until stage 20
+  // ---- closed until stage 20 (and the Daily tab itself opens when gate 1 falls)
+  assert.ok(await E(page, () => document.querySelector('[data-k=wt_tab_daily]').hidden), 'a new watch has no Daily tab yet');
+  await E(page, () => { const w = window.__remnant.watch.w; w.best = w.bestEver = 11; });
   await daily(page);
   assert.ok(await E(page, () => !document.querySelector('[data-k=wt_climb]')), 'the tower is closed to a new watch');
 
@@ -64,7 +66,7 @@ try {
   const next = await E(page, () => { const w = window.__remnant.watch.w; w.keys.day = '2001-01-01'; w.tower = -3; return true; });
   void next;
   await E(page, () => window.__remnant.watch.persist());
-  await page.goto(base + '?debug');
+  await page.goto(base + '?debug&posts');
   await page.waitForFunction(() => window.__remnant?.game?.scene?.isActive('title'), null, { timeout: 60000 });
   await page.click('[data-k=title_watch]');
   await page.waitForFunction(() => window.__remnant?.watch?.w && document.querySelector('.wt-card'), null, { timeout: 30000 });

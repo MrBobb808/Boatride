@@ -12,33 +12,17 @@ import { heavyButtonFor } from './moveInfo';
 import type { WorldApi } from './types';
 import type { World } from '../scenes/World';
 import { hasWings, WINGS, WINGS_LORE } from './wings';
+import { wingTexture } from './wingArt';
 
-const KEY = 'bearing-wing', W = 44, H = 34, ROOT = { x: 3, y: 24 };
 /** Seconds the wings show: raised, thrown down, gone. */
 const LIFE = 0.46;
-
-/** One wing, painted a pixel at a time once: seven long feathers fanned from the shoulder and a row of short ones over them. */
-function wingTexture(sc: Phaser.Scene) {
-  if (sc.textures.exists(KEY)) return;
-  const t = sc.textures.createCanvas(KEY, W, H)!, x = t.context;
-  const feather = (ang: number, len: number, wide: number, tone: string, edge: string) => {
-    for (let i = 0; i <= len; i++) {
-      const u = i / len, bend = u * u * 5, cx = ROOT.x + Math.cos(ang) * i, cy = ROOT.y - Math.sin(ang) * i + bend, r = wide * Math.sin(Math.PI * Math.min(1, 0.25 + u * 0.72));
-      for (let k = -Math.ceil(r); k <= Math.ceil(r); k++) { if (Math.abs(k) > r) continue; x.fillStyle = k >= r - 1 ? edge : tone; x.fillRect(Math.round(cx), Math.round(cy + k), 1, 1); }
-    }
-  };
-  const long = ['#c99a4e', '#d8ac5e', '#e4bd70', '#edcd86', '#f4dba0', '#f9e8bf', '#fff3da'];
-  for (let i = 0; i < 7; i++) feather(-0.28 + i * 0.2, 26 + i * 2.4, 2.3, long[i], '#9a6f34');
-  for (let i = 0; i < 6; i++) feather(-0.12 + i * 0.2, 14 + i, 2.6, '#fff8e8', '#e8c88c');
-  t.refresh();
-}
 
 export class WingBeat {
   private readonly pair: Phaser.GameObjects.Image[] = [];
   private t = LIFE;
   constructor(private readonly w: WorldApi) {
-    wingTexture(w.sc);
-    for (const side of [-1, 1]) this.pair.push(w.sc.add.image(0, 0, KEY).setOrigin(side > 0 ? ROOT.x / W : 1 - ROOT.x / W, ROOT.y / H).setFlipX(side < 0).setDepth(9.5).setVisible(false));
+    const wing = wingTexture(w.sc, 'bearing-wing');
+    for (const side of [-1, 1]) this.pair.push(w.sc.add.image(0, 0, wing.key).setOrigin(side > 0 ? wing.ox : 1 - wing.ox, wing.oy).setFlipX(side < 0).setDepth(9.5).setVisible(false));
   }
 
   beat(x: number, feet: number) {

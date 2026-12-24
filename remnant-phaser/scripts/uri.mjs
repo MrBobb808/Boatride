@@ -243,7 +243,7 @@ try {
 
   // ---- the Watch: from Watch level 35 he stands on the wall and throws fire
   const wp = await (await browser.newContext({ viewport: { width: 390, height: 844 }, storageState: await ctx.storageState() })).newPage(); watch(wp);
-  await wp.goto(base + '?debug');
+  await wp.goto(base + '?debug&posts');
   await until(wp, () => window.__remnant?.game?.scene?.isActive('title'));
   await wp.click('[data-k=title_watch]');
   await until(wp, () => window.__remnant?.watch?.w);
@@ -263,7 +263,7 @@ try {
 
   // ---- the other modes run on the journey's World: Uri keeps his shaman in the Trial, the Gauntlet and the rest
   const tp = await (await browser.newContext({ viewport: { width: 1280, height: 720 }, storageState: await ctx.storageState() })).newPage(); watch(tp);
-  await tp.goto(base + '?debug&autostart');
+  await tp.goto(base + '?debug&posts&autostart');
   await until(tp, () => window.__remnant?.world?.player && !window.__remnant.world.transitioning);
   await E(tp, () => { const w = window.__remnant.world; w.save.flags.relic_taken = true; w.save.flags.intro_done = true; w.save.playableHero = 'uri'; w.refreshStats(); w.player.flame.cancel(); });
   await E(tp, () => window.__remnant.G.ui.openMenu('modes'));

@@ -1,0 +1,20 @@
+/* The pages the home screen opens (homeCards.ts), fetched with them: the Proving, all calls, the Chronicle. */
+.hm-page { position: fixed; inset: 0; bottom: auto; height: var(--app-h, 100%); z-index: 14; background: var(--ground); color: var(--bone); font: 400 var(--f16)/1.25 var(--read); display: flex; flex-direction: column;
+  --pad: max(16px, calc((100vw - 1000px) / 2)); padding: max(14px, var(--sat)) max(var(--pad), var(--sar)) 0 max(var(--pad), var(--sal)); }
+.hm-page header { display: flex; align-items: center; gap: 12px; flex: none; padding-bottom: 8px; } .hm-page header > div { flex: 1; min-width: 0; }
+.hm-page h1 { font-size: var(--f24); line-height: 1.1; } .hm-page h2 { font-size: var(--f20); line-height: 1.15; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--edge); }
+.hm-in { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: max-content; gap: 0 28px; align-content: start; padding: 0 2px max(16px, var(--sab)); }
+.hm-in.hm-ring .hm-card { width: 100%; } .hm-ring .hm-card { min-height: 84px; padding: 10px 4px; }
+.hm-in.hm-steps { grid-template-columns: minmax(0, 300px) minmax(0, 1fr); overflow: hidden; } .hm-in.hm-steps > div { min-height: 0; overflow-y: auto; }
+.hm-li { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 6px 2px; border-bottom: 1px solid var(--rule); list-style: none; }
+.hm-li > span { flex: 1; min-width: 0; } .hm-li.done { color: var(--dim); }
+.hm-tick { width: 20px; height: 20px; flex: none; border: 1.5px solid var(--edge); border-radius: 3px; display: grid; place-items: center; } .hm-tick svg { width: 16px; height: 16px; fill: none; stroke: var(--ongold); stroke-width: 2.4; }
+.hm-li:not(.done) .hm-tick svg { display: none; } .done .hm-tick { background: var(--gold); border-color: var(--gold); }
+.hm-step { display: flex; gap: 12px; align-items: center; list-style: none; min-height: 32px; padding: 4px 8px; border-bottom: 1px solid var(--rule); color: var(--soft); font-size: var(--f14); } .hm-step b { width: 28px; font-weight: 600; color: var(--dim); flex: none; }
+.hm-step.big { min-height: 52px; font: 400 var(--f17)/1.2 var(--title); color: var(--bone); } .hm-step.next { background: var(--raise); } .hm-step.next b { color: var(--gold); } .hm-step.got { color: var(--dim); }
+.hm-step .r { margin-left: auto; font: 600 var(--f14)/1.2 var(--read); color: var(--dim); white-space: nowrap; } .hm-step.next .r { color: var(--gold); }
+.hm-bar { height: 4px; background: var(--press); margin: 10px 0; } .hm-bar i { display: block; height: 100%; background: var(--gold); }
+.hm-fig { font: 600 var(--f20)/1.2 var(--read); margin-top: 10px; }
+.hm-page h2 .hm-s { font-family: var(--read); }
+.hm-page .hm-owed { width: 100%; margin-top: 8px; text-align: left; }
+@media (max-width: 599px), (orientation: portrait) { .hm-in, .hm-in.hm-steps { grid-template-columns: 1fr; } .hm-in.hm-steps { display: flex; flex-direction: column; gap: 16px; overflow: hidden; padding-bottom: 0; } .hm-in > div + div { margin-top: 16px; } .hm-in.hm-steps > div { margin: 0; } .hm-in.hm-steps > div:first-child { flex: 0 1 auto; max-height: 60%; } .hm-in.hm-steps > div + div { flex: 1 1 0; border-top: 1px solid var(--rule); padding-bottom: max(16px, var(--sab)); } }

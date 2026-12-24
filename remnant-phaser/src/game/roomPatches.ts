@@ -4,6 +4,7 @@ import { patchChapterOne } from './pilot';
 import { patchSecrets } from './secretRooms';
 import { registerPsalms } from './psalms';
 import { registerWings } from './wings';
+import { patchRest } from './restPosts';
 
 // The Chapter I pilot reshapes the shared rooms for this build only (POLISH_PLAN §12c).
 patchChapterOne();
@@ -13,3 +14,5 @@ patchSecrets();
 registerPsalms();
 // The Bearing Wings, Chapter XIV's gift: a third jump (wings.ts).
 registerWings();
+// Remnant's Rest: a door at each post, the watch-wall, and Azriel by the gate (restPosts.ts).
+patchRest();

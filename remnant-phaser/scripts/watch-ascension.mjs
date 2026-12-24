@@ -27,8 +27,29 @@ try {
   const page = await (await browser.newContext({ ...devices['iPhone SE'] })).newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('404')) errors.push(m.text()); });
-  await page.goto(base + '?debug');
+  await page.goto(base + '?debug&posts');
   await enter(page);
+
+  // ---- the first Ascension: ready when gate 2's holder has fallen; what it says it gives is what it gives
+  const first = await E(page, () => {
+    const sc = window.__remnant.watch, w = sc.w, D = window.__remnant.watchDefs, A = window.__remnant.watchAscension, keep = JSON.stringify(w), out = {};
+    const says = () => { const v = D.ascendView(w), s = D.watchStats(w); return { at: v.at, ready: v.ready, seals: v.seals, next: [v.nextSealStage, v.sealsAtNext], gift: v.gift?.id, now: v.now, after: v.after, same: v.now.atk === s.atk && v.now.coins === s.coinMult && v.now.hp === s.maxHp }; };
+    w.up = { attack: 30, health: 20, speed: 5 }; w.best = 20; out.early = says(); sc.ascend(); out.kept = w.ascensions;
+    w.best = 21; const up = { ...w.up }; out.ready = says(); sc.ascend(); out.done = { ascensions: w.ascensions, seals: w.seals, best: w.best };
+    w.up = up; const s = D.watchStats(w); out.real = { atk: s.atk, coins: s.coinMult, hp: s.maxHp };
+    out.second = says().at;
+    // The new thing each Ascension brings, at its number and not before.
+    out.gifts = [0, 1, 2, 3, 4, 5].map((n) => { w.ascensions = n; return A.GIFTS.filter((g) => A.hasGift(w, g.id)).length; });
+    out.lamps = [6, 12, 13].map((n) => A.giftAt(n)?.name ?? null);
+    for (const k of Object.keys(w)) delete w[k]; Object.assign(w, JSON.parse(keep)); sc.startStage(1); sc.ui.refresh();
+    return out;
+  });
+  assert.ok(first.early.at === 21 && !first.early.ready && first.kept === 0, `below gate 2 the Ascension waits, and ascend() does nothing (${JSON.stringify(first.early)})`);
+  assert.ok(first.ready.ready && first.ready.seals === 3 && first.ready.same && first.ready.next.join() === '30,4' && first.ready.gift === 'weary', `at stage 21 it is ready for 3 Seals (${JSON.stringify(first.ready)})`);
+  assert.deepEqual([first.done, first.second], [{ ascensions: 1, seals: 3, best: 1 }, 31], 'one Ascension, three Seals, a new wall; the next asks for stage 31');
+  assert.deepEqual([first.ready.after, first.early.after], [first.real, first.real], `before and after are the numbers a real Ascension leaves, with the same upgrades (${JSON.stringify(first.real)})`);
+  assert.ok(Math.abs(first.real.atk / first.ready.now.atk - 1.15 * 1.02 ** 3 * 1.25) < 1e-9, 'the first Ascension: half again to blows and coins');
+  assert.deepEqual([first.gifts, first.lamps], [[0, 1, 2, 3, 4, 5], ['The sixth lamp', 'The twelfth lamp', null]], `a new thing at each of the first five, then lamps to the twelfth (${JSON.stringify([first.gifts, first.lamps])})`);
 
   // ---- the tree: Seals buy ranks, a rank adds what it says, a locked node waits for its way in
   await E(page, () => { const w = window.__remnant.watch.w; w.seals = 40; });
@@ -121,7 +142,7 @@ try {
     d.watch.relicPity = 99;
     localStorage.setItem(KEY, JSON.stringify(d));
   }, KEY);
-  await page.goto(base + '?debug');
+  await page.goto(base + '?debug&posts');
   await enter(page);
   const fixed = await E(page, () => { const w = window.__remnant.watch.w; return { tree: w.tree, relics: w.relics, worn: w.worn, pity: w.relicPity }; });
   assert.deepEqual(fixed, { tree: { edge: 2 }, relics: { horn: 5, amulet: 1 }, worn: ['horn', 'amulet'], pity: 5 }, `a damaged tree and relic list are repaired (${JSON.stringify(fixed)})`);

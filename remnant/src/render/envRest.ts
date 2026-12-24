@@ -9,6 +9,7 @@ import { makeCanvas, poly, circle, ellipse, rgba, mix, type Ctx } from './draw';
 import { RNG, hash2 } from '../core/math';
 import { flag } from '../game/ctx';
 import { TILE, T, type EntDef } from '../game/tiles';
+import { restHostProps } from '../game/restRoom';
 import { blob, solidify, tier, wrapNoise, fillRidge, strokeRidge } from './env4';
 import type { BiomePal, Layer } from './environment';
 
@@ -686,7 +687,7 @@ export const REST_LIVE: ReadonlySet<string> = new Set(['rest_fire', 'rest_banner
 /** Static part of a Remnant's Rest prop, baked with the tiles. False for other kinds. */
 export function restProp(ctx: Ctx, e: Decor): boolean {
   if (!e.k.startsWith('rest_')) return false;
-  const f = PROPS[e.k];
+  const f = PROPS[e.k] ?? restHostProps[e.k];
   if (!f) return REST_LIVE.has(e.k);
   ctx.save();
   ctx.translate(e.x * TILE, e.y * TILE);

@@ -665,6 +665,15 @@ Never ship files from `art/incoming/` directly.
   Today's Horde (`dayHorde` in board.ts) is the camp's third choice: one hardship chosen by the date, embers ×1.25,
   and the day's first run is the ranked one (`HordeSave.dayRun`, `dayBest`; the Day counts `flags.day_horde_runs`).
   `?nocamp` skips the camp in tests. Verified by `scripts/horde-board.mjs`.
+  It is the field outside the Rest's gate (`gate.ts`): the Sally is the first kind of run, three lands from the gate to
+  the dawn, a choice of two roads between them (`roads.ts`), the people brought in counted (`HordeSave.folk`, `sallies`);
+  Endless and the Long Night stay. The host comes in formations (`waves.ts`), each land is furnished (`lands.ts`), lit
+  (`light.ts`, a fixed pool of glows) and has one danger that hurts both sides (`dangers.ts`). Monarchs enter and fall
+  in state (`fall.ts`), elites have six natures (`elites.ts`), gifts come at levels 6 and 12 (`gifts.ts`), evolved
+  weapons look it (`looks.ts`, `cards.ts`), a streak pays at 25, 60, 120 and 250 (`streak.ts`), and each land has three
+  standards that open starts and hardships (`standards.ts`, `HordeSave.lands`: bits 1 felled, 2 under a hardship, 4
+  never under half health). Today's Horde draws only from the first three hardships: a fourth added there would change
+  past days. Verified by `scripts/horde-field.mjs` and `scripts/horde-power.mjs` (their shared rig is `horde-rig.mjs`).
 - **The Wilderness (Phaser build):** the run mode of the fast roguelite overhaul (POLISH_PLAN §22 phase 2), a home
   card (`wilds`, opened with the Trial). `src/game/wilderness/gen.ts` makes a run's rooms at its start (`planRun`, seeded):
   three lands (one from each tier of `LANDS`, named for the wildernesses of Exodus and Numbers, on the chapters' own
@@ -720,10 +729,23 @@ Never ship files from `art/incoming/` directly.
   `SaveData.coached`. One thing is taught at a time: the first fight, the coach's card, the wings' and a reaction's line
   wait for each other (`World.update`). Verified by
   `scripts/first-session.mjs`, which also measures the time from Begin to the first blow. See PORTING.md.
+- **One story: the posts of the Rest (Phaser build):** `remnant-phaser/src/game/posts.ts` is the one rule for which modes
+  are open, asked by the home screen, the pause menu, the altars, the Day and the Rest. Each mode is a place of Remnant's
+  Rest kept by someone: the Watch its wall (Azriel) and the Day Mara's board, both with Chapter I's end; the Horde the
+  field outside the gate (Tobiah, the Gatekeeper's fall); the Trial the proving ring (Chapter III begun), with the Daily,
+  Rush, Gauntlet and Extreme in the same ring; the Wilderness the way through (Chapter III done). `postState`: `shut`,
+  `asked` (open, its scene not yet seen) or `kept`; a scene never stands between a player and an open post. Scenes are in
+  `postScenes.ts` (`SCENES`), the places in the room in `restPosts.ts`, their drawing and the signs of what is won in
+  `restArt.ts`. Chapter I now ends at the Rest. `PhaserSave.posts` is optional: a save begun before it (`had`) keeps every
+  mode it had. A new mode adds a `PostId`, a rule in `met`, a hint and a scene. `?debug&posts` opens every post with no
+  scene: use it in any check that presses a mode. The shared hooks (`modeHost`, `storyHost`, `restHost`, `boardHost`,
+  `altarHost`) do nothing unset, so the original edition is unchanged. Verified by `scripts/posts.mjs`,
+  `scripts/posts-rest.mjs` and `scripts/posts-old.mjs` (saves from before the posts).
 - **Home screen (Phaser build):** `remnant-phaser/src/scenes/Title.ts` and
   `src/game/home.ts` (styles `home.css`): on one side the night, the wordmark and the journey (Continue, or Begin); on
-  the other, or under it upright, today's next call and every way to play as a row that starts it straight away
-  (`World.init`'s `mode`), or says what opens it. All ten rows are on screen at once on an iPhone 18 Pro either way up.
+  the other, or under it upright, today's next call and every open place of the Rest as a row that starts it straight away
+  (`World.init`'s `mode`), with one hint for the next that is shut; a new player has the night and Begin alone. The far
+  castle's lights are the Rest's own. All ten rows are on screen at once on an iPhone 18 Pro either way up.
   All calls and the Chronicle are pages fetched when opened (`homeCards.ts`). The page fades out as a mode starts
   (`Home.leave`). Behind it the night of
   `src/game/homeBackdrop.ts`: sky, stars, the moon and its shafts, a castle with lit windows on the far ridge, two fog
@@ -776,15 +798,24 @@ Never ship files from `art/incoming/` directly.
 - **The Watch (Phaser build):** an idle game in portrait (`remnant-phaser/src/scenes/Watch.ts`,
   `src/game/watch/`): a fresh Elior keeps a wall, kills pay coins, coins buy
   eight upgrade tracks; gates end in a boss on a timer; his Watch level opens
-  skills, shadows (8–150) and the Mantle (25); Ascension from stage 60 pays
-  Seals; away, the wall climbs on at half speed for up to 12 hours
+  skills, shadows (8–150) and the Mantle (25); the first Ascension comes when gate 2 falls, then at stages 31, 41, 51 and
+  60 (`CALLS`), and pays Seals; away, the wall climbs on at half speed for up to 12 hours
   (`src/game/watch/offline.ts`) and a welcome card reports it. The Daily tab (`src/game/watch/daily.ts`): three
   daily quests, two weekly goals, a seven-day streak (one miss a week forgiven) and chests with shown odds and a
-  pity, Watch rewards only. The Feats tab (`src/game/watch/feats.ts`): 34 feats, each a small permanent bonus to his
+  pity, Watch rewards only. The Feats tab (`src/game/watch/feats.ts`): 35 feats, each a small permanent bonus to his
   blows, health or coins and a title to wear; Watch only. The Ascend tab's tree (`src/game/watch/ascension.ts`):
   Seals buy ranks in three branches (Blade, Wall, Wealth) that outlast every Ascension, a spent Seal keeps its
   strength, and the tree clears for free; relics (one per place) drop from gate holders (25%, sure after five
-  misses), rank up to 5, and are worn two at a time (more with the Reliquary) from the Hero tab. The Watch keeps its own colours (twilight indigo, lantern amber;
+  misses), rank up to 5, and are worn two at a time (more with the Reliquary) from the Hero tab. The next Ascension is
+  always in sight on the bar, and it is played out on the wall (`ascendShow.ts`; everything is saved before its first
+  frame): a new dawn, a lamp for each up to twelve (`wall.ts`), capes at 1, 3, 5 and 8 (`capes.ts`) and, for the first
+  five, a gift each (`GIFTS`: he rises once a gate, held ground goes quickly, the purse buys for itself, Tirzah on the
+  tower, the Chains). Elior stays a man; the wings are light behind him. A gate's holder is readable (`holder.ts`): gold
+  blows are turned and red ones slipped with a tap in the last 0.35 s, the same at every speed, and left alone the fight
+  costs what it always did. His cuts come in four strings (`wallFx.ts`). Five tabs (Shadows is a page of Skills, Feats of
+  Hero); a new watch opens Skills at Watch level 5 and Daily at gate 1 (`WatchSave.fresh`). Verified by
+  `scripts/watch-rise.mjs`, `watch-tabs.mjs` and `watch-holder.mjs`. `watch/daily.ts` is on the first screen's path: it
+  must import `defs.ts` as types only. The Watch keeps its own colours (twilight indigo, lantern amber;
   POLISH_PLAN §18l) on the menus' type, spacing and flat parts (`src/game/watch/watch.css`). Seals compound; `scripts/watch-pace.mjs` holds the pacing to the idle-economy skill's targets. Back to the journey only silver and
   capes. `PhaserSave.watch`. Verified by `scripts/watch.mjs`. See POLISH_PLAN §18.
   Each gate (ten stages) is a new place (`src/game/watch/scenes.ts`: eight
