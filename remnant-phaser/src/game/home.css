@@ -54,11 +54,13 @@ body:has(#ui > .menu) .hm { visibility: hidden; }
 .hm .hm-card, .hm-page .hm-card { display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 3px 4px; border-radius: 0; border-bottom: 1px solid var(--rule); text-align: left; font: 400 var(--f17)/1.15 var(--title); min-width: 0; }
 .hm .hm-card:focus-visible { outline-offset: -2px; }
 .hm-card svg { width: 26px; height: 26px; flex: none; fill: none; stroke: var(--soft); stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
-.hm-card > span { min-width: 0; } .hm-card .on { color: var(--gold); } .hm-modes .on { color: var(--gold); } .on .hm-loz { margin-right: 8px; vertical-align: 1px; }
+.hm-card > span { min-width: 0; } .hm-card .on { color: var(--gold); } .hm-modes .on { color: var(--gold); } .hm-card:has(.on) svg { stroke: var(--gold); } .on .hm-loz { margin-right: 8px; vertical-align: 1px; }
 .hm-more { margin-top: 10px; }
 .hm-ver { margin-top: auto; padding-top: 4px; text-align: right; } .hm-ver.fresh { color: var(--gold); }
 
-@media (min-width: 600px) and (orientation: landscape) { .hm-modes { overscroll-behavior: contain; } }
+@media (min-width: 600px) and (orientation: landscape) { .hm-modes { overscroll-behavior: contain; }
+  /* With the night to himself he stands out in it, beside the words. */
+  .hm.fresh .hm-stage { position: absolute; inset: 0 0 20% 46.6%; } .hm.fresh .hm-word { margin-top: auto; } .hm.fresh .hm-side { background: linear-gradient(90deg, #07060bcc 60%, #07060b00); } }
 /* Upright, or a window too narrow for two pages: one page that scrolls, the wordmark over the night. */
 @media (max-width: 599px), (orientation: portrait) {
   .hm { display: flex; flex-direction: column; overflow-y: auto; -webkit-overflow-scrolling: touch; --pad: max(20px, calc((100vw - 560px) / 2)); --high: 0px; }

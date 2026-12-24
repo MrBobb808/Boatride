@@ -60,9 +60,10 @@ export class HomeBackdrop {
       this.layer(s, 0.15);
     }
     // The moon, its halo, and three shafts of its light leaning down across the scene.
-    // In a corner clear of the wordmark: top right upright, top left (beside the wordmark's column) sideways.
+    // In a corner clear of the wordmark: top right upright, or with a ridge low enough to have the sky to itself; top
+    // left (beside the wordmark's column) sideways.
     const wide = W > H, mr = Math.max(14, Math.min(W, H) * (wide ? 0.05 : 0.045));
-    const mx = wide ? W * 0.045 + mr : W - mr * 1.6, my = wide ? H * 0.1 + mr : ground * 0.5;
+    const mx = wide && ground < H * 0.6 ? W * 0.045 + mr : W - mr * (wide ? 4 : 1.6), my = wide ? H * 0.1 + mr : ground * 0.5;
     const halo = sc.add.image(mx, my, 'glow').setTint(0x8f8ad8).setScale(mr / 9).setAlpha(0.35).setBlendMode(Phaser.BlendModes.ADD).setDepth(-97);
     sc.tweens.add({ targets: halo, alpha: 0.5, duration: 5000, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     const moon = sc.add.image(mx, my, paint(sc, 'hb-moon', mr * 2, mr * 2, (c) => {

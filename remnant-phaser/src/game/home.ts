@@ -22,8 +22,9 @@ export type HomeMode = 'chapters' | 'trial' | 'extreme' | 'gauntlet' | 'rush' | 
 
 /** The initial of the wordmark, as an illuminated letter: the one of its kind in the game. */
 const INITIAL = `<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#E8BF66" d="M0 0h48v48H0z"/><path fill="#27418a" d="M2 2h44v44H2z"/><g fill="none" stroke="#6d8bd6" stroke-width="1.1"><path d="M3 38c6 0 9-3 9-7s-5-5-6-2M45 10c-6 0-9 3-9 7s5 5 6 2M10 3c0 5 3 8 7 8s5-4 2-5M38 45c0-5-3-8-7-8s-5 4-2 5"/><circle cx="41.5" cy="41.5" r="1.8"/><circle cx="6.5" cy="6.5" r="1.8"/></g><path d="M8 9.5c3 1 6 1 11 .3 11-1.5 17.5 1.200 17.500 7.500 0 4.200-3 6.700-7.500 7.500 3 3 4 9 7 11.500 1.500 1.200 3 1.200 4.500.7-2 3-9 4-12-1.500-2.500-4.500-3-8.500-8.500-9.500V34c0 2.500.8 4 3 5-5 1.500-10 1.500-15 0 2.500-1.200 3-3.500 3-6V17c0-3-.8-5.500-3-7.500zM20 13v9.800c5 .2 8.300-1.700 8.300-5.300S25 12.300 20 13z" fill="#f5d27c" fill-rule="evenodd"/></svg>`;
-const COUNT = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen'];
-const word = (n: number) => COUNT[n] ?? String(n);
+
+/** The number of chapters, in words (there are fourteen, and never fewer). */
+const COUNT = ['Fourteen', 'Fifteen', 'Sixteen'][CHAPTERS.length - 14] ?? CHAPTERS.length;
 
 /** Who asks at each post the first time. */
 const ASKS: Partial<Record<PostId, string>> = { wall: 'Azriel', field: 'Tobiah', proving: 'Azriel', wilds: 'Mara', board: 'Mara' };
@@ -99,7 +100,7 @@ export class Home {
     const { save } = this.h, box = el('section', 'hm-journey');
     const done = save ? withSave(save, () => CHAPTERS.map((c) => c.done())) : [], n = done.filter(Boolean).length;
     const cells = el('div', 'hm-cells', ...CHAPTERS.map((_c, i) => el('i', done[i] ? 'd' : i === done.lastIndexOf(true) + 1 ? 'x' : '')));
-    cells.id = 'title_subtitle'; cells.setAttribute('role', 'img'); cells.setAttribute('aria-label', `${word(CHAPTERS.length)} chapters, ${n} complete`);
+    cells.id = 'title_subtitle'; cells.setAttribute('role', 'img'); cells.setAttribute('aria-label', `${COUNT} chapters, ${n} complete`);
     if (save) {
       const ch = this.chapterHere(save), fact = (label: string, v: string, after = '') => el('span', '', label, el('b', '', v), after);
       const all = PLACES.some((id) => postOpen(save, id)) ? pressable('hm-all', 'title_chapters', () => this.h.play('chapters'), 'Chapters') : null;
@@ -151,7 +152,7 @@ export class Home {
     // Reached, it goes by its own name and size; before that these are only things the road has to offer.
     const there = !!s && (s.visited?.includes('remnant_rest') || (s.settlement?.seen ?? -1) >= 0);
     const tier = there ? tierAt(scoreOf(s.flags, withSave(s, () => CHAPTERS.filter((c) => c.done()).length))) : 0;
-    const w = s?.watch, horde = s?.horde?.best, best = Number(s?.flags.trial_best) || 0, run = s?.wild?.run, chests = w?.daily?.chests ?? 0, lamps = w?.ascensions ?? 0;
+    const w = s?.watch, horde = s?.horde?.best, best = Number(s?.flags.trial_best) || 0, run = s?.wild?.run, chests = w?.daily?.chests ?? 0, lamps = Math.min(w?.ascensions ?? 0, 12);
     const add = (id: PostId, mode: HomeMode, k: string, icon: string, name: string, says: string, on: boolean, go: () => void) => {
       const state = postState(s, id);
       // One still asking goes through the journey, so whoever asks is met first (postScenes.ts).

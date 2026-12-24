@@ -20,18 +20,19 @@ const open = async (opts) => {
   await until(page, () => window.__remnant?.world?.player && !window.__remnant.world.transitioning);
   return page;
 };
-/** Hold to skip each scene as it plays (a hold counts from the scene's own first moments), until `fn` is true. A line that
- * asks something is left for the caller. */
+/** Hold a finger on the scene to skip it, scene after scene, until `fn` is true. A finger off the buttons never answers a
+ * line that asks something, however slowly the frames come. */
 const skipTo = async (page, fn, arg) => {
-  const there = () => E(page, ({ f, a }) => !!new Function(`return (${f})`)()(a), { f: fn.toString(), a: arg });
+  const f = fn.toString(), finger = (type) => E(page, (t) => (document.querySelector('.layer.talk') ?? document.body).dispatchEvent(new PointerEvent(t, { pointerId: 7, pointerType: 'touch', bubbles: true, clientX: 4, clientY: 4 })), type);
   for (let i = 0; i < 12; i++) {
-    await until(page, ({ f, a }) => !!new Function(`return (${f})`)()(a) || (window.__remnant.G.inCutscene || document.querySelector('.dialogue')) && !document.querySelector('.choices button'), { f: fn.toString(), a: arg });
-    if (await there()) return;
+    await until(page, ({ f, a }) => !!new Function(`return (${f})`)()(a) || (window.__remnant.G.inCutscene || document.querySelector('.dialogue')) && !document.querySelector('.choices button'), { f, a: arg });
+    if (await E(page, ({ f, a }) => !!new Function(`return (${f})`)()(a), { f, a: arg })) return;
     const n = await E(page, () => window.__remnant.world.skip.skipped);
-    await page.keyboard.down('Space');
-    await page.waitForFunction(({ f, a, n }) => window.__remnant.world.skip.skipped > n || !!new Function(`return (${f})`)()(a), { f: fn.toString(), a: arg, n }, { timeout: 15000 }).catch(() => {});
-    await page.keyboard.up('Space');
-    await page.waitForFunction(({ f, a }) => !!new Function(`return (${f})`)()(a), { f: fn.toString(), a: arg }, { timeout: 8000 }).catch(() => {});
+    await finger('pointerdown');
+    await page.waitForFunction(({ f, a, n }) => window.__remnant.world.skip.skipped > n || !!document.querySelector('.choices button') || !!new Function(`return (${f})`)()(a), { f, a: arg, n }, { timeout: 15000 }).catch(() => {});
+    await finger('pointerup');
+    // The scene runs to its own end now: to the next thing asked, or to nobody speaking.
+    await page.waitForFunction(({ f, a }) => !!new Function(`return (${f})`)()(a), { f, a: arg }, { timeout: 8000 }).catch(() => {});
   }
   await until(page, fn, arg, 1000);
 };
@@ -118,6 +119,8 @@ try {
   assert.deepEqual(asked, { says: 'Azriel is asking for you', gold: 'on', rows: ['title_watch'] }, 'the home screen says who is asking');
   await page.click('[data-k=title_watch]');
   await until(page, () => window.__remnant?.world?.room?.id === 'remnant_rest' && window.__remnant.G.inCutscene);
+  await skipTo(page, asks, 'Then I will stand with you.');
+  await say(page, 'Then I will stand with you.');
   await skipTo(page, asks, 'Not tonight');
   const night = await story(page);
   assert.ok(night.night === 1 && night.told?.wall && !night.seen.wall && night.back?.room === 'sanctuary', `he is asked by night, skipped or not, and where he was called from is kept (${JSON.stringify(night)})`);
