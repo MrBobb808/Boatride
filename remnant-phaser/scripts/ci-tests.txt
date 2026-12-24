@@ -73,6 +73,8 @@ day.mjs
 posts.mjs
 posts-rest.mjs
 horde-board.mjs
+horde-field.mjs
+horde-power.mjs
 wilderness.mjs
 wilderness-roads.mjs
 wilderness-ground.mjs

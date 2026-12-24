@@ -5,9 +5,13 @@ export type HeroId = 'elior' | 'tirzah' | 'uri' | 'barak';
 /** The order the switch brings them in. */
 export const HEROES: HeroId[] = ['elior', 'tirzah', 'uri', 'barak'];
 
+export type LandId = 'ashen' | 'shinar' | 'valley' | 'hunt' | 'plague' | 'cinders' | 'graves' | 'mire' | 'pit';
+/** What a land does of itself, from the second stage on (dangers.ts). */
+export type DangerId = 'cinders' | 'bricks' | 'devil' | 'ice' | 'spores' | 'slag' | 'graves' | 'water' | 'ring';
+
 /** A stage's ground: colours for the generated terrain, the foes that live there, and the monarch at its end. */
 export interface Biome {
-  id: string;
+  id: LandId;
   name: string;
   /** Base, light speckle, dark speckle, crack/vein colour. */
   ground: [string, string, string, string];
@@ -17,20 +21,24 @@ export interface Biome {
   music: string;
   /** Ember gusts, ash, snow or spores drifting over the ground. */
   motes: number;
+  /** The dark that closes in at the rim of the view and how deep it is, and the colour its lamps and fires burn. */
+  dark: number; deep: number; light: number;
+  /** What the land does of itself, and that in a few words (the road's card). */
+  danger: DangerId; says: string;
 }
 export type BossId = 'beast_monarch' | 'plague_monarch' | 'cinder_monarch';
 
 export const BIOMES: Biome[] = [
-  { id: 'ashen', name: 'The Ashen Fields', ground: ['#3a3430', '#5a5049', '#2a2522', '#ff7a2a'], decor: ['rock', 'bones', 'ember', 'shrub'], foes: ['husk', 'hound', 'sentinel', 'archer', 'knight'], boss: 'beast_monarch', music: 'village', motes: 0xffa060 },
-  { id: 'shinar', name: 'The Plain of Shinar', ground: ['#6b5638', '#8a7350', '#4f3f28', '#c9a25a'], decor: ['pillar', 'rock', 'bones'], foes: ['soldier', 'brute', 'priest', 'scribe', 'bulwark'], boss: 'cinder_monarch', music: 'shinar', motes: 0xe8d2a0 },
-  { id: 'valley', name: 'The Valley of Bones', ground: ['#4a4538', '#6c6552', '#332f26', '#b9b08e'], decor: ['bones', 'rock', 'pillar'], foes: ['drone', 'soldier', 'hound', 'wisp', 'knight'], boss: 'plague_monarch', music: 'valley', motes: 0xd8d0b0 },
-  { id: 'hunt', name: 'The Frozen Wood', ground: ['#4c5a66', '#7d8d99', '#33404a', '#bfe2ff'], decor: ['shrub', 'rock', 'crystal'], foes: ['hound', 'lion', 'archer', 'sentinel', 'brute'], boss: 'beast_monarch', music: 'hunt', motes: 0xeaf6ff },
-  { id: 'plague', name: 'The Blighted Marsh', ground: ['#34402a', '#4f5e38', '#232c1c', '#9ed15a'], decor: ['pool', 'shrub', 'bones'], foes: ['vessel', 'wisp', 'drone', 'husk', 'bulwark'], boss: 'plague_monarch', music: 'plague', motes: 0xb8ff7a },
-  { id: 'cinders', name: 'The Foundry Waste', ground: ['#2e2624', '#4a3b35', '#1c1716', '#ff5a1f'], decor: ['ember', 'rock', 'pillar', 'crystal'], foes: ['lion', 'priest', 'knight', 'brute', 'soldier'], boss: 'cinder_monarch', music: 'cinders', motes: 0xff8040 },
+  { id: 'ashen', name: 'The Ashen Fields', ground: ['#3a3430', '#5a5049', '#2a2522', '#ff7a2a'], decor: ['rock', 'bones', 'ember', 'shrub'], foes: ['husk', 'hound', 'sentinel', 'archer', 'knight'], boss: 'beast_monarch', music: 'village', motes: 0xffa060, dark: 0x1a1210, deep: 0.62, light: 0xff9a4a, danger: 'cinders', says: 'cinders fall from the sky' },
+  { id: 'shinar', name: 'The Plain of Shinar', ground: ['#6b5638', '#8a7350', '#4f3f28', '#c9a25a'], decor: ['pillar', 'rock', 'bones'], foes: ['soldier', 'brute', 'priest', 'scribe', 'bulwark'], boss: 'cinder_monarch', music: 'shinar', motes: 0xe8d2a0, dark: 0x20180c, deep: 0.6, light: 0xffd070, danger: 'bricks', says: 'towers of brick come down' },
+  { id: 'valley', name: 'The Valley of Bones', ground: ['#4a4538', '#6c6552', '#332f26', '#b9b08e'], decor: ['bones', 'rock', 'pillar'], foes: ['drone', 'soldier', 'hound', 'wisp', 'knight'], boss: 'plague_monarch', music: 'valley', motes: 0xd8d0b0, dark: 0x16140e, deep: 0.64, light: 0xf6ecd0, danger: 'devil', says: 'a dust devil wanders' },
+  { id: 'hunt', name: 'The Frozen Wood', ground: ['#4c5a66', '#7d8d99', '#33404a', '#bfe2ff'], decor: ['shrub', 'rock', 'crystal'], foes: ['hound', 'lion', 'archer', 'sentinel', 'brute'], boss: 'beast_monarch', music: 'hunt', motes: 0xeaf6ff, dark: 0x0c1420, deep: 0.66, light: 0x8fd0ff, danger: 'ice', says: 'the ice breaks' },
+  { id: 'plague', name: 'The Blighted Marsh', ground: ['#34402a', '#4f5e38', '#232c1c', '#9ed15a'], decor: ['pool', 'shrub', 'bones'], foes: ['vessel', 'wisp', 'drone', 'husk', 'bulwark'], boss: 'plague_monarch', music: 'plague', motes: 0xb8ff7a, dark: 0x0e160a, deep: 0.66, light: 0xb0f060, danger: 'spores', says: 'pools of spores burst' },
+  { id: 'cinders', name: 'The Foundry Waste', ground: ['#2e2624', '#4a3b35', '#1c1716', '#ff5a1f'], decor: ['ember', 'rock', 'pillar', 'crystal'], foes: ['lion', 'priest', 'knight', 'brute', 'soldier'], boss: 'cinder_monarch', music: 'cinders', motes: 0xff8040, dark: 0x160a08, deep: 0.62, light: 0xff6034, danger: 'slag', says: 'fire runs through the ground' },
   // Three lands of the CC0 foes (foes-gothic): stages 7 to 9, then round again.
-  { id: 'graves', name: 'The Restless Graves', ground: ['#2a2431', '#463c52', '#1b1622', '#9b7cff'], decor: ['bones', 'rock', 'pillar'], foes: ['skeleton', 'wraith', 'hellcat', 'lantern', 'ghoul'], boss: 'beast_monarch', music: 'valley', motes: 0xb89cff },
-  { id: 'mire', name: 'The Drowned Mire', ground: ['#24322b', '#3a4d40', '#17211b', '#6fd38a'], decor: ['pool', 'shrub', 'bones'], foes: ['spider', 'swampthing', 'bogghost', 'wolf', 'hellhound'], boss: 'plague_monarch', music: 'plague', motes: 0x9effc0 },
-  { id: 'pit', name: 'The Burning Pit', ground: ['#2b1d1c', '#4a2c26', '#1a1110', '#ff6a2a'], decor: ['ember', 'rock', 'crystal'], foes: ['hellhound', 'fireskull', 'wizard', 'hellbeast', 'nightmare'], boss: 'cinder_monarch', music: 'cinders', motes: 0xff7a3a },
+  { id: 'graves', name: 'The Restless Graves', ground: ['#2a2431', '#463c52', '#1b1622', '#9b7cff'], decor: ['bones', 'rock', 'pillar'], foes: ['skeleton', 'wraith', 'hellcat', 'lantern', 'ghoul'], boss: 'beast_monarch', music: 'valley', motes: 0xb89cff, dark: 0x100c1a, deep: 0.68, light: 0xb48cff, danger: 'graves', says: 'the graves open' },
+  { id: 'mire', name: 'The Drowned Mire', ground: ['#24322b', '#3a4d40', '#17211b', '#6fd38a'], decor: ['pool', 'shrub', 'bones'], foes: ['spider', 'swampthing', 'bogghost', 'wolf', 'hellhound'], boss: 'plague_monarch', music: 'plague', motes: 0x9effc0, dark: 0x0a1512, deep: 0.68, light: 0x90ffc8, danger: 'water', says: 'the water rises' },
+  { id: 'pit', name: 'The Burning Pit', ground: ['#2b1d1c', '#4a2c26', '#1a1110', '#ff6a2a'], decor: ['ember', 'rock', 'crystal'], foes: ['hellhound', 'fireskull', 'wizard', 'hellbeast', 'nightmare'], boss: 'cinder_monarch', music: 'cinders', motes: 0xff7a3a, dark: 0x180806, deep: 0.66, light: 0xff7a2a, danger: 'ring', says: 'rings of fire spread' },
 ];
 
 export const BOSS_NAMES: Record<BossId, [string, string]> = {

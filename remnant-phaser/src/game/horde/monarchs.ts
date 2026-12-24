@@ -4,6 +4,7 @@
 //   Azkar, the cinders: rings of fire with one gap, furrows of fire, and ground that erupts.
 // Every number here is held to one rule: from the moment a mark stops moving, a hero at the plain walk (96 px a second)
 // who takes a quarter second to see it can still step clear. scripts/horde.mjs measures it.
+import type Phaser from 'phaser';
 import { HordeBoss, type Move, type Phase } from './boss';
 import { RING0, RINGV, type Hazards } from './hazards';
 import type { BossId } from './defs';
@@ -31,6 +32,23 @@ class Varkhos extends HordeBoss {
   private ey = 0;
   /** The first lane of a pounce, while it still turns. */
   private turning: ReturnType<Hazards['lane']> | null = null;
+
+  /** His shadow grows on the ground, and he comes down in it. */
+  protected arriving(u: number) {
+    const f = clamp((u - 0.62) / 0.38, 0, 1);
+    this.shade = 0.18 + 0.82 * u * u; this.seen = f > 0 ? 1 : 0; this.lift = (1 - f * f) * 330; this.pose = 'strike';
+  }
+  protected arrived() {
+    const h = this.h;
+    h.arsenal.boom('vfx-impacts', 12, 6, this.x, this.y + 4, 0.5, 1.7); h.arsenal.boom('vfx-impacts', 12, 6, this.x - 34, this.y + 8, 0.4, 0.7); h.arsenal.boom('vfx-impacts', 12, 6, this.x + 34, this.y + 8, 0.4, 0.7);
+    h.light.flash(this.x, this.y, 260, 0xffd0a0, 0.6, 0.9); h.sfx('bossSlam', 0.8); h.land('large');
+  }
+  protected omen(g: Phaser.GameObjects.Graphics, u: number, out: number) {
+    // The place he will strike, closing; then the ground broken round it.
+    if (!out) { if (u > 0) g.lineStyle(2.5, 0xffb48a, 0.25 + 0.6 * u).strokeEllipse(this.x, this.y, 210 - 110 * u, (210 - 110 * u) * 0.62); return; }
+    g.lineStyle(3, 0x0b090e, 0.8 * (1 - out));
+    for (let i = 0; i < 9; i++) { const a = i * 0.698 + 0.3, r = 46 + (i % 3) * 16; g.lineBetween(this.x + Math.cos(a) * 20, this.y + Math.sin(a) * 13, this.x + Math.cos(a + 0.12) * r, this.y + Math.sin(a + 0.12) * r * 0.62); }
+  }
 
   /** On a run of lanes only the lanes harm: where he comes down between them, his body does not. */
   get harms() { return super.harms && !(this.state === 'act' && this.laid > 0); }
@@ -122,6 +140,29 @@ class Morvane extends HordeBoss {
   ];
   protected readonly last = { id: 'marsh', name: 'THE CLOSING MARSH', says: 'Leave by the break in the spores' };
 
+  /** Three banks of spores close together, and she stands in them. */
+  private veil: Phaser.GameObjects.Image[] = [];
+  protected arriving(u: number) {
+    const h = this.h;
+    if (!this.veil.length) for (let i = 0; i < 3; i++) this.veil.push(h.wl(h.add.image(this.x, this.y, 'hz-spores').setAlpha(0)));
+    this.seen = clamp((u - 0.55) / 0.45, 0, 1); this.shade = 0.4 + 0.6 * u; this.pose = 'stand';
+    this.cloak(u, 0);
+  }
+  private cloak(u: number, out: number) {
+    const e = u * u * (3 - 2 * u), r = 130 * (1 - e) + 14 + out * 120;
+    this.veil.forEach((v, i) => { const a = i * 2.094 + e * 3 + 0.5; v.setPosition(this.x + Math.cos(a) * r, this.y - 26 * e + Math.sin(a) * r * 0.6).setScale(0.7 + 0.85 * e + out * 0.5).setAlpha(Math.min(0.92, u * 3) * (1 - out)).setDepth(this.y + (i ? 1 : -1)); });
+  }
+  protected arrived() {
+    const h = this.h;
+    h.arsenal.boom('vfx-abilities-2', 32, 8, this.x, this.y + 12, 0.7, 1.35); h.light.flash(this.x, this.y, 240, 0xb4ff70, 0.7, 0.8); h.sfx('summon', 0.7); h.land('medium');
+  }
+  protected omen(g: Phaser.GameObjects.Graphics, u: number, out: number) {
+    if (out) this.cloak(1, out);
+    // A slow rot spreads under her.
+    g.fillStyle(0x5a7a26, 0.34 * u * (1 - out)).fillEllipse(this.x, this.y + 2, 180 * u, 110 * u);
+  }
+  protected gone() { for (const v of this.veil) v.destroy(); this.veil.length = 0; }
+
   protected begin(id: string) {
     const h = this.h, hx = h.hero.x, hy = h.hero.y;
     if (id === 'spores') {
@@ -190,6 +231,31 @@ class Azkar extends HordeBoss {
   protected readonly last = { id: 'crown', name: 'THE CROWN OF EMBERS', says: 'Five rings · follow the turning gap' };
   private turnTo = 1;
   private count = 0;
+
+  /** Seven cracks run out glowing from where he will stand, fire comes up through them, and he rises. */
+  private lit = false;
+  protected arriving(u: number) {
+    const h = this.h;
+    this.above = clamp((u - 0.45) / 0.55, 0, 1); this.seen = this.above > 0 ? 1 : 0; this.shade = 0.3 + 0.7 * u; this.pose = 'stand';
+    if (u > 0.45 && !this.lit) { this.lit = true; h.arsenal.boom('vfx-abilities-1', 40, 8, this.x, this.y + 12, 0.9, 1.5); h.arsenal.boom('vfx-uri-fire', 6, 6, this.x, this.y - 6, 0.5, 1.3); h.sfx('fireBurst', 0.8); h.shake(0.006, 300); h.light.flash(this.x, this.y, 250, 0xff8a40, 0.9, 0.9); }
+  }
+  protected arrived() {
+    const h = this.h;
+    this.above = 1; h.arsenal.boom('vfx-impacts', 12, 6, this.x, this.y + 6, 0.5, 1.4, 0xffb060); h.light.flash(this.x, this.y, 260, 0xff7a30, 0.6, 0.9); h.sfx('bossSlam', 0.5); h.land('medium');
+  }
+  protected omen(g: Phaser.GameObjects.Graphics, u: number, out: number) {
+    const k = 1 - out, len = Math.min(1, u * 1.9);
+    for (let pass = 0; pass < 2; pass++) {
+      g.lineStyle(pass ? 2 : 6, pass ? 0xffe2a0 : 0xff5a1c, (pass ? 0.95 : 0.4) * k);
+      for (let i = 0; i < 7; i++) {
+        // Each a jagged way out, the same every frame.
+        const a = i * 0.898 + 0.2, full = 78 + (i % 3) * 22;
+        g.beginPath(); g.moveTo(this.x, this.y);
+        for (let q = 1; q <= 4; q++) { const r = full * Math.min(len, q / 4), b = a + (q % 2 ? 0.16 : -0.1) * ((i % 2) * 2 - 1); g.lineTo(this.x + Math.cos(b) * r, this.y + Math.sin(b) * r * 0.62); if (len < q / 4) break; }
+        g.strokePath();
+      }
+    }
+  }
 
   /**
    * A ring whose gap can be walked to: no farther round from the hero than two thirds of the plain walk they have

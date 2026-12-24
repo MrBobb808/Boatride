@@ -53,6 +53,7 @@ try {
   assert.ok(full.muts, 'hardships are offered from a best stage of 3');
 
   // ---- hardships and the Long Night, then Begin: the board's gifts and the hardships reach the run
+  await page.click('[data-k=hz_muts]'); // the hardships are folded until one is chosen
   await page.click('[data-k=hz_mut_iron]');
   await page.waitForFunction(() => document.querySelector('[data-k=hz_mut_iron]').getAttribute('aria-checked') === 'true');
   await page.click('[data-k=hz_mut_frail]');
