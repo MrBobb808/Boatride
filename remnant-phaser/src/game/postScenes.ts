@@ -204,23 +204,29 @@ async function meet(w: World, n: { x: number; face: number; walkTo?: number | nu
   n.face = side; w.player.face = -side as 1 | -1;
 }
 const NO = 'Not yet';
+/** Where a scene looks: held sideways, low enough that those who speak stand clear of their words. */
+const sight = (w: World, tile: number, up: number) => restY(tile) - (w.cameras.main.height > w.cameras.main.width ? up : 34);
 
-/** Torches coming through the dark beyond the gate, over the darkness: people, and more of them than there should be. */
+/** Torches coming down the far slope in twos and threes, over the darkness: people. Behind them, thick and low and red,
+ * what follows them. All of it stands on the bare hill above the wall, across whatever width the screen shows. */
 function torches(w: World) {
-  const out: Phaser.GameObjects.Image[] = [], n = settings.quality === 'low' ? 5 : 11;
-  for (let i = 0; i < n; i++) {
-    const x = -6 + ((i * 41) % 88), y = restY(0) - 58 - ((i * 23) % 40), far = 0.55 + ((i * 7) % 5) / 10;
-    for (const [tint, scale] of [[0xff8a3a, 0.3 * far], [0xfff0c0, 0.07 * far]] as const) {
-      const t = w.add.image(x, y, 'glow').setTint(tint).setBlendMode('ADD').setScale(scale).setDepth(18.5).setAlpha(0);
-      if (calm()) t.setAlpha(0.85);
-      else {
-        w.tweens.add({ targets: t, alpha: 0.9, duration: 700, delay: 200 + i * 160 });
-        w.tweens.add({ targets: t, x: x + 26 + i * 2, duration: 11000 });
-        w.tweens.add({ targets: t, y: y - 2, duration: 420 + (i % 4) * 60, yoyo: true, repeat: -1 });
-      }
-      out.push(t);
+  const out: Phaser.GameObjects.Image[] = [], low = settings.quality === 'low', wide = w.cameras.main.worldView.width || 400, g = restY(0);
+  const put = (x: number, y: number, tint: number, scale: number, alpha: number, delay: number, walk: number) => {
+    const t = w.add.image(x, y, 'glow').setTint(tint).setBlendMode('ADD').setScale(scale).setDepth(18.5).setAlpha(calm() ? alpha : 0);
+    if (!calm()) {
+      w.tweens.add({ targets: t, alpha, duration: 700, delay });
+      w.tweens.add({ targets: t, x: x - walk, y: y + walk * 0.1, duration: 14000 });
+      w.tweens.add({ targets: t, scale: scale * 1.18, duration: 260 + (delay % 7) * 40, delay, yoyo: true, repeat: -1 });
     }
+    out.push(t);
+  };
+  for (let i = 0, n = low || wide < 260 ? 8 : 15; i < n; i++) {
+    // Nearer is lower, larger and further toward the gate; each family keeps together, with dark between.
+    const u = (Math.floor(i / 3) + 0.22 * (i % 3)) / (n / 3), x = wide * (0.66 - 0.56 * u) + ((i * 37) % 11) - 5, y = g - 92 + 17 * u + 3 * Math.sin(u * 8) + ((i * 53) % 7), near = 0.6 + 0.5 * u;
+    put(x, y, 0xff9a4a, 0.15 * near, 0.7, 200 + i * 110, 10 + 12 * u);
+    put(x, y, 0xfff0c0, 0.05 * near, 1, 200 + i * 110, 10 + 12 * u);
   }
+  for (let i = 0, n = low || wide < 260 ? 12 : 26; i < n; i++) put(wide * (0.7 + 0.3 * ((i * 29) % n) / n) + ((i * 7) % 5), g - 92 + ((i * i * 5) % 17), 0xff3020, 0.05 + (i % 3) * 0.012, 0.75, 1900 + i * 45, 9);
   return () => { for (const t of out) { w.tweens.killTweensOf(t); t.destroy(); } };
 }
 
@@ -276,7 +282,7 @@ async function proving(w: World) {
     await st.say([{ who: 'azriel', text: 'So that the first time was not the time it mattered.' }]);
     await cinema.run(async (c) => {
       sfx('bell', { vol: 0.5, pitch: 0.8 });
-      void c.pan(POST_X.proving! * TILE, restY(66) - 74, calm() ? 0 : 1.2);
+      void c.pan(POST_X.proving! * TILE, sight(w, 66, 74), calm() ? 0 : 1.2);
       await verse(c, 'For thou, O God, hast proved us: thou hast tried us, as silver is tried.', 'Psalm 66:10', 4.6);
     }, alive);
     G.ui.caption(null);
@@ -304,7 +310,7 @@ async function wilds(w: World) {
     if (!w.save.posts!.told?.wilds) await st.say(MARA.map((text) => ({ who: 'mara' as const, text })));
     await cinema.run(async (c) => {
       sfx('stormGust', { vol: 0.3, pan: 0.6 });
-      await c.pan(125 * TILE, restY(121) - 92, calm() ? 0 : 1.6);
+      await c.pan(125 * TILE, sight(w, 121, 92), calm() ? 0 : 1.6);
       if (!c.ok()) return;
       await st.say([{ who: 'mara', text: 'No one has crossed it twice the same way. The wells move, or we do.' }, ...(freed ? [{ who: 'talia' as const, text: 'We crossed it at night and followed the one in front. I never saw who was in front.' }] : [])]);
       await verse(c, 'I will even make a way in the wilderness, and rivers in the desert.', 'Isaiah 43:19', 4.6);
