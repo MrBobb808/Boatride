@@ -26,7 +26,7 @@ import { shakeScale } from '../classic/shim/settings';
 import { smoothShake, frameFreeFollow, impact, type Tier } from '../game/feel';
 import { BIOMES, BOSS_HP, HEROES, WEAPONS, EVOLUTIONS, PASSIVES, RELICS, RELIC_SLOTS, stageTime, stageHp, stageDmg, type Biome, type HeroId, type PassiveId, type WeaponId } from '../game/horde/defs';
 import { Terrain, hordeTextures } from '../game/horde/ground';
-import { Swarm, MAX_FOES, type Foe } from '../game/horde/foes';
+import { Swarm, type Foe } from '../game/horde/foes';
 import { HordeHero } from '../game/horde/hero';
 import { Arsenal } from '../game/horde/weapons';
 import { Shaman } from '../game/horde/shaman';
@@ -35,6 +35,7 @@ import { kitOf, kitStats, kitGainXp } from '../game/heroKit';
 import type { HordeBoss } from '../game/horde/boss';
 import { monarch } from '../game/horde/monarchs';
 import { Hazards } from '../game/horde/hazards';
+import { Waves, FIELD } from '../game/horde/waves';
 import { StageEvents } from '../game/horde/events';
 import { Pickups, type DropKind } from '../game/horde/pickups';
 import { cardsDue, firstCards } from '../game/firstCards';
@@ -57,6 +58,12 @@ const KIT: Record<HeroId, { name: string; weapon: WeaponId; skillCd: number; ski
   barak: { name: 'Barak', weapon: 'spark', skillCd: 10, skillSfx: 'thunder', form: [1.4, 0.75, 1.35], formName: 'TEMPEST BEAST', formSub: 'Lightning claws · swifter · every bolt leaps twice more', formSfx: 'transform', arrive: 'Barak · Chain Lightning' },
 };
 const FORM_TIME = 14;
+/** What the first four levels ask, so the first card is seconds away; the formula takes over from the fifth. */
+const FIRST_LEVELS = [6, 11, 18, 27];
+/** Far more of them come than once did, so each is worth less: a run should not pay the journey much more than it used to. */
+const GEM = 0.7, COIN = 0.045;
+/** The ring that rises round the hero as a stage begins: how many (the first stage, the rest), how far off, and how far apart in time. */
+const OPENING = { first: 12, later: 10, near: 135, far: 175, every: 0.04 };
 
 /** The picture on each choice's card, and on each step of the board. */
 const PICTURE: Record<WeaponId | PassiveId, string> = { blade: 'sword', bow: 'bow', flame: 'ember', spark: 'arc', seraphs: 'core', pillar: 'pillar', lion: 'lion', chains: 'chains', hallowed: 'cross', crescent: 'recall', frost: 'frost',
@@ -91,6 +98,8 @@ export class Horde extends Phaser.Scene {
   hazards!: Hazards;
   /** The stage's one event (game/horde/events.ts), and the embers its caravans have added to the run. */
   event!: StageEvents;
+  /** The formations that come between (game/horde/waves.ts). */
+  waves!: Waves;
   private eventEmbers = 0;
   private deedNews: string[] = [];
   /** The next card is a gift, not a level: its title. */
@@ -138,7 +147,8 @@ export class Horde extends Phaser.Scene {
   private baseZoom = 1;
   private invuln = 0;
   private spawnT = 0;
-  private surgeT = 22;
+  /** How many of the stage's first ring have risen. */
+  private risen = 0;
   private eliteT = 30;
   private pendingLevels = 0;
   /** The stage's monarch has fallen: the field is quiet until the next stage begins. */
@@ -184,7 +194,7 @@ export class Horde extends Phaser.Scene {
   private get armor() { return 1 - (1 - Math.min(0.65, 0.08 * this.passives.armor + Math.min(0.3, this.d.dr * 0.5))) * this.d.ward; }
   private get reach() { return 42 * (1 + 0.4 * this.passives.magnet) * this.bb.reach; }
   private get fortune() { return 1 + 0.15 * this.passives.fortune; }
-  private get xpNext() { return 5 + this.level * 6 + Math.floor(Math.pow(this.level, 1.6)); }
+  private get xpNext() { return FIRST_LEVELS[this.level - 1] ?? 5 + this.level * 6 + Math.floor(Math.pow(this.level, 1.6)); }
   private baseMaxHp() { return Math.round((60 + Math.max(...HEROES.map((h) => this.heroD[h].maxHp)) * 0.4) * (1 + 0.2 * this.passives.vigor) * this.bb.hp * (this.muts.includes('frail') ? 0.7 : 1)); }
 
   /** Adds a game object to the world (seen by the zoomed camera) or the UI (seen by the screen camera). */
@@ -220,6 +230,7 @@ export class Horde extends Phaser.Scene {
     this.pickups = new Pickups(this);
     this.hazards = new Hazards(this);
     this.event = new StageEvents(this);
+    this.waves = new Waves(this);
     this.event.seed = `run:${Math.random()}`;
     // The scene object outlives a run left mid-fight.
     this.boss = null;
@@ -279,6 +290,7 @@ export class Horde extends Phaser.Scene {
     const W = this.scale.width, H = this.scale.height;
     this.baseZoom = Math.min(W, H) / VIEW;
     this.cameras.main.setSize(W, H).setZoom(this.baseZoom);
+    this.span.w = W / this.baseZoom; this.span.h = H / this.baseZoom;
     this.uiCam.setSize(W, H);
     this.ui?.layout();
   }
@@ -286,10 +298,11 @@ export class Horde extends Phaser.Scene {
   // ---------------------------------------------------------------- stages
 
   private startStage(n: number) {
-    this.stage = n; this.stageT = 0; this.spawnT = 0; this.surgeT = 22; this.eliteT = 28; this.cleared = false;
+    this.stage = n; this.stageT = 0; this.spawnT = 0; this.risen = 0; this.eliteT = n === 1 ? 24 : 28; this.cleared = false;
     this.biome = BIOMES[(n - 1) % BIOMES.length];
     this.terrain.set(this.biome);
     this.event.stage(n);
+    this.waves.stage();
     music.play(this.biome.music);
     this.ui.banners(`STAGE ${n}`, this.biome.name);
     sfx('horn', { vol: 0.5 });
@@ -297,9 +310,24 @@ export class Horde extends Phaser.Scene {
 
   /** Foes for this stage: health and harm by stage, measured against the run's starting strength. */
   private get foeHp() { return stageHp(this.stage) * Math.pow(this.runPower, 0.6) * (this.muts.includes('iron') ? 1.35 : 1); }
-  private get foeDmg() { return stageDmg(this.stage); }
+  /** The first land's foes strike a little softer: it is where the game is learned. */
+  private get foeDmg() { return stageDmg(this.stage) * (this.stage === 1 ? 0.8 : 1); }
 
-  /** Where the horde enters: just past the edge of the view, all round. */
+  /** What the view spans in world px, whatever a punch of the camera does to it for a moment. */
+  readonly span = { w: 0, h: 0 };
+  /** Where the horde comes in: just past an edge of the view, more often one of the nearer pair. */
+  private edge() {
+    const s = this.span, v = this.cameras.main.worldView, x = v.width ? v.centerX : this.hero.x, y = v.width ? v.centerY : this.hero.y;
+    const sides = Math.random() < 0.7 === s.h > s.w, k = Math.random() < 0.5 ? -1 : 1, u = Math.random() - 0.5;
+    return sides ? { x: x + k * (s.w / 2 + 26), y: y + u * s.h } : { x: x + u * s.w, y: y + k * (s.h / 2 + 26) };
+  }
+  /** A foe that climbs out of the ground at (x, y). */
+  rise(id: string, x: number, y: number) {
+    const f = this.spawnFoe(x, y, id);
+    if (f) { this.swarm.raise(f); f.face = x < this.hero.x ? 1 : -1; this.arsenal.boom('vfx-impacts', 12, 6, x, y + 3, 0.4, 0.26, 0xb08a68); }
+    return f;
+  }
+  /** Where a monarch comes from: just past the view's corners, all round. */
   private ring(extra = 24) {
     const v = this.cameras.main.worldView, a = Math.random() * Math.PI * 2, r = Math.hypot(v.width, v.height) / 2 + extra;
     return { x: this.hero.x + Math.cos(a) * r, y: this.hero.y + Math.sin(a) * r };
@@ -312,7 +340,8 @@ export class Horde extends Phaser.Scene {
     return list[0];
   }
   spawnFoe(x?: number, y?: number, id = this.pickFoe(), elite = false) {
-    const p = x === undefined || y === undefined ? this.ring() : { x, y };
+    if (this.swarm.count >= FIELD) return null;
+    const p = x === undefined || y === undefined ? this.edge() : { x, y };
     return this.swarm.spawn(id, p.x, p.y, this.foeHp, this.foeDmg, elite);
   }
 
@@ -336,17 +365,19 @@ export class Horde extends Phaser.Scene {
     if (this.cleared) return;
     const n = this.stage, t = this.stageT;
     this.event.due(t);
-    const cap = Math.min(MAX_FOES - 30, 34 + n * 16 + t * 1.1) * (this.boss ? 0.45 : 1);
-    this.spawnT -= dt * (1.4 + n * 0.45 + t / 28) * (this.boss ? 0.5 : 1) * (this.muts.includes('legion') ? 1.4 : 1);
-    while (this.spawnT <= 0) { this.spawnT += 1; if (this.swarm.count < cap) this.spawnFoe(); }
-    // A surge: a ring of the place's commonest foe closing in from every side.
-    this.surgeT -= dt;
-    if (this.surgeT <= 0 && !this.boss) {
-      this.surgeT = 30;
-      const m = Math.min(28, 14 + n * 2), v = this.cameras.main.worldView, r = Math.hypot(v.width, v.height) / 2 + 10;
-      for (let i = 0; i < m; i++) { const a = (i / m) * Math.PI * 2; this.spawnFoe(this.hero.x + Math.cos(a) * r, this.hero.y + Math.sin(a) * r, this.biome.foes[0]); }
-      this.ui.toast('The horde surges!');
+    const cap = Math.min(FIELD, 34 + n * 16 + t * 1.1) * (this.boss ? 0.45 : 1);
+    // The stage's first ring climbs out of the ground round him, one after another: there is something to fight at once.
+    const ring = n === 1 ? OPENING.first : OPENING.later;
+    if (this.risen < ring) {
+      if (t > 2) this.risen = ring;
+      else while (this.risen < ring && t >= this.risen * OPENING.every) {
+        const a = (this.risen * 0.382 + 0.1) * Math.PI * 2, r = OPENING.near + ((this.risen * 0.618) % 1) * (OPENING.far - OPENING.near);
+        this.rise(this.biome.foes[0], this.hero.x + Math.cos(a) * r, this.hero.y + Math.sin(a) * r); this.risen++;
+      }
     }
+    this.spawnT -= dt * (2.6 + n * 0.45 + t / 28) * (this.boss ? 0.5 : 1) * (this.muts.includes('legion') ? 1.4 : 1);
+    while (this.spawnT <= 0) { this.spawnT += 1; if (this.swarm.count < cap) this.spawnFoe(); }
+    this.waves.update(dt);
     this.eliteT -= dt;
     if (this.eliteT <= 0 && !this.boss) {
       this.eliteT = 34;
@@ -423,6 +454,7 @@ export class Horde extends Phaser.Scene {
     this.hero.update(dt, mx, my, this.dashT > 0, this.invuln > 0);
     const view = this.cameras.main.worldView;
     this.swarm.update(dt, this.hero.x, this.hero.y, view);
+    this.waves.draw();
     if (!this.dead) this.touchDamage();
     this.shaman.update(dt);
     this.boss?.update(dt);
@@ -483,6 +515,9 @@ export class Horde extends Phaser.Scene {
   private autoSteer(dt: number) {
     const hx = this.hero.x, hy = this.hero.y;
     let px = 0, py = 0, near = 0, close = 0, fx = 0, fy = 0, fd = Infinity;
+    // Sound of limb and with no monarch about, it stands its ground against what is not yet on top of it, so the blade
+    // has work; the more it is hurt, the wider the berth it gives them.
+    const sound = this.hp / this.maxHp, berth = this.boss ? 1 : sound > 0.6 ? 0.04 : sound > 0.4 ? 0.3 : 1;
     for (const f of this.swarm.list) {
       if (!f.alive) continue;
       const dx = hx - f.x, dy = hy - f.y, d2 = dx * dx + dy * dy;
@@ -490,7 +525,7 @@ export class Horde extends Phaser.Scene {
       if (d2 > 150 * 150) continue;
       near++;
       if (d2 < 40 * 40) close++;
-      const w = 900 / Math.max(64, d2);
+      const w = (900 / Math.max(64, d2)) * (d2 < 34 * 34 ? 1 : berth);
       px += dx * w; py += dy * w;
     }
     if (this.boss?.alive) {
@@ -523,15 +558,15 @@ export class Horde extends Phaser.Scene {
       const dx = this.autoDrop.x - hx, dy = this.autoDrop.y - hy, d = Math.hypot(dx, dy) || 1;
       const pull = crowd > 3 ? 0.4 : 1.2;
       px += (dx / d) * pull; py += (dy / d) * pull;
-    } else if (!near && fd < Infinity) {
+    } else if (fd < Infinity && (!near || (berth < 1 && fd > 55 * 55))) {
       const dx = fx - hx, dy = fy - hy, d = Math.hypot(dx, dy) || 1;
       px += dx / d; py += dy / d;
     }
     const n = Math.hypot(px, py);
     // Eased, so the walk turns rather than twitches.
     let tx = n > 0.05 ? px / n : 0, ty = n > 0.05 ? py / n : 0, k = Math.min(1, dt * 8), caught = 0;
-    // A monarch on the field: off its lanes, out of its clouds, through its rings' gaps (hazards.ts), turning quicker.
-    if (this.boss?.alive) {
+    // Marks on the ground: off the lanes, out of the clouds, through the rings' gaps (hazards.ts), turning quicker.
+    if (this.boss?.alive || this.hazards.live) {
       caught = this.hazards.steer(hx, hy, tx, ty, this.speed, this.autoWay);
       tx = this.autoWay.x; ty = this.autoWay.y;
       if (this.hazards.live) k = Math.min(1, dt * 22);
@@ -752,7 +787,7 @@ export class Horde extends Phaser.Scene {
   }
 
   private kill(f: Foe, reward: boolean) {
-    const x = f.x, y = f.y, xp = f.xp * (f.cursed ? 2 : this.event.gems);
+    const x = f.x, y = f.y, xp = f.xp * (f.cursed ? 2 : this.event.gems), more = f.more;
     this.swarm.kill(f);
     this.arsenal.death(x, y);
     if (!reward) { this.pickups.drop('gem', x, y, f.xp); return; }
@@ -761,8 +796,10 @@ export class Horde extends Phaser.Scene {
     if (this.formT <= 0) this.gauge = Math.min(1, this.gauge + 1 / (60 + this.formUses * 15));
     if (this.formT > 0 && this.heroId === 'elior') this.arsenal.formBurst(x, y);
     this.pickups.drop('gem', x, y, xp);
+    for (let i = 0; i < more; i++) this.pickups.drop('gem', x + 10, y + 4, xp);
+    this.waves.fell(f);
     if (f.elite) { if (!f.cursed) this.pickups.drop('chest', x, y, 1); haptic('kill'); this.impact(x, y - 16, 1); }
-    else if (Math.random() < 0.1) this.pickups.drop('coin', x + 6, y, Math.ceil((1 + this.stage * 0.5) * this.fortune));
+    else if (Math.random() < COIN) this.pickups.drop('coin', x + 6, y, Math.ceil((1 + this.stage * 0.5) * this.fortune));
     else if (Math.random() < 0.012) this.pickups.drop('heart', x - 6, y, 1);
   }
 
@@ -791,7 +828,7 @@ export class Horde extends Phaser.Scene {
 
   collect(kind: DropKind, v: number) {
     if (kind === 'gem') {
-      const xp = v * this.fortune;
+      const xp = v * this.fortune * GEM;
       this.xp += xp; this.gemXp += xp;
       sfx('pickup', { vol: 0.15, gap: 40, pitch: 1 + Math.min(0.5, v * 0.05) });
       while (this.xp >= this.xpNext) { this.xp -= this.xpNext; this.level++; this.pendingLevels++; }
@@ -1041,7 +1078,7 @@ export class Horde extends Phaser.Scene {
 
   private lootName(l: Loot) { return l.item && ITEMS[l.item] ? ITEMS[l.item].name + (l.legend && LEGENDS[l.legend] ? `, ${rankedName(this.save, l.legend)}` : '') : l.silver ? `${int(l.silver)} silver` : 'a keepsake'; }
   /** The run's gems are worth more to the journey the deeper it went. */
-  private bankXp() { return Math.round(this.gemXp * (2 + this.stage * 0.25)); }
+  private bankXp() { return Math.round(this.gemXp * (1.6 + this.stage * 0.2)); }
 
   /** The run's earnings into the save, once. True when this stage is a new best. */
   private bank() {

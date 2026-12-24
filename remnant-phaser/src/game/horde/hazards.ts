@@ -6,7 +6,7 @@
 import Phaser from 'phaser';
 import type { Horde } from '../../scenes/Horde';
 
-export type HazardKind = 'lane' | 'blast' | 'sweep' | 'cloud' | 'ring';
+export type HazardKind = 'lane' | 'blast' | 'sweep' | 'cloud' | 'ring' | 'gap';
 export interface Hazard {
   kind: HazardKind;
   alive: boolean;
@@ -27,6 +27,8 @@ export interface Hazard {
   fire: boolean;
   /** AUTO never noticed it. */
   missed: boolean;
+  /** A formation's mark (waves.ts): it says where they come and harms no one itself. */
+  soft: boolean;
 }
 
 /** Seen from above, the ground's circles are a little flat. */
@@ -40,6 +42,9 @@ const RINGOUT = 0.14;
 const MAX = 40, CLOUDS = 26;
 /** The ways AUTO weighs: sixteen bearings and standing still, looked at every tenth of a second ahead. */
 const WAYS = 16, LOOK = 14, STEP = 0.1;
+
+/** A formation's lane: its two edges, and the three rows of strokes down it. */
+const EDGES = [-1, 1], ROWS = [-0.6, 0, 0.6];
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -74,11 +79,11 @@ export class Hazards {
   /** How often AUTO fails to notice one at all: it plays like a fair hand, not a perfect one. */
   lapse = 0.4;
   /** How many of each have struck the hero, for the checks. */
-  readonly struck: Record<HazardKind, number> = { lane: 0, blast: 0, sweep: 0, cloud: 0, ring: 0 };
+  readonly struck: Record<HazardKind, number> = { lane: 0, blast: 0, sweep: 0, cloud: 0, ring: 0, gap: 0 };
 
   constructor(private h: Horde) {
     hazardTextures(h);
-    for (let i = 0; i < MAX; i++) this.list.push({ kind: 'blast', alive: false, t: 0, tell: 0, dur: 0, x: 0, y: 0, dx: 1, dy: 0, len: 0, r: 0, a: 0, gap: 0, dmg: 0, hit: false, fire: false, missed: false });
+    for (let i = 0; i < MAX; i++) this.list.push({ kind: 'blast', alive: false, t: 0, tell: 0, dur: 0, x: 0, y: 0, dx: 1, dy: 0, len: 0, r: 0, a: 0, gap: 0, dmg: 0, hit: false, fire: false, missed: false, soft: false });
     this.g = h.wl(h.add.graphics().setDepth(-20000));
     for (let i = 0; i < CLOUDS; i++) this.clouds.push(h.wl(h.add.image(0, 0, 'hz-spores').setVisible(false).setDepth(-21000)));
   }
@@ -89,7 +94,7 @@ export class Hazards {
     // Full (it is sized for the most a monarch lays at once): the oldest makes room.
     let z = this.list[0];
     for (const o of this.list) { if (!o.alive) { z = o; break; } if (o.t > z.t) z = o; }
-    z.kind = kind; z.alive = true; z.t = 0; z.tell = tell; z.dur = dur; z.x = x; z.y = y; z.r = r; z.dmg = dmg; z.hit = false; z.fire = false; z.gap = 0; z.missed = Math.random() < this.lapse;
+    z.kind = kind; z.alive = true; z.t = 0; z.tell = tell; z.dur = dur; z.x = x; z.y = y; z.r = r; z.dmg = dmg; z.hit = false; z.fire = z.soft = false; z.gap = 0; z.missed = Math.random() < this.lapse;
     return z;
   }
   lane(x: number, y: number, dx: number, dy: number, len: number, half: number, tell: number, dur: number, dmg: number, fire = false) {
@@ -101,6 +106,9 @@ export class Hazards {
   sweep(x: number, y: number, dx: number, dy: number, r: number, half: number, tell: number, dmg: number) { const z = this.take('sweep', x, y, tell, 0.14, r, dmg); z.dx = dx; z.dy = dy; z.gap = half; return z; }
   cloud(x: number, y: number, r: number, tell: number, life: number, dmg: number) { return this.take('cloud', x, y, tell, life, r, dmg); }
   ring(x: number, y: number, a: number, gap: number, tell: number, dmg: number) { const z = this.take('ring', x, y, tell, (RINGMAX - RING0) / RINGV, 0, dmg); z.a = a; z.gap = gap; z.fire = true; return z; }
+
+  /** Where a ring of foes will rise, and the way through it: a mark only. */
+  gap(x: number, y: number, r: number, a: number, half: number, tell: number) { const z = this.take('gap', x, y, tell, 0.5, r, 0); z.a = a; z.gap = half; z.soft = true; return z; }
 
   /** Take up everything that has not struck yet, and let the clouds thin (a monarch's change of heart). */
   lift() { for (const z of this.list) if (z.alive) { if (z.kind === 'cloud' && z.t >= z.tell) z.dur = Math.min(z.dur, z.t - z.tell + 0.4); else z.alive = false; } }
@@ -117,7 +125,7 @@ export class Hazards {
       if (z.t >= z.tell + z.dur) { z.alive = false; continue; }
       any = true;
       if (before && z.t >= z.tell && z.kind === 'blast') this.h.arsenal.boom('vfx-impacts', 12, 6, z.x, z.y, 0.4, z.r / 62);
-      if (z.t >= z.tell && (!z.hit || z.kind === 'cloud') && this.touches(z, hx, hy, 0, 0) && this.h.hurtHero(z.dmg)) { z.hit = true; this.struck[z.kind]++; }
+      if (z.t >= z.tell && !z.soft && (!z.hit || z.kind === 'cloud') && this.touches(z, hx, hy, 0, 0) && this.h.hurtHero(z.dmg)) { z.hit = true; this.struck[z.kind]++; }
     }
     if (any || this.dirty) this.draw();
     this.dirty = any;
@@ -125,13 +133,14 @@ export class Hazards {
 
   /** Would `z` harm someone at (x, y), `ahead` seconds from now? `m` is a margin in px. */
   private touches(z: Hazard, x: number, y: number, ahead: number, m: number) {
+    if (z.kind === 'gap') return false;
     const t = z.t + ahead - z.tell;
     if (z.kind === 'lane') {
       const u = t / z.dur, soft = m * 0.012;
       if (u < -soft / z.dur || u > 1 + soft / z.dur) return false;
       const rx = x - z.x, ry = y - z.y, along = rx * z.dx + ry * z.dy, off = Math.abs(ry * z.dx - rx * z.dy);
       // What runs down the lane harms where it is, not where it has been, and never past the ends that are drawn.
-      return off < z.r + m && along > -m && along < z.len + m && Math.abs(along - u * z.len) < 30 + m * 2;
+      return off < z.r + m && along > -m && along < z.len + m && (z.soft ? along - u * z.len < 34 && u * z.len - along < 76 : Math.abs(along - u * z.len) < 30 + m * 2);
     }
     if (z.kind === 'ring') {
       // Its last breath, as it fades, harms no one.
@@ -222,7 +231,8 @@ export class Hazards {
     for (const z of this.list) {
       if (!z.alive) continue;
       const u = Math.min(1, z.t / Math.max(0.01, z.tell)), after = z.t - z.tell;
-      if (z.kind === 'lane') this.drawLane(g, z, u);
+      if (z.kind === 'lane') { if (z.soft) this.drawWay(g, z, u, after); else this.drawLane(g, z, u); }
+      else if (z.kind === 'gap') this.drawGap(g, z, u, after);
       else if (z.kind === 'ring') this.drawRing(g, z, u, after);
       else if (z.kind === 'sweep') {
         const a = Math.atan2(z.dy, z.dx);
@@ -274,6 +284,31 @@ export class Hazards {
         g.fillStyle(i < 3 ? 0xfff0b0 : i < 6 ? 0xffa030 : 0xe04a18, 0.9 - i * 0.07).fillTriangle(cx - k * 0.5, cy + 4, cx + k * 0.5, cy + 4, cx, cy - k * 1.5);
       }
     }
+  }
+
+  /** A formation's lane: dust and pale strokes, never the red of what harms by itself. */
+  private drawWay(g: Phaser.GameObjects.Graphics, z: Hazard, u: number, after: number) {
+    const k = after < 0 ? 0.35 + 0.65 * u : Math.max(0, 1 - after / z.dur), px = -z.dy * z.r, py = z.dx * z.r;
+    g.fillStyle(0xf3e6c8, 0.1 * k); this.lanePath(g, z, 1); g.fillPath();
+    // Its two edges in long dashes, and rows of strokes running the way they will come.
+    g.lineStyle(2, 0xf3e6c8, 0.75 * k);
+    for (let s = 0; s < z.len; s += 22) { const e = Math.min(z.len, s + 13); for (const q of EDGES) g.lineBetween(z.x + px * q + z.dx * s, z.y + py * q + z.dy * s, z.x + px * q + z.dx * e, z.y + py * q + z.dy * e); }
+    g.lineStyle(3, 0xfff6dc, 0.8 * k);
+    for (let s = 14 + ((this.clock * 150) % 56); s < z.len; s += 56) for (const q of ROWS) {
+      const cx = z.x + z.dx * s + px * q, cy = z.y + z.dy * s + py * q, w = 9;
+      g.beginPath(); g.moveTo(cx - z.dx * w - z.dy * w * 0.8, cy - z.dy * w + z.dx * w * 0.8); g.lineTo(cx, cy); g.lineTo(cx - z.dx * w + z.dy * w * 0.8, cy - z.dy * w - z.dx * w * 0.8); g.strokePath();
+    }
+  }
+
+  /** The ring about to rise, and its way out in pale light. */
+  private drawGap(g: Phaser.GameObjects.Graphics, z: Hazard, u: number, after: number) {
+    const k = after < 0 ? 0.3 + 0.7 * u : Math.max(0, 1 - after / z.dur), lo = z.a - z.gap, hi = z.a + z.gap, cm = Math.cos(z.a), sm = Math.sin(z.a);
+    g.fillStyle(0xe8f6ff, 0.16 * k).slice(z.x, z.y, z.r + 34, lo, hi).fillPath();
+    g.lineStyle(2.5, 0xe8f6ff, 0.8 * k).lineBetween(z.x + Math.cos(lo) * 60, z.y + Math.sin(lo) * 60, z.x + Math.cos(lo) * (z.r + 34), z.y + Math.sin(lo) * (z.r + 34)).lineBetween(z.x + Math.cos(hi) * 60, z.y + Math.sin(hi) * 60, z.x + Math.cos(hi) * (z.r + 34), z.y + Math.sin(hi) * (z.r + 34));
+    for (let q = 74 + ((this.clock * 60) % 34); q < z.r + 26; q += 34) { const x = z.x + cm * q, y = z.y + sm * q; g.beginPath(); g.moveTo(x - cm * 8 - sm * 9, y - sm * 8 + cm * 9); g.lineTo(x, y); g.lineTo(x - cm * 8 + sm * 9, y - sm * 8 - cm * 9); g.strokePath(); }
+    // Broken earth where each will stand.
+    const span = Math.PI * 2 - z.gap * 2, n = 18;
+    for (let i = 0; i < n; i++) { const a = hi + ((i + 0.5) / n) * span, x = z.x + Math.cos(a) * z.r, y = z.y + Math.sin(a) * z.r, w = 5 + 9 * u; g.fillStyle(0x07060a, 0.55 * k).fillEllipse(x, y, w * 2, w).fillStyle(0xffa070, 0.7 * k * (0.6 + 0.4 * Math.sin(this.clock * 20 + i))).fillEllipse(x, y, w, w * 0.4); }
   }
 
   private drawRing(g: Phaser.GameObjects.Graphics, z: Hazard, u: number, after: number) {
