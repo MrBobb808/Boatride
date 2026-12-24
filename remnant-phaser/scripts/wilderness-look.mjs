@@ -225,11 +225,16 @@ try {
   for (const [phone, device] of Object.entries(phones)) for (const textSize of ['normal', 'xxl']) {
     const p = await (await browser.newContext({ ...device })).newPage();
     p.on('pageerror', (e) => errors.push(e.message));
+    const waiting = new Set(); p.on('request', (q) => waiting.add(q)); for (const over of ['requestfinished', 'requestfailed']) p.on(over, (q) => waiting.delete(q));
     // Every touch button shown, whether or not it applies.
     await p.addInitScript((textSize) => localStorage.setItem('remnant-phaser.settings.v1', JSON.stringify({ quality: 'low', coach: false, smartButtons: false, textSize, v: 5 })), textSize);
     // The wait below is for the game itself: the page's own load event waits on art still coming in behind the play.
     await p.goto(base + '?debug&nostory&autostart&fixedstep&fresh', { waitUntil: 'commit' });
-    await p.waitForFunction(() => window.__remnant?.world?.player?.onGround && !window.__remnant.world.transitioning, null, { timeout: 60000 });
+    // It takes seconds; once, on CI, it took over a minute and said nothing of why. If it does again, it says where it stood.
+    await p.waitForFunction(() => window.__remnant?.world?.player?.onGround && !window.__remnant.world.transitioning, null, { timeout: 60000 }).catch(async (e) => {
+      const at = await p.evaluate(() => { const R = window.__remnant, w = R?.world, h = w?.player; return { frame: R?.game?.loop?.frame, scenes: R?.game?.scene?.getScenes(true).map((s) => s.scene.key), room: w?.save?.room, hero: h && [h.x, h.feet, h.onGround, h.state], between: w?.transitioning, says: document.body.innerText.slice(0, 160) }; });
+      throw new Error(`${phone}, text ${textSize}: not ready in a minute (${JSON.stringify({ ...at, waiting: [...waiting].map((q) => q.url()).slice(0, 5) })}): ${e.message}`);
+    });
     await p.evaluate(tools);
     const out = await p.evaluate(() => {
       const w = window.__remnant.world, game = w.game, hud = game.scene.getScene('hud'), bad = [], cam = w.cameras.main, col = window.__remnant.hud.column;
@@ -263,6 +268,8 @@ try {
     });
     assert.deepEqual(out.bad, [], `${phone}, text ${textSize}: the words by the doors stand clear (${JSON.stringify(out)})`);
     assert.ok(out.doors >= 21 && out.side >= 3 && out.buttons >= 6, `${phone}, text ${textSize}: and were there to be read (${JSON.stringify(out)})`);
+    // What was drawn above is drawn out before the next page loads: a slow machine still had seconds of it queued.
+    await p.evaluate(() => { const g = window.__remnant.game.renderer.gl; g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, new Uint8Array(4)); });
     if (phone === 'iPhone SE' && textSize === 'xxl') se = p; else await p.context().close();
   }
   console.log('Labels: the fork\'s and the side door\'s words clear of every button, the HUD and the hero on both phones at both sizes');

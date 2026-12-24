@@ -30,14 +30,15 @@ const stage = async (counted = false) => {
     const p = w.player, q = w.classic.ents.find((e) => e.kind === 'husk'), x = q.x - 200, y = q.y; for (const e of w.classic.ents) if (e.isFoe) e.remove = true;
     const f = window.foe = w.classic.spawnEnemy('husk', x + 40, y); f.hp = f.maxHp = 9e6; f.dmg = 0; window.home = { x: x + 40, y }; p.hp = p.maxHp; p.placeAt(x - 20, y, 1); p.grantInvuln(999);
   });
-  await until(page, () => window.__remnant.world.player.state === 'free' && window.__remnant.world.player.onGround);
+  await inFrames(page, () => window.__remnant.world.player.state === 'free' && window.__remnant.world.player.onGround, 240, 'he stands on the road');
   return page;
 };
-/** What ends by itself does so in the game's own frames (an execution in under 70), however few a second a busy machine draws. */
+/** What ends by itself does so in the game's own frames (an execution or a super without its film in under 70), however few a second a busy machine draws. */
 const inFrames = async (page, fn, n, what) => {
   const from = await E(page, () => window.__remnant.game.loop.frame);
   await page.waitForFunction(`(${fn})() || window.__remnant.game.loop.frame > ${from + n}`, null, { timeout: 120000 });
-  assert.ok(await page.evaluate(`(${fn})()`), `${what} within ${n} frames`);
+  const at = await E(page, () => { const R = window.__remnant, p = R.world.player; return JSON.stringify({ frame: R.game.loop.frame, state: p.state, ult: p.powers.ult.phase, done: p.powers.ult.done, ground: p.onGround }); });
+  assert.ok(await page.evaluate(`(${fn})()`), `${what} within ${n} frames (from ${from}: ${at})`);
 };
 const free = (page) => inFrames(page, () => { const R = window.__remnant, p = R.world.player; return p.state === 'free' && !R.G.inCutscene && p.sprite.visible; }, 240, 'he is free and seen again');
 const exists = (page, k) => E(page, (k) => window.__remnant.game.textures.exists(k), k);
@@ -47,7 +48,7 @@ const memory = async () => {
   assert.ok(!await exists(page, M), 'the Mantle is not drawn while its gauge is low');
   // The game's own frames begin it; then slice after slice without waiting for this machine to draw between them.
   await E(page, () => { const w = window.__remnant.world, P = w.player.powers, slice = P.warmForms.bind(P); window.own = 0; P.warmForms = () => { window.own++; slice(); }; window.slice = slice; w.save.mantle = 70; });
-  await until(page, () => window.own > 3);
+  await inFrames(page, () => window.own > 3, 60, 'the game draws them itself');
   const slices = await E(page, async () => { const P = window.__remnant.world.player.powers; let n = 0; while (!P.warmed && n < 9000) { for (let i = 0; i < 20 && !P.warmed; i++, n++) window.slice(); await new Promise((r) => setTimeout(r)); } return n; });
   assert.ok(slices > 40 && slices < 9000, `they are drawn in many small slices (${slices})`);
   for (const k of [M, 'action-elior-fists-unarmed', M + '-unarmed']) assert.ok(await exists(page, k + '~L'), `${k} is drawn and lit`);
@@ -59,11 +60,11 @@ const memory = async () => {
 };
 const film = async () => {
   const page = await stage(); await E(page, () => { const w = window.__remnant.world; w.player.mantleT = 60; w.classic.shapeOf = () => { throw Error('out of canvas memory'); }; window.hp0 = window.foe.hp; w.save.rally = 100; });
-  await page.keyboard.press('KeyT'); await until(page, () => window.__remnant.world.player.powers.ult.done > 0); await free(page);
+  await page.keyboard.press('KeyT'); await inFrames(page, () => window.__remnant.world.player.powers.ult.done > 0, 160, 'the super ends without its film'); await free(page);
   assert.ok(await E(page, () => window.foe.hp < window.hp0), 'the blow lands without its film'); assert.deepEqual(page.errors, ['out of canvas memory'], 'and it is told once');
   // Uri's own sheet, drawn while there is room and not yet lit; and a count of the world's steps that reach their end.
   await E(page, () => { const w = window.__remnant.world, p = w.player, sync = w.hud.sync.bind(w.hud); window.whole = 0; w.hud.sync = (x) => { sync(x); window.whole++; }; w.visuals.lights.on = false; w.save.mantle = 0; p.mantleT = 0; w.save.flags.uri_joined = true; p.switchCd = 0; p.switchHero('uri'); });
-  await until(page, () => window.__remnant.game.textures.exists('action-uri')); await E(page, () => { const p = window.__remnant.world.player; p.switchCd = 0; p.switchHero('elior'); }); await free(page);
+  await inFrames(page, () => window.__remnant.game.textures.exists('action-uri'), 240, "Uri's sheet is drawn"); await E(page, () => { const p = window.__remnant.world.player; p.switchCd = 0; p.switchHero('elior'); }); await free(page);
   // A sheet that cannot be drawn: once, not every frame.
   page.errors.length = 0; const lost = await E(page, () => window.__remnant.guard.caught);
   await E(page, () => { const w = window.__remnant.world; w.visuals.lights.on = true; window.tries = 0; const make = document.createElement.bind(document); document.createElement = (t, ...a) => { if (t === 'canvas') { window.tries++; throw Error('no more canvases'); } return make(t, ...a); }; w.d.family = 'spear'; });
@@ -85,7 +86,7 @@ const execution = async () => {
   let caught = 0;
   for (let i = 0; i < 4; i++) {
     await E(page, () => { const w = window.__remnant.world, p = w.player, f = window.foe; p.mantleT = 60; p.powers.throwCd = 0; f.hp = f.maxHp; f.staggered = 9; f.body.vx = 0; p.placeAt(f.x - 30, f.y, 1); });
-    await until(page, () => window.__remnant.world.player.onGround);
+    await inFrames(page, () => window.__remnant.world.player.onGround, 120, 'he lands');
     const r = await E(page, () => new Promise((done) => {
       const w = window.__remnant.world, p = w.player, P = p.powers, f = window.foe; f.staggered = 9; P.throwWeapon(); P.tryExecution(); const began = p.state === 'execute' && !!P.fin, fin = P.fin;
       // Back in his hand at the worst moment, whichever way the kill was drawn.
