@@ -37,7 +37,7 @@ try {
     let now = game.loop.time;
     // Nothing is drawn while it steps (only the last step of a call with `show`): the checks read the world.
     const draw = [game.scene.render, w.classic.render];
-    window.show = (on) => { game.scene.render = on ? draw[0] : () => {}; w.classic.render = on ? draw[1] : () => {}; };
+    window.show = (on) => { game.scene.render = on ? draw[0] : () => w.cameras.main.preRender(); w.classic.render = on ? draw[1] : () => {}; };
     window.show(false);
     // Whole, and never lucky: a critical blow would blur the shares measured here.
     window.step = (n) => { for (let i = 0; i < n; i++) { w.d.crit = 0; game.step(now += 1000 / 60, 1000 / 60); } };
@@ -275,7 +275,7 @@ try {
   const extreme = await S(() => {
     const { world: w, game } = window.__remnant, r = w.classic.story.ch3.rounds; game.loop.stop();
     let now = game.loop.time;
-    game.scene.render = () => {}; w.classic.render = () => {};
+    game.scene.render = () => w.cameras.main.preRender(); w.classic.render = () => {};
     window.step = (n) => { for (let i = 0; i < n; i++) { w.player.hp = w.player.maxHp; if (r.awaitingBlessing) r.chooseBlessing(r.pendingBlessings[0]); game.step(now += 1000 / 60, 1000 / 60); } };
     const at = (n) => {
       const o = { elites: 0, marked: 0, most: 0, echoes: 0, kinds: {} };

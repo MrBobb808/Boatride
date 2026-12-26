@@ -24,8 +24,9 @@ const open = async (viewport, query = '', quality = 'low') => {
   await page.evaluate(() => {
     const { world: w, game } = window.__remnant; game.loop.stop();
     const draw = game.scene.render;
-    // Drawn only when a picture is wanted: the checks read the world, not the screen.
-    window.drawn = (on) => { game.scene.render = on ? draw : () => {}; };
+    // Drawn only when a picture is wanted: the checks read the world, not the screen. The camera still says what it sees,
+    // as drawing would have it do: the Holy Flood falls over the view, and fell where the last drawn frame had left it.
+    window.drawn = (on) => { game.scene.render = on ? draw : () => w.cameras.main.preRender(); };
     window.drawn(false);
     let now = game.loop.time;
     window.step = (n, stop) => { for (let i = 0; i < n; i++) { if (stop?.()) return true; game.step(now += 1000 / 60, 1000 / 60); } return !!stop?.(); };
