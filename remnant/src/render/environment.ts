@@ -681,10 +681,12 @@ export class TileCache {
       return;
     }
     const v = hash2(tx, ty, this.seed);
-    // depth from exposed surface → darker inside the mass
+    // depth from exposed surface → darker inside the mass. The corners count too: without them the
+    // ground under a pillar is "deep" and turns black beside a lit floor, like a pit.
     let depth = 4;
     for (let d = 1; d <= 3; d++) {
-      if (!solid(tx, ty - d) || !solid(tx - d, ty) || !solid(tx + d, ty) || !solid(tx, ty + d)) {
+      if (!solid(tx, ty - d) || !solid(tx - d, ty) || !solid(tx + d, ty) || !solid(tx, ty + d) ||
+        !solid(tx - d, ty - d) || !solid(tx + d, ty - d) || !solid(tx - d, ty + d) || !solid(tx + d, ty + d)) {
         depth = d - 1;
         break;
       }
