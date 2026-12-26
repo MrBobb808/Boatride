@@ -73,6 +73,7 @@
         "id": "lion",
         "row": 1,
         "originX": 36,
+        "strikeX": 52,
         "originY": 88,
         "height": 44
       },

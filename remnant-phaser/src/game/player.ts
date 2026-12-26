@@ -10,6 +10,7 @@ import { trank, heroLevel } from './archer';
 import Phaser from 'phaser';
 import { sceneSkip } from '../../../remnant/src/game/sceneSkip';
 import { stormHit, type StormMove, barakFrame, barakStrike, BARAK_MOVES, THUNDERHEAD_T, struck, type BarakMoveId } from './barak';
+import { barakFit } from './barakArt';
 import { krank } from './heroKit';
 import { LightningFx } from './lightningFx';
 import { Bow } from './bow';
@@ -1853,6 +1854,7 @@ export class Player {
     if (this.lion > 0 || this.mantleT > 0 || this.formT > 0) return true;
     this.state = 'hurt';
     this.st = 0;
+    this.hurtDir = dir;
     this.body.setVelocity(dir * 170, -170);
     return true;
   }
@@ -1905,6 +1907,8 @@ export class Player {
     return [clip];
   }
 
+  /** Which way the last blow threw the hero. */
+  private hurtDir = 0;
   private barakPose(clip: string, progress: number) {
     // The Risen Storm is drawn on the skeleton (fighterRig.ts), on its fist clips.
     if (this.risen) { const key = risenAtlas(this.w.sc, 'barak'), c: [string, number?] = this.state === 'transform' ? ['invoke', this.powers?.transformProgress] : this.barakClip(clip); return { key, frame: actionFrame(this.w.sc, key, risenClip(c[0]), Math.min(0.999, Math.max(0, c[1] ?? progress))) }; }
@@ -1934,6 +1938,7 @@ export class Player {
           const u = this.st < m.impact ? start + (0.5 - start) * this.st / Math.max(1e-3, m.impact) : 0.5 + (this.st - m.impact) / Math.max(1e-3, m.end - m.impact) / 2;
           return action(m.row, phase(u));
         }
+        case 'hurt': return action(0, 1);
         case 'block':
         case 'parry':
           if (this.clock < this.counterFlashUntil) return action(2, this.counterFlashUntil - this.clock > 0.08 ? 2 : 3);
@@ -2030,10 +2035,13 @@ export class Player {
     // The spring settles the squash; the lean follows ground speed, and a rise or fall tips her a little.
     if(dt>0){this.sqV+=(-420*this.sq-20*this.sqV)*dt;this.sq=Phaser.Math.Clamp(this.sq+this.sqV*dt,-.16,.16);}
     const run=ground&&(clip==='run'||clip==='land')?Phaser.Math.Clamp(b.velocity.x/200,-1,1)*4.5:0,air=!ground&&!this.water.swimming?Phaser.Math.Clamp(b.velocity.y/600,-1,1)*-2*this.face:0;
-    this.leanA+=(run+air-this.leanA)*Math.min(1,dt*12);
+    // Barak has no struck pose of his own: the blow leans him away and he comes upright again.
+    const reel=hero==='barak'&&!risen&&this.state==='hurt'?this.hurtDir*12*Math.max(0,1-this.st/.3):0;
+    if(reel)this.leanA=reel;else this.leanA+=(run+air-this.leanA)*Math.min(1,dt*12);
     this.sprite.setTexture(key,frame).setOrigin(.5,ACTION_FOOT/ACTION_CELL).setScale(1-this.sq*.55,1+this.sq);
     // Barak's sheet holds one standing pose: he breathes by a hair of height (his feet stay where they are).
     if(hero==='barak'&&clip==='idle'&&!this.dead)this.sprite.scaleY*=1+Math.sin(this.visualTime*2.1)*.012;
+    if(hero==='barak'){const fit=barakFit(key);if(fit!==1)this.sprite.setScale(this.sprite.scaleX*fit,this.sprite.scaleY*fit);}
     this.sprite.setFlipX(this.face < 0);
     this.sprite.setPosition(Math.round(b.center.x), Math.round(b.bottom));
     if (this.hero === 'uri') this.flame.dress(this.sprite, clip, uArt);

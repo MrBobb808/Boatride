@@ -177,7 +177,9 @@ function* frames(made:HTMLCanvasElement[],textures:Phaser.Textures.TextureManage
   const shot=(frameName:string,name:string,p:Pose,time:number,u:number)=>{
     const ground=!airborne(name),j=solve(p,FIGHTER_DIMS,ground);
     c.clearRect(0,0,ACTION_CELL,ACTION_CELL);c.save();c.translate(ACTION_CELL/2,ACTION_FOOT);
-    c.imageSmoothingEnabled=true;rig.draw(c,j,p,time,name,u,armed&&!(name in CHAIN_CLIPS));c.restore();
+    // Head down in a roll, he is carried over the floor, not through it, with the blade tucked in.
+    const under=name==='roll'&&u>.2&&u<.5;if(under)c.translate(0,-7*Math.sin(Math.PI*(u-.2)/.3));
+    c.imageSmoothingEnabled=true;rig.draw(c,j,p,time,name,u,armed&&!under&&!(name in CHAIN_CLIPS));c.restore();
     // The drawing's box, walked in from each edge: hundreds of frames are baked at launch, so none is read in full.
     const N=ACTION_CELL,d=new Uint32Array(c.getImageData(0,0,N,N).data.buffer);let left=0,top=0,right=N-1,bottom=N-1;
     const row0=(y:number)=>{for(let i=y*N,e=i+N;i<e;i++)if(d[i])return false;return true;};

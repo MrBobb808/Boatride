@@ -4,7 +4,7 @@ import Phaser from 'phaser';
 import { actionAtlas, actionFrame, ACTION_FOOT, ACTION_CELL } from '../actionArt';
 import type { WeaponFamily } from '../../../../remnant/src/game/data';
 import type { HeroId } from './defs';
-import { barakPose } from '../barakArt';
+import { barakFit, barakPose } from '../barakArt';
 
 const LOOP: Record<string, number> = { idle: 1.6, run: 0.62 };
 /** Each hero's afterimage: Elior's violet, Tirzah's dawn gold, Uri's ember, Barak's lightning. */
@@ -91,7 +91,7 @@ export class HordeHero {
     }
     if (dashing) clip = this.hero === 'elior' ? 'dash' : 'roll', u = 0.5;
     const pose = this.poseOf(this.key, this.hero, clip, u), key = pose.key;
-    this.sprite.setTexture(key, pose.frame).setScale(0.82).setFlipX(this.face < 0).setPosition(Math.round(this.x), Math.round(this.y)).setDepth(this.y);
+    this.sprite.setTexture(key, pose.frame).setScale(0.82 * barakFit(key)).setFlipX(this.face < 0).setPosition(Math.round(this.x), Math.round(this.y)).setDepth(this.y);
     // A hurt flash, then a flicker while the blow's grace lasts.
     this.hurtT = Math.max(0, this.hurtT - dt);
     if (this.hurtT > 0.12) this.sprite.setTint(0xff5a5a).setTintMode(Phaser.TintModes.FILL);

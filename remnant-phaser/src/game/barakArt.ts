@@ -1,6 +1,9 @@
 // Barak's sheet (art C17, src/assets/barak-actions.png): eight full-body poses in 192 px cells, feet at (96, 120) like
 // the fighter atlases. The journey (game/player.ts) and the Horde (game/horde/hero.ts) both pick a pose by clip here.
 
+/** His eight poses (C17) were drawn a little smaller than his moves (C19): shown this much larger, he keeps one height. */
+export const barakFit = (key: string) => (key === 'barak' ? 1.08 : 1);
+
 /** The pose for a clip at `progress` (0–1): idle, two strides, the jump, the dash, the jab, the arc, the brace. */
 export function barakFrame(clip: string, progress: number) {
   switch (clip) {
@@ -26,7 +29,9 @@ export const BARAK_ROWS: Record<string, number> = { jab: 0, b1: 0, b2: 0, arc: 1
 export function barakPose(clip: string, u: number, beast: boolean): { key: string; frame: number } {
   // The shift into the Beast (C23): four frames, crouch to full height.
   if (clip === 'shift') return { key: 'barak-shift', frame: Math.min(3, Math.max(0, Math.floor(u * 4))) };
-  const row = BARAK_ROWS[clip];
+  // Struck: thrown back in the drawn-back jab, not down on one knee.
+  const row = clip === 'hurt' ? 0 : BARAK_ROWS[clip];
+  if (clip === 'hurt') return { key: beast ? 'barak-beast-moves' : 'barak-moves', frame: 1 };
   if (row === undefined) return { key: beast ? 'barak-beast' : 'barak', frame: barakFrame(clip, u) };
   return { key: beast ? 'barak-beast-moves' : 'barak-moves', frame: row * 4 + Math.min(3, Math.max(0, Math.floor(u * 4))) };
 }
