@@ -13,6 +13,8 @@ import { DEN_SEED, FEAST_SEED, drawDenWall, drawDenTile } from './env4';
 import { buildParallaxCh4, drawSkyCh4, drawSolidCh4, drawOneWayCh4, drawSpikesCh4, drawLiquidCh4, drawPropCh4, drawLivePropCh4, isCh4, LIVE_CH4, BACKDROP_CH4 } from './env4';
 import { buildParallaxCh6, useRoomCh6, drawSkyCh6, drawSolidCh6, drawOneWayCh6, drawSpikesCh6, drawLiquidCh6, drawPropCh6, drawLivePropCh6, isCh6, LIVE_CH6, BACKDROP_CH6 } from './env6';
 import { fallenSky, fallenParallax, fallenProp, drawFallenLive, FALLEN_LIVE, isFallen, drawSolidFallen, drawOneWayFallen, drawSpikesFallen, drawLiquidFallen } from './fallenEnv';
+import { useRoomGrecia } from './envGrecia';
+import { nationOf, nationAir } from './envNations';
 import { restSky, restParallax, restProp, drawRestLive, REST_LIVE, drawSolidRest, drawOneWayRest } from './envRest';
 import { buildParallaxCh14, useRoomCh14, drawSkyCh14, drawPropCh14, drawLivePropCh14, isCh14, LIVE_CH14, BACKDROP_CH14 } from './env14';
 import { buildParallaxCh5, drawSkyCh5, drawSolidCh5, drawOneWayCh5, drawSpikesCh5, drawLiquidCh5, drawPropCh5, drawLivePropCh5, isCh5, LIVE_CH5, BACKDROP_CH5 } from './env5';
@@ -187,6 +189,13 @@ export function useRoomLook(biome: Biome, seed: number, interior: boolean) {
   look.interior = interior;
   if (isCh6(biome)) useRoomCh6(biome, seed, interior);
   if (isCh14(biome)) useRoomCh14(biome, seed);
+  if (biome === 'grecia') useRoomGrecia(seed);
+}
+
+/** The colours of a room's darkness and haze: its land's, or its own chapter's on the coast Chapters X to XIII share. */
+export function roomAir(biome: Biome, seed: number): { readonly ambient: string; readonly fog: string } {
+  const n = biome === 'grecia' ? nationOf(seed) : 10;
+  return n === 10 ? BIOMES[biome] : nationAir(n);
 }
 
 /** Bakes done on the spot, in a frame, because nothing prepared them (debug API and browser checks). */
