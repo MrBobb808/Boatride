@@ -40,7 +40,7 @@ import { Proj } from './projectiles';
 import { Story } from './story';
 import { G, flag, setFlag } from './ctx';
 import { los } from './physics';
-import { TileCache, buildParallax, useRoomLook, drawSky, drawLiveProps, drawLiquids, drawGate, BIOMES, LIVE_DECOR, type Layer } from '../render/environment';
+import { TileCache, buildParallax, useRoomLook, drawSky, drawLiveProps, drawLiquids, drawGate, roomAir, BIOMES, LIVE_DECOR, type Layer } from '../render/environment';
 import { lighting } from '../render/lighting';
 import { fx, PK } from '../render/fx';
 import { glow, rgba, makeCanvas, releaseCanvas, FONT_DISPLAY, type Ctx } from '../render/draw';
@@ -1780,9 +1780,10 @@ export class World {
     }
     // atmospheric fog gradient (screen space: rebuilt only when the room or screen changes)
     if (!this.fog || this.fogRoom !== this.room || this.fogH !== r.bh) {
+      const { fog } = roomAir(this.room.biome, this.room.seed);
       this.fog = ctx.createLinearGradient(0, r.bh * 0.35, 0, r.bh);
-      this.fog.addColorStop(0, rgba(pal.fog, 0));
-      this.fog.addColorStop(1, rgba(pal.fog, this.room.interior ? 0.12 : 0.22));
+      this.fog.addColorStop(0, rgba(fog, 0));
+      this.fog.addColorStop(1, rgba(fog, this.room.interior ? 0.12 : 0.22));
       this.fogRoom = this.room;
       this.fogH = r.bh;
     }
@@ -1832,7 +1833,7 @@ export class World {
     // Flame particles light their surroundings, unless auto quality is shedding effects.
     if (r.effects < 2) for (const p of fx.ps) if (p.k === PK.Flame && Math.random() < 0.3) lighting.add(p.x, p.y, 30, '#ffe6a8', 0.5, 0);
     const dark = this.room.dark * (this.rallyT >= 0 ? 1.2 : 1);
-    lighting.render(ctx, cam, r, Math.min(0.95, dark), pal.ambient);
+    lighting.render(ctx, cam, r, Math.min(0.95, dark), roomAir(this.room.biome, this.room.seed).ambient);
     cam.apply(ctx);
     lighting.bloom(ctx);
     // god rays for windows

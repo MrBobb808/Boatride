@@ -195,7 +195,7 @@ export class Visuals {
       this.heroGlow.active = this.bladeGlow.active = false;
     }
     this.applyQuality();
-    this.screen.room(this.w.room.biome);
+    this.screen.room(this.w.room.biome, this.w.room.seed);
   }
 
   private applyQuality() {

@@ -1,7 +1,7 @@
 // The authored room paintings are baked once and uploaded as Phaser textures.
 // Tilemap collision and every camera/scene remain owned by Phaser.
 import Phaser from 'phaser';
-import { TileCache, buildParallax, useRoomLook, drawSky, drawLiquids, drawLiveProps, drawGate, BIOMES, type Layer } from '../../../remnant/src/render/environment';
+import { TileCache, buildParallax, useRoomLook, drawSky, drawLiquids, drawLiveProps, drawGate, roomAir, BIOMES, type Layer } from '../../../remnant/src/render/environment';
 import { lighting } from './shim/lighting';
 import { drawUnderwater, drawWaterFront } from '../../../remnant/src/render/underwater';
 import { releaseCanvas } from '../../../remnant/src/render/draw';
@@ -67,7 +67,7 @@ export class RoomArt {
     drawLiveProps(f, r.ents, G.time, view, (a, b) => flag(a ?? '') && !(b && flag(b)), true);
     drawWaterFront(f, view, G.time);
     G.renderer.bw = W; G.renderer.bh = H;
-    lighting.render(f, G.camera, G.renderer, Math.min(0.95, r.dark + (NIGHT - r.dark) * w.night), ambientAt(pal.ambient, w.night));
+    lighting.render(f, G.camera, G.renderer, Math.min(0.95, r.dark + (NIGHT - r.dark) * w.night), ambientAt(roomAir(r.biome, r.seed).ambient, w.night));
     drawUnderwater(f, G.time);
     if (settings.guide && !G.inCutscene && !w.classic.bossActive) {
       const g = guidePoint(); if (g) { const { x, y } = g.point, my = y - 38 + Math.sin(G.time * 3) * 3;

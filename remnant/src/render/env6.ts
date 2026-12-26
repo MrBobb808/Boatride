@@ -442,16 +442,17 @@ export function* buildParallaxCh6(biome: Ch6Biome, pal: BiomePal, seed: number, 
       ctx.globalCompositeOperation = 'source-over';
       for (let i = 0; i < 9; i++) {
         const x = fr.range(20, w - 20), sd = fr.int(0, 9999);
-        wrap(x, 30, w, (xx) => floatIsle(ctx, xx, h * fr.range(0.45, 0.75), fr.range(8, 18), mix(pal.far, '#e8d8c0', 0.5), 'rgba(255,248,220,0.6)', new RNG(sd), sd % 3));
+        wrap(x, 30, w, (xx) => floatIsle(ctx, xx, h * fr.range(0.45, 0.75), fr.range(8, 18), mix(pal.far, '#e8d8c0', 0.5), 'rgba(255,248,220,0.2)', new RNG(sd), sd % 3));
       }
     }, res * 0.7);
     // Mid: marble isles adrift, chains hanging from nothing.
     yield mk(0.15, 0.08, (ctx, w, h) => {
       const fr = new RNG(seed + 13);
-      const col = mix(pal.mid, '#cfc4b0', 0.55);
+      // Nearer the sky than the marble, with hardly a lit top: a bright straight edge here means a ledge to stand on.
+      const col = mix(pal.mid, '#cfc4b0', 0.25);
       for (let i = 0; i < 7; i++) {
         const x = (w / 7) * i + fr.range(10, 90), y = h * fr.range(0.5, 0.82), s = fr.range(20, 40), sd = fr.int(0, 9999);
-        wrap(x, s * 2, w, (xx) => floatIsle(ctx, xx, y, s, col, 'rgba(255,248,224,0.8)', new RNG(sd), sd % 3));
+        wrap(x, s * 2, w, (xx) => floatIsle(ctx, xx, y, s, col, 'rgba(255,248,224,0.2)', new RNG(sd), sd % 3));
         if (fr.chance(0.5)) {
           const cx = x + fr.range(-40, 40), L = fr.range(h * 0.2, h * 0.5);
           wrap(cx, 10, w, (xx) => {
