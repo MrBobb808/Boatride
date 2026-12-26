@@ -31,11 +31,13 @@ console.log(`Shard ${shard} of ${of}: ${mine.length} checks, about ${Math.round(
 for (const script of mine) {
   const t = Date.now();
   console.log(`::group::${script}`);
-  const r = spawnSync(process.execPath, [`scripts/${script}`], { stdio: 'inherit' });
+  // One that hangs is stopped and named, or it would hold a release for hours without a word.
+  const limit = Math.max(900, secsOf(script) * 2.5);
+  const r = spawnSync(process.execPath, [`scripts/${script}`], { stdio: 'inherit', timeout: limit * 1000 });
   console.log('::endgroup::');
   const secs = ((Date.now() - t) / 1000).toFixed(0);
   if (r.status === 0) console.log(`ok    ${script} (${secs} s)`);
-  else { failed.push(script); console.log(`FAIL  ${script} (${secs} s, exit ${r.status ?? r.signal})`); }
+  else { failed.push(script); console.log(`FAIL  ${script} (${secs} s, ${r.error?.code === 'ETIMEDOUT' ? 'hung: stopped at its limit' : `exit ${r.status ?? r.signal}`})`); }
 }
 if (failed.length) { console.error(`\n${failed.length} failed: ${failed.join(', ')}`); process.exit(1); }
 console.log(`\nShard ${shard}: all ${mine.length} passed`);

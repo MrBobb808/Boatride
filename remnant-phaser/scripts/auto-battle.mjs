@@ -106,34 +106,49 @@ try {
   // marks on the ground, so it stands and the monarch falls; and it is no perfect hand, so it is struck now and then.
   const mp = await browser.newPage({ viewport: { width: 390, height: 844 } });
   mp.on('pageerror', e => errors.push(e.stack));
+  // The dice are the check's from the page's first line, and the game's own frames end with the field laid out: what a
+  // machine's speed would change is gone, and the same fights are fought everywhere.
+  await mp.addInitScript(() => {
+    let seed = 1;
+    Math.random = () => { seed = (seed + 0x6D2B79F5) | 0; let v = Math.imul(seed ^ (seed >>> 15), 1 | seed); v = (v + Math.imul(v ^ (v >>> 7), 61 | v)) ^ v; return ((v ^ (v >>> 14)) >>> 0) / 4294967296; };
+    window.__dice = (n) => { seed = n; };
+    const raf = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (fn) => raf((ts) => { if (window.__remnant?.horde?.hero?.sprite) return; window.__dice(1); fn(ts); window.__dice(1); });
+  });
   await mp.goto(base + '?debug&horde&nocamp&fresh');
-  await mp.waitForFunction(() => window.__remnant?.horde?.hero?.sprite, null, { timeout: 60000 });
+  await mp.waitForFunction(() => window.__remnant?.horde?.hero?.sprite, null, { timeout: 60000, polling: 50 });
   await mp.evaluate(() => {
     const h = window.__remnant.horde, later = window.setTimeout;
     window.__remnant.game.loop.stop();
     // AUTO's own card timers are real ones: the check takes the cards itself.
     window.setTimeout = (fn, ms, ...a) => (ms >= 1000 ? 0 : later(fn, ms, ...a));
-    let seed = 1, t = 1e5;
-    Math.random = () => { seed = (seed + 0x6D2B79F5) | 0; let v = Math.imul(seed ^ (seed >>> 15), 1 | seed); v = (v + Math.imul(v ^ (v >>> 7), 61 | v)) ^ v; return ((v ^ (v >>> 14)) >>> 0) / 4294967296; };
+    let t = 1e5;
+    // A new card's buttons wait a moment for still hands, and the camera eases, by these: the check's clock too.
+    performance.now = () => t; Date.now = () => 1.7e12 + t;
+    h.event.seed = 'check';
     const hurt = h.hurtHero.bind(h); let lost = 0, hits = 0, down = false;
     h.hurtHero = (d) => { const hp = h.hp, landed = hurt(d); if (landed) { lost += (hp - h.hp) / h.maxHp; hits++; } return landed; };
     h.bossFell = () => { down = true; h.boss.destroy(); h.boss = null; h.hazards.clear(); };
     window.__fight = (hero, stage, dice) => {
-      seed = dice; h.boss?.destroy(); h.boss = null; h.hazards.clear(); h.swarm.clear(); h.pickups.clear();
+      window.__dice(dice); h.boss?.destroy(); h.boss = null; h.hazards.clear(); h.swarm.clear(); h.pickups.clear();
       h.reset(); h.arsenal.lv.clear(); h.arsenal.evolved.clear(); for (const w of ['blade', 'bow', 'flame', 'spark']) h.arsenal.raise(w);
       h.hero.hero = hero; h.hero.form = false; h.hero.x = h.hero.y = 0; h.shaman.show(hero === 'uri'); h.auto = true; h.invuln = 0;
       h.startStage(stage); h.level = [3, 11, 17][stage - 1]; h.pendingLevels = h.level - 1; h.event.plan.at = 1e9; h.stageT = h.readout().stageTime - 12; h.hp = h.maxHp * 0.8; h.arsenal.pending.length = 0; h.slow = 1; h.slowT = h.lockT = 0; down = false;
-      let sec = 0;
-      while (!down && !h.dead && sec < 240) {
+      let sec = 0, steps = 0;
+      while (!down && !h.dead && sec < 240 && ++steps < 60 * 600) {
         t += 1000 / 60; h.sys.step(t, 1000 / 60); h.cameras.main.preRender();
         if (h.overlay) document.querySelector('.hz-card')?.click(); else if (h.boss) { if (!sec) lost = hits = 0; sec += 1 / 60; }
       }
-      return { hero, stage, down, dead: h.dead, sec: +sec.toFixed(1), lost: +lost.toFixed(2), hits };
+      return { hero, stage, dice, steps, down, dead: h.dead, sec: +sec.toFixed(1), lost: +lost.toFixed(2), hits };
     };
   });
   const fights = [];
-  for (const hero of ['elior', 'tirzah', 'uri', 'barak']) for (const stage of [1, 2, 3]) for (const dice of [1, 2]) fights.push(await mp.evaluate(([hero, stage, dice]) => window.__fight(hero, stage, dice * 31 + stage), [hero, stage, dice]));
-  for (const f of fights) assert.ok(f.down && !f.dead, `AUTO fells the monarch of stage ${f.stage} as ${f.hero} (${JSON.stringify(f)})`);
+  // Each is judged as it ends: the results of a lost one would open over the next, which could then never go on.
+  for (const hero of ['elior', 'tirzah', 'uri', 'barak']) for (const stage of [1, 2, 3]) for (const dice of [1, 2]) {
+    const f = await mp.evaluate(([hero, stage, dice]) => window.__fight(hero, stage, dice * 31 + stage), [hero, stage, dice]);
+    assert.ok(f.down && !f.dead, `AUTO fells the monarch of stage ${stage} as ${hero} (${JSON.stringify(f)})`);
+    fights.push(f);
+  }
   // Blind to the marks (`react` past any fight's length), AUTO loses a third of its health in these same fights.
   const mean = fights.reduce((n, f) => n + f.lost, 0) / fights.length;
   assert.ok(mean < 0.27, `AUTO reads the monarchs' marks (${mean.toFixed(2)} of its health a fight; ${JSON.stringify(fights)})`);

@@ -48,6 +48,8 @@ try {
       for (let i = 0; i < x.length; i++) { sum += x[i] * x[i]; if (i >= w) sum -= x[i - w] * x[i - w]; top = Math.max(top, sum / w); peak = Math.max(peak, Math.abs(x[i])); }
       return { db: 10 * Math.log10(top + 1e-9), peak };
     };
+    // The game stands still meanwhile, or it would take some of the dice.
+    const { loop } = window.__remnant.game; loop.sleep();
     let s = 7; const dice = Math.random;
     Math.random = () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
     const out = [];
@@ -59,7 +61,7 @@ try {
       const only = window.TUNE ? await render(name, () => audio.recorded(name, 0.01, 1, 1, 0)) : b;
       out.push({ name, was: a.db, now: b.db, peak: b.peak, only: only.db, keep: r.recipes[name].keep });
     }
-    Math.random = dice;
+    Math.random = dice; loop.wake();
     return out;
   });
   if (process.env.TUNE) { (await import('node:fs')).writeFileSync(process.env.TUNE, JSON.stringify(loud)); process.exit(0); }
