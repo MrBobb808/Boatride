@@ -24,6 +24,8 @@ interface Playing {
   next: number;
   stopAt: number;
   amb: AudioScheduledSourceNode[];
+  /** The generated ambience's level (setBed). */
+  bed?: GainNode;
   /** A recorded song is standing in for this track (audio/songs.ts): no notes are scheduled. */
   held: boolean;
 }
@@ -48,6 +50,8 @@ export class Music {
     return this.cur?.name ?? '';
   }
 
+  /** The generated ambience's level (setBed). */
+  bed?: GainNode;
   /** A recorded song is standing in for the current track. */
   get holding() {
     return this.cur?.held ?? false;
@@ -108,6 +112,13 @@ export class Music {
 
   stop(fade = 1.5) {
     this.play('', fade);
+  }
+
+  private bedLevel = 1;
+  /** How loud the generated wind, fire or sea under the score is (1 as written). */
+  setBed(level: number) {
+    this.bedLevel = level;
+    if (audio.ctx && this.cur?.bed) this.cur.bed.gain.setTargetAtTime(level, audio.ctx.currentTime, 0.8);
   }
 
   setIntensity(v: number) {
@@ -280,7 +291,12 @@ export class Music {
     }
     src.connect(f);
     f.connect(g);
-    g.connect(p.out);
+    // A host build's recorded place (the Phaser build) turns the generated one down under it.
+    const level = ctx.createGain();
+    level.gain.value = this.bedLevel;
+    p.bed = level;
+    g.connect(level);
+    level.connect(p.out);
     src.start();
     p.amb.push(src);
   }

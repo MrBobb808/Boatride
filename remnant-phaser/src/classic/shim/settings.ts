@@ -29,6 +29,8 @@ export interface Settings {
   forgivingRolls?: boolean;
   /** Accessibility: the light behind the hero and the foes (render/stand.ts). Soft when absent. */
   backlight?: 'off' | 'soft' | 'strong';
+  /** Audio: recorded blows, steps and places (the Phaser build's recorded.ts), or the generated ones alone. Recorded when absent. */
+  effects?: 'recorded' | 'classic';
   touchScale: number;
   touchOpacity: number;
   leftHanded: boolean;

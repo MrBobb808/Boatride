@@ -5,6 +5,7 @@
 // Combat follows the shared weapon definitions: ground and air routes,
 // Phantom Step, charged blows, parries, buffs, Balm and the selected skills.
 
+import { stepName } from './recorded';
 import { trank, heroLevel } from './archer';
 import Phaser from 'phaser';
 import { sceneSkip } from '../../../remnant/src/game/sceneSkip';
@@ -761,6 +762,12 @@ export class Player {
     this.w.flashLight?.(this.x, this.feet - 30, 160, FORM_LIGHT[this.formKey ?? 'mantle'].room, 0.45);
     this.state = 'cast'; this.st = 0; this.slash.setVisible(false);
     return true;
+  }
+
+  /** A foot set down: what it stands on is what is heard. */
+  private tread(vol: number) {
+    const t = this.w.tileAt(Math.floor(this.x / TILE), Math.floor((this.body.bottom + 1) / TILE));
+    this.w.playEffect(stepName(t === T.Wood || t === T.OneWay, G.world.room.biome), { vol, pitch: 0.94 + Math.random() * 0.12 });
   }
 
   private standingOnOneWay() {
@@ -1963,13 +1970,15 @@ export class Player {
     if(travel>.02&&travel<Math.max(24,vx*Math.max(dt,stepped)*2))this.stillT=0;else this.stillT+=dt;
     const moving=this.stillT<.04&&(vx>18||Math.abs(this.w.controls.axis)>.2);
     this.visualX=this.x;
-    if(ground&&!this.wasGrounded&&this.lastVy>80&&!this.water.swimming){this.landT=.14;this.sqV-=Math.min(5,this.lastVy/110);}
+    if(ground&&!this.wasGrounded&&this.lastVy>80&&!this.water.swimming){this.landT=.14;this.sqV-=Math.min(5,this.lastVy/110);const v=Math.min(1,this.lastVy/420);this.w.playEffect('land',{vol:.35+v*.5,pitch:1.1-v*.25});this.tread(.4+v*.4);}
     else this.landT=Math.max(0,this.landT-dt);
     // Leaving the ground stretches; a dodge or dash stretches long and low.
     if(!ground&&this.wasGrounded&&b.velocity.y<-120)this.sqV+=3.2;
     if((this.state==='dodge'||this.state==='airdash')&&this.st<dt*1.5)this.sqV-=2.4;
     this.wasGrounded=ground;this.lastVy=b.velocity.y;
-    if(ground&&moving&&this.state==='free')this.stride=(this.stride+travel/64)%1;
+    if(ground&&moving&&this.state==='free'){const was=this.stride;this.stride=(this.stride+travel/64)%1;
+      // The feet come down a quarter and three quarters through the cycle, as they are drawn.
+      if(!this.water.swimming&&Math.floor(was*2+.5)%2!==Math.floor(this.stride*2+.5)%2)this.tread(.5);}
     const form = !this.dead && this.unshorn, risen = !this.dead && this.risen;
     const mantle = !this.dead && !form && !risen && (this.mantleT > 0 || this.state === 'transform');
     let clip='idle',uArt=0;

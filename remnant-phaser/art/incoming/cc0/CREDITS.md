@@ -13,6 +13,7 @@ OpenGameArt page on 6 November 2026. CC0 needs no credit; we give it anyway. The
 | `gothicvania-patreon/` | Gothicvania Patreon's Collection | Luis Zuno (ansimuz) | https://opengameart.org/content/gothicvania-patreons-collection | hellhound, wraith, fire skull, brimstone beast, night mare, wolf, the winged demon; the sleeping town, the broken quarter and the castle depths |
 | `parallax-forest/` | Forest Background | Luis Zuno (ansimuz) | https://opengameart.org/content/forest-background | the autumn wood |
 | `swords-and-staffs/` | Swords and Staffs | SnoopethDuckDuck | https://opengameart.org/content/swords-and-staffs | the Watch's eight blades |
+| `sound/` | Recorded sounds | Kenney, OpenGameArt and Freesound authors | `sound/CREDITS.md` | steps, steel, blows, water, weather (`src/game/recorded.ts`) |
 
 The ultimates' films (`src/assets/ultimates/`) and the finisher's cut-ins are our own: drawn for this game with OpenAI's image
 model from our own designs and direction (`art/tools/ultimates/`). Nothing in them comes from a pack.

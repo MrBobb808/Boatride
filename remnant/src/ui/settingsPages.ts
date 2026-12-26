@@ -33,6 +33,7 @@ export function soundPage(c: PageCtx) {
     slide('Master volume', '', st.master, whole, (v) => (st.master = v), 'vm'),
     slide('Music', 'At zero, your own soundtrack plays with the game\'s sound effects.', st.music, whole, (v) => (st.music = v), 'vmu'),
     slide('Sound effects', '', st.sfx, whole, (v) => (st.sfx = v), 'vs'),
+    phaser() ? pick('Effects', 'Recorded: real steps, steel, water and weather, over the game\'s own sounds. Classic: the generated sounds alone.', st.effects ?? 'recorded', [['recorded', 'Recorded'], ['classic', 'Classic']], (v) => { st.effects = v; }, 'effects') : null,
     pick('Soundtrack', 'Songs: the chapter songs wherever there is one, the game\'s own score everywhere else. Bosses always keep the score.', st.soundtrack, [['songs', 'Songs'], ['score', 'Score only']], (v) => { st.soundtrack = v; later(() => songs.refresh()); }, 'soundtrack'),
     st.soundtrack === 'songs' ? flip('Sung songs', 'A chapter\'s song with words plays once when you arrive, then its instrumental. Off: instrumentals only.', st.vocals, (v) => { st.vocals = v; later(() => songs.refresh()); }, 'vocals') : null,
     flip('Keep other music playing', 'Mixes the game with Spotify and other audio apps. On iPhone, Silent Mode then also mutes the game.', st.mixAudio, (v) => (st.mixAudio = v), 'mix_audio'),

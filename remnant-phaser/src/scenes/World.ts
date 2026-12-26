@@ -129,6 +129,7 @@ import { placeLamps, strikeLamps } from '../../../remnant/src/game/lamps';
 import { blowTint } from '../game/inkBlows';
 import { Visuals } from '../game/visuals';
 import { StandOut, setStand } from '../game/standOut';
+import { installRecorded, Soundscape } from '../game/recorded';
 import { Feedback } from '../game/feedback';
 import { ensureScene, startScene } from '../game/scenes';
 import { lateArt, finishLateArt } from '../game/lateArt';
@@ -194,6 +195,8 @@ export class World extends Phaser.Scene implements WorldApi {
   art!: RoomArt;
   visuals!: Visuals;
   private standOut!: StandOut;
+  /** The air of the room: its recorded bed and the far calls over it (game/recorded.ts). */
+  readonly soundscape = new Soundscape();
   /** Hook-rings, warm vents and cracked walls (game/waymarks.ts). */
   waymarks!: Waymarks;
   /** The guide's trail of light toward the objective. */
@@ -298,6 +301,8 @@ export class World extends Phaser.Scene implements WorldApi {
     this.art = new RoomArt(this);
     this.visuals = new Visuals(this);
     this.standOut = new StandOut(this, 10);
+    installRecorded();
+    this.events.once('shutdown', () => this.soundscape.hush());
     this.guideTrail = new GuideTrail(this);
     this.legends = new Legends(this, () => this.player);
     this.reactions = new Reactions(this, this.classic, () => this.player);
@@ -524,6 +529,7 @@ export class World extends Phaser.Scene implements WorldApi {
     setFire((burning?.hp ?? 1) * (hearted ? HEART.hp : 1), (burning?.dmg ?? 1) * (hearted ? HEART.dmg : 1));
     this.tweens.killTweensOf(this); this.night = 0; // (nightfall's own tween, still on its way in the room left)
     if (r.music) music.play(r.music);
+    this.soundscape.place(r.biome, r.weather === 'rain', !!r.interior);
     // Fallen walls and the rooms behind them stand open in the rows; the rest is whole (game/waymarks.ts).
     this.waymarks.sync();
     this.entrySpawn = r.spawns[spawnName] ? spawnName : r.spawns.start ? 'start' : Object.keys(r.spawns)[0];
@@ -882,6 +888,7 @@ export class World extends Phaser.Scene implements WorldApi {
     // The frame's lights are all gathered and the heroes posed: the dynamic lights follow them.
     setStand(this.room.dark + (0.6 - this.room.dark) * this.night);
     this.standOut.follow(this.player.sprite, this.player.onGround && !this.player.water.swimming, this.player.feet);
+    this.soundscape.step(this.game.loop.delta / 1000);
     this.visuals.lights.step(); this.visuals.lights.figure(this.player.sprite); this.visuals.lights.figure(this.player.flame.shamanSprite);
     if (this.boss?.fighting) {
       if (music.name !== this.boss.key) music.play(this.boss.key, 0.6);

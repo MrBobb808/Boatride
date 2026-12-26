@@ -4,6 +4,7 @@
 // Ascension trades a run for Seals. Away, the wall keeps paying (half rate, eight hours at most). Its numbers are in
 // game/watch/defs.ts, its panel in game/watch/ui.ts; its progress is the save's optional `watch`.
 import '../../../remnant/src/ui/styles.css';
+import { installRecorded } from '../game/recorded';
 import { READ } from '../game/hud/kit';
 import { int } from '../../../remnant/src/core/fmt';
 import Phaser from 'phaser';
@@ -247,6 +248,7 @@ export class Watch extends Phaser.Scene {
 
   create() {
     finishLateArt(this);
+    installRecorded();
     this.save = (loadSave() as PhaserSave | null) ?? (newSave(false) as PhaserSave);
     this.w = D.migrateWatch(this.save.watch ??= D.newWatch());
     migrateTower(this.w);
