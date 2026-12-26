@@ -107,7 +107,7 @@ type Feat = [kind: 'mound' | 'pit' | 'hang', x: number, w: number, n: number, fi
 type Prop = [k: string, x: number, o?: { v?: number; w?: number; h?: number; flip?: boolean; fg?: boolean; y?: number }];
 type Lamp = [k: 'glow' | 'torch' | 'brazier' | 'forge' | 'lantern', x: number, lift: number, r?: number, c?: string];
 interface Dress { feats?: Feat[]; props: Prop[]; lamps?: Lamp[] }
-const SEA_FIRE = '#ffb070', SEA_LIGHT = '#6ad0d8', TYRE = '#ffc878';
+const SEA_FIRE = '#ffb070', SEA_LIGHT = '#6ad0d8', TYRE = '#ffc878', MOLECH = '#ff6a2a';
 const FIRE = '#ff9a50', MOON = '#9ab8e8', BILE = '#9ae050', LAMP = '#d8f080', SLAG = '#ff7a2a';
 const DRESS: Record<string, Dress> = {
   // ---- VII · the Hunt
@@ -184,6 +184,44 @@ const DRESS: Record<string, Dress> = {
     lamps: [['torch', 98, 3], ['glow', 98, 3, 60, SEA_FIRE]] },
   grecia_throne: { props: [['grecia_column', 10], ['grecia_statue', 18], ['grecia_column', 26, { v: 1 }], ['grecia_banner', 34, { h: 5 }], ['grecia_column', 42, { v: 2 }], ['grecia_throne', 59], ['grecia_banner', 68, { h: 5 }], ['grecia_column', 74]],
     lamps: [['glow', 49, 9, 150, '#c8d8ff']] },
+  // ---- XI · the gods of the nations: groves, a fallen idol's house, the valley's furnace, the high places
+  carmel_camp: { props: [['grecia_olive', 5], ['cairn', 14], ['tent', 21], ['hunt_fire', 28], ['bedroll', 35], ['tent', 38, { flip: true }], ['well', 46], ['crates', 52], ['grecia_awning', 58], ['pot_stack', 63], ['cart', 69], ['grecia_olive', 72, { v: 1 }],
+      ['grass', 16, { w: 4, fg: true }], ['grass', 47, { w: 5, fg: true }]],
+    lamps: [['glow', 28, 1, 90, FIRE], ['glow', 21, 1, 46, FIRE], ['glow', 58, 2, 50, SEA_FIRE]] },
+  groves_of_baal: { feats: [['mound', 25, 10, 2], ['pit', 49, 5, 2, 'w'], ['mound', 58, 9, 1], ['mound', 79, 9, 1]],
+    props: [['grecia_olive', 4, { v: 1 }], ['grecia_olive', 9], ['stone_marker', 16], ['grecia_olive', 20, { v: 1 }], ['hunt_totem', 29], ['stone_marker', 32], ['grecia_olive', 37], ['grecia_olive', 43, { v: 1 }], ['grecia_column', 47, { v: 1 }], ['grecia_olive', 56, { flip: true }], ['foreign_shrine', 62], ['grecia_olive', 69, { v: 1 }], ['stone_marker', 73], ['hunt_totem', 76], ['grecia_olive', 82, { v: 1 }], ['grecia_olive', 90], ['grecia_column', 93, { v: 1 }], ['grecia_column', 101],
+      ['grass', 6, { w: 5, fg: true }], ['grass', 38, { w: 5, fg: true }], ['grass', 69, { w: 5, fg: true }]],
+    lamps: [['brazier', 60, 0], ['brazier', 64, 0], ['brazier', 95, 0], ['glow', 51, 0, 60, SEA_LIGHT]] },
+  house_of_dagon: { feats: [['mound', 53, 10, 1], ['pit', 79, 5, 2, 'w'], ['hang', 14, 7, 2], ['hang', 56, 9, 3], ['hang', 90, 7, 2]],
+    props: [['grecia_column', 15], ['grecia_nets', 20], ['grecia_amphora', 25, { v: 1 }], ['grecia_column', 34], ['grecia_anchor', 38], ['grecia_column', 46, { v: 1 }], ['grecia_column', 54], ['grecia_statue', 58, { v: 1 }], ['grecia_column', 62], ['grecia_amphora', 67, { v: 1 }], ['grecia_column', 74, { v: 2 }], ['grecia_kelp', 80, { h: 4 }], ['grecia_kelp', 82, { h: 3 }], ['grecia_statue', 87], ['grecia_column', 91], ['grecia_column', 102, { v: 1 }], ['grecia_amphora', 106]],
+    lamps: [['brazier', 56, 0], ['brazier', 60, 0], ['lantern', 26, 2.2], ['lantern', 40, 5.2], ['lantern', 67, 3.2], ['glow', 58, 4, 90, SEA_LIGHT], ['glow', 81, 0, 80, SEA_LIGHT]] },
+  valley_of_hinnom: { props: [['dead_tree', 7, { h: 7 }], ['bone_pile', 12], ['cinders_statue', 18], ['slag_heap', 23], ['hunt_totem', 28], ['bone_pile', 34], ['furnace_mouth', 45, { w: 18, h: 13 }], ['slag_heap', 56], ['cinders_statue', 63, { flip: true }], ['dead_tree', 66, { h: 6 }]],
+    lamps: [['brazier', 21, 0], ['brazier', 32, 0], ['glow', 45, 4, 190, MOLECH], ['glow', 23, 1, 50, MOLECH], ['glow', 56, 1, 50, MOLECH]] },
+  heights_of_baal: { feats: [['mound', 15, 7, 1], ['mound', 28, 10, 2], ['pit', 49, 4, 2, '^'], ['mound', 63, 9, 2], ['mound', 76, 8, 3]],
+    props: [['grecia_olive', 5, { v: 1 }], ['stone_marker', 13], ['hunt_totem', 18], ['grecia_column', 25, { v: 1 }], ['foreign_shrine', 33], ['stone_marker', 39], ['dead_tree', 43, { h: 7 }], ['storm_altar', 58, { w: 8 }], ['grecia_statue', 67], ['grecia_column', 73, { v: 1 }], ['foreign_shrine', 80], ['hunt_totem', 87], ['grecia_column', 91], ['dead_tree', 95, { h: 8 }], ['grecia_column', 103, { v: 1 }], ['grecia_gate', 108],
+      ['grass', 40, { w: 5, fg: true }], ['grass', 86, { w: 6, fg: true }]],
+    lamps: [['brazier', 31, 0], ['brazier', 35, 0], ['brazier', 78, 0], ['brazier', 82, 0], ['glow', 58, 5, 90, '#a8c0ff']] },
+  // Three seats for three gods: Dagon's by the sea-weed, Molech's by the fire, Baal's under his wheel.
+  seat_of_the_gods: { props: [['grecia_column', 9], ['grecia_anchor', 14], ['grecia_statue', 18, { v: 1 }], ['grecia_column', 25, { v: 1 }], ['cinders_crucible', 32], ['foreign_shrine', 37], ['cinders_crucible', 42], ['grecia_column', 47, { v: 2 }], ['grecia_column', 55, { v: 1 }], ['storm_altar', 67, { w: 9 }], ['grecia_column', 75]],
+    lamps: [['glow', 18, 4, 80, SEA_LIGHT], ['glow', 37, 3, 90, MOLECH], ['brazier', 61, 0], ['brazier', 73, 0], ['glow', 67, 6, 150, '#a8c0ff']] },
+  // ---- XII · the king of the north: his host's camp, the sealed book, opened graves, the mountain he sits on
+  great_river_camp: { props: [['willow', 5], ['reeds', 14], ['tent', 20], ['hunt_fire', 28], ['tent', 37, { flip: true }], ['bedroll', 40], ['mooring_post', 46], ['stranded_boat', 52], ['grecia_nets', 59], ['grecia_awning', 65], ['reeds', 71], ['date_palm', 73]],
+    lamps: [['glow', 28, 1, 90, FIRE], ['glow', 20, 1, 46, FIRE], ['glow', 65, 2, 50, SEA_FIRE]] },
+  palace_tents: { feats: [['mound', 26, 9, 1], ['pit', 48, 4, 2, '^'], ['mound', 59, 10, 1], ['mound', 79, 8, 1]],
+    props: [['hunt_palisade', 6, { w: 6, h: 4 }], ['host_banner', 9], ['hunt_tent', 17], ['spear_cairn', 21], ['hunt_tent', 28], ['hunt_fire', 31], ['host_banner', 34], ['hunt_tent', 38, { flip: true }], ['shield_wall', 42, { w: 4 }], ['hunt_palisade', 55, { w: 6, h: 4 }], ['host_banner', 60], ['hunt_tent', 64], ['treasure_heap', 67, { w: 3 }], ['cart', 72], ['hunt_fire', 75], ['hunt_tent', 82, { flip: true }], ['spear_cairn', 85], ['host_banner', 90], ['shield_wall', 91, { w: 3 }], ['host_banner', 101]],
+    lamps: [['glow', 31, 1, 90, FIRE], ['glow', 75, 1, 90, FIRE], ['glow', 17, 1, 46, FIRE], ['glow', 38, 1, 46, FIRE], ['glow', 64, 1, 46, FIRE], ['brazier', 94, 0]] },
+  sealed_vault: { feats: [['mound', 54, 11, 1], ['mound', 79, 8, 1], ['hang', 14, 7, 2], ['hang', 56, 9, 3], ['hang', 90, 7, 2]],
+    props: [['grecia_column', 14], ['grecia_shelf', 18], ['grecia_shelf', 22, { v: 1 }], ['grecia_column', 34], ['relief', 38], ['grecia_shelf', 44], ['grecia_shelf', 48, { v: 1 }], ['grecia_column', 55], ['light_shaft', 59.5], ['desk', 59.5], ['grecia_column', 64], ['grecia_shelf', 68, { v: 1 }], ['relief', 73], ['grecia_shelf', 82], ['grecia_shelf', 87, { v: 1 }], ['grecia_column', 91], ['grecia_column', 102, { v: 1 }], ['grecia_shelf', 106]],
+    lamps: [['lantern', 25, 2.2], ['lantern', 40, 5.2], ['lantern', 70, 3.2], ['lantern', 88, 6.2], ['glow', 59.5, 3, 110, '#ffe6a8'], ['brazier', 57, 0], ['brazier', 62, 0], ['brazier', 94, 0]] },
+  field_of_sleepers: { props: [['dead_tree', 7, { h: 8 }], ['grave_marker', 11], ['coffin', 14], ['grave_marker', 18], ['stone_marker', 22], ['coffin', 25], ['bone_pile', 34], ['grave_marker', 37], ['coffin', 40], ['stone_marker', 43], ['dead_tree', 46, { h: 9 }], ['grave_marker', 50], ['cart', 54], ['host_banner', 57], ['stone_marker', 63], ['grave_marker', 65],
+      ['grass', 8, { w: 5, fg: true }], ['grass', 40, { w: 5, fg: true }]],
+    lamps: [['brazier', 20, 0], ['brazier', 42, 0], ['brazier', 58, 0], ['glow', 30, 2, 60, MOON]] },
+  holy_mountain: { feats: [['mound', 15, 8, 1], ['mound', 28, 12, 2], ['pit', 47, 4, 2, '^'], ['mound', 60, 25, 3]],
+    props: [['grecia_olive', 5], ['stone_marker', 13], ['grecia_olive', 19, { v: 1 }], ['host_banner', 26], ['broken_wall', 31, { w: 6 }], ['grecia_column', 42, { v: 1 }], ['spear_cairn', 45], ['grecia_olive', 54, { v: 1 }], ['host_banner', 58], ['hunt_tent', 66], ['hunt_fire', 70], ['hunt_tent', 74, { flip: true }], ['host_banner', 79], ['grecia_olive', 88], ['broken_wall', 91, { w: 5 }], ['grecia_column', 98], ['host_banner', 103], ['grecia_gate', 108],
+      ['grass', 3, { w: 5, fg: true }], ['grass', 52, { w: 5, fg: true }]],
+    lamps: [['glow', 70, 1, 90, FIRE], ['glow', 66, 1, 46, FIRE], ['glow', 74, 1, 46, FIRE], ['brazier', 95, 0]] },
+  palace_between_seas: { props: [['grecia_column', 9], ['host_banner', 15], ['spear_cairn', 20], ['curtain', 27, { y: 8, h: 11 }], ['grecia_column', 32, { v: 1 }], ['host_banner', 38], ['treasure_heap', 44, { w: 5 }], ['curtain', 51, { y: 8, h: 11 }], ['throne_dais', 59], ['curtain', 66, { y: 8, h: 11 }], ['treasure_heap', 69, { w: 4 }], ['grecia_column', 75]],
+    lamps: [['brazier', 24, 0], ['brazier', 54, 0], ['brazier', 64, 0], ['glow', 59, 5, 150, TYRE]] },
   // ---- XIII · the prince of Tyrus: a lit city of awnings, amphorae and banners; ships' ribs in the holds
   tyre_strand: { props: [['grecia_nets', 5], ['grecia_wreck', 14], ['grecia_nets', 22], ['grecia_anchor', 30], ['grecia_amphora', 38], ['grecia_nets', 46, { flip: true }], ['grecia_olive', 54], ['grecia_awning', 62], ['grecia_lighthouse', 71]],
     lamps: [['torch', 16, 3], ['torch', 41, 3], ['glow', 62, 2, 50, SEA_FIRE], ['glow', 71, 9, 130, TYRE]] },
