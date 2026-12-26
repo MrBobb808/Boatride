@@ -5,8 +5,9 @@ import assert from 'node:assert/strict';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { serve } from './serve.mjs';
 const { base, close } = await serve();
+const VERSION = `${process.env.DIST ?? 'dist'}/version.json`;
 const browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}) });
-const version = await readFile('dist/version.json', 'utf8');
+const version = await readFile(VERSION, 'utf8');
 const errors = [];
 const E = (p, f, a) => p.evaluate(f, a);
 const until = (p, f, a) => p.waitForFunction(f, a, { timeout: 15000 });
@@ -85,7 +86,7 @@ try {
   await ctx.setOffline(false);
 
   // A concrete new-version probe, through the menu, saves and resumes the run.
-  await writeFile('dist/version.json', JSON.stringify({ build: 'phaser-test-update' }));
+  await writeFile(VERSION, JSON.stringify({ build: 'phaser-test-update' }));
   await p.keyboard.press('Escape');
   await until(p, () => !!document.querySelector('#ui .menu'));
   await p.tap('[data-k="sec_settings"]');
@@ -99,4 +100,4 @@ try {
   console.log('Update: the visible button fetched a fresh version, saved, reloaded and continued the journey');
   assert.deepEqual(errors, []);
   console.log('phaser install and audio: all checks passed');
-} finally { await writeFile('dist/version.json', version); await browser.close(); close(); }
+} finally { await writeFile(VERSION, version); await browser.close(); close(); }
