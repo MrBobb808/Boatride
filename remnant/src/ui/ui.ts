@@ -152,12 +152,16 @@ const hooks: UIHooks = {
       uiRoot.appendChild(layer);
       let full = '';
       let shown = 0;
-      let typing: number | null = null;
+      let typing = false;
+      /** When the line began. It is typed by the clock, two letters each 22 ms: counted by a timer's ticks it crawled
+       * wherever frames are slow, since the ticks wait for them. */
+      let since = 0;
       let raf = 0;
       let mood: Mood = 'neutral';
       const anim = () => {
         const l = lines[i];
-        if (l) drawPortrait(canvas, l.who, performance.now() / 1000, mood, typing !== null);
+        if (l) drawPortrait(canvas, l.who, performance.now() / 1000, mood, typing);
+        if (typing) type();
         raf = requestAnimationFrame(anim);
       };
       anim();
@@ -175,17 +179,19 @@ const hooks: UIHooks = {
         shown = 0;
         textEl.textContent = '';
         next.style.display = 'none';
-        if (typing) clearInterval(typing);
-        typing = window.setInterval(() => {
-          shown += 2;
-          textEl.textContent = full.slice(0, shown);
-          if (shown % 6 === 0) sfx('ui', { vol: 0.15, gap: 50 });
-          if (shown >= full.length) finishTyping();
-        }, 22);
+        typing = true;
+        since = performance.now();
+      };
+      const type = () => {
+        const n = Math.floor((performance.now() - since) / 22) * 2;
+        if (n === shown) return;
+        if (Math.floor(n / 6) > Math.floor(shown / 6)) sfx('ui', { vol: 0.15, gap: 50 });
+        shown = n;
+        if (shown >= full.length) finishTyping();
+        else textEl.textContent = full.slice(0, shown);
       };
       const finishTyping = () => {
-        if (typing) clearInterval(typing);
-        typing = null;
+        typing = false;
         textEl.textContent = full;
         const l = lines[i];
         if (l.choices) {
@@ -214,7 +220,6 @@ const hooks: UIHooks = {
         if (i >= lines.length) {
           closed = true;
           off();
-          if (typing) clearInterval(typing);
           if (sceneSkip.talk === skip) sceneSkip.talk = null;
           cancelAnimationFrame(raf);
           popLayer(layer);
