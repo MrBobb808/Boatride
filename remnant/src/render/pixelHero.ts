@@ -8,6 +8,7 @@
 import type { Joints, Chain } from './skeleton';
 import { pixelPainter, type HumanStyle, type WeaponPts } from './actors';
 import { parseColor, glow, type Ctx } from './draw';
+import { stand } from './stand';
 
 const W = 128, H = 128;
 /** Where the feet sit in the buffer. */
@@ -269,6 +270,19 @@ function outline() {
     }
   }
   bx0--; by0--; bx1++; by1++;
+  if (stand.rim > 0) backlight();
+}
+
+/** The light from behind (render/stand.ts): an empty pixel beside or above the outline. */
+function backlight() {
+  const a = (Math.round(stand.rim * 255) << 24 | 0xe5f6ff) >>> 0;
+  for (let y = Math.max(1, by0 - 1); y <= Math.min(H - 2, by1); y++) {
+    for (let x = Math.max(1, bx0 - 1); x <= Math.min(W - 2, bx1 + 1); x++) {
+      const i = y * W + x;
+      if (!own[i] && (own[i - 1] === 255 || own[i + 1] === 255 || own[i + W] === 255)) pix[i] = a;
+    }
+  }
+  bx0--; by0--; bx1++;
 }
 
 // ---------------------------------------------------------------- the body

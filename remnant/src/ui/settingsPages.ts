@@ -61,6 +61,7 @@ export function accessPage(c: PageCtx) {
     pick('Screen shake', '', st.shake, [['full', 'Full'], ['reduced', 'Reduced'], ['off', 'Off']], (v) => (st.shake = v), 'sh'),
     flip('Reduce flashes', 'Softens bright full-screen flashes.', st.reduceFlashes, (v) => (st.reduceFlashes = v), 'rf'),
     phaser() ? flip('Forgiving rolls', 'Every roll stays untouchable for its whole length. Off: a roll straight after another is safe only for its first moments.', st.forgivingRolls === true, (v) => (st.forgivingRolls = v), 'forgiving_rolls') : null,
+    phaser() ? pick('Backlight', 'A thin light behind the hero and every foe, stronger in dark rooms, so a figure is never lost against the wall.', st.backlight ?? 'soft', [['off', 'Off'], ['soft', 'Soft'], ['strong', 'Strong']], (v) => { st.backlight = v; }, 'backlight') : null,
     flip('Damage numbers', '', st.dmgNumbers, (v) => (st.dmgNumbers = v), 'dn'),
     flip('Objective marker', 'A golden marker, a trail of light and an arrow at the screen\'s edge, toward what is next.', st.guide, (v) => (st.guide = v), 'gd'));
 }

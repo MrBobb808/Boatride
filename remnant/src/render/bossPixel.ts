@@ -8,6 +8,7 @@
 // re-shaded a few times a second, like a hand-animated sprite.
 
 import { G } from '../game/ctx';
+import { stand } from './stand';
 import type { Ctx } from './draw';
 
 /** A body that can be shaded: draws itself in world space around (x, y). */
@@ -112,8 +113,9 @@ function shade(b: PixelBody, prev: Cache | undefined): Cache {
     caches.set(b, c);
     return c;
   }
-  // One pixel of margin for the outline.
-  x0 = Math.max(0, x0 - 1); y0 = Math.max(0, y0 - 1); x1 = Math.min(W - 1, x1 + 1); y1 = Math.min(H - 1, y1 + 1);
+  // One pixel of margin for the outline, one more for the light behind it (render/stand.ts).
+  const back = Math.round(stand.rim * 255), m = back ? 2 : 1;
+  x0 = Math.max(0, x0 - m); y0 = Math.max(0, y0 - m); x1 = Math.min(W - 1, x1 + m); y1 = Math.min(H - 1, y1 + 1);
   const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
 
   // Height: distance inside the solid silhouette, capped (a two-pass chamfer).
@@ -167,6 +169,8 @@ function shade(b: PixelBody, prev: Cache | undefined): Cache {
         if (n) {
           const j = (x > x0 && height[i - 1] ? i - 1 : x < x1 && height[i + 1] ? i + 1 : y > y0 && height[i - W] ? i - W : i + W) * 4;
           d[p] = (d[j] * 0.22 + 4) | 0; d[p + 1] = (d[j + 1] * 0.2 + 3) | 0; d[p + 2] = (d[j + 2] * 0.24 + 8) | 0; d[p + 3] = 255;
+        } else if (back > d[p + 3] && ((x > x0 + 1 && height[i - 2]) || (x < x1 - 1 && height[i + 2]) || (y < y1 - 1 && height[i + 2 * W]))) {
+          d[p] = 255; d[p + 1] = 246; d[p + 2] = 229; d[p + 3] = back;
         }
         continue;
       }

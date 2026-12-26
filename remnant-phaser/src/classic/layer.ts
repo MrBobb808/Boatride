@@ -24,12 +24,14 @@ import { drawPixelBody, bossPixelFrame } from '../../../remnant/src/render/bossP
 import { Grid, T, TILE, isSolid } from '../../../remnant/src/game/tiles';
 import { Entity, type HitInfo } from '../../../remnant/src/game/entity';
 import { Enemy } from '../../../remnant/src/game/enemies';
+import { EchoUnit } from '../../../remnant/src/game/echoes';
 import { makeEnemy } from '../../../remnant/src/game/foes';
 
 // Tirzah's arrows interrupt a wind-up: note when a drawn foe last flashed its telegraph glint.
 const glint = Enemy.prototype.glint;
 Enemy.prototype.glint = function (this: Enemy & { glintAt?: number }, ...args: Parameters<typeof glint>) { this.glintAt = G.time; return glint.apply(this, args); };
 import { drawFoeSprite } from '../../../remnant/src/render/creatureSprites';
+import { stand, footShadow } from '../../../remnant/src/render/stand';
 import { chapterCurve } from '../../../remnant/src/game/curve';
 import type { Blow, FoeLike, WorldApi } from '../game/types';
 import type { EnemyKind } from '../shared';
@@ -990,6 +992,7 @@ export class ClassicLayer {
     for (const e of sorted) {
       try {
         e.lights?.();
+        if (stand.shadow > 0 && e.body.onGround && !(e as Enemy).dying && (e.isFoe || e instanceof Npc || e instanceof EchoUnit)) footShadow(c, e.x, e.y, e.body.w);
         // Foes with a sheet draw from it, as in the original's pixel style.
         if (e instanceof Enemy && drawFoeSprite(c, e)) continue;
         if ((e as { pixelShade?: boolean }).pixelShade && drawPixelBody(c, e as Parameters<typeof drawPixelBody>[1])) continue;

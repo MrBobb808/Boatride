@@ -27,6 +27,8 @@ export interface Settings {
   colorVision?: 'off' | 'protanopia' | 'deuteranopia' | 'tritanopia';
   /** Accessibility: every roll keeps its whole untouchable window, chained or not (the Phaser build's swift.ts). Off when absent. */
   forgivingRolls?: boolean;
+  /** Accessibility: the light behind the hero and the foes (render/stand.ts). Soft when absent. */
+  backlight?: 'off' | 'soft' | 'strong';
   touchScale: number;
   touchOpacity: number;
   leftHanded: boolean;

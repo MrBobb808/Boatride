@@ -34,6 +34,8 @@ function hostStyle(o: Partial<HumanStyle>): HumanStyle {
 // ---------------------------------------------------------------- Horseman of Magog
 
 export class Rider extends Knight {
+  pixelShade = true;
+  pixelBox = [-76, -84, 76, 8] as const;
   gait = rand(0, 6);
   dashDir = 1;
   rearT = 0;

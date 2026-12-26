@@ -12,6 +12,7 @@ import { G } from '../game/ctx';
 import { spriteFrame, isSpriteWindup } from './spriteMotion';
 import { clamp } from '../core/math';
 import type { Ctx } from './draw';
+import { stand } from './stand';
 
 interface Sprite {
   art: HTMLImageElement;
@@ -64,6 +65,14 @@ function paint(ctx: Ctx, s: Sprite, frame: number, height: number, flash: number
   const x = Math.round(-s.originX * scale), y = Math.round(-s.originY * scale);
   const size = Math.round(CELL * scale);
   ctx.imageSmoothingEnabled = false;
+  if (stand.rim > 0 && s.flash.width) {
+    const alpha = ctx.globalAlpha;
+    ctx.globalAlpha = alpha * stand.rim;
+    ctx.drawImage(s.flash, frame * CELL, s.row * CELL, CELL, CELL, x - 1, y, size, size);
+    ctx.drawImage(s.flash, frame * CELL, s.row * CELL, CELL, CELL, x + 1, y, size, size);
+    ctx.drawImage(s.flash, frame * CELL, s.row * CELL, CELL, CELL, x, y - 1, size, size);
+    ctx.globalAlpha = alpha;
+  }
   ctx.drawImage(s.art, frame * CELL, s.row * CELL, CELL, CELL, x, y, size, size);
   if (flash > 0 && s.flash.width) {
     const alpha = ctx.globalAlpha;

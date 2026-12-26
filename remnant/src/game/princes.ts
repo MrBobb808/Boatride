@@ -329,7 +329,7 @@ export class Undying extends Enemy {
       ctx.save();
       ctx.translate(this.x, this.y);
       ctx.scale(this.face * this.scale, this.scale);
-      drawHostWings(ctx, this.j.shBX - 1, this.j.shBY + 1, this.state === 'rise' ? 1 : 0.2, this.elite ? '#2e2638' : '#26242e', '#08070c');
+      drawHostWings(ctx, this.j.shBX - 1, this.j.shBY + 1, this.state === 'rise' ? 1 : 0.2, this.elite ? '#4a3d5c' : '#474454', '#08070c');
       ctx.restore();
     }
     if (this.scale !== 1) {
@@ -510,13 +510,15 @@ export class Gale extends Enemy {
     ctx.globalAlpha = a;
     ctx.translate(this.x, this.y);
     ctx.scale(this.face, 1);
+    // A pale break in the sky behind it: storm-dark on storm-dark could not be found.
+    glow(ctx, 0, -2, 21, '#9fb4d8', 0.42);
     // Storm-dark wings beating.
     const flap = Math.sin(this.beat);
     for (const s of [-1, 1]) {
       const ang = -1.2 + s * 0.15 + flap * 0.6 * (s > 0 ? 1 : 0.8);
       ctx.save();
       ctx.rotate(ang);
-      poly(ctx, [0, 0, -14, -3, -18, 1, -13, 3, -16, 6, -9, 5, -10, 8, 0, 3], s > 0 ? '#3a4458' : '#262c3a', '#0a0c12', 0.6);
+      poly(ctx, [0, 0, -14, -3, -18, 1, -13, 3, -16, 6, -9, 5, -10, 8, 0, 3], s > 0 ? '#5a6884' : '#3c4660', '#0a0c12', 0.6);
       ctx.restore();
     }
     // A knot of cloud with a burning eye.
