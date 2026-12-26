@@ -156,12 +156,16 @@ const hooks: UIHooks = {
       /** When the line began. It is typed by the clock, two letters each 22 ms: counted by a timer's ticks it crawled
        * wherever frames are slow, since the ticks wait for them. */
       let since = 0;
+      /** When the choices were first seen (0: not yet). Enter or ✕ pressed to read on, just as they come up, is not an
+       * answer: for a third of a second it picks nothing. */
+      let asked = 0;
       let raf = 0;
       let mood: Mood = 'neutral';
       const anim = () => {
         const l = lines[i];
         if (l) drawPortrait(canvas, l.who, performance.now() / 1000, mood, typing);
         if (typing) type();
+        else if (!asked && l?.choices) asked = performance.now();
         raf = requestAnimationFrame(anim);
       };
       anim();
@@ -194,6 +198,7 @@ const hooks: UIHooks = {
         typing = false;
         textEl.textContent = full;
         const l = lines[i];
+        asked = 0;
         if (l.choices) {
           l.choices.forEach((c, ci) => choices.appendChild(btn(c.label, () => pick(ci), 'btn', ci === 0 ? { 'data-autofocus': '' } : {})));
           setTimeout(() => {
@@ -243,7 +248,7 @@ const hooks: UIHooks = {
       // Menu navigation consumes confirm before later listeners hear it, so
       // the dialogue layer advances on confirm itself (Enter on a keyboard).
       pushLayer({ el: layer, onAction: (a) => {
-        if (lines[i]?.choices && !typing) return false;
+        if (lines[i]?.choices && !typing) return a === 'confirm' && (!asked || performance.now() - asked < 330);
         if (a === 'confirm') go();
         return a === 'confirm';
       } });

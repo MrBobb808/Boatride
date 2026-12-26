@@ -21,9 +21,14 @@ const free = (room) => until((r) => { const w = window.__remnant.world; return w
 const says = (re) => until((r) => new RegExp(r).test(document.querySelector('.dialogue')?.textContent ?? ''), re);
 /** Into a room with nothing left in it to fight, long enough for someone to have come. */
 const quiet = async (room, n = 0) => { await E((r) => { const w = window.__remnant.world; w.loadRoom(r, 'left'); w.player.invuln = 1e9; for (const e of w.classic.ents) if (e.isFoe) e.remove = true; }, room); await free(room); if (n) await frames(n); };
-/** The next choice in the talk, reading on until it is asked. */
+/** The next choice in the talk, reading on until it is asked. It looks and presses in one breath: between two calls the
+ * choices could come up under the press, and the first be given for the one wanted. */
 const answer = async (label) => {
-  for (let i = 0; i < 60 && !await E((l) => [...document.querySelectorAll('.choices button')].some((b) => b.textContent === l), label); i++) { await page.keyboard.press('Enter'); await frames(2); }
+  for (let i = 0; i < 60 && !await E((l) => {
+    if ([...document.querySelectorAll('.choices button')].some((b) => b.textContent === l)) return true;
+    for (const t of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(t, { code: 'Enter', key: 'Enter', bubbles: true, cancelable: true }));
+    return false;
+  }, label); i++) await frames(2);
   await E((l) => [...document.querySelectorAll('.choices button')].find((b) => b.textContent === l).click(), label);
 };
 
@@ -75,6 +80,19 @@ try {
   const beside = await E(() => { const [a, b] = [...document.querySelectorAll('.choices button')], r = a.getBoundingClientRect(), q = b.getBoundingClientRect(); return { row: Math.abs(r.top - q.top) < 1 && q.left > r.right, on: document.activeElement?.textContent }; });
   assert.deepEqual(beside, { row: true, on: 'Two' }, 'side by side, and the second is reached');
   await E(() => document.querySelectorAll('.choices button')[1].click()); await free('remnant_rest');
+
+  // ---- Enter pressed to read on, just as the choices come up, answers nothing; pressed again it does
+  const early = await E(async () => {
+    const st = window.__remnant.world.classic.story, enter = () => { for (const t of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(t, { code: 'Enter', key: 'Enter', bubbles: true, cancelable: true })); }, up = () => document.querySelectorAll('.choices button').length, next = () => new Promise((r) => requestAnimationFrame(r));
+    let got = null; void st.say([{ who: 'mara', text: 'Bread, wood, one less thing in the dark?', choices: [{ label: 'One' }, { label: 'Two' }] }]).then((n) => { got = n; });
+    const end = performance.now() + 60000; while (!up() && performance.now() < end) await next();
+    document.querySelector('.choices button').focus(); enter(); await next(); await next();
+    const first = [up(), got]; await new Promise((r) => setTimeout(r, 1000)); await next();
+    enter(); await next(); await next();
+    return { first, then: [up(), got] };
+  });
+  assert.deepEqual(early, { first: [2, null], then: [0, 0] }, 'an early press picks nothing, a later one answers');
+  await free('remnant_rest');
 
   // ---- with Reduce motion a scene's camera cuts to its place, and the picture is there
   await page.emulateMedia({ reducedMotion: 'reduce' });
