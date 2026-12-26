@@ -96,6 +96,9 @@ function light(sc: Phaser.Scene, key: string, until: number): boolean {
   if (tm.exists(key + '~L')) return true;
   const tex = tm.get(key), src = tex.getSourceImage() as HTMLCanvasElement | HTMLImageElement;
   if (!src || !('width' in src) || !src.width) return false;
+  // The right side is up: the twin's own in a frame of its own (one upload a frame).
+  const waiting = twins.get(key);
+  if (waiting) { twins.delete(key); return twinOf(sc, key, waiting); }
   let job = jobs.get(key);
   if (!job) jobs.set(key, job = normalsFrom(src));
   let step = job.next();
@@ -104,6 +107,15 @@ function light(sc: Phaser.Scene, key: string, until: number): boolean {
   jobs.delete(key);
   const [right, left] = step.value;
   tex.setDataSource(right);
+  if (performance.now() < until) return twinOf(sc, key, left);
+  twins.set(key, left);
+  return false;
+}
+const twins = new Map<string, HTMLCanvasElement>();
+function twinOf(sc: Phaser.Scene, key: string, left: HTMLCanvasElement): boolean {
+  const tm = sc.textures;
+  if (!tm.exists(key)) return false;
+  const tex = tm.get(key);
   // The twin draws from the very same picture on the GPU: only its normals are its own.
   const twin = tm.addGLTexture(key + '~L', tex.source[0].glTexture as Phaser.Renderer.WebGL.Wrappers.WebGLTextureWrapper);
   if (!twin) return false;

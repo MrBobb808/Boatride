@@ -281,9 +281,9 @@ try {
     const spawn = () => page.evaluate(() => { const a = window.__remnant; a.G.inCutscene = false; return !!a.spawn('husk', a.G.world.player.x + 70); });
     await spawn();
     await page.locator('[data-k=coach_combo]').waitFor({ timeout: 10000 });
-    assert.equal(await page.locator('#touch .tc.coach-hl').getAttribute('aria-label'), 'Attack', 'the real Attack button is lit');
+    assert.equal(await page.locator('#touch .tc.coach-hl').getAttribute('aria-label'), 'Strike', 'the real Strike button is lit');
     await page.screenshot({ path: 'qa/coach-card-phone.png' });
-    // Try it: real presses of the touch Attack button until three blows land.
+    // Try it: real presses of the touch Strike button until three blows land.
     await page.evaluate(async () => {
       const { G, input } = window.__remnant, p = G.world.player;
       for (let i = 0; i < 80 && !(G.save.coached.combo === 2); i++) {

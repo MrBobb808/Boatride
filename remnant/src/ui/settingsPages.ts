@@ -33,6 +33,7 @@ export function soundPage(c: PageCtx) {
     slide('Master volume', '', st.master, whole, (v) => (st.master = v), 'vm'),
     slide('Music', 'At zero, your own soundtrack plays with the game\'s sound effects.', st.music, whole, (v) => (st.music = v), 'vmu'),
     slide('Sound effects', '', st.sfx, whole, (v) => (st.sfx = v), 'vs'),
+    phaser() ? pick('Effects', 'Recorded: real steps, steel, water and weather, over the game\'s own sounds. Classic: the generated sounds alone.', st.effects ?? 'recorded', [['recorded', 'Recorded'], ['classic', 'Classic']], (v) => { st.effects = v; }, 'effects') : null,
     pick('Soundtrack', 'Songs: the chapter songs wherever there is one, the game\'s own score everywhere else. Bosses always keep the score.', st.soundtrack, [['songs', 'Songs'], ['score', 'Score only']], (v) => { st.soundtrack = v; later(() => songs.refresh()); }, 'soundtrack'),
     st.soundtrack === 'songs' ? flip('Sung songs', 'A chapter\'s song with words plays once when you arrive, then its instrumental. Off: instrumentals only.', st.vocals, (v) => { st.vocals = v; later(() => songs.refresh()); }, 'vocals') : null,
     flip('Keep other music playing', 'Mixes the game with Spotify and other audio apps. On iPhone, Silent Mode then also mutes the game.', st.mixAudio, (v) => (st.mixAudio = v), 'mix_audio'),
@@ -61,6 +62,7 @@ export function accessPage(c: PageCtx) {
     pick('Screen shake', '', st.shake, [['full', 'Full'], ['reduced', 'Reduced'], ['off', 'Off']], (v) => (st.shake = v), 'sh'),
     flip('Reduce flashes', 'Softens bright full-screen flashes.', st.reduceFlashes, (v) => (st.reduceFlashes = v), 'rf'),
     phaser() ? flip('Forgiving rolls', 'Every roll stays untouchable for its whole length. Off: a roll straight after another is safe only for its first moments.', st.forgivingRolls === true, (v) => (st.forgivingRolls = v), 'forgiving_rolls') : null,
+    phaser() ? pick('Backlight', 'A thin light behind the hero and every foe, stronger in dark rooms, so a figure is never lost against the wall.', st.backlight ?? 'soft', [['off', 'Off'], ['soft', 'Soft'], ['strong', 'Strong']], (v) => { st.backlight = v; }, 'backlight') : null,
     flip('Damage numbers', '', st.dmgNumbers, (v) => (st.dmgNumbers = v), 'dn'),
     flip('Objective marker', 'A golden marker, a trail of light and an arrow at the screen\'s edge, toward what is next.', st.guide, (v) => (st.guide = v), 'gd'));
 }

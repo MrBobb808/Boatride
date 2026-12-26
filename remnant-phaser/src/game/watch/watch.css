@@ -349,6 +349,7 @@
 .wt-hud{padding-left:max(12px,env(safe-area-inset-left));padding-right:12px}.wt-panel{padding-right:0}.wt-side .wt-panel{padding-right:env(safe-area-inset-right)}.wt-row.mid{min-height:0}
 /* Five names in half a small screen: each takes the width of its own word. */
 .wt-tab{flex:1 1 auto;min-width:44px;padding-left:0;padding-right:0;letter-spacing:-.025em}
+@media (max-width:599px) and (orientation:landscape){.wt-side .wt-hud .wt-row{gap:4px}.wt-side .wt-hud .wt-btn{padding:7px 8px}html:not(.text-xl,.text-xxl) .wt-side .wt-coins{font-size:16px;padding:4px 7px 4px 4px;gap:5px}html:not(.text-xl,.text-xxl) .wt-side .wt-coins i{width:16px;height:16px}}
 /* Large text on a small phone held sideways: the bar keeps to its half, two rows of figures, nothing cut. */
 @media (max-width:760px) and (orientation:landscape),(max-width:439px){.wt-skillbar:has(.sp:not(:empty)) .wt-sk.empty:nth-child(n+3){display:none}}@media (max-width:760px) and (orientation:landscape){html:is(.text-xl,.text-xxl) .wt-side .wt-hud{--fs-k:1.15}html:is(.text-xl,.text-xxl) .wt-side .wt-hud .wt-btn{padding:4px 10px}}
 .wt-call{animation-duration:1.15s}@media (prefers-reduced-motion:reduce){.wt-call.on{opacity:1}}

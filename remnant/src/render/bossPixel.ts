@@ -8,6 +8,7 @@
 // re-shaded a few times a second, like a hand-animated sprite.
 
 import { G } from '../game/ctx';
+import { stand } from './stand';
 import type { Ctx } from './draw';
 
 /** A body that can be shaded: draws itself in world space around (x, y). */
@@ -21,6 +22,8 @@ export interface PixelBody {
 
 interface Cache {
   c: HTMLCanvasElement;
+  /** Shaded with the room's light behind it: a picture taken off the world (an ultimate's film) wants it without. */
+  lit: boolean;
   x: number;
   y: number;
   /** World position of the canvas's top-left corner when shaded. */
@@ -70,7 +73,7 @@ export function drawPixelBody(ctx: Ctx, b: PixelBody): boolean {
   let cache = caches.get(b);
   // Re-shade at about 40 Hz on high quality, 30 on medium, 20 on low.
   const every = r.tier === 2 ? 3 : r.tier === 1 ? 4 : 6;
-  if (!cache || frameNo - cache.frame >= every || frameNo < cache.frame) cache = shade(b, cache);
+  if (!cache || frameNo - cache.frame >= every || frameNo < cache.frame || cache.lit !== stand.rim > 0) cache = shade(b, cache);
   // The pose is a few frames old at most; carry it with the body so it never lags its hitbox.
   ctx.drawImage(cache.c, Math.round(cache.ox + (b.x - cache.x)), Math.round(cache.oy + (b.y - cache.y)));
   return true;
@@ -108,12 +111,13 @@ function shade(b: PixelBody, prev: Cache | undefined): Cache {
   let out = prev?.c;
   if (x1 < x0) {
     if (!out) { out = document.createElement('canvas'); out.width = out.height = 1; }
-    const c: Cache = { c: out, x: b.x, y: b.y, ox, oy, frame: frameNo };
+    const c: Cache = { c: out, x: b.x, y: b.y, ox, oy, frame: frameNo, lit: stand.rim > 0 };
     caches.set(b, c);
     return c;
   }
-  // One pixel of margin for the outline.
-  x0 = Math.max(0, x0 - 1); y0 = Math.max(0, y0 - 1); x1 = Math.min(W - 1, x1 + 1); y1 = Math.min(H - 1, y1 + 1);
+  // One pixel of margin for the outline, one more for the light behind it (render/stand.ts).
+  const back = Math.round(stand.rim * 255), m = back ? 2 : 1;
+  x0 = Math.max(0, x0 - m); y0 = Math.max(0, y0 - m); x1 = Math.min(W - 1, x1 + m); y1 = Math.min(H - 1, y1 + 1);
   const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
 
   // Height: distance inside the solid silhouette, capped (a two-pass chamfer).
@@ -167,6 +171,8 @@ function shade(b: PixelBody, prev: Cache | undefined): Cache {
         if (n) {
           const j = (x > x0 && height[i - 1] ? i - 1 : x < x1 && height[i + 1] ? i + 1 : y > y0 && height[i - W] ? i - W : i + W) * 4;
           d[p] = (d[j] * 0.22 + 4) | 0; d[p + 1] = (d[j + 1] * 0.2 + 3) | 0; d[p + 2] = (d[j + 2] * 0.24 + 8) | 0; d[p + 3] = 255;
+        } else if (back > d[p + 3] && ((x > x0 + 1 && height[i - 2]) || (x < x1 - 1 && height[i + 2]) || (y < y1 - 1 && height[i + 2 * W]))) {
+          d[p] = 255; d[p + 1] = 246; d[p + 2] = 229; d[p + 3] = back;
         }
         continue;
       }
@@ -200,7 +206,7 @@ function shade(b: PixelBody, prev: Cache | undefined): Cache {
   const oc = out.getContext('2d')!;
   oc.clearRect(0, 0, bw, bh);
   oc.drawImage(work!, x0, y0, bw, bh, 0, 0, bw, bh);
-  const c: Cache = { c: out, x: b.x, y: b.y, ox: ox + x0, oy: oy + y0, frame: frameNo };
+  const c: Cache = { c: out, x: b.x, y: b.y, ox: ox + x0, oy: oy + y0, frame: frameNo, lit: stand.rim > 0 };
   caches.set(b, c);
   return c;
 }

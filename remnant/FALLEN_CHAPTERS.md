@@ -17,7 +17,7 @@ Progress uses optional flags, existing quest records, opened chests and ordinary
 - **The boss** (`game/bosses11.ts`, `NationGods`) is one encounter in three gods, each larger and stronger than Elior, and each calling servants (two at a time, three under Baal): Dagon (trident combos and lunges; the tide, a wave from each wall along the floor, twice in the later phases), Molech (a burning blade; leaping slams that send flame both ways; the furnace, fire marks under Elior that erupt), then Baal (storm-spear combos; a step behind Elior; crescents; chained lightning that follows him). Each god falls on its face before the next comes down (1 Samuel 5:3). When Baal cries out "there was no voice, nor any that answered" (1 Kings 18:26), and the fire of the LORD falls (1 Kings 18:38).
 - **Rewards:** Idolbreaker (a holy greatsword) and the Oath of Carmel; Micaiah's Scroll from Mara; Gauntlets of the High Places and Ashlar Mail in the caches; the Psalm of the High Places in the Phaser build.
 
-The art reuses Chapter X's temple set with ember weather; dedicated sprites and backgrounds for the gods are a follow-up.
+Tiles and props are Chapter X's temple set; the backdrop is its own (`render/envNations.ts`): a red sky under altar smoke, high places burning on their hills, groves, and the gods' halls by firelight. Dedicated sprites for the gods are a follow-up.
 
 **XII — The Time of Trouble**, recommended level 68+, continues from XI's ending or Chapters. It follows Daniel 11:36–12:13: after the gods fall, a man stands up in their place, the King of the North, who "shall exalt himself, and magnify himself above every god" (Daniel 11:36, KJV). Elior withstands him; the victory is not his to take ("yet he shall come to his end, and none shall help him", Daniel 11:45, KJV; then Michael stands up, Daniel 12:1). Six places: the Camp by the Great River, the Tents of His Palace, the Vault of the Sealed Book, the Field of the Sleepers (optional; Shira, keeper of the book of names, is rescued there), the Glorious Holy Mountain and the Palace Between the Seas.
 
@@ -27,7 +27,7 @@ The art reuses Chapter X's temple set with ember weather; dedicated sprites and 
 - **Rewards:** the Firmament Blade (a holy greatsword) and the Lot of the Last Days; Shira's Copy of the Names from Mara; Gauntlets Between the Seas and the Mantle of Fine Linen in the caches; the Psalm of the Firmament in the Phaser build.
 - **Verified by** `remnant-phaser/scripts/north.mjs`.
 
-The art reuses Chapter X's coast and temple set under rain; dedicated sprites and backgrounds are a follow-up (art requests B12, E14).
+Tiles and props are Chapter X's coast and temple set under rain; the backdrop is its own (`render/envNations.ts`): grey violet with one pale break, the holy mountain, the king's tents and spears between two seas. Dedicated sprites are a follow-up (art requests B12, E14).
 
 **XIII — The Stones of Fire**, recommended level 78+, continues from XII's ending or Chapters. It follows Ezekiel 26–28: Tyrus, "the crowning city, whose merchants are princes" (Isaiah 23:8, KJV), on a rock in the midst of the seas, where "they traded the persons of men" (Ezekiel 27:13, KJV). The people the King of the North's host carried off were sold there. Its prince says "I am a God" (28:2) and is "wiser than Daniel" (28:3). Elior withstands him; the fire from the midst of him is what brings him to ashes (28:18). Six places: the Strand Opposite Tyrus, the Fairs of Tyrus, the House of Merchandise, the Holds of Tarshish (optional; Keziah, who kept the market's tally, is rescued there), the Walls of Tyrus and the Seat in the Midst of the Seas.
 
@@ -42,7 +42,7 @@ The art reuses Chapter X's coast and temple set under rain; dedicated sprites an
 - **Rewards:** Fetterbreaker (a fire greatsword) and the Ashes of Tyrus; Keziah's Tally from Mara; the Greaves of Tarshish and the Mail of the Unbought in the caches; the Psalm of the Broken Fetters in the Phaser build, where the Sundered Chains are also kindled (a deeper burn, a longer hook).
 - **Verified by** `remnant-phaser/scripts/tyrus.mjs`.
 
-The art reuses Chapter X's coast set; dedicated sprites and backgrounds are a follow-up (art requests B13, E15).
+Tiles and props are Chapter X's coast set; the backdrop is its own (`render/envNations.ts`): dusk on the sea, the lit walled city on its rock, ships at anchor. Dedicated sprites are a follow-up (art requests B13, E15).
 
 ## Art
 

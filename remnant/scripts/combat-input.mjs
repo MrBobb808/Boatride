@@ -64,10 +64,10 @@ try {
       });
       if (mobile) {
         await page.touchscreen.tap(440, 180);
-        const labels = { j: 'Attack', Shift: 'Dodge', i: 'Parry', Space: 'Jump' };
+        const labels = { j: 'Strike', Shift: 'Dodge', i: 'Parry', Space: 'Jump' };
         const control = label => page.locator('#touch .tc').filter({ has: page.locator('.lbl').filter({ hasText: new RegExp('^' + label + '$') }) });
         await control('Dodge').waitFor({ state: 'visible' });
-        if (extraAttack) await control('Attack').tap();
+        if (extraAttack) await control('Strike').tap();
         await control(labels[key]).tap();
       } else {
         if (extraAttack) await page.keyboard.press('j');

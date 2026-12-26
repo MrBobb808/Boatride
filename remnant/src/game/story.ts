@@ -78,7 +78,9 @@ export const storyHost: {
   endLabels: ((n: number) => { next: string; stay: string; waits?: string } | null) | null;
   afterChapter: ((n: number) => Promise<boolean> | null) | null;
   aside: ((who: string) => string | Promise<void> | null) | null;
-} = { beforeOpening: null, endLabels: null, afterChapter: null, aside: null };
+  /** The host's own words for the {actions} in a line. */
+  fmt: ((text: string) => string) | null;
+} = { fmt: null, beforeOpening: null, endLabels: null, afterChapter: null, aside: null };
 
 export class Story {
   ch2 = new Chapter2(this);
@@ -91,6 +93,7 @@ export class Story {
   rest = new Settlement(this);
   // ---------------------------------------------------------------- helpers
   fmt(text: string) {
+    if (storyHost.fmt) return storyHost.fmt(text);
     const L = (a: Parameters<typeof input.label>[0]) => {
       if (input.lastDevice === 'touch') {
         const names: Record<string, string> = {
@@ -231,7 +234,7 @@ export class Story {
       tb && (tb.remove = true);
     }, 5000);
     G.world.autosave(true);
-    setTimeout(() => G.ui.hint(this.fmt('Move with {move}. Talk to people with {interact}.')), 600);
+    setTimeout(() => G.ui.hint(this.fmt(flag('cold_open') ? 'Talk to people with {interact}.' : 'Move with {move}. Talk to people with {interact}.')), 600);
     setTimeout(() => G.ui.hint(null), 7000);
   }
 

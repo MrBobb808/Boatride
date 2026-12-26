@@ -15,6 +15,7 @@ import { Animator, Chain, drawRibbon } from '../render/skeleton';
 import { type HumanStyle } from '../render/actors';
 import { glow, poly, ellipse, type Ctx } from '../render/draw';
 import { fx, PK } from '../render/fx';
+import { stand } from '../render/stand';
 import { sfx } from '../audio/audio';
 import { G } from './ctx';
 import { approach, clamp, rand, sign } from '../core/math';
@@ -329,7 +330,7 @@ export class Undying extends Enemy {
       ctx.save();
       ctx.translate(this.x, this.y);
       ctx.scale(this.face * this.scale, this.scale);
-      drawHostWings(ctx, this.j.shBX - 1, this.j.shBY + 1, this.state === 'rise' ? 1 : 0.2, this.elite ? '#2e2638' : '#26242e', '#08070c');
+      drawHostWings(ctx, this.j.shBX - 1, this.j.shBY + 1, this.state === 'rise' ? 1 : 0.2, this.elite ? '#4a3d5c' : '#474454', '#08070c');
       ctx.restore();
     }
     if (this.scale !== 1) {
@@ -372,6 +373,9 @@ export class Undying extends Enemy {
 // FALLEN GALE
 // =====================================================================
 
+const WING = [0, 0, -14, -3, -18, 1, -13, 3, -16, 6, -9, 5, -10, 8, 0, 3], GALE_EDGE = '#dfe8fb';
+/** Its cloud: x, y and the two half-widths of each puff. */
+const PUFFS = [0, 0, 7.5, 6, -6, 2.5, 5, 4, -11, 4, 3, 2.2, 5, 2, 4.5, 3.8, -2, -4, 4.5, 3.4];
 export class Gale extends Enemy {
   hoverT = rand(0, 6);
   markX = 0;
@@ -510,16 +514,33 @@ export class Gale extends Enemy {
     ctx.globalAlpha = a;
     ctx.translate(this.x, this.y);
     ctx.scale(this.face, 1);
+    // A pale break in the sky behind it: storm-dark on storm-dark could not be found.
+    glow(ctx, 0, -2, 21, '#9fb4d8', 0.42);
     // Storm-dark wings beating.
     const flap = Math.sin(this.beat);
+    // Its shape is all soft cloud, which any sky swallowed: where the host lights figures from behind, it has an edge.
+    if (stand.rim > 0) {
+      ctx.globalAlpha = a * Math.min(1, stand.rim * 1.5);
+      for (const s of [-1, 1]) {
+        ctx.save();
+        ctx.rotate(0.55 - s * 0.3 + flap * 0.6 * (s > 0 ? 1 : 0.8));
+        ctx.scale(1.25, 1.25);
+        poly(ctx, WING, GALE_EDGE, GALE_EDGE, 2.6);
+        ctx.restore();
+      }
+      for (let i = 0; i < PUFFS.length; i += 4) ellipse(ctx, PUFFS[i], PUFFS[i + 1], PUFFS[i + 2] + 1, PUFFS[i + 3] + 1, 0, GALE_EDGE);
+      ctx.globalAlpha = a;
+    }
     for (const s of [-1, 1]) {
-      const ang = -1.2 + s * 0.15 + flap * 0.6 * (s > 0 ? 1 : 0.8);
+      const ang = 0.55 - s * 0.3 + flap * 0.6 * (s > 0 ? 1 : 0.8);
       ctx.save();
       ctx.rotate(ang);
-      poly(ctx, [0, 0, -14, -3, -18, 1, -13, 3, -16, 6, -9, 5, -10, 8, 0, 3], s > 0 ? '#3a4458' : '#262c3a', '#0a0c12', 0.6);
+      ctx.scale(1.25, 1.25);
+      poly(ctx, WING, s > 0 ? '#5a6884' : '#3c4660', '#0a0c12', 0.6);
       ctx.restore();
     }
     // A knot of cloud with a burning eye.
+    for (let i = 0; i < PUFFS.length; i += 4) ellipse(ctx, PUFFS[i], PUFFS[i + 1], PUFFS[i + 2], PUFFS[i + 3], 0, i ? '#2c3448' : '#222838');
     glow(ctx, 0, 0, 13, '#2a3040', 0.95);
     glow(ctx, -3, 2, 9, '#3a4458', 0.8);
     ctx.globalCompositeOperation = 'lighter';

@@ -169,7 +169,7 @@ try {
     const target = { x: Math.round(vp.width * 0.58), y: Math.round(vp.height * 0.45) };
     const moved = await drag('jump', target.x, target.y);
     assert.ok(Math.abs(moved.cx - target.x) < 2 && Math.abs(moved.cy - target.y) < 2, `${tag}: jump dragged to ${JSON.stringify(moved)}`);
-    // Resize: the per-control slider on Jump, then a pinch on Attack.
+    // Resize: the per-control slider on Jump, then a pinch on Strike.
     await page.evaluate(() => { const i = document.querySelector('[data-k=ed_size]'); i.value = '1.4'; i.dispatchEvent(new Event('input')); });
     const big = await ed('jump');
     assert.ok(Math.abs(big.r / moved.r - 1.4) < 0.03, `${tag}: jump resized`);

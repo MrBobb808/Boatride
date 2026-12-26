@@ -20,16 +20,23 @@ import { islandNotify } from '../ui/island';
 import { icon } from '../ui/icons';
 import { valorTrack } from './valor';
 
+type Mount = 'wall' | 'chain' | 'stand';
+/** Lamps burn this far above the floor they were placed over: the length of a standing lamp's post. */
+const POST = 38;
+
 export class Lamp extends Entity {
   phase = rand(0, 10);
-  /** Hanging lamps swing from a chain in open rooms; bracket lamps sit on walls indoors. */
-  hanging: boolean;
+  /** Bracket lamps sit on walls indoors; in open rooms a lamp hangs from the stone or ledge above it, or stands on a post. */
+  mount: Mount;
+  /** Where a hanging lamp's chain ends: the underside above it, from the lamp's own place. */
+  hook: number;
   /** Its place in the room's row of lamps (the same every visit), for the Lamplighter trophy. */
   index: number;
 
-  constructor(x: number, y: number, hanging: boolean, index = 0) {
+  constructor(x: number, y: number, mount: Mount, index = 0, hook = 0) {
     super(x, y, 10, 14);
-    this.hanging = hanging;
+    this.mount = mount;
+    this.hook = hook;
     this.index = index;
     this.collide = false;
     this.grav = 0;
@@ -56,16 +63,27 @@ export class Lamp extends Entity {
     const x = this.x, y = this.y;
     ctx.save();
     ctx.translate(x, y);
-    if (this.hanging) {
-      // Chain up to the hook, a gentle swing.
-      const sw = Math.sin(t * 1.6) * 0.06;
-      ctx.rotate(sw);
+    if (this.mount === 'chain') {
+      // Chain up to the hook, a gentle swing from it.
+      ctx.translate(0, this.hook);
+      ctx.rotate(Math.sin(t * 1.6) * 0.05);
+      ctx.translate(0, -this.hook);
       ctx.strokeStyle = '#2a2420';
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(0, -14);
-      ctx.lineTo(0, -34);
+      ctx.lineTo(0, this.hook);
       ctx.stroke();
+    } else if (this.mount === 'stand') {
+      // Nothing above to hang from: an iron post with a collar and a foot.
+      ctx.fillStyle = '#2a2420';
+      ctx.fillRect(-1, -3, 2, POST + 2);
+      ctx.fillRect(-2, 1, 4, 2);
+      ctx.fillRect(-3, POST - 3, 6, 1);
+      ctx.fillRect(-4, POST - 2, 8, 2);
+      ctx.fillStyle = '#6a5a48';
+      ctx.fillRect(-1, 3, 1, POST - 6);
+      ctx.fillRect(-4, POST - 2, 8, 1);
     } else {
       // Iron bracket into the wall behind.
       ctx.strokeStyle = '#2a2420';
@@ -276,7 +294,15 @@ export function placeLamps(r: RoomDef) {
       }
       const ly = floor - 3;
       if (floor > 0 && open(x, ly) && open(x, ly - 1) && open(x, ly + 1)) {
-        W.add(new Lamp((x + 0.5) * TILE, ly * TILE + 10, !r.interior, lit++));
+        const y = ly * TILE + 10;
+        // The lamp keeps its place either way: hung if there is stone or a ledge close above, else on a post.
+        let hook = 0;
+        for (let up = 2; up <= 3 && !hook; up++) {
+          const t = g.get(x, ly - up);
+          if (W.solid(t)) hook = (ly - up + 1) * TILE - y;
+          else if (t === T.OneWay) hook = (ly - up) * TILE + 4 - y;
+        }
+        W.add(new Lamp((x + 0.5) * TILE, y, r.interior ? 'wall' : hook ? 'chain' : 'stand', lit++, hook));
       }
     }
     x += step + Math.floor(rng.next() * 5) - 2;

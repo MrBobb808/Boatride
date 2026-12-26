@@ -1306,3 +1306,22 @@ image itself and `ink` the shape beneath, so `setVisible`, `draw` and `destroy` 
 drawing (`LEAD` in player.ts is its smear before that). `Visuals.burst` rows 0 and 1 (hit, crit) are drawn by `Visuals.ink`; rows
 2 and 3 (guard break, parry) and the Unshorn's keep their sheets. `fx.slash` from the shared code goes to the same strokes
 (`artFx.ts`).
+
+## Standing out, and pictures that tell the truth
+
+The design and its numbers are POLISH_PLAN §27.
+
+- `render/stand.ts` (shared): `light` is the room's backlight, set by `game/standOut.ts` from how dark it is drawn and
+  Settings → Backlight; `rim` is the same only while `ClassicLayer.render` paints, so a figure painted for a page or kept as
+  a picture (a portrait, the Wilderness's keeper) is not lit for the room it was made in. The original edition leaves both 0.
+  Sheets take it from `edgeOf` (creatureSprites.ts; a foe's four edges are made together as it is first seen), figures drawn
+  from their joints (a foe with no sheet, the people of the story) from `lightBehind` (stand.ts), old bosses from `pixelShade`, the hero from three more quads.
+- `render/spriteMotion.ts` `LANDS`: when each foe's blow is live. A new foe on a sheet, or a changed blow, needs its row;
+  `scripts/foe-motion.mjs` fails when the strike picture and the blow part.
+- `game/recorded.ts`: the recorded clips laid over the generated effects, by name; credits and licences in
+  `art/incoming/cc0/sound/CREDITS.md`. `scripts/recorded-sound.mjs`.
+- `game/leanTextures.ts` wraps two Phaser calls before the game starts. A canvas made for a texture must come from
+  Phaser's pool with a parent (`CanvasPool.create(textures, …)`): one without is given out again and drawn over.
+- `scripts/shots.mjs <folder> [rooms|horde|watch|home] [ids or n/of]` photographs every place and measures it; a report, not
+  a check. Browser scripts serve `dist/`, or the folder in `DIST`. A build made with `vite build` alone has no version, so
+  the Phaser-only settings hide: use `npm run build`.

@@ -13,6 +13,8 @@ import { DEN_SEED, FEAST_SEED, drawDenWall, drawDenTile } from './env4';
 import { buildParallaxCh4, drawSkyCh4, drawSolidCh4, drawOneWayCh4, drawSpikesCh4, drawLiquidCh4, drawPropCh4, drawLivePropCh4, isCh4, LIVE_CH4, BACKDROP_CH4 } from './env4';
 import { buildParallaxCh6, useRoomCh6, drawSkyCh6, drawSolidCh6, drawOneWayCh6, drawSpikesCh6, drawLiquidCh6, drawPropCh6, drawLivePropCh6, isCh6, LIVE_CH6, BACKDROP_CH6 } from './env6';
 import { fallenSky, fallenParallax, fallenProp, drawFallenLive, FALLEN_LIVE, isFallen, drawSolidFallen, drawOneWayFallen, drawSpikesFallen, drawLiquidFallen } from './fallenEnv';
+import { useRoomGrecia } from './envGrecia';
+import { nationOf, nationAir } from './envNations';
 import { restSky, restParallax, restProp, drawRestLive, REST_LIVE, drawSolidRest, drawOneWayRest } from './envRest';
 import { buildParallaxCh14, useRoomCh14, drawSkyCh14, drawPropCh14, drawLivePropCh14, isCh14, LIVE_CH14, BACKDROP_CH14 } from './env14';
 import { buildParallaxCh5, drawSkyCh5, drawSolidCh5, drawOneWayCh5, drawSpikesCh5, drawLiquidCh5, drawPropCh5, drawLivePropCh5, isCh5, LIVE_CH5, BACKDROP_CH5 } from './env5';
@@ -141,7 +143,7 @@ export const BIOMES: Record<Biome, BiomePal> = {
   // Chapter XIV, the Day of Gog (env14.ts draws their skies, parallax and props).
   unwalled: {
     sky: ['#2a4a7a', '#7aa0c0', '#f0d8a8'], far: '#7a8a9a', mid: '#4a5a3a', near: '#2a3220', fog: '#e8dcc0',
-    stone: '#c8b898', stoneDark: '#7a6a52', cap: '#e8dcc0', capTuft: '#6a8a3a', back: '#5a5040', backLine: '#7a6a52', moon: null,
+    stone: '#c8b898', stoneDark: '#524632', cap: '#e8dcc0', capTuft: '#6a8a3a', back: '#5a5040', backLine: '#7a6a52', moon: null,
     plat: '#a88a5a', ambient: '#2a2a30',
   },
   host: {
@@ -156,7 +158,7 @@ export const BIOMES: Record<Biome, BiomePal> = {
   },
   river: {
     sky: ['#3a6aa0', '#9ac0d0', '#f0ecc0'], far: '#8aa8b0', mid: '#3a6a3a', near: '#1e3a22', fog: '#e8f0d8',
-    stone: '#d8ccb0', stoneDark: '#8a7a5a', cap: '#f0e8d0', capTuft: '#5aa04a', back: '#4a5a44', backLine: '#6a7a5a', moon: null,
+    stone: '#d8ccb0', stoneDark: '#544a34', cap: '#f0e8d0', capTuft: '#5aa04a', back: '#4a5a44', backLine: '#6a7a5a', moon: null,
     plat: '#b8a07a', ambient: '#1e2a2a',
   },
 };
@@ -187,6 +189,13 @@ export function useRoomLook(biome: Biome, seed: number, interior: boolean) {
   look.interior = interior;
   if (isCh6(biome)) useRoomCh6(biome, seed, interior);
   if (isCh14(biome)) useRoomCh14(biome, seed);
+  if (biome === 'grecia') useRoomGrecia(seed);
+}
+
+/** The colours of a room's darkness and haze: its land's, or its own chapter's on the coast Chapters X to XIII share. */
+export function roomAir(biome: Biome, seed: number): { readonly ambient: string; readonly fog: string } {
+  const n = biome === 'grecia' ? nationOf(seed) : 10;
+  return n === 10 ? BIOMES[biome] : nationAir(n);
 }
 
 /** Bakes done on the spot, in a frame, because nothing prepared them (debug API and browser checks). */
@@ -681,10 +690,12 @@ export class TileCache {
       return;
     }
     const v = hash2(tx, ty, this.seed);
-    // depth from exposed surface → darker inside the mass
+    // depth from exposed surface → darker inside the mass. The corners count too: without them the
+    // ground under a pillar is "deep" and turns black beside a lit floor, like a pit.
     let depth = 4;
     for (let d = 1; d <= 3; d++) {
-      if (!solid(tx, ty - d) || !solid(tx - d, ty) || !solid(tx + d, ty) || !solid(tx, ty + d)) {
+      if (!solid(tx, ty - d) || !solid(tx - d, ty) || !solid(tx + d, ty) || !solid(tx, ty + d) ||
+        !solid(tx - d, ty - d) || !solid(tx + d, ty - d) || !solid(tx - d, ty + d) || !solid(tx + d, ty + d)) {
         depth = d - 1;
         break;
       }
@@ -723,11 +734,14 @@ export class TileCache {
     if (t === T.Seal) base = '#7a5a28';
     if (t === T.Wood) base = pal.plat;
     const dark = mix(base, pal.stoneDark, Math.min(1, depth / 3 + 0.1));
-    ctx.fillStyle = mix(dark, '#000000', v * 0.12);
+    // Chapter XIV is in daylight, where a shade per tile shows as a checkerboard: inside, its hills are laid earth.
+    const earth = depth >= 2 && t !== T.Seal && t !== T.Wood && isCh14(this.biome);
+    ctx.fillStyle = earth ? dark : mix(dark, '#000000', v * 0.12);
     ctx.fillRect(x, y, TILE, TILE);
-    if (depth <= 1) {
-      // Block masonry on visible faces.
-      ctx.strokeStyle = rgba('#000000', 0.32);
+    if (earth) drawEarth(ctx, tx, ty);
+    if (depth <= 1 || (earth && depth === 2)) {
+      // Block masonry on visible faces; its joints fade out into the earth.
+      ctx.strokeStyle = rgba('#000000', earth ? 0.1 : 0.32);
       ctx.lineWidth = 0.7;
       ctx.beginPath();
       const off = ty % 2 ? 0 : 8;
@@ -738,8 +752,10 @@ export class TileCache {
       ctx.moveTo(x + ((off + 8) % 16), y + 8);
       ctx.lineTo(x + ((off + 8) % 16), y + 16);
       ctx.stroke();
-      ctx.fillStyle = rgba('#ffffff', 0.04 + v * 0.04);
-      ctx.fillRect(x + 1, y + 1, 6, 2);
+      if (!earth) {
+        ctx.fillStyle = rgba('#ffffff', 0.04 + v * 0.04);
+        ctx.fillRect(x + 1, y + 1, 6, 2);
+      }
     }
     const up = solid(tx, ty - 1), dn = solid(tx, ty + 1), lf = solid(tx - 1, ty), rt = solid(tx + 1, ty);
     if (!up) {
@@ -813,6 +829,37 @@ export class TileCache {
       ctx.lineTo(x + 14, y + 6);
       ctx.stroke();
     }
+  }
+}
+
+/** The top of the k-th bed of earth at a world x: a smooth line, so it runs on through every tile it crosses. */
+const bedY = (k: number, wx: number) => Math.round(k * 17 + Math.sin(wx * 0.017 + k * 1.7) * 5 + Math.sin(wx * 0.061 + k * 2.9) * 1.5);
+
+/** Beds of earth with a stone here and there, over a tile's plain fill (baked into the room's pieces). */
+function drawEarth(ctx: Ctx, tx: number, ty: number) {
+  const x = tx * TILE, y = ty * TILE;
+  for (let k = Math.floor((y - 7) / 17) - 1; k * 17 < y + TILE + 7; k++) {
+    const tone = hash2(k, 7, 1401);
+    const tint = tone < 0.5 ? rgba('#000000', tone * 0.2) : rgba('#ffe8c0', (tone - 0.5) * 0.14);
+    for (let i = 0; i < TILE; i += 2) {
+      const top = bedY(k, x + i), a = Math.max(y, top), b = Math.min(y + TILE, bedY(k + 1, x + i));
+      if (b <= a) continue;
+      ctx.fillStyle = tint;
+      ctx.fillRect(x + i, a, 2, b - a);
+      if (top < y) continue;
+      ctx.fillStyle = rgba('#000000', 0.2);
+      ctx.fillRect(x + i, top, 2, 1);
+      if (top + 1 >= y + TILE) continue;
+      ctx.fillStyle = rgba('#ffe8c0', 0.07);
+      ctx.fillRect(x + i, top + 1, 2, 1);
+    }
+  }
+  if (hash2(tx, ty, 1402) < 0.13) {
+    const w = 3 + Math.floor(hash2(tx, ty, 1403) * 3), sx = x + 1 + Math.floor(hash2(tx, ty, 1404) * (13 - w)), sy = y + 3 + Math.floor(hash2(tx, ty, 1405) * 9);
+    ctx.fillStyle = rgba('#000000', 0.25);
+    ctx.fillRect(sx, sy + 1, w + 1, 2);
+    ctx.fillStyle = rgba('#ffe8c0', 0.2);
+    ctx.fillRect(sx, sy, w, 2);
   }
 }
 

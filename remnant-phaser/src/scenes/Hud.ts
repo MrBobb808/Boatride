@@ -5,7 +5,8 @@
 // page where its lanes are. Buttons stand where hud/touchPlan.ts puts them, upright on a solid deck below the world.
 import Phaser from 'phaser';
 import { RANKS, type PlayableHero } from '../game/style';
-import { buttonFace, heavyButtonFor, HERO_ICON } from '../game/moveInfo';
+import { buttonFace, controlName, heavyButtonFor, HERO_ICON } from '../game/moveInfo';
+import { storyHost } from '../../../remnant/src/game/story';
 import { xpToNext, type RoomDef } from '../shared';
 import { SKILLS, SLOTS, isFormSkill, skillSlots } from '../game/abilities';
 import { heroLevel, formLevel } from '../game/archer';
@@ -163,6 +164,7 @@ export class Hud extends Phaser.Scene {
 
   create() {
     this.world.controls.flush();
+    storyHost.fmt = (text) => this.keyNames(text);
     // A full page (the pause menu, a stall) covers everything, so neither scene is drawn behind it. The Hud is made
     // again when the phone is turned, so it takes the hook up as things stand.
     const shown = (page: boolean) => { for (const sc of [this.world, this]) sc.scene.setVisible(!page); };
@@ -321,8 +323,14 @@ export class Hud extends Phaser.Scene {
     }
     const goal = this.guideChip!;
     goal.setText(guide ? `${guide.point.x > p.x + 8 ? '→' : guide.point.x < p.x - 8 ? '←' : guide.point.y < p.feet - 40 ? '↑' : '↓'}  ${guide.target.label}` : 'What now?').setVisible(story && settings.guide !== false && !w.classic.bossActive && !(up && this.coachAction));
+    if (goal.visible) {
+      // It gives way, as the buttons do, when the hero stands behind it.
+      const v = w.cameras.main.worldView, z = w.cameras.main.zoom, hx = (p.x - v.x) * z, hy = (p.feet - 24 - v.y) * z;
+      const over = hx > lx - 14 * z && hx < lx + goal.width + 14 * z && hy > y - 30 * z && hy < y + goal.height + 30 * z;
+      goal.setAlpha(Phaser.Math.Linear(goal.alpha, over ? 0.25 : 1, 0.18));
+    }
     if (goal.visible) { goal.setPosition(lx, y); box(hudBoxes.chip, lx, y, goal.width, goal.height); y += goal.height + 8 * k; } else box(hudBoxes.chip, 0, 0, 0, 0);
-    this.tellLanes(y / px, lx / px, bossOn, up, touch);
+    this.tellLanes(y / px, lx / px, bossOn, up, touch, (bx + bw) / px + 12, W / px - (this.menuBtn.x - 36 * k) / px, this.roomText.alpha > 0.05 && !bossOn && !inScene);
     if (this.roomText.alpha > 0) {
       // Sideways between the status and the pause button; upright at the foot of the world, over the row of keys if there is one.
       const right = up ? W - Math.max(safe.right, 12) * px : this.menuBtn.x - 36 * k, lane = right - (up ? Math.max(safe.left, 12) * px : bx + bw + 14 * k);
@@ -419,14 +427,15 @@ export class Hud extends Phaser.Scene {
   }
 
   /** Where the page's own lines may stand (styles.css: toasts, banners, hints, captions), told only when it changes. */
-  private tellLanes(top: number, left: number, boss: boolean, up: boolean, touch: boolean) {
-    const px = this.px, W = this.scale.width / px, H = this.scale.height / px, deck = hudBoxes.deck / px, key = `${Math.round(top)},${Math.round(left)},${boss},${up},${touch},${W},${H},${deck},${settings.leftHanded}`;
+  private tellLanes(top: number, left: number, boss: boolean, up: boolean, touch: boolean, hintL: number, hintR: number, named: boolean) {
+    const px = this.px, W = this.scale.width / px, H = this.scale.height / px, deck = hudBoxes.deck / px, key = `${Math.round(top)},${Math.round(left)},${boss},${up},${touch},${W},${H},${deck},${settings.leftHanded},${Math.round(hintL)},${named}`;
     if (key === this.lanes) return;
     this.lanes = key;
     const ui = document.getElementById('ui');
     if (!ui) return;
     const set = (n: string, v: number) => ui.style.setProperty(n, Math.round(v) + 'px');
-    set('--lane-t', top); set('--lane-l', left); set('--deck', deck); set('--hint-t', safe.top + (boss ? 74 : 12));
+    set('--lane-t', top); set('--lane-l', left); set('--deck', deck); // A lesson stands between the status and the pause button, under the place's name while that is told.
+    set('--hint-t', safe.top + (boss ? 74 : named ? 44 : 12)); set('--hint-l', hintL); set('--hint-r', hintR);
     // A boss's words stand left of the buttons sideways, over the deck upright.
     set('--say-r', touch && !up ? W - safe.right - (894 - 496) * planUnit(W, H) : W);
     // A banner stands between the news and the buttons.
@@ -478,19 +487,28 @@ export class Hud extends Phaser.Scene {
     g.clear();
     this.pipCount = 0;
     if (G.inCutscene || this.paused || w.player.dead) return;
-    const ents = w.classic.ents, cam = w.cameras.main, v = cam.worldView, k = this.k;
+    const ents = w.classic.ents;
     const pulse = 0.7 + Math.sin(this.time.now / 90) * 0.3;
     for (let i = 0; i < ents.length && this.pipCount < MAX_PIPS; i++) {
       const e = ents[i] as Entity & { aiming?: () => boolean };
       if (!e.isFoe || e.dying || e.remove || !e.aiming?.()) continue;
-      const sx = (e.x - v.x) * cam.zoom, sy = (e.y - e.body.h * 0.6 - v.y) * cam.zoom;
-      if (sx > 0 && sx < this.scale.width && sy > 0 && sy < this.worldH) continue;
-      if (!this.toEdge(sx, sy, 22 * k)) continue;
+      this.pip(g, e.x, e.y - e.body.h * 0.6, TELL.dodge, pulse);
+    }
+    // The boss itself out of view (a phone held upright shows little to either side): a steady pip, red as it strikes.
+    const b = w.boss ?? w.cboss ?? w.classic.boss;
+    if (b && w.bossView && b.state !== 'dormant' && b.state !== 'intro' && !(b as { dying?: boolean }).dying) this.pip(g, b.x, w.player.feet - 40, b.state === 'attack' ? TELL.dodge : BONE, b.state === 'attack' ? pulse : 0.6);
+  }
+  private pip(g: Phaser.GameObjects.Graphics, wx: number, wy: number, color: number, pulse: number) {
+    const cam = this.world.cameras.main, v = cam.worldView, k = this.k;
+    {
+      const sx = (wx - v.x) * cam.zoom, sy = (wy - v.y) * cam.zoom;
+      if (sx > 0 && sx < this.scale.width && sy > 0 && sy < this.worldH) return;
+      if (!this.toEdge(sx, sy, 22 * k)) return;
       const { x, y, ang } = this.edgeAt, c = Math.cos(ang), sn = Math.sin(ang);
       // The wedge: its point toward the foe, 11 px out, 7 either side.
       const tx = x + c * 11 * k, ty = y + sn * 11 * k, lx = x - sn * 7 * k - c * 3 * k, ly = y + c * 7 * k - sn * 3 * k, rx = x + sn * 7 * k - c * 3 * k, ry = y - c * 7 * k - sn * 3 * k;
-      g.fillStyle(TELL.dodge, 0.18 * pulse).fillCircle(x, y, 15 * k);
-      g.fillStyle(TELL.dodge, 0.7 + 0.3 * pulse).lineStyle(1.6 * k, 0x16060a, 1);
+      g.fillStyle(color, 0.18 * pulse).fillCircle(x, y, 15 * k);
+      g.fillStyle(color, 0.7 + 0.3 * pulse).lineStyle(1.6 * k, 0x16060a, 1);
       g.fillTriangle(tx, ty, lx, ly, rx, ry).strokeTriangle(tx, ty, lx, ly, rx, ry);
       g.lineStyle(2 * k, 0xfff1d0, 0.9).lineBetween(lx + c * 2 * k, ly + sn * 2 * k, rx + c * 2 * k, ry + sn * 2 * k);
       this.pipXY[this.pipCount * 2] = x; this.pipXY[this.pipCount * 2 + 1] = y;
@@ -596,7 +614,7 @@ export class Hud extends Phaser.Scene {
       left: ['the stick', 'A / ←', 'the stick'], right: ['the stick', 'D / →', 'the stick'], chain: ['Hook', 'Y', '↓ + △ / Y'], down: ['the stick down', 'S / ↓', 'down'], up: ['the stick up', 'W / ↑', 'up'],
     };
     const i = dev === 'touch' ? 0 : dev === 'keyboard' ? 1 : 2;
-    return text.replace(/\{(\w+)\}/g, (_m, a: string) => names[a]?.[i] ?? a);
+    return text.replace(/\{(\w+)\}/g, (_m, a: string) => names[a]?.[i] ?? controlName(a as Action, this.world.player.hero));
   }
 
   toast(text: string) { G.ui?.toast(text); }
@@ -684,7 +702,13 @@ export class Hud extends Phaser.Scene {
       case 'switch': return touch && echoes && fight && p.hero !== 'uri';
       case 'heavy': return touch && heavyButtonFor(p.hero) && (fight || this.coachAction === 'heavy');
       case 'parry': return touch && fight;
-      case 'skill1': case 'skill2': case 'skill3': return fight && (touch || !!skillSlots(s)[Number(a[5]) - 1]);
+      case 'skill1': case 'skill2': case 'skill3': {
+        if (!fight) return false;
+        const slots = skillSlots(s);
+        if (slots[Number(a[5]) - 1]) return true;
+        // An empty one only where it can be filled (its press says where), or with Smart buttons off.
+        return touch && (!smart || (!!s.flags.relic_taken && s.abilities.length > (slots[0] ? 1 : 0) + (slots[1] ? 1 : 0) + (slots[2] ? 1 : 0)));
+      }
       case 'heal': return !smart || (s.balm + wildVials() > 0 && p.hp < p.maxHp);
       // A gauge shows while it fills in a fight, and whenever it is full.
       case 'transform': return formLevel(s) >= 25 && (!smart || p.mantleT > 0 || p.formT > 0 || (s.mantle ?? 0) >= 100 || (fight && (s.mantle ?? 0) > 0));

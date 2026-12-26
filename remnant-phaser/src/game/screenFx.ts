@@ -6,6 +6,7 @@
 import Phaser from 'phaser';
 import { settings } from '../classic/shim/settings';
 import type { World } from '../scenes/World';
+import { nationOf } from '../../../remnant/src/render/envNations';
 import { LensController, registerLens } from './lensFx';
 
 /** Each form's tint in the lens (red, green, blue multipliers). */
@@ -40,6 +41,10 @@ const GRADES: Record<string, Grade> = {
   plague: { sat: -0.1, con: 0.05, tint: [0.97, 1.05, 0.9] },
   cinders: { sat: 0.08, con: 0.08, tint: [1.1, 0.96, 0.85] },
   grecia: { sat: -0.12, con: 0.08, tint: [0.92, 1, 1.06] },
+  // Chapters XI to XIII stand on the same coast under skies of their own (render/envNations.ts).
+  grecia11: { sat: -0.14, con: 0.06, tint: [1.04, 0.99, 0.95] },
+  grecia12: { sat: -0.14, con: 0.07, tint: [0.97, 0.98, 1.05] },
+  grecia13: { sat: 0.04, con: 0.05, tint: [1.05, 0.99, 0.97] },
   unwalled: { sat: 0.04, con: 0.03, tint: [1.04, 1.01, 0.95] },
   host: { sat: -0.06, con: 0.07, tint: [1.06, 0.98, 0.9] },
   shaking: { sat: 0.06, con: 0.09, tint: [1.1, 0.95, 0.86] },
@@ -121,9 +126,9 @@ export class ScreenFx {
   }
 
   /** The place's grade, worked out once as the room loads. */
-  room(biome: string) {
+  room(biome: string, seed = 0) {
     this.biome = biome;
-    const g = GRADES[biome] ?? NONE;
+    const n = biome === 'grecia' ? nationOf(seed) : 10, g = GRADES[n === 10 ? biome : biome + n] ?? NONE;
     this.base = chain(sat(g.sat), con(g.con), mat(g.tint[0], g.tint[1], g.tint[2]));
     this.cineM = chain(this.base, sat(-0.22), con(0.14), mat(0.97, 0.97, 0.97));
     this.waterM = chain(this.base, sat(-0.15), mat(0.78, 0.98, 1.12, [0, 6, 14]));

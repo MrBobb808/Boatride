@@ -11,6 +11,7 @@ import { RNG, hash2 } from '../core/math';
 import { TILE, T, type EntDef } from '../game/tiles';
 import { flag } from '../game/ctx';
 import { blob, tier, wrapNoise, fillRidge, strokeRidge, solidify } from './env4';
+import { nationOf, nationSky, nationParallax, seaRain } from './envNations';
 import type { BiomePal, Layer } from './environment';
 
 type Decor = Extract<EntDef, { t: 'decor' }>;
@@ -68,8 +69,13 @@ function skyFill(ctx: Ctx, kind: 'tempest' | 'deep', w: number, h: number) {
   ctx.fillRect(0, 0, w, h);
 }
 
+/** The live room's chapter: XI to XIII stand on this coast's stones under skies of their own (envNations.ts). */
+let nation: ReturnType<typeof nationOf> = 10;
+export function useRoomGrecia(seed: number) { nation = nationOf(seed); }
+
 /** The storm over the coast: drifting cloud banks, slanting rain, and now and then the lightning. */
 export function greciaSky(ctx: Ctx, w: number, h: number, interior: boolean, t: number) {
+  if (nation !== 10) return nationSky(ctx, nation, w, h, interior, t);
   const k = h / 720;
   if (interior) {
     skyFill(ctx, 'deep', w, h);
@@ -118,20 +124,7 @@ export function greciaSky(ctx: Ctx, w: number, h: number, interior: boolean, t: 
       ctx.stroke();
     }
   }
-  // rain, slanting in the wind
-  if (tier() > 0) {
-    ctx.strokeStyle = 'rgba(190,210,220,0.18)';
-    ctx.lineWidth = Math.max(1, k);
-    ctx.beginPath();
-    const n2 = tier() === 2 ? 70 : 40;
-    for (let i = 0; i < n2; i++) {
-      const x = (hash2(i, 97) * w + t * 260 * k) % (w + 40 * k) - 20 * k;
-      const y = (hash2(i, 98) * h + t * 900 * k) % h;
-      ctx.moveTo(x, y);
-      ctx.lineTo(x - 10 * k, y + 26 * k);
-    }
-    ctx.stroke();
-  }
+  seaRain(ctx, w, h, t);
 }
 
 // ---------------------------------------------------------------- scenery pieces
@@ -297,7 +290,8 @@ interface Builder {
 
 /** Room place in its chapter: 0 harbour, 1 colonnade, 2 sunken temple, 3 library, 4 cliffs, 5 throne. */
 export function greciaParallax(b: Builder, interior: boolean) {
-  const { mk, scatter, seed, slot, pal } = b;
+  const { mk, scatter, seed, slot, pal } = b, n = nationOf(seed);
+  if (n !== 10) return nationParallax(b, n, interior);
   if (interior) return slot === 3 ? library(b) : sunken(b);
   const RIM = rgba('#c8dcff', 0.45), harbour = slot === 0, cliffs = slot === 4 || slot === 5;
   // L0: the open sea, islands with their temples, and the horned citadel on its cliff.
@@ -913,7 +907,7 @@ export function drawGreciaLive(ctx: Ctx, e: Decor, t: number) {
       break;
     }
     case 'grecia_gate': {
-      if (flag('ch10_boundary_open')) break;
+      if (flag(`ch${nation}_boundary_open`)) break;
       // the storm wall: wind-driven spray between the pylons, lightning crawling in it
       const a = 0.28 + 0.08 * Math.sin(t * 2.4);
       ctx.fillStyle = rgba('#8ab0c8', a);

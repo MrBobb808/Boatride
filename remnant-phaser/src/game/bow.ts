@@ -5,7 +5,7 @@ import type { Player } from './player';
 import type { Dawn } from './dawn';
 import type { Element } from '../../../remnant/src/game/power';
 import { trank, bowElement } from './archer';
-import { spriteFrame, isSpriteWindup } from '../../../remnant/src/render/spriteMotion';
+import { spriteFrame, isSpriteWindup, strikeAt } from '../../../remnant/src/render/spriteMotion';
 import { G } from '../classic/shim/ctx';
 import { InkImage, blowTint, inkFrame } from './inkBlows';
 import { settings } from '../classic/shim/settings';
@@ -39,7 +39,7 @@ const GLOW = [0xe8dcc0, 0x9fd8ff, 0xff8a3a, 0xa0deff, 0xb08aff, 0xffe6a8, 0x8a4a
 /** Perfect Draw: releasing a draw in this window (seconds held) looses a perfect shot. */
 const PERFECT = [0.62, 0.8] as const, PERFECT_WIDE = [0.58, 0.85] as const;
 /** A classic foe's body, as her arrows read it (pinning, interrupts, bosses). */
-type Body = { isBoss?: boolean; maxHp?: number; state?: string; st?: number; staggered?: number; stagger?: () => void; glintAt?: number; anim?: { u: number }; body?: { vx: number } };
+type Body = { kind?: string; clawT?: number; isBoss?: boolean; maxHp?: number; state?: string; st?: number; staggered?: number; stagger?: () => void; glintAt?: number; anim?: { u: number }; body?: { vx: number } };
 const bodyOf = (f: FoeLike) => (f as FoeLike & { e?: Body }).e;
 /** True Aim: the range where her shots land hardest. */
 /** How far past a foe's edge the dagger reaches: a short step in. */
@@ -60,7 +60,7 @@ function windingUp(e: Body | undefined) {
   if (e.glintAt !== undefined && G.time - e.glintAt < 0.12) return true;
   if (!e.state) return false;
   const u = e.anim?.u ?? Math.min(1, (e.st ?? 0) / 0.7);
-  return isSpriteWindup(e.state, spriteFrame(e.state, u, e.body?.vx ?? 0, 0, e.state === 'smash' ? 0.64 : e.state === 'slam' ? 0.7 : 0.55));
+  return isSpriteWindup(e.state, spriteFrame(e.state, u, e.body?.vx ?? 0, 0, strikeAt(e.kind ?? '', e.state, e.clawT)));
 }
 /** Columns of the arrow sheet (C06): plain, charged, then one per element, then light. Row 2 holds the same arrows stuck in the ground. */
 const ARROW_FRAME: Record<Element, number> = { fire: 2, frost: 3, storm: 4, holy: 5, shadow: 6, blood: 2 };

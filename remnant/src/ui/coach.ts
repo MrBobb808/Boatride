@@ -70,7 +70,7 @@ const done = (id: string) => !!s().coached?.[id];
 export function addLesson(l: Lesson) { if (!LESSONS.some((x) => x.id === l.id)) LESSONS.unshift(l); }
 
 export const LESSONS: Lesson[] = [
-  { id: 'combo', title: 'Combos', text: 'Press Attack again as each strike lands: three in a row make a full combo.', act: 'attack', touch: 'Attack', icon: 'attack',
+  { id: 'combo', title: 'Combos', text: 'Strike again as each blow lands: three in a row make a full combo.', act: 'attack', touch: 'Strike', icon: 'attack',
     steps: ['Land a 3-hit combo'], ready: foeNear, progress: () => (p().comboHits >= 3 ? 1 : 0) },
   { id: 'dodge', title: 'Dodge', text: 'Dodge to slip through a blow. You cannot be hurt mid-dodge.', act: 'dodge', touch: 'Dodge', icon: 'dodge',
     steps: ['Dodge once'], ready: () => done('combo') && foeNear(), progress: () => (p().state === 'dodge' || p().state === 'airdash' ? 1 : 0) },

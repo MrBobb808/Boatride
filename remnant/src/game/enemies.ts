@@ -236,6 +236,10 @@ export abstract class Enemy extends Entity {
   hurtT = 0;
   impactDir = 0;
   impactForce = 0;
+  /** Strides taken: a drawn foe's feet keep to the ground it covers (render/creatureSprites.ts). */
+  walkPhase = 0;
+  /** The picture last drawn, of a foe that has a sheet: 0 ready, 1 stride, 2 winding up, 3 striking. */
+  shown = 0;
   airborne = false;
   superArmor = false;
   target: Entity | null = null;
@@ -356,6 +360,7 @@ export abstract class Enemy extends Entity {
     }
     if (this.tempo !== 1 && !this.dying) dt *= this.tempo;
     this.st += dt;
+    this.walkPhase += dt * clamp(Math.abs(this.body.vx) / (0.2 * this.body.h), 4, 9);
     this.flash = Math.max(0, this.flash - dt);
     this.hpBarT = Math.max(0, this.hpBarT - dt);
     this.attackCd = Math.max(0, this.attackCd - dt);
@@ -482,6 +487,8 @@ export abstract class Enemy extends Entity {
     if (h.stop) G.world.hitstop(h.stop * (h.kind === 'echo' ? 0.3 : 1));
     if (this.hp <= 0) {
       this.hp = 0;
+      // The last blow carries the body with it (one waiting to be cleansed kneels where it is).
+      if (!this.heavyBody && !h.noKnock && !this.purifiable) this.body.vx = h.kx * (this.tank ? 0.3 : 0.8);
       this.die(h);
       return true;
     }
@@ -535,6 +542,8 @@ export abstract class Enemy extends Entity {
     if (this.poise <= 0) this.stagger();
     else {
       this.hurtT = 0.5;
+      this.impactDir = -this.face;
+      this.impactForce = 1;
       this.setState('hurt', 'hurt', 0.02);
       this.body.vx = -this.face * 140;
     }

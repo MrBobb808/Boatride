@@ -15,11 +15,12 @@ import { approach, clamp, rand } from '../core/math';
 import { glow, rgba, type Ctx } from '../render/draw';
 import { sfx } from '../audio/audio';
 import { lighting } from '../render/lighting';
+import { stand } from '../render/stand';
 
 /** Telegraph (coil), dart speed and reach, the bite window, and the rest between attacks. */
 export const EEL = { coil: 0.62, dartV: 420, reach: 170, sight: 190, bite: 0.32, rest: [1.4, 2.2] as const };
 const C = { body: '#1c3a3e', back: '#10262a', belly: '#6f9a86', fin: '#2e5a5a', line: '#061012', glow: '#7fffd4', eye: '#e8ff8a' };
-const N = 12;
+const N = 12, EDGE = '#d6fff0';
 const SPOT = 'rgba(127,255,212,0.75)';
 const DASH = [4, 3];
 const NODASH: number[] = [];
@@ -186,15 +187,18 @@ export class Eel extends Enemy {
     const nx = d > 0.5 ? -dy / d : 0, ny = d > 0.5 ? dx / d : 1;
     const wave = this.state === 'dart' ? 1.5 : this.state === 'coil' ? 0.6 : 3;
     ctx.lineCap = 'round';
-    for (let pass = 0; pass < 3; pass++) {
-      ctx.strokeStyle = pass === 0 ? C.line : pass === 1 ? C.body : C.belly;
+    // Out of its lair it is lit from behind, where the host lights figures so; in it, it stays hidden.
+    const lit = stand.rim > 0 && this.state !== 'lurk';
+    for (let pass = lit ? -1 : 0; pass < 3; pass++) {
+      ctx.globalAlpha = pass < 0 ? fade * Math.min(1, stand.rim * 1.5) : fade;
+      ctx.strokeStyle = pass < 0 ? EDGE : pass === 0 ? C.line : pass === 1 ? C.body : C.belly;
       let px = lx, py = ly;
       for (let i = 1; i <= N; i++) {
         const u = i / N;
         const w = Math.sin(t * 9 - u * 6) * wave * Math.sin(u * Math.PI) * s;
         const x = lx + dx * u + nx * w, y = ly + dy * u + ny * w;
         const thick = (2.5 + u * 4.5) * s;
-        ctx.lineWidth = pass === 0 ? thick + 2 : pass === 1 ? thick : Math.max(1, thick * 0.35);
+        ctx.lineWidth = pass < 0 ? thick + 4 : pass === 0 ? thick + 2 : pass === 1 ? thick : Math.max(1, thick * 0.35);
         // The pale belly runs along the underside.
         const o = pass === 2 ? thick * 0.3 : 0;
         ctx.beginPath(); ctx.moveTo(px + nx * o, py + ny * o); ctx.lineTo(x + nx * o, y + ny * o); ctx.stroke();
@@ -214,6 +218,14 @@ export class Eel extends Enemy {
     ctx.rotate(a);
     ctx.scale(s, Math.cos(a) < 0 ? -s : s);
     const jaw = this.jaw * 0.6;
+    if (lit) {
+      ctx.globalAlpha = fade * Math.min(1, stand.rim * 1.5);
+      ctx.strokeStyle = EDGE; ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-6, -5); ctx.lineTo(4, -5); ctx.lineTo(11, -1); ctx.lineTo(4, 1); ctx.lineTo(-6, 4);
+      ctx.stroke();
+      ctx.globalAlpha = fade;
+    }
     ctx.fillStyle = C.line;
     ctx.beginPath();
     ctx.moveTo(-6, -5); ctx.lineTo(4, -5); ctx.lineTo(11, -1); ctx.lineTo(4, 1); ctx.lineTo(-6, 4);

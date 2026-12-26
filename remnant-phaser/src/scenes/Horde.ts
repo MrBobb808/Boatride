@@ -5,6 +5,7 @@
 import '../../../remnant/src/ui/styles.css';
 import '../../../remnant/src/ui/kit.css';
 import Phaser from 'phaser';
+import { installRecorded } from '../game/recorded';
 import { loadSave, newSave, writeSave, gainXp, stats, type PhaserSave } from '../game/save';
 import { settleDay } from '../game/day';
 import { dayTold } from '../game/posts';
@@ -279,6 +280,7 @@ export class Horde extends Phaser.Scene {
 
   create() {
     finishLateArt(this);
+    installRecorded();
     this.save = (loadSave() as PhaserSave | null) ?? (newSave(false) as PhaserSave);
     if (!this.save.archer) this.save.archer = newArcher(this.save);
     // A monarch's legendary spoil carries the powers of the hero fighting (Uri's or Barak's in Elior's kinds of gear).

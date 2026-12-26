@@ -118,3 +118,5 @@ ultimates.mjs
 third-forms.mjs
 form-crash.mjs
 ink-blows.mjs
+recorded-sound.mjs
+foe-motion.mjs

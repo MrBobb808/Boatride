@@ -177,6 +177,8 @@ export class AudioEngine {
 
   env(g: GainNode, t: number, a: number, peak: number, dec: number, sustain = 0, rel = 0) {
     const p = g.gain;
+    // A new gain stands at 1: a sound that begins between two samples played its first at full volume, a click.
+    p.value = 0;
     p.setValueAtTime(0.0001, t);
     p.linearRampToValueAtTime(peak, t + a);
     if (sustain > 0) {
@@ -255,6 +257,12 @@ export class AudioEngine {
   /** Counters for the debug API and tests: effects played, and dropped by the budget. */
   stats = { played: 0, dropped: 0 };
 
+  /**
+   * A host build's recordings (the Phaser build's game/recorded.ts): plays what it has for an effect and says how much
+   * of the generated one to keep under it (1: it has none, 0: the recording stands alone).
+   */
+  recorded: ((name: string, t: number, v: number, p: number, pan: number) => number) | null = null;
+
   /** Play a named effect. pan in -1..1, vol multiplier, pitch multiplier. */
   play(name: string, o: { pan?: number; vol?: number; pitch?: number; gap?: number } = {}) {
     if (!this.ready || !this.ctx || this.ctx.state !== 'running') return;
@@ -282,7 +290,9 @@ export class AudioEngine {
     for (let i = 0; i < VOICE_CAP; i++) if (nowMs - this.starts[i] < VOICE_WINDOW) crowd++;
     const v = (o.vol ?? 1) * (crowd > VOICE_CAP / 2 ? 1 - (crowd - VOICE_CAP / 2) / VOICE_CAP : 1);
     try {
-      fn(this, this.ctx.currentTime + 0.005, v, o.pitch ?? 1, o.pan ?? 0);
+      const t = this.ctx.currentTime + 0.005, p = o.pitch ?? 1, pan = o.pan ?? 0;
+      const keep = this.recorded ? this.recorded(name, t, v, p, pan) : 1;
+      if (keep > 0) fn(this, t, v * keep, p, pan);
     } catch {
       /* never let audio break the game */
     }
@@ -405,6 +415,10 @@ export const SFX: Record<string, SfxFn> = {
   stepAsh(a, t, v, p, pan) {
     const d = a.out(pan, 0.03);
     a.noiseHit(t, 0.09, d, 'highpass', 1800 * p, 0.6, 0.08 * v, undefined, 0.01);
+  },
+  stepGrass(a, t, v, p, pan) {
+    const d = a.out(pan, 0.03);
+    a.noiseHit(t, 0.07, d, 'bandpass', 1900 * p, 0.9, 0.1 * v, 700);
   },
   jump(a, t, v, p, pan) {
     const d = a.out(pan, 0.1);

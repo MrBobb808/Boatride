@@ -38,7 +38,7 @@ export function addTechniques(rows: () => Technique[]) { hostTechniques = rows; 
 
 /** Text with its {action} marks as key caps, in the words of the device in hand. */
 export const caps = (text: string, name: (a: Action) => string) => text.split(/(\{\w+\})/).filter(Boolean).map((t) => (/^\{\w+\}$/.test(t) ? h('span', { class: 'cap mv-key' }, name(t.slice(1, -1) as Action)) : t));
-const TOUCH: Partial<Record<Action, string>> = { attack: 'Attack', heavy: 'hold Attack', dodge: 'Dodge', parry: 'Parry', up: 'stick up', down: 'stick down', jump: 'Jump', sub: 'Sub', transform: 'Mantle', ultimate: 'Super', chain: 'Chains' };
+const TOUCH: Partial<Record<Action, string>> = { attack: 'Strike', heavy: 'hold Strike', dodge: 'Dodge', parry: 'Parry', up: 'stick up', down: 'stick down', jump: 'Jump', sub: 'Sub', transform: 'Mantle', ultimate: 'Super', chain: 'Chains' };
 const controlOf = (a: Action) => (input.lastDevice === 'touch' ? TOUCH[a] ?? a : input.label(a));
 
 function moves() {

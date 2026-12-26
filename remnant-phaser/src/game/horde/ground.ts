@@ -272,7 +272,7 @@ export class Terrain {
       const hides = (hy < m.ay && hy > m.ay - Math.max(46, m.h * 0.95) && Math.abs(hx - m.ax) < Math.max(24, m.w * 0.42)) || (!!this.shows && Math.abs(this.shows.x - m.ax) < 60 + m.w / 2 && this.shows.y < m.ay + 30 && this.shows.y > m.ay - m.h - 40), c = this.clearing, off = !!c && Math.abs(m.ax - c.x) < 150 + m.w / 2 && m.ay > c.y - 130 && m.ay < c.y + 70 + m.h * 0.7;
       const a = off && !dt ? 0 : m.img.alpha + ((off ? 0 : hides ? 0.35 : 1) - m.img.alpha) * Math.min(1, dt * (off ? 30 : hides ? 9 : 3));
       m.img.setPosition(m.ax, m.ay).setDepth(m.ay).setAlpha(a);
-      if (m.flame) m.flame.setPosition(m.ax, m.ay - m.lamp!.up + 4).setDepth(m.ay + 0.1).setAlpha(a).setFrame(Math.floor(this.moteT * 9 + m.x) % 4);
+      if (m.flame) m.flame.setPosition(m.ax, m.ay - m.lamp!.up + 4).setDepth(m.ay + 0.1).setAlpha(a).setFrame(Math.floor(this.moteT * 9 + Math.abs(m.x)) % 4);
     }
     for (const m of this.motes) {
       const v = m.getData('v') as { x: number; y: number; life: number; max: number };

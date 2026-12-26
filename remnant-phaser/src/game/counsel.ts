@@ -176,7 +176,10 @@ export class Counsel {
     this.air.add(!p.onGround && st !== 'swim' && st !== 'hurt', counts);
     // Far, and not on his way in.
     const dx = boss.x - p.x;
-    this.far.add(Math.abs(dx) > LOOK.far && p.body.velocity.x * Math.sign(dx) < 60, counts);
+    // The four winds outlast the seconds looked back over: he remembers what went before them, or he would have
+    // forgotten it each time he came to choose, and in his last phase hardly ever answer.
+    if (counts) this.far.add(Math.abs(dx) > LOOK.far && p.body.velocity.x * Math.sign(dx) < 60);
+    else this.far.since += 1 / RATE;
   }
 
   /** Has the hero the habit now, as sharply as this difficulty looks? It must be fresh: stop, and it is gone. */

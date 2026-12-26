@@ -5,10 +5,12 @@
 // Combat follows the shared weapon definitions: ground and air routes,
 // Phantom Step, charged blows, parries, buffs, Balm and the selected skills.
 
+import { stepName } from './recorded';
 import { trank, heroLevel } from './archer';
 import Phaser from 'phaser';
 import { sceneSkip } from '../../../remnant/src/game/sceneSkip';
 import { stormHit, type StormMove, barakFrame, barakStrike, BARAK_MOVES, THUNDERHEAD_T, struck, type BarakMoveId } from './barak';
+import { barakFit } from './barakArt';
 import { krank } from './heroKit';
 import { LightningFx } from './lightningFx';
 import { Bow } from './bow';
@@ -78,7 +80,9 @@ const swing = (a: AttackDef, speed = 1): Swing => ({ ...a, t: a.dur / speed, for
 // Hit-stop by weight, shortest first: light, combo ender, heavy, crit, parry.
 // Hit-stop by weight. A light blow holds about one 60 Hz frame (12 ms was under one, so it never showed); the
 // heavier tiers climb from there to the parry's tenth of a second.
-const STOP = { light: 0.022, ender: 0.04, heavy: 0.06, crit: 0.075, parry: 0.1 };
+const STOP = { light: 0.022, ender: 0.04, heavy: 0.06, crit: 0.075, parry: 0.1,
+  /** A blow turned on the guard, a blow taken, and one that takes a seventh of his health or more. */
+  guard: 0.03, hurt: 0.045, struck: 0.08 };
 const CHARGE_AT = [0, 0.35, 0.85, 1.4];
 const CHARGE_MULT = [1, 1.35, 1.8, 2.5];
 
@@ -349,7 +353,7 @@ export class Player {
   noteStyle(move:string,air=!this.onGround,pressed=true) {
     const rank=this.styleMeter.rank;this.styleMeter.hit(move,air);if(pressed)this.w.counsel?.blow(move);this.comboT=1.7;
     this.w.save.bestStyle=Math.max(this.w.save.bestStyle??0,this.styleMeter.rank);
-    if(this.styleMeter.rank>rank)this.w.floatText(this.x,this.body.top-14,RANKS[this.styleMeter.rank]+' STYLE','#f6dea0');
+    // (The rank itself is told at the edge of the screen, Hud: over the hero it stood among the blows' own numbers.)
   }
   cycleStyle() {
     if (G.paused || G.inCutscene || this.dead || !['free', 'swim'].includes(this.state)) return false;
@@ -761,6 +765,12 @@ export class Player {
     this.w.flashLight?.(this.x, this.feet - 30, 160, FORM_LIGHT[this.formKey ?? 'mantle'].room, 0.45);
     this.state = 'cast'; this.st = 0; this.slash.setVisible(false);
     return true;
+  }
+
+  /** A foot set down: what it stands on is what is heard. */
+  private tread(vol: number) {
+    const t = this.w.tileAt(Math.floor(this.x / TILE), Math.floor((this.body.bottom + 1) / TILE));
+    this.w.playEffect(stepName(t === T.Wood || t === T.OneWay, G.world.room.biome), { vol, pitch: 0.94 + Math.random() * 0.12 });
   }
 
   private standingOnOneWay() {
@@ -1816,6 +1826,8 @@ export class Player {
       this.hp = Math.max(this.deathless ? 1 : 0, this.hp - dmg); this.sinceHurt = 0; if (this.hp <= 0) this.die();
       this.w.floatText(this.x, this.body.top - 6, String(dmg), '#e8c8a0');
       this.w.spark(this.x + this.face * 8, this.y - 4, 0xffe6a8, 6);
+      this.w.playEffect('block', { x: this.x }); haptic('hit'); input.rumble(0.25, 0.1, 60);
+      this.w.hitstop(STOP.guard);
       this.body.setVelocityX(-this.face * 80);
       return true;
     }
@@ -1824,6 +1836,8 @@ export class Player {
     valorTrack.hurt(); haptic('hurt'); input.rumble(0.5, 0.2, 120);
     this.styleMeter.hurt();
     this.bow.cancel(); this.flame.cancel(); this.dropRing();
+    // The world stops on the blow: the chain he hung by must not stay drawn through it.
+    this.chainFx.hide();
     this.w.playEffect('hurt');
     const before = this.hp;
     this.hp = Math.max(this.deathless ? 1 : 0, this.hp - dmg);
@@ -1831,6 +1845,13 @@ export class Player {
     if (!h.hazard) this.rally.wound(before - this.hp);
     this.sinceHurt = 0;
     this.w.floatText(this.x, this.body.top - 6, String(dmg), '#ff6a6a');
+    if (!h.hazard) {
+      // The blow is felt: the world catches on it for a moment, and he reddens where the foe's steel met him.
+      const from = -(h.dir || -this.face);
+      this.w.hitstop(dmg >= this.maxHp * 0.15 ? STOP.struck : STOP.hurt);
+      this.w.spark(this.x + from * 8, this.y - 4, 0xff9a8a, 8);
+      this.struckT = 0.1;
+    }
     this.invuln = 0.9;
     this.slash.setVisible(false);
     const dir = h.dir || -this.face;
@@ -1846,6 +1867,7 @@ export class Player {
     if (this.lion > 0 || this.mantleT > 0 || this.formT > 0) return true;
     this.state = 'hurt';
     this.st = 0;
+    this.hurtDir = dir;
     this.body.setVelocity(dir * 170, -170);
     return true;
   }
@@ -1898,6 +1920,10 @@ export class Player {
     return [clip];
   }
 
+  /** Seconds he still shows red from a blow. */
+  private struckT = 0;
+  /** Which way the last blow threw the hero. */
+  private hurtDir = 0;
   private barakPose(clip: string, progress: number) {
     // The Risen Storm is drawn on the skeleton (fighterRig.ts), on its fist clips.
     if (this.risen) { const key = risenAtlas(this.w.sc, 'barak'), c: [string, number?] = this.state === 'transform' ? ['invoke', this.powers?.transformProgress] : this.barakClip(clip); return { key, frame: actionFrame(this.w.sc, key, risenClip(c[0]), Math.min(0.999, Math.max(0, c[1] ?? progress))) }; }
@@ -1927,6 +1953,7 @@ export class Player {
           const u = this.st < m.impact ? start + (0.5 - start) * this.st / Math.max(1e-3, m.impact) : 0.5 + (this.st - m.impact) / Math.max(1e-3, m.end - m.impact) / 2;
           return action(m.row, phase(u));
         }
+        case 'hurt': return action(0, 1);
         case 'block':
         case 'parry':
           if (this.clock < this.counterFlashUntil) return action(2, this.counterFlashUntil - this.clock > 0.08 ? 2 : 3);
@@ -1963,13 +1990,15 @@ export class Player {
     if(travel>.02&&travel<Math.max(24,vx*Math.max(dt,stepped)*2))this.stillT=0;else this.stillT+=dt;
     const moving=this.stillT<.04&&(vx>18||Math.abs(this.w.controls.axis)>.2);
     this.visualX=this.x;
-    if(ground&&!this.wasGrounded&&this.lastVy>80&&!this.water.swimming){this.landT=.14;this.sqV-=Math.min(5,this.lastVy/110);}
+    if(ground&&!this.wasGrounded&&this.lastVy>80&&!this.water.swimming){this.landT=.14;this.sqV-=Math.min(5,this.lastVy/110);const v=Math.min(1,this.lastVy/420);this.w.playEffect('land',{vol:.35+v*.5,pitch:1.1-v*.25});this.tread(.4+v*.4);}
     else this.landT=Math.max(0,this.landT-dt);
     // Leaving the ground stretches; a dodge or dash stretches long and low.
     if(!ground&&this.wasGrounded&&b.velocity.y<-120)this.sqV+=3.2;
     if((this.state==='dodge'||this.state==='airdash')&&this.st<dt*1.5)this.sqV-=2.4;
     this.wasGrounded=ground;this.lastVy=b.velocity.y;
-    if(ground&&moving&&this.state==='free')this.stride=(this.stride+travel/64)%1;
+    if(ground&&moving&&this.state==='free'){const was=this.stride;this.stride=(this.stride+travel/64)%1;
+      // The feet come down a quarter and three quarters through the cycle, as they are drawn.
+      if(!this.water.swimming&&Math.floor(was*2+.5)%2!==Math.floor(this.stride*2+.5)%2)this.tread(.5);}
     const form = !this.dead && this.unshorn, risen = !this.dead && this.risen;
     const mantle = !this.dead && !form && !risen && (this.mantleT > 0 || this.state === 'transform');
     let clip='idle',uArt=0;
@@ -2021,15 +2050,19 @@ export class Player {
     // The spring settles the squash; the lean follows ground speed, and a rise or fall tips her a little.
     if(dt>0){this.sqV+=(-420*this.sq-20*this.sqV)*dt;this.sq=Phaser.Math.Clamp(this.sq+this.sqV*dt,-.16,.16);}
     const run=ground&&(clip==='run'||clip==='land')?Phaser.Math.Clamp(b.velocity.x/200,-1,1)*4.5:0,air=!ground&&!this.water.swimming?Phaser.Math.Clamp(b.velocity.y/600,-1,1)*-2*this.face:0;
-    this.leanA+=(run+air-this.leanA)*Math.min(1,dt*12);
+    // Barak has no struck pose of his own: the blow leans him away and he comes upright again.
+    const reel=hero==='barak'&&!risen&&this.state==='hurt'?this.hurtDir*12*Math.max(0,1-this.st/.3):0;
+    if(reel)this.leanA=reel;else this.leanA+=(run+air-this.leanA)*Math.min(1,dt*12);
     this.sprite.setTexture(key,frame).setOrigin(.5,ACTION_FOOT/ACTION_CELL).setScale(1-this.sq*.55,1+this.sq);
     // Barak's sheet holds one standing pose: he breathes by a hair of height (his feet stay where they are).
     if(hero==='barak'&&clip==='idle'&&!this.dead)this.sprite.scaleY*=1+Math.sin(this.visualTime*2.1)*.012;
+    if(hero==='barak'){const fit=barakFit(key);if(fit!==1)this.sprite.setScale(this.sprite.scaleX*fit,this.sprite.scaleY*fit);}
     this.sprite.setFlipX(this.face < 0);
     this.sprite.setPosition(Math.round(b.center.x), Math.round(b.bottom));
     if (this.hero === 'uri') this.flame.dress(this.sprite, clip, uArt);
     // Blink while invulnerable after a blow.
     this.sprite.setAlpha(this.invuln > 0 && this.state !== 'dead' && Math.floor(this.invuln * 20) % 2 === 0 ? 0.35 : 1);
+    if(this.struckT>0){this.struckT-=dt;this.sprite.setAlpha(1);if(this.struckT>0)this.sprite.setTint(settings.reduceFlashes?0xffc4b8:0xff7a68);else this.sprite.clearTint();}
     this.sprite.setAngle(!this.dead&&this.water.swimming&&vx>25?this.face*Math.min(65,vx*.45):this.dead?0:this.leanA);
     this.trailT-=dt;
     const streak=!settings.reduceFlashes&&settings.quality!=='low'&&((this.hero==='barak'&&(clip==='roll'||clip==='airdash'))||(this.hero==='elior'&&((this.state==='attack'&&(this.atk.air||this.atk.heavy))||(this.state==='dodge'&&this.combatStyle==='wraith')))||(this.hero==='uri'&&this.state==='flame'&&(this.flame.cast==='dash'||this.flame.cast==='meteor')));

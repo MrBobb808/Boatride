@@ -24,12 +24,14 @@ import { drawPixelBody, bossPixelFrame } from '../../../remnant/src/render/bossP
 import { Grid, T, TILE, isSolid } from '../../../remnant/src/game/tiles';
 import { Entity, type HitInfo } from '../../../remnant/src/game/entity';
 import { Enemy } from '../../../remnant/src/game/enemies';
+import { EchoUnit } from '../../../remnant/src/game/echoes';
 import { makeEnemy } from '../../../remnant/src/game/foes';
 
 // Tirzah's arrows interrupt a wind-up: note when a drawn foe last flashed its telegraph glint.
 const glint = Enemy.prototype.glint;
 Enemy.prototype.glint = function (this: Enemy & { glintAt?: number }, ...args: Parameters<typeof glint>) { this.glintAt = G.time; return glint.apply(this, args); };
 import { drawFoeSprite } from '../../../remnant/src/render/creatureSprites';
+import { stand, footShadow, lightBehind } from '../../../remnant/src/render/stand';
 import { chapterCurve } from '../../../remnant/src/game/curve';
 import type { Blow, FoeLike, WorldApi } from '../game/types';
 import type { EnemyKind } from '../shared';
@@ -936,7 +938,11 @@ export class ClassicLayer {
     this.host.gatherLights(dt);
     for (let i = 0; i < this.ents.length; i++) {
       const e = this.ents[i];
-      try { e.update(dt); } catch (err) { this.fault(e, err); }
+      try {
+        e.update(dt);
+        // The kill the world slows down to watch: the slain falls at a pace the eye can follow, not the clock's.
+        if (e.slice) { e.slice.t += dtRaw; if ((e as Enemy).dying && dt < dtRaw * 0.6) e.update(dtRaw * 0.6 - dt); }
+      } catch (err) { this.fault(e, err); }
     }
     for (let i = this.ents.length - 1; i >= 0; i--) if (this.ents[i].remove) this.ents.splice(i, 1);
     if (this.boss?.remove) this.boss = null;
@@ -969,6 +975,10 @@ export class ClassicLayer {
   /** Draw the classic actors and effects into the view-sized canvas. */
   render() {
     if (!this.active) { this.img.setVisible(false); return; }
+    stand.rim = stand.light;
+    try { this.paint(); } finally { stand.rim = 0; }
+  }
+  private paint() {
     const cam = this.host.sc.cameras.main, v = cam.worldView;
     const w = Math.ceil(v.width) + 2, h = Math.ceil(v.height) + 2;
     if (this.canvas.width !== w || this.canvas.height !== h) this.tex.setSize(w, h);
@@ -990,9 +1000,15 @@ export class ClassicLayer {
     for (const e of sorted) {
       try {
         e.lights?.();
+        if (stand.shadow > 0 && e.body.onGround && !(e as Enemy).dying && (e.isFoe || e instanceof Npc || e instanceof EchoUnit)) {
+          // One that has stepped out of sight, or is fading, takes its shadow with it.
+          const f = e as { hidden?: boolean; fade?: number; state?: string }, seen = f.hidden ? 0 : Math.min(f.fade ?? 1, f.state === 'vanish' ? 0.25 : 1);
+          if (seen > 0.02) { c.globalAlpha = seen; footShadow(c, e.x, e.y, e.body.w); c.globalAlpha = 1; }
+        }
         // Foes with a sheet draw from it, as in the original's pixel style.
         if (e instanceof Enemy && drawFoeSprite(c, e)) continue;
         if ((e as { pixelShade?: boolean }).pixelShade && drawPixelBody(c, e as Parameters<typeof drawPixelBody>[1])) continue;
+        if (stand.rim > 0 && (e instanceof Npc || (e instanceof Enemy && e.style && !e.dying))) lightBehind(c, e);
         e.draw(c);
       } catch (err) { this.fault(e, err); }
     }

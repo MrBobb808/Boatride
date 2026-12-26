@@ -1,6 +1,6 @@
 // Bake one illustrated rig for movement AND combat. Frames are tightly packed;
 // Phaser's trim metadata preserves the same foot/grip origin in every pose.
-import type Phaser from 'phaser';
+import Phaser from 'phaser';
 import { Animator, solve, blendPose, BASE_POSE, type Clip, type Pose } from '../../../remnant/src/render/skeleton';
 import { clipsFor, fistClips, MOVESETS, FISTS, type AttackDef, type Moveset } from '../../../remnant/src/game/weapons';
 import type { WeaponFamily } from '../../../remnant/src/game/data';
@@ -177,7 +177,9 @@ function* frames(made:HTMLCanvasElement[],textures:Phaser.Textures.TextureManage
   const shot=(frameName:string,name:string,p:Pose,time:number,u:number)=>{
     const ground=!airborne(name),j=solve(p,FIGHTER_DIMS,ground);
     c.clearRect(0,0,ACTION_CELL,ACTION_CELL);c.save();c.translate(ACTION_CELL/2,ACTION_FOOT);
-    c.imageSmoothingEnabled=true;rig.draw(c,j,p,time,name,u,armed&&!(name in CHAIN_CLIPS));c.restore();
+    // Head down in a roll, he is carried over the floor, not through it, with the blade tucked in.
+    const under=name==='roll'&&u>.2&&u<.5;if(under)c.translate(0,-7*Math.sin(Math.PI*(u-.2)/.3));
+    c.imageSmoothingEnabled=true;rig.draw(c,j,p,time,name,u,armed&&!under&&!(name in CHAIN_CLIPS));c.restore();
     // The drawing's box, walked in from each edge: hundreds of frames are baked at launch, so none is read in full.
     const N=ACTION_CELL,d=new Uint32Array(c.getImageData(0,0,N,N).data.buffer);let left=0,top=0,right=N-1,bottom=N-1;
     const row0=(y:number)=>{for(let i=y*N,e=i+N;i<e;i++)if(d[i])return false;return true;};
@@ -218,14 +220,21 @@ function* frames(made:HTMLCanvasElement[],textures:Phaser.Textures.TextureManage
     for(let i=0;i<SETTLE_STEPS;i++){const {p,t}=pose('idle',0);blendPose(from,p,smooth((i+1)/(SETTLE_STEPS+1)),p);shot(`run${q}>idle:${i}`,'idle',p,t,0);yield;}
   }
   // An even height: its normals are kept at half size, row for row.
-  const tex=textures.createCanvas(key,1024,(py+row+3)&~1)!,out=tex.getContext();
-  for(const p of pages){out.drawImage(p.c,0,p.y);releaseCanvas(p.c);}
+  // Put together first and handed to the GPU once, whole, in a frame of its own: made empty and filled, a sheet went up
+  // three times over, and that was the hitch as a form's sheets were ready.
+  const pool=Phaser.Display.Canvas.CanvasPool,sheet=pool.create(textures,1024,(py+row+3)&~1) as HTMLCanvasElement;
+  let tex:Phaser.Textures.CanvasTexture;
+  try{
+    const out=sheet.getContext('2d',{willReadFrequently:true})!;
+    for(const p of pages){out.drawImage(p.c,0,p.y);releaseCanvas(p.c);}
+    yield;
+    tex=textures.addCanvas(key,sheet)!;
+  }catch(e){pool.remove(sheet);throw e;}
   for(const f of packed){
     const {w,h}=f;
     const frame=tex.add(f.name,0,f.x,f.y,w,h)!.setTrim(ACTION_CELL,ACTION_CELL,f.left,f.top,w,h);
     frame.customData={clip:f.clip,phase:f.phase,grounded:f.ground};
   }
-  tex.refresh();
 }
 /** `from`: the clip this one was entered out of, while its link still applies (the player clears it after LINK_T). */
 export function actionFrame(sc:Phaser.Scene,key:string,clip:string,u:number,from=''){
