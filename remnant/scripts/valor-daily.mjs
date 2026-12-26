@@ -110,12 +110,12 @@ try {
     const { G } = window.__remnant, W = G.world, out = {};
     for (const id of ['sanctuary', 'ashen_road', 'village_square', 'cistern', 'temple_steps', 'temple_hall', 'covenant_chamber', 'crypt', 'upper_gallery', 'archive_vault', 'idol_antechamber', 'idol_sanctum']) {
       W.load(id, 'start');
-      const list = W.ents.filter((e) => typeof e.smash === 'function' && typeof e.hanging === 'boolean');
+      const list = W.ents.filter((e) => typeof e.smash === 'function' && typeof e.mount === 'string');
       out[id] = list.length;
       // Half on one visit, the rest on the next: the room remembers which fell.
       list.slice(0, Math.ceil(list.length / 2)).forEach((l) => l.smash());
       W.load(id, 'start');
-      W.ents.filter((e) => typeof e.smash === 'function' && typeof e.hanging === 'boolean').slice(Math.ceil(list.length / 2)).forEach((l) => l.smash());
+      W.ents.filter((e) => typeof e.smash === 'function' && typeof e.mount === 'string').slice(Math.ceil(list.length / 2)).forEach((l) => l.smash());
     }
     G.inCutscene = false;
     return out;
