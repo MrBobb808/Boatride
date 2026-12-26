@@ -155,7 +155,9 @@ export function installRecorded() {
 
 /** The air of the room the journey is in. */
 export class Soundscape {
-  private bed: { s: AudioBufferSourceNode; g: GainNode; id: SetId } | null = null;
+  private bed: { s: AudioBufferSourceNode; g: GainNode; id: SetId; vol: number } | null = null;
+  /** How loud the generated bed is left under it. */
+  private keep = 1;
   private air: Air = {};
   private want: SetId | undefined;
   private vol = 0;
@@ -182,11 +184,16 @@ export class Soundscape {
         s.buffer = takes[id]![0].buf; s.loop = true;
         g.gain.setValueAtTime(0, ctx.currentTime); g.gain.linearRampToValueAtTime(this.vol, ctx.currentTime + 1.6);
         s.connect(g); g.connect(audio.sfxBus); s.start(0, Math.random() * s.buffer!.duration);
-        this.bed = { s, g, id };
+        this.bed = { s, g, id, vol: this.vol };
       }
-      music.setBed(id ? this.air.keep ?? 0.5 : 1);
       recordedState.bed = id ?? '';
-    } else if (this.bed) this.bed.g.gain.setTargetAtTime(this.vol, ctx.currentTime + 1.7, 0.6);
+    } else if (this.bed && this.bed.vol !== this.vol) {
+      this.bed.vol = this.vol;
+      this.bed.g.gain.setTargetAtTime(this.vol, ctx.currentTime + 1.7, 0.6);
+    }
+    // A place with no bed of its own (a coast: waves now and then) still quiets the generated one.
+    const keep = !on() ? 1 : id ? this.air.keep ?? 0.5 : this.want ? 1 : this.air.keep ?? 1;
+    if (keep !== this.keep) music.setBed(this.keep = keep);
     if (!on() || !this.air.rare || (this.next -= dt) > 0) return;
     this.next = 11 + Math.random() * 16;
     const [set, vol] = this.air.rare[Math.floor(Math.random() * this.air.rare.length)];
@@ -197,9 +204,9 @@ export class Soundscape {
   hush() {
     const b = this.bed, t = audio.ctx?.currentTime ?? 0;
     this.bed = null; recordedState.bed = '';
+    if (this.keep !== 1) music.setBed(this.keep = 1);
     if (!b) return;
     b.g.gain.cancelScheduledValues(t); b.g.gain.setTargetAtTime(0, t, 0.35); b.s.stop(t + 2);
-    music.setBed(1);
   }
 }
 

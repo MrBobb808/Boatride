@@ -907,7 +907,7 @@ export function drawGreciaLive(ctx: Ctx, e: Decor, t: number) {
       break;
     }
     case 'grecia_gate': {
-      if (flag('ch10_boundary_open')) break;
+      if (flag(`ch${nation}_boundary_open`)) break;
       // the storm wall: wind-driven spray between the pylons, lightning crawling in it
       const a = 0.28 + 0.08 * Math.sin(t * 2.4);
       ctx.fillStyle = rgba('#8ab0c8', a);

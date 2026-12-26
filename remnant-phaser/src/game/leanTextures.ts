@@ -17,8 +17,8 @@ export function installLeanTextures() {
   const manager = Phaser.Textures.TextureManager.prototype as unknown as { addCanvas(key: string, source: HTMLCanvasElement, skip?: boolean): Phaser.Textures.CanvasTexture | null };
   const addCanvas = manager.addCanvas;
   manager.addCanvas = function (key, source, skip) {
-    const t = addCanvas.call(this, key, source, skip) as { imageData: unknown; data: unknown } | null;
-    if (t) t.imageData = t.data = null;
+    const t = addCanvas.call(this, key, source, skip) as { imageData: unknown; data: unknown; pixels: unknown; buffer: unknown } | null;
+    if (t) t.imageData = t.data = t.pixels = t.buffer = null;
     return t as Phaser.Textures.CanvasTexture | null;
   };
 }

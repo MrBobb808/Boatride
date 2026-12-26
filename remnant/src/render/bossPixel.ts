@@ -22,6 +22,8 @@ export interface PixelBody {
 
 interface Cache {
   c: HTMLCanvasElement;
+  /** Shaded with the room's light behind it: a picture taken off the world (an ultimate's film) wants it without. */
+  lit: boolean;
   x: number;
   y: number;
   /** World position of the canvas's top-left corner when shaded. */
@@ -71,7 +73,7 @@ export function drawPixelBody(ctx: Ctx, b: PixelBody): boolean {
   let cache = caches.get(b);
   // Re-shade at about 40 Hz on high quality, 30 on medium, 20 on low.
   const every = r.tier === 2 ? 3 : r.tier === 1 ? 4 : 6;
-  if (!cache || frameNo - cache.frame >= every || frameNo < cache.frame) cache = shade(b, cache);
+  if (!cache || frameNo - cache.frame >= every || frameNo < cache.frame || cache.lit !== stand.rim > 0) cache = shade(b, cache);
   // The pose is a few frames old at most; carry it with the body so it never lags its hitbox.
   ctx.drawImage(cache.c, Math.round(cache.ox + (b.x - cache.x)), Math.round(cache.oy + (b.y - cache.y)));
   return true;
@@ -109,7 +111,7 @@ function shade(b: PixelBody, prev: Cache | undefined): Cache {
   let out = prev?.c;
   if (x1 < x0) {
     if (!out) { out = document.createElement('canvas'); out.width = out.height = 1; }
-    const c: Cache = { c: out, x: b.x, y: b.y, ox, oy, frame: frameNo };
+    const c: Cache = { c: out, x: b.x, y: b.y, ox, oy, frame: frameNo, lit: stand.rim > 0 };
     caches.set(b, c);
     return c;
   }
@@ -204,7 +206,7 @@ function shade(b: PixelBody, prev: Cache | undefined): Cache {
   const oc = out.getContext('2d')!;
   oc.clearRect(0, 0, bw, bh);
   oc.drawImage(work!, x0, y0, bw, bh, 0, 0, bw, bh);
-  const c: Cache = { c: out, x: b.x, y: b.y, ox: ox + x0, oy: oy + y0, frame: frameNo };
+  const c: Cache = { c: out, x: b.x, y: b.y, ox: ox + x0, oy: oy + y0, frame: frameNo, lit: stand.rim > 0 };
   caches.set(b, c);
   return c;
 }

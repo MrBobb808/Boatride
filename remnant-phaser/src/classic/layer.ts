@@ -31,7 +31,7 @@ import { makeEnemy } from '../../../remnant/src/game/foes';
 const glint = Enemy.prototype.glint;
 Enemy.prototype.glint = function (this: Enemy & { glintAt?: number }, ...args: Parameters<typeof glint>) { this.glintAt = G.time; return glint.apply(this, args); };
 import { drawFoeSprite } from '../../../remnant/src/render/creatureSprites';
-import { stand, footShadow } from '../../../remnant/src/render/stand';
+import { stand, footShadow, lightBehind } from '../../../remnant/src/render/stand';
 import { chapterCurve } from '../../../remnant/src/game/curve';
 import type { Blow, FoeLike, WorldApi } from '../game/types';
 import type { EnemyKind } from '../shared';
@@ -1000,10 +1000,15 @@ export class ClassicLayer {
     for (const e of sorted) {
       try {
         e.lights?.();
-        if (stand.shadow > 0 && e.body.onGround && !(e as Enemy).dying && (e.isFoe || e instanceof Npc || e instanceof EchoUnit)) footShadow(c, e.x, e.y, e.body.w);
+        if (stand.shadow > 0 && e.body.onGround && !(e as Enemy).dying && (e.isFoe || e instanceof Npc || e instanceof EchoUnit)) {
+          // One that has stepped out of sight, or is fading, takes its shadow with it.
+          const f = e as { hidden?: boolean; fade?: number; state?: string }, seen = f.hidden ? 0 : Math.min(f.fade ?? 1, f.state === 'vanish' ? 0.25 : 1);
+          if (seen > 0.02) { c.globalAlpha = seen; footShadow(c, e.x, e.y, e.body.w); c.globalAlpha = 1; }
+        }
         // Foes with a sheet draw from it, as in the original's pixel style.
         if (e instanceof Enemy && drawFoeSprite(c, e)) continue;
         if ((e as { pixelShade?: boolean }).pixelShade && drawPixelBody(c, e as Parameters<typeof drawPixelBody>[1])) continue;
+        if (stand.rim > 0 && (e instanceof Npc || (e instanceof Enemy && e.style && !e.dying))) lightBehind(c, e);
         e.draw(c);
       } catch (err) { this.fault(e, err); }
     }

@@ -65,6 +65,30 @@ try {
     return out;
   });
   ok('the last blow carries the body away from it', falls[1] > 6 && falls[-1] > 6, `${falls[1].toFixed(0)} and ${falls[-1].toFixed(0)} px`);
+  // The light behind a figure in a dark room: a foe with no sheet has it too; one that has vanished leaves no shadow; and
+  // the shape cut for an ultimate's film is the foe's own, not the foe and the room's light.
+  const lit = await page.evaluate(() => {
+    const r = window.__remnant, w = r.world, L = w.classic, out = {};
+    const ink = (f, x, y, ww, h) => { const c = L.ctx, m = c.getTransform(); return c.getImageData(Math.round(m.a * (f.x + x) + m.e), Math.round(m.d * (f.y + y) + m.f), Math.round(m.a * ww), Math.round(m.d * h)).data; };
+    const solid = (d) => { let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) n++; return n; };
+    w.room.dark = 0.6;
+    for (const kind of ['undying', 'standard', 'sapper', 'rider']) {
+      const f = window.foe(kind, 90), n = []; f.pickTarget = () => null; f.think = () => {}; window.step(30);
+      for (const how of ['off', 'strong']) { r.settings.backlight = how; window.step(8); n.push(solid(ink(f, -44, -96, 88, 96))); }
+      out[kind] = n;
+      if (kind === 'rider') {
+        const wide = () => { const s = L.shapeOf(f, '#8ad8ff'); return s ? solid(s.ink.getContext('2d').getImageData(0, 0, s.ink.width, s.ink.height).data) : 0; };
+        const on = wide(); r.settings.backlight = 'off'; window.step(8); out.film = [wide(), on];
+      }
+    }
+    const f = window.foe('priest', 90); f.pickTarget = () => null; f.think = () => {}; window.step(40); f.update = () => {};
+    f.state = 'vanish'; f.fade = 0; window.step(1); out.gone = solid(ink(f, -20, 0, 40, 2));
+    f.state = 'idle'; f.fade = 1; window.step(1); out.back = solid(ink(f, -20, 0, 40, 2));
+    return out;
+  });
+  for (const k of ['undying', 'standard', 'sapper', 'rider']) ok(`${k}: lit from behind in the dark`, lit[k][1] > lit[k][0] + 15, lit[k].join(' to ') + ' px');
+  ok("the shape in an ultimate's film is cut without the room's light", lit.film[0] > 500 && Math.abs(lit.film[1] - lit.film[0]) < lit.film[0] * 0.02, lit.film.join(' and ') + ' px');
+  ok('a foe that has vanished leaves no shadow behind', lit.gone === 0 && lit.back > 10, `${lit.gone} and ${lit.back} px`);
   ok('no errors', errors.length === 0, errors.slice(0, 2).join(' | '));
 } finally { await browser.close(); close(); }
 console.log(failed ? `FOE MOTION: ${failed} failed` : 'FOE MOTION PASS');

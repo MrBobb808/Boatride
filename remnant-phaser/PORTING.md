@@ -1314,8 +1314,8 @@ The design and its numbers are POLISH_PLAN §27.
 - `render/stand.ts` (shared): `light` is the room's backlight, set by `game/standOut.ts` from how dark it is drawn and
   Settings → Backlight; `rim` is the same only while `ClassicLayer.render` paints, so a figure painted for a page or kept as
   a picture (a portrait, the Wilderness's keeper) is not lit for the room it was made in. The original edition leaves both 0.
-  Sheets take it from `edgeOf` (creatureSprites.ts; a foe's four edges are made together as it is first seen), painted
-  figures from `backlight` (pixelHero.ts), old bosses from `pixelShade`, the hero from three more quads.
+  Sheets take it from `edgeOf` (creatureSprites.ts; a foe's four edges are made together as it is first seen), figures drawn
+  from their joints (a foe with no sheet, the people of the story) from `lightBehind` (stand.ts), old bosses from `pixelShade`, the hero from three more quads.
 - `render/spriteMotion.ts` `LANDS`: when each foe's blow is live. A new foe on a sheet, or a changed blow, needs its row;
   `scripts/foe-motion.mjs` fails when the strike picture and the blow part.
 - `game/recorded.ts`: the recorded clips laid over the generated effects, by name; credits and licences in
