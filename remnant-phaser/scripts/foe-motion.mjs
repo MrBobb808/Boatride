@@ -10,13 +10,12 @@ try {
   const page = await browser.newPage({ viewport: { width: 852, height: 393 } }), errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript(() => localStorage.setItem('remnant-phaser.settings.v1', JSON.stringify({ coach: false })));
-  await page.goto(base + '?debug&autostart&fixedstep&fresh');
+  await page.goto(base + '?debug&nostory&autostart&fixedstep&fresh');
   await page.waitForFunction(() => window.__remnant?.world?.player?.onGround && !window.__remnant.world.transitioning, null, { timeout: 90000 });
   await page.evaluate(() => {
     const r = window.__remnant, w = r.world, game = w.game;
     game.loop.stop();
     let now = game.loop.time;
-    for (const k of ['onEnter', 'onTrigger', 'update']) w.classic.story[k] = () => {};
     // The classic layer paints in a full step only.
     window.step = (n = 1) => { for (let i = 0; i < n; i++) { w.player.hp = w.player.maxHp; r.G.inCutscene = false; game.step(now += 1000 / 60, 1000 / 60); } };
     window.floor = (w.gh - 3) * 16;

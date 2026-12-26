@@ -975,6 +975,10 @@ export class ClassicLayer {
   /** Draw the classic actors and effects into the view-sized canvas. */
   render() {
     if (!this.active) { this.img.setVisible(false); return; }
+    stand.rim = stand.light;
+    try { this.paint(); } finally { stand.rim = 0; }
+  }
+  private paint() {
     const cam = this.host.sc.cameras.main, v = cam.worldView;
     const w = Math.ceil(v.width) + 2, h = Math.ceil(v.height) + 2;
     if (this.canvas.width !== w || this.canvas.height !== h) this.tex.setSize(w, h);

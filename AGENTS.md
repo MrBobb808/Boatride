@@ -23,11 +23,13 @@ up next starts from the latest version.
 
 ## Agent skills
 
-Ten playbooks from [awesome-gamedev-agent-skills](https://github.com/gamedev-skills/awesome-gamedev-agent-skills)
-(Apache-2.0) are vendored in `.claude/skills/` (Claude Code) and `.agents/skills/` (Codex and other assistants): Phaser
+Eleven playbooks are vendored: `gamedev` from [Serion89/gamedev](https://github.com/Serion89/gamedev) (MIT; picture the
+real game, name the fault, change the least, measure from the same camera: `remnant-phaser/POLISH_PLAN.md` §27), and ten
+from [awesome-gamedev-agent-skills](https://github.com/gamedev-skills/awesome-gamedev-agent-skills)
+(Apache-2.0), in `.claude/skills/` (Claude Code) and `.agents/skills/` (Codex and other assistants): Phaser
 core, game feel, camera, saves, UI/UX, audio, performance, utility AI, asset production, and an idle economy (for the
 Watch). Load the matching one before working on its topic; this file and the rules below win where they differ. Why
-these ten and what the game was checked against: `remnant-phaser/POLISH_PLAN.md` §19; how to update them: the
+those ten and what the game was checked against: `remnant-phaser/POLISH_PLAN.md` §19; how to update them: the
 `README.md` beside them.
 
 ## Current polish work and art
@@ -88,19 +90,18 @@ Never ship files from `art/incoming/` directly.
     and Drowned Library are drawn by `render/envGrecia.ts`; its rescued
     survivor is Hanan from Chapter VI.
   - XI, *The Gods of the Nations* (Psalm 96:5): the same builder and story
-    (`n: 11`), on Chapter X's temple art with embers. Its rooms hold a second
+    (`n: 11`), dressed by hand (`DRESS`) under its own red, smoking sky (`render/envNations.ts`, XI to XIII). Its rooms hold a second
     rank of foes and elites (`horde()`), its curve row is a third harder than
     X's, and two altars (Baal's, Dagon's) seal the throne. Micaiah is rescued
     from the Valley of Hinnom.
   - XII, *The Time of Trouble* (Daniel 11:36–12:13): the same builder and
-    story (`n: 12`), on Chapter X's coast art under rain. Its rooms hold a
+    story (`n: 12`), dressed by hand under grey rain with one pale break. Its rooms hold a
     fuller host (`trouble()`), its curve row is about a quarter harder than
     XI's, and two standards (the Chariots', the Horsemen's) seal the palace.
     Shira, keeper of the book of names, is rescued from the Field of the
     Sleepers.
   - XIII, *The Stones of Fire* (Ezekiel 26–28): the same builder and story
-    (`n: 13`), on Chapter X's coast art, dressed by hand (`DRESS`) as a lit
-    merchant city. The people the king's host carried off were sold in the
+    (`n: 13`), dressed by hand (`DRESS`) as a lit merchant city at dusk. The people the king's host carried off were sold in the
     fairs of Tyrus. A hired host (`tyre()`), a curve row above XII's, and two
     fetters (the Fairs', the Storehouse's) seal the prince's seat. Keziah, who
     kept the market's tally, is rescued from the Holds of Tarshish.
@@ -429,6 +430,14 @@ Never ship files from `art/incoming/` directly.
   Rally band refilled and the next blow within 0.8 s ×1.5. Each style rank (`style.ts`, `STYLE_PAY`) wins back more
   of the Rally and fills the form's gauge faster (×1.6 and ×1.36 at SSS); Uri's casts and Barak's storm moves each
   count as their own move. Verified by `scripts/style-pays.mjs`.
+- **Standing out (Phaser build):** the hero and every foe have a thin light from behind, stronger in dark rooms, and a
+  shadow under standing feet (`remnant-phaser/src/game/standOut.ts`, the shared `render/stand.ts`; Settings → Backlight). A
+  foe's strike picture is up exactly while its blow is live (`LANDS` in `render/spriteMotion.ts`; a new blow needs its row).
+  `scripts/shots.mjs` photographs all 130 rooms and measures how well figures stand out; run it before and after a change
+  to how rooms look. Verified by `scripts/foe-motion.mjs`.
+- **Recorded sound (Phaser build):** CC0 clips over the generated effects (`remnant-phaser/src/game/recorded.ts`; Settings →
+  Audio → Effects: Recorded or Classic); credits in `art/incoming/cc0/sound/CREDITS.md`. Verified by
+  `scripts/recorded-sound.mjs`.
 - **Readable crowds:** at most three foes wind up or strike at the hero at once (two on Normal; the shared
   `remnant/src/game/foeTokens.ts`, run by the `Enemy` base in `game/enemies.ts`, so the original edition too); the rest
   hold their swing (`waiting`) and keep a short distance. Bosses and their adds are exempt (`foeTokens.exempt`, set by

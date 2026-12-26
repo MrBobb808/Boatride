@@ -1502,6 +1502,35 @@ about a fifth stronger than its like, a third form's about half again.
 
 Not in the Horde or the Watch, which keep their own forms. Verified by `scripts/third-forms.mjs`.
 
+## 27. The gamedev playbook, applied (the owner's ask of 26 December 2026) · BUILT
+
+"Use this to upgrade my game to the max": [Serion89/gamedev](https://github.com/Serion89/gamedev), now beside the ten
+skills. Its loop: picture the real game, name the fault in plain words, make the smallest change with the largest effect,
+look again from the same camera with a number, and drop what gains nothing. Its 3D chapters have no use here; the 2D,
+animation, sound, design and speed ones do. `scripts/shots.mjs` is the fixed camera: all 130 rooms, the Horde's lands, the
+Watch's places and the home screen, with how far each figure stands out of what is behind it.
+
+| What was wrong | What was done | Measured |
+|---|---|---|
+| The hero was lost in the dark in most rooms | A thin light from behind, stronger in dark rooms, for him and every foe; a shadow under standing feet (`standOut.ts`, `render/stand.ts`) | Rooms with 40% or more of his outline lost: 85 of 130 → 1. Outline lost on average: 44% → 26% |
+| So were the foes; the storm flier and the eel were not to be seen | The same light round the sheets' outer shape (`edgeOf`); a new body and beating wings for the gale; an edge for the eel out of its lair | Foes with half their outline lost: 131 of 223 → 58. The gale: about 90% lost → about 30% |
+| A foe's strike picture came before or after its blow | The picture follows the frames the blow is live (`LANDS`, `strikeAt`); it gathers, steps in, reels, sags and falls the way it was struck | `foe-motion.mjs` |
+| Every sound was generated | 137 recorded clips (CC0) for steps, steel, water, weather and the air of each place, over the generated ones. Settings → Audio → Effects: Classic turns them off | `recorded-sound.mjs`; levels measured, not judged by ear |
+| A blow taken and a guard had no weight | A stop, a spark on the side it came from, a tint; a guard rings and stops the world for a breath | film strips |
+| XI and XII were twelve bare corridors | Hills, pits, groves, tents, altars and graves, a different place in each (`DRESS`) | 0 props → dressed; crossed both ways |
+| X to XIII shared one night | XI under altar smoke, XII grey rain and one pale break, XIII dusk on the sea with the lit city (`render/envNations.ts`) | side by side |
+| XIV: squares of brown, lamps hung from the sky, one flat hill | Laid earth, lamps on posts, three ridges under a gold morning | side by side |
+| Upright, a boss stood off the screen | The camera leans to him; a pointer at the edge, red as he strikes | he is told of in every frame of a fight |
+| Lessons over the health bar, empty ability buttons, one level-up card of three on the smallest phone | Each put right | `phone-controls.mjs`, `hud-layout.mjs` |
+| The Prince of Grecia, in his last phase, often never answered a hero who kept far off: his four winds outlast his memory | He remembers what went before them (`counsel.ts`) | Answered within 75 s in 6 fights of 10 → 10 of 10, all within 36 s |
+| A hitch as a form's sheets were ready; pictures sent to the graphics chip twice | One upload a sheet, whole, in its own frame; no second upload for a filter already set (`leanTextures.ts`) | Uploading, at worst in one frame: 65 → 19 ms; on the way in, 964 → 687 uploads and 106 → 65 million pixels (in a browser on a computer) |
+
+**Tried and left out:** a darker field behind the gale (no gain), merging the grade and lens passes (only worth it with a
+reading from a real iPhone), lowering the camera's zoom for upright bosses (the lean did it).
+
+**Not done:** the undying host is still weak against dark rooms (about 58% lost); so are figures under deep water. No number
+here is from a real iPhone.
+
 ## 10. Questions for the owner
 
 Answered: the archer stays **Tirzah**, and Wings of the Morning **shares** the Mantle's gauge.

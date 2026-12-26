@@ -11,7 +11,7 @@ const LIGHT = 0xfff0d8, AT = [[-1, 0], [1, 0], [0, -1]] as const;
 /** Set for a room by how dark it is drawn (0 full day, 1 black): shared with every foe's sheet. */
 export function setStand(dark: number) {
   const how = settings.backlight ?? 'soft';
-  stand.rim = how === 'off' ? 0 : Math.min(1, (0.14 + 0.42 * Math.min(1, lightingLevel(dark) * 1.25)) * (how === 'strong' ? 1.7 : 1));
+  stand.light = how === 'off' ? 0 : Math.min(1, (0.14 + 0.42 * Math.min(1, lightingLevel(dark) * 1.25)) * (how === 'strong' ? 1.7 : 1));
   stand.shadow = 0.38;
 }
 
@@ -35,13 +35,13 @@ export class StandOut {
 
   /** After the figure has been posed. `ground`: it stands on it. */
   follow(s: Phaser.GameObjects.Sprite, ground: boolean, feet: number) {
-    const on = s.visible && stand.rim > 0;
+    const on = s.visible && stand.light > 0;
     for (let i = 0; i < 3; i++) {
       const b = this.back[i];
       b.setVisible(on);
       if (!on) continue;
       if (b.texture !== s.texture || b.frame !== s.frame) b.setTexture(s.texture.key, s.frame.name);
-      b.setOrigin(s.originX, s.originY).setPosition(s.x + AT[i][0], s.y + AT[i][1]).setScale(s.scaleX, s.scaleY).setFlipX(s.flipX).setAngle(s.angle).setAlpha(s.alpha * stand.rim * HERO);
+      b.setOrigin(s.originX, s.originY).setPosition(s.x + AT[i][0], s.y + AT[i][1]).setScale(s.scaleX, s.scaleY).setFlipX(s.flipX).setAngle(s.angle).setAlpha(s.alpha * stand.light * HERO);
     }
     this.foot.setVisible(s.visible && ground && stand.shadow > 0);
     if (this.foot.visible) this.foot.setPosition(Math.round(s.x), Math.round(feet)).setAlpha(stand.shadow * s.alpha);

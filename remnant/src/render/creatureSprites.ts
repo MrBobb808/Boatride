@@ -23,7 +23,7 @@ interface Sprite {
   strikeX?: number;
   originY: number;
   height: number;
-  /** The light edges made so far, by picture and size (edgeOf). */
+  /** The light edges made so far, by size (edgeOf). */
   edges?: Map<number, HTMLCanvasElement | null>;
 }
 const foes: Record<string, Sprite> = {};
@@ -68,22 +68,20 @@ function available(s: Sprite | undefined): s is Sprite {
  * The light edge round a picture at the size it is drawn: its outer shape only. The sheets' dark inner lines are gaps
  * in the art, so the shape is closed first, or the light would show through the body. Made once per picture and size.
  */
-function edgeOf(s: Sprite, frame: number, size: number): HTMLCanvasElement | null {
-  const key = frame * 1000 + size, edges = s.edges ??= new Map<number, HTMLCanvasElement | null>(), kept = edges.get(key);
+function edgeOf(s: Sprite, size: number): HTMLCanvasElement | null {
+  const edges = s.edges ??= new Map<number, HTMLCanvasElement | null>(), kept = edges.get(size);
   if (kept !== undefined) return kept;
   // Out of canvas memory: tried once, and the foe goes without its light.
-  edges.set(key, null);
-  try { return makeEdge(s, frame, size, key, edges); } catch { return null; }
+  edges.set(size, null);
+  try { edges.set(size, makeEdges(s, size)); } catch { /* it stays null */ }
+  return edges.get(size)!;
 }
-function makeEdge(s: Sprite, frame: number, size: number, key: number, edges: Map<number, HTMLCanvasElement | null>): HTMLCanvasElement {
-  const w = size + 2, c = document.createElement('canvas');
-  c.width = c.height = w;
+/** A foe's four pictures side by side, made together as it is first seen, so nothing is painted while it moves. */
+function makeEdges(s: Sprite, size: number): HTMLCanvasElement {
+  const w = size + 2, c = document.createElement('canvas'), n = w * w;
+  c.width = w * 4; c.height = w;
   const g = c.getContext('2d', { willReadFrequently: true })!;
   g.imageSmoothingEnabled = false;
-  g.drawImage(s.flash, frame * CELL, s.row * CELL, CELL, CELL, 1, 1, size, size);
-  const img = g.getImageData(0, 0, w, w), px = img.data, n = w * w;
-  let on = new Uint8Array(n);
-  for (let i = 0; i < n; i++) on[i] = px[i * 4 + 3] > 70 ? 1 : 0;
   const spread = (from: Uint8Array, want: number) => {
     const to = from.slice();
     for (let y = 1; y < w - 1; y++) for (let x = 1; x < w - 1; x++) {
@@ -92,14 +90,19 @@ function makeEdge(s: Sprite, frame: number, size: number, key: number, edges: Ma
     }
     return to;
   };
-  on = spread(spread(spread(spread(on, 1), 1), 0), 0);
-  for (let i = 0; i < n; i++) {
-    const x = i % w; // Where the art stops at its cell's side there is no edge to light.
-    const lit = x > 2 && x < w - 4 && !on[i] && (on[i - 1] || on[i + 1] || on[i + w]);
-    px[i * 4] = 255; px[i * 4 + 1] = 246; px[i * 4 + 2] = 229; px[i * 4 + 3] = lit ? 255 : 0;
+  for (let f = 0; f < 4; f++) {
+    g.drawImage(s.flash, f * CELL, s.row * CELL, CELL, CELL, f * w + 1, 1, size, size);
+    const img = g.getImageData(f * w, 0, w, w), px = img.data;
+    let on = new Uint8Array(n);
+    for (let i = 0; i < n; i++) on[i] = px[i * 4 + 3] > 70 ? 1 : 0;
+    on = spread(spread(spread(spread(on, 1), 1), 0), 0);
+    for (let i = 0; i < n; i++) {
+      const x = i % w; // Where the art stops at its cell's side there is no edge to light.
+      const lit = x > 2 && x < w - 4 && !on[i] && (on[i - 1] || on[i + 1] || on[i + w]);
+      px[i * 4] = 255; px[i * 4 + 1] = 246; px[i * 4 + 2] = 229; px[i * 4 + 3] = lit ? 255 : 0;
+    }
+    g.putImageData(img, f * w, 0);
   }
-  g.putImageData(img, 0, 0);
-  edges.set(key, c);
   return c;
 }
 
@@ -111,8 +114,8 @@ function paint(ctx: Ctx, s: Sprite, frame: number, height: number, flash: number
   if (stand.rim > 0 && s.flash.width) {
     const alpha = ctx.globalAlpha;
     ctx.globalAlpha = alpha * stand.rim * 0.8;
-    const edge = edgeOf(s, frame, size);
-    if (edge) ctx.drawImage(edge, x - 1, y - 1);
+    const edge = edgeOf(s, size), w = size + 2;
+    if (edge) ctx.drawImage(edge, frame * w, 0, w, w, x - 1, y - 1, w, w);
     ctx.globalAlpha = alpha;
   }
   ctx.drawImage(s.art, frame * CELL, s.row * CELL, CELL, CELL, x, y, size, size);
