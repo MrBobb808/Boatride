@@ -252,15 +252,16 @@ try {
         if (h.gate.up && h.held) o.dawn = Math.min(o.dawn ?? 1, h.light.depth);
         if (document.querySelector('[data-k=hz_results]')) return false;
       });
-      o.sec = Math.round(F.clock - t0); o.lands = [...h.crossed]; o.folk = h.folk; o.won = { ...h.event.won }; o.embers = h.embersWon; o.kills = h.kills; o.title = document.querySelector('[data-k=hz_results] h2')?.textContent; o.page = document.querySelector('[data-k=hz_results]')?.textContent ?? ''; o.rec = { ...h.save.horde };
+      o.sec = Math.round(F.clock - t0); o.lands = [...h.crossed]; o.folk = h.folk; o.won = { ...h.event.won }; o.embers = h.embersWon; o.carts = h.eventEmbers; o.kills = h.kills; o.title = document.querySelector('[data-k=hz_results] h2')?.textContent; o.page = document.querySelector('[data-k=hz_results]')?.textContent ?? ''; o.rec = { ...h.save.horde };
       return o;
     });
     assert.ok(out.sally && !out.camp && out.gate && out.caravan === 'caravan' && out.quiet === 0 && out.clock === 0 && out.ring >= 10 && out.banner === 'The Field', `a new save's first run sets out at once from the gate, with a caravan to come (${JSON.stringify({ ...out, page: '' })})`);
     assert.ok(new Set(out.lands).size === 3 && new Set(out.bosses).size === 3 && out.ends.join() === '60,70,80' && out.roads.length === 2 && out.roads.every((r) => r.length === 2 && r[0] !== r[1]), `three lands, three monarchs, two roads between each (${out.lands}, ${out.bosses}, ${out.ends})`);
     assert.ok(out.title === 'The field is held' && /came in at the gate/.test(out.page) && /Psalm 3:6 \(KJV\)/.test(out.page) && /The camp is open/.test(out.page) && out.dawn < 0.2, `then dawn, and the results count the people (${out.title}, the dark at ${out.dawn})`);
     assert.ok(out.folk >= 9 + 6 * out.won.caravan && out.rec.folk === out.folk && out.rec.sallies === 1 && !out.rec.nights && out.rec.mode === 'sally', `they are banked, and the Sally with them (${JSON.stringify(out.rec)}, ${out.folk})`);
-    const plain = Math.round((out.kills / 20 + 2 * 12 + 3 * 4) * 1.2);
-    assert.ok(out.embers - plain >= 0 && out.embers - plain <= 40, `a Sally held pays ×1.2 embers, and its caravans' (${out.embers}, ${plain} without)`);
+    // As the game pays it: the run's embers in whole numbers, then the fifth more, whole again.
+    const plain = Math.round(Math.round(out.kills / 20 + 2 * 12 + 3 * 4) * 1.2);
+    assert.ok(out.embers === plain + out.carts && out.carts >= 0 && out.carts <= 40, `a Sally held pays ×1.2 embers, and its caravans' (${out.embers} for ${out.kills} felled, ${plain} without, ${out.carts} the caravans')`);
     console.log(`The Sally: ${out.lands.join(', ')} (${out.bosses.join(', ')}) in ${out.sec} s of play, ${out.folk} brought in, ${out.kills} felled, +${out.embers} embers`);
 
     // ---- the ways out: home from home, the journey from the journey, and the same after Fight again
