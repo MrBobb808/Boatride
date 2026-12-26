@@ -10,6 +10,7 @@ import { chromium } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { serve } from './serve.mjs';
+import { keepUp } from './keep-up.mjs';
 
 const { base, close } = await serve();
 const browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}) });
@@ -37,7 +38,8 @@ const open = async (ctx) => {
 /** Keep Elior standing (the checks are about the bosses, not about surviving them). */
 const godMode = (page, on) => E(page, (on) => {
   clearInterval(window.__god);
-  if (on) window.__god = setInterval(() => { const p = window.__remnant.world.player; if (p && !p.dead) p.hp = p.maxHp; }, 30);
+  if (on) window.__god = setInterval(() => { const p = window.__remnant.world.player; if (p && !p.dead) { p.hp = p.maxHp; p.deathless = true; } }, 30);
+  else window.__remnant.world.player.deathless = false;
 }, on);
 const warp = async (page, room, flags = {}) => {
   await E(page, ([room, flags]) => {
@@ -119,6 +121,9 @@ try {
   assert.ok(hp1 < hp0, `Elior's blade cuts the Gatekeeper (${hp0} → ${hp1})`);
   await page.screenshot({ path: 'qa/classic-gatekeeper.png' });
   console.log(`Gatekeeper: a bite took ${hurt.lost}, a parry turned the next, five strikes took ${hp0 - hp1}`);
+
+  // From here whole fights are played out, in real time on a slow machine too.
+  await keepUp(page);
 
   // ---- the brood: two waves, then the King hatches
   await warp(page, ROOMS.locust_king, { brood_cleared: false });
