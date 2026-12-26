@@ -44,7 +44,7 @@ export const RECIPES: Record<string, Recipe> = {
   bossSlam: rx(0.7, ['rock', 1.4, 0.75, 0.5], ['crunch', 0.77, 0.7, 0.4]), bossStomp: rx(0.7, ['rock', 1.1, 0.8, 0.35], ['soft', 0.87, 0.7, 0.2]),
   colossusStep: rx(0.7, ['rock', 1.1, 0.65, 0.4]), stoneCrack: rx(0.5, ['rock', 1.1, 1.1, 0.35]), stoneFall: rx(0.8, ['rock', 1.2, 0.85, 0.4], ['rock', 0.66, 1.2, 0.3, 0.13]),
   wallBreak: rx(0.6, ['rock', 1.3, 0.9, 0.4], ['crunch', 0.66, 0.9, 0.3, 0.02], ['rock', 0.66, 1.3, 0.3, 0.17]),
-  shatter: rx(0.7, ['glass', 0.88, 1, 0.5], ['glass', 0.62, 1.3, 0.5, 0.09]), shatterGold: rx(0.7, ['bell', 0.66, 1.3, 0.5], ['glass', 0.66, 1, 0.4, 0.05]), cupShatter: rx(0.5, ['glass', 0.77, 1.2, 0.3]),
+  shatter: rx(0.7, ['glass', 0.88, 1, 0.5], ['glass', 0.62, 1.3, 0.5, 0.09]), shatterGold: rx(0.64, ['bell', 0.6, 1.3, 0.5], ['glass', 0.6, 1, 0.4, 0.05]), cupShatter: rx(0.5, ['glass', 0.77, 1.2, 0.3]),
   door: rx(0.6, ['open', 0.31, 0.8, 0.4]), chest: rx(0.8, ['latch', 0.19, 0.9, 0.2], ['creak', 0.13, 0.85, 0.2, 0.07]), pickup: rx(0.8, ['coins', 0.2, 1.05]),
   // Fire, storm and water.
   fireBurst: rx(0.7, ['crunch', 0.66, 1, 0.25]), furnaceBlast: rx(0.7, ['crunch', 0.48, 0.75, 0.4]), pillarFire: rx(0.75, ['crunch', 0.67, 0.85, 0.4]),
