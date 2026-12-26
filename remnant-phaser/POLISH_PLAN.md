@@ -1522,6 +1522,7 @@ Watch's places and the home screen, with how far each figure stands out of what 
 | XIV: squares of brown, lamps hung from the sky, one flat hill | Laid earth, lamps on posts, three ridges under a gold morning | side by side |
 | Upright, a boss stood off the screen | The camera leans to him; a pointer at the edge, red as he strikes | he is told of in every frame of a fight |
 | Lessons over the health bar, empty ability buttons, one level-up card of three on the smallest phone | Each put right | `phone-controls.mjs`, `hud-layout.mjs` |
+| Every generated effect began with one sample at full volume, a click; one shield-plate recording was twice as loud as the next | The fade starts from silence (`env` in `audio/audio.ts`, both editions); a set's takes are evened as they load | Loudest peak of the shield breaking: 1.5 → 1.2 or less |
 | The Prince of Grecia, in his last phase, often never answered a hero who kept far off: his four winds outlast his memory | He remembers what went before them (`counsel.ts`) | Answered within 75 s in 6 fights of 10 → 10 of 10, all within 36 s |
 | A hitch as a form's sheets were ready; pictures sent to the graphics chip twice | One upload a sheet, whole, in its own frame; no second upload for a filter already set (`leanTextures.ts`) | Uploading, at worst in one frame: 65 → 19 ms; on the way in, 964 → 687 uploads and 106 → 65 million pixels (in a browser on a computer) |
 

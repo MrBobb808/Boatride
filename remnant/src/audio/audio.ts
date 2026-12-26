@@ -177,6 +177,8 @@ export class AudioEngine {
 
   env(g: GainNode, t: number, a: number, peak: number, dec: number, sustain = 0, rel = 0) {
     const p = g.gain;
+    // A new gain stands at 1: a sound that begins between two samples played its first at full volume, a click.
+    p.value = 0;
     p.setValueAtTime(0.0001, t);
     p.linearRampToValueAtTime(peak, t + a);
     if (sustain > 0) {

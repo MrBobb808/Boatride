@@ -1836,6 +1836,8 @@ export class Player {
     valorTrack.hurt(); haptic('hurt'); input.rumble(0.5, 0.2, 120);
     this.styleMeter.hurt();
     this.bow.cancel(); this.flame.cancel(); this.dropRing();
+    // The world stops on the blow: the chain he hung by must not stay drawn through it.
+    this.chainFx.hide();
     this.w.playEffect('hurt');
     const before = this.hp;
     this.hp = Math.max(this.deathless ? 1 : 0, this.hp - dmg);

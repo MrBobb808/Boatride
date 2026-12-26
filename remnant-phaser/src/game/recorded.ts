@@ -66,7 +66,7 @@ export const AIR: Record<string, Air> = {
   grecia: { rare: [['wave', 0.22], ['wave', 0.16]], keep: 0.6 }, cinders: { bed: 'bedFire', vol: 0.4, keep: 0.6 }, furnace: { bed: 'bedFire', vol: 0.4, keep: 0.6 }, rest: { bed: 'bedFire', vol: 0.45, keep: 0.4 },
 };
 
-interface Take { buf: AudioBuffer; at: number }
+interface Take { buf: AudioBuffer; at: number; peak: number; even: number }
 const LATER = new Set<SetId>(['owl', 'wolf', 'drip', 'wave', 'frog', 'bedWind', 'bedRain', 'bedFire', 'bedNight', 'bedBirds', 'bedWater']);
 const takes: Partial<Record<SetId, Take[]>> = {}, turn: Partial<Record<SetId, number>> = {}, asked = new Set<SetId>();
 let bank: Promise<ArrayBuffer> | null = null;
@@ -83,8 +83,13 @@ async function load(id: SetId) {
       const buf = await audio.ctx.decodeAudioData(all.slice(at, at + len)), d = buf.getChannelData(0), end = Math.min(d.length, buf.sampleRate * 0.12);
       let i = 0;
       while (i < end && Math.abs(d[i]) < 0.006) i++;
-      out.push({ buf: id.startsWith('bed') ? looped(buf) : buf, at: id.startsWith('bed') || i >= end ? 0 : i / buf.sampleRate });
+      let peak = 0.01;
+      for (let k = 0; k < d.length; k++) if (d[k] > peak) peak = d[k]; else if (-d[k] > peak) peak = -d[k];
+      out.push({ buf: id.startsWith('bed') ? looped(buf) : buf, at: id.startsWith('bed') || i >= end ? 0 : i / buf.sampleRate, peak, even: 1 });
     }
+    // The takes of a set as loud as one another: one plate was struck twice as hard as the next.
+    const mean = out.reduce((s, x) => s + x.peak, 0) / out.length;
+    for (const x of out) x.even = Math.min(1.5, Math.max(0.6, mean / x.peak));
     takes[id] = out;
   } catch { /* the generated sound stands in */ }
 }
@@ -111,7 +116,7 @@ function voice(id: SetId, t: number, vol: number, rate: number, pan: number, ver
   const s = ctx.createBufferSource(), g = ctx.createGain();
   s.buffer = set[k].buf;
   s.playbackRate.value = rate * (0.97 + Math.random() * 0.06);
-  g.gain.value = vol * (0.86 + Math.random() * 0.28);
+  g.gain.value = vol * set[k].even * (0.86 + Math.random() * 0.28);
   s.connect(g); g.connect(audio.out(pan, verb));
   s.start(t, set[k].at);
   return true;

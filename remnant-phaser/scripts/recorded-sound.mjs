@@ -27,7 +27,8 @@ try {
   });
   for (const s of sets) { assert.ok(s.n > 0, `${s.id} decoded`); if (!s.id.startsWith('bed')) assert.ok(s.late < 0.12, `${s.id} starts ${s.late.toFixed(3)} s late`); }
 
-  // Each effect rendered twice, as generated and as recorded, straight from the engine: the loudest 50 ms of each.
+  // Each effect as generated and as recorded, straight from the engine: the loudest 50 ms, over ten plays of each, since
+  // every play takes another clip and another strength (the same dice each run); and the highest peak of the ten.
   if (process.env.TUNE) await p.evaluate(() => { window.TUNE = true; });
   const loud = await p.evaluate(async () => {
     const { audio, recorded: r } = window.__remnant, keep = {}, KEYS = ['ctx', 'master', 'musicBus', 'sfxBus', 'reverb', 'sfxVerb', 'musicVerb', 'noise', 'duck', 'water'];
@@ -47,14 +48,18 @@ try {
       for (let i = 0; i < x.length; i++) { sum += x[i] * x[i]; if (i >= w) sum -= x[i - w] * x[i - w]; top = Math.max(top, sum / w); peak = Math.max(peak, Math.abs(x[i])); }
       return { db: 10 * Math.log10(top + 1e-9), peak };
     };
+    let s = 7; const dice = Math.random;
+    Math.random = () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
     const out = [];
     for (const name of Object.keys(r.recipes)) {
       if (!r.SFX[name]) { out.push({ name, missing: true }); continue; }
-      const a = await render(name, () => r.SFX[name](audio, 0.01, 1, 1, 0));
-      const b = await render(name, () => { const k = audio.recorded(name, 0.01, 1, 1, 0); if (k > 0) r.SFX[name](audio, 0.01, k, 1, 0); });
+      const ten = async (play) => { const v = []; for (let i = 0; i < 10; i++) v.push(await render(name, play)); return { db: v.reduce((s, x) => s + x.db, 0) / 10, peak: Math.max(...v.map((x) => x.peak)) }; };
+      const a = await ten(() => r.SFX[name](audio, 0.01, 1, 1, 0));
+      const b = await ten(() => { const k = audio.recorded(name, 0.01, 1, 1, 0); if (k > 0) r.SFX[name](audio, 0.01, k, 1, 0); });
       const only = window.TUNE ? await render(name, () => audio.recorded(name, 0.01, 1, 1, 0)) : b;
       out.push({ name, was: a.db, now: b.db, peak: b.peak, only: only.db, keep: r.recipes[name].keep });
     }
+    Math.random = dice;
     return out;
   });
   if (process.env.TUNE) { (await import('node:fs')).writeFileSync(process.env.TUNE, JSON.stringify(loud)); process.exit(0); }
@@ -67,7 +72,7 @@ try {
     if (e.now - e.was > 6 || e.now - e.was < -4) far.push(`${e.name} ${(e.now - e.was).toFixed(1)} dB`);
   }
   assert.deepEqual(far, [], 'recorded effects sit at the level of the generated ones');
-  assert.ok(loud.every((e) => e.peak < 1.4), 'nothing clips');
+  assert.deepEqual(loud.filter((e) => e.peak >= 1.4).map((e) => `${e.name} ${e.peak.toFixed(2)}`), [], 'nothing clips');
 
   // He runs: his feet are heard, on what he runs on.
   const steps = await p.evaluate(async () => {
