@@ -166,13 +166,27 @@ function oliveSil(ctx: Ctx, x: number, base: number, s: number, col: string, rng
   ctx.lineTo(x + s * 0.06, base - s * 0.5);
   ctx.quadraticCurveTo(x + s * 0.2, base - s * 0.25, x + s * 0.1, base);
   ctx.fill();
+  const lit = rim ?? rgba('#a8b070', 0.16);
   for (let i = 0; i < 6; i++) {
-    const cx = x + rng.range(-s * 0.4, s * 0.4), cy = base - s * rng.range(0.5, 0.82);
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, s * rng.range(0.18, 0.28), s * rng.range(0.1, 0.16), 0, 0, TAU);
-    ctx.fill();
+    // The first clump sits on the trunk's own top and the rest stay near it, so no crown hangs loose beside its tree.
+    let cx = x + rng.range(-s * 0.26, s * 0.26), cy = base - s * rng.range(0.5, 0.82);
+    const rx = s * rng.range(0.18, 0.28), ry = s * rng.range(0.1, 0.16);
+    if (!i) { cx = x; cy = base - s * 0.55; }
+    foliage(ctx, cx, cy, rx, ry, col, i, lit);
   }
-  if (rim) { ctx.fillStyle = rim; ctx.fillRect(x - s * 0.3, base - s * 0.86, s * 0.5, 1); }
+}
+
+/** One clump of leaves in two-pixel rows, its edge ragged and its crown catching the light. */
+function foliage(ctx: Ctx, cx: number, cy: number, rx: number, ry: number, col: string, k: number, lit: string | null) {
+  ctx.fillStyle = col;
+  const rows = Math.max(2, Math.round(ry));
+  for (let j = 0; j < rows; j++) {
+    const f = (j + 0.5) / rows * 2 - 1, half = rx * Math.sqrt(1 - f * f), l = Math.round(cx - half + (hash2(j, k, 201) - 0.6) * 4), q = Math.round(cx + half + (hash2(j, k, 203) - 0.4) * 4);
+    ctx.fillRect(l, Math.round(cy - ry) + j * 2, Math.max(2, q - l), 2);
+  }
+  if (!lit) return;
+  ctx.fillStyle = lit;
+  for (let j = 0; j < rx * 0.45; j++) { const a = hash2(j, k, 205) * 1.7 - 0.8; ctx.fillRect(Math.round(cx + a * rx), Math.round(cy - ry * Math.sqrt(1 - a * a) * (0.25 + hash2(j, k, 207) * 0.65)), 2 + Math.floor(hash2(j, k, 209) * 3), 1); }
 }
 
 /** The host on the march: ranks of spears and standards under the dust, horsemen at the head. */
@@ -234,8 +248,13 @@ function houseOnHill(ctx: Ctx, cx: number, base: number, k: number, col: string,
   for (let i = -3; i <= 3; i++) ctx.fillRect(cx + i * 22 * k - 3 * k, y - 32 * k, 6 * k, 6 * k);
   ctx.fillStyle = lit;
   ctx.fillRect(cx - 5 * k, y - 18 * k, 10 * k, 18 * k);
-  // the waters from under the threshold, running east and down the hill
-  ctx.fillRect(cx + 5 * k, y - 1, 120 * k, 2 * k);
+  // The waters from under the threshold, running east and down the hill's own slope (its curve above), in short bright steps.
+  for (let i = 0; i < 60; i++) {
+    const f = i / 60, g = 1 - f, wx = cx + (2 * g * f * 120 + f * f * 220) * k, wy = base - (g * g * 74 + 2 * g * f * 70) * k;
+    ctx.globalAlpha = hash2(i, 211) < 0.25 ? 0.45 : 0.9;
+    ctx.fillRect(Math.round(wx + (f < 0.03 ? 2 : 0)), Math.round(wy) - 1, Math.ceil(6 * k), f > 0.5 ? 3 : 2);
+  }
+  ctx.globalAlpha = 1;
 }
 
 // ---------------------------------------------------------------- parallax
@@ -435,7 +454,7 @@ const PROPS: Record<string, PropFn> = {
   /** An old olive tree. */
   olive_tree: (ctx, e, _p, rng) => {
     const s = (e.h ?? 5) * TILE;
-    oliveSil(ctx, 0, 0, s, '#4a4a2a', rng, null);
+    oliveSil(ctx, 0, 0, s, '#4a4a2a', rng, rgba('#a8b070', 0.55));
     ctx.globalAlpha = 0.6;
     for (let i = 0; i < 18; i++) px(ctx, '#8a9a5a', rng.range(-s * 0.4, s * 0.4), -s * rng.range(0.5, 0.85), 2, 2);
     ctx.globalAlpha = 1;
@@ -529,8 +548,10 @@ const PROPS: Record<string, PropFn> = {
   /** A tree by the river: broad, heavy with fruit, its leaf unfading (47:12). */
   healing_tree: (ctx, e, _p, rng) => {
     const s = (e.h ?? 7) * TILE;
-    px(ctx, '#3a2a1c', -4, -s * 0.5, 8, s * 0.5);
-    for (let i = 0; i < 9; i++) { ctx.fillStyle = i % 2 ? '#3a7a3a' : '#4a9a42'; ctx.beginPath(); ctx.ellipse(rng.range(-s * 0.35, s * 0.35), -s * rng.range(0.55, 0.95), s * 0.2, s * 0.14, 0, 0, TAU); ctx.fill(); }
+    // the trunk goes up into the crown, and one clump always sits square on top of it
+    px(ctx, OUT, -5, -s * 0.7, 10, s * 0.7); px(ctx, '#4a3624', -4, -s * 0.7, 8, s * 0.7); px(ctx, '#6a5034', 1, -s * 0.7, 2, s * 0.7);
+    foliage(ctx, 0, -s * 0.66, s * 0.26, s * 0.15, '#2e6632', 9, null);
+    for (let i = 0; i < 9; i++) foliage(ctx, rng.range(-s * 0.32, s * 0.32), -s * rng.range(0.58, 0.95), s * 0.2, s * 0.13, i % 2 ? '#357038' : '#458c40', i, 'rgba(190,226,120,0.45)');
     for (let i = 0; i < 10; i++) px(ctx, i % 2 ? '#f0a040' : '#e86a3a', rng.range(-s * 0.35, s * 0.35), -s * rng.range(0.55, 0.9), 3, 3);
   },
   /** A river marker of a thousand cubits (47:3–5). */
