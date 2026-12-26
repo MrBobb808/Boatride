@@ -268,14 +268,31 @@ export function* buildParallaxCh14(biome: Ch14Biome, pal: BiomePal, seed: number
   const rim = rgba(v === 'shaking' || v === 'fire' ? '#ff9a5a' : v === 'cloud' ? '#8a8a9a' : '#fff0c8', 0.4);
 
   if (biome === 'unwalled') {
-    // Far: the hills of Israel in blue haze, villages on their shoulders.
+    // Far: the hills of Israel, three ridges deep in the light of morning, each nearer one greener and darker; villages on
+    // the shoulders of the farthest, terraces and olive rows on the rest.
     yield mk(0.04, 0.03, (ctx, w, h) => {
-      const hz = h * 0.76, n = wrapNoise(w, 260, seed, 3);
-      const hy = (x: number) => hz - 30 - n(x) * 50;
-      fillRidge(ctx, w, h, hy, mix(pal.far, pal.fog, 0.3));
-      const fr = new RNG(seed + 1);
-      for (let x = fr.range(30, 90); x < w - 60; x += fr.range(140, 260)) wrap(x, 60, w, (xx) => housesSil(ctx, xx, xx + 50, hy(xx) + 4, 0.6, mix(pal.far, pal.fog, 0.55), rim, new RNG(seed + Math.floor(x)), 0.2));
-    }, res * 0.7);
+      const hz = h * 0.76, alarm = v === 'alarm', gold = alarm ? '#c08a62' : '#f4dcac', n = wrapNoise(w, 260, seed, 3), n2 = wrapNoise(w, 190, seed + 5, 3), n3 = wrapNoise(w, 230, seed + 7, 3);
+      const wash = (y0: number, y1: number, a: number) => { const g = ctx.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, rgba(gold, 0)); g.addColorStop(1, rgba(gold, a)); ctx.fillStyle = g; ctx.fillRect(0, y0, w, h - y0); };
+      const olive = alarm ? '#6e6250' : '#8c9862', deep = alarm ? '#56543c' : '#6c8048';
+      const hills: [(x: number) => number, string][] = [[(x) => hz - 8 - n(x) * 48, mix(olive, gold, 0.52)], [(x) => hz + 12 - n2(x) * 42, mix(olive, gold, 0.24)], [(x) => hz + 36 - n3(x) * 34, mix(deep, gold, 0.1)]];
+      // The gold of the horizon is painted here, just over the crest: on a phone the sky's own lies hidden behind the hills.
+      wash(hz - 112, hz - 28, 0.88);
+      for (let i = 0; i < 3; i++) {
+        const [hy, col] = hills[i];
+        if (i) wash(hz + i * 22 - 46, hz + i * 22, 0.34);
+        fillRidge(ctx, w, h, hy, col);
+        strokeRidge(ctx, w, hy, rgba(gold, 0.5 - i * 0.1), 1);
+        const fr = new RNG(seed + 1 + i * 40);
+        if (!i) { for (let x = fr.range(30, 90); x < w - 60; x += fr.range(140, 260)) wrap(x, 60, w, (xx) => housesSil(ctx, xx, xx + 50, hy(xx + 25) + 5, 0.6, mix(alarm ? '#a89078' : '#fff2d8', col, 0.3), rgba('#fff8e4', alarm ? 0.2 : 0.7), new RNG(seed + Math.floor(x)), 0.2)); continue; }
+        // terraces: broken lines that keep to the hill's own shape, olives dotted along them, a plot of darker vines
+        const line = rgba(gold, 0.2), leaf = mix(col, '#34422a', 0.34);
+        for (let k = 1; k < 6; k++) for (let x = fr.range(0, 60); x < w; x += fr.range(30, 110)) {
+          const len = fr.range(24, 90), dots = fr.chance(0.55), at = (q: number) => Math.round(hy(q % w) + k * (6 + i * 2) + k * k);
+          ctx.fillStyle = line; for (let q = x; q < x + len; q += 4) ctx.fillRect(Math.round(q % w), at(q), 4, 1);
+          if (dots) { ctx.fillStyle = leaf; for (let q = x; q < x + len; q += 6 + i) { if (fr.chance(0.18)) continue; const y = at(q), d = 2 + i - (fr.chance(0.3) ? 1 : 0); ctx.fillRect(Math.round(q % w), y - d, d, d); } }
+        }
+      }
+    }, res);
     // Mid: terraced olive groves and walled vineyards (no wall around any village).
     yield mk(0.14, 0.07, (ctx, w, h) => {
       const n = wrapNoise(w, 200, seed + 11, 4), hy = (x: number) => h * 0.84 - n(x) * h * 0.06;
