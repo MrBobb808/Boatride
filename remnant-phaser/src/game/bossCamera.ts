@@ -26,11 +26,13 @@ export class BossCamera {
     const reduced = settings.shake === 'reduced' ? 0.4 : 1;
     const dx = b.x - p.x;
     const width = w.scale.width / w.baseZoom;
+    // Held upright the view is a third as wide: it leans much further toward the boss, or he is off the screen.
+    const up = w.scale.height > w.scale.width, lean = up ? w.cameras.main.worldView.width * 0.34 : 70;
     const span = Math.abs(dx) + ('box' in b ? b.box.width : b.body.w) + 150;
     const desired = Math.min(intro ? 1.04 : phase ? 0.94 : 1, width / Math.max(width * 0.82, span));
     const floor = Math.max(w.scale.width / (w.room.w * 16), w.cameras.main.height / (w.room.h * 16)) / w.baseZoom;
     this.shot.zoom = Math.max(floor, 1 + (Math.max(0.82, desired) - 1) * reduced);
-    this.shot.x = p.x + Phaser.Math.Clamp(dx * (intro ? 0.34 : 0.2), -70, 70) * reduced;
+    this.shot.x = p.x + Phaser.Math.Clamp(dx * (up ? 0.5 : intro ? 0.34 : 0.2), -lean, lean) * reduced;
     this.shot.y = p.y - 24;
     return this.shot;
   }

@@ -24,7 +24,7 @@ interface Sprite {
   originY: number;
   height: number;
   /** The light edges made so far, by picture and size (edgeOf). */
-  edges?: Map<number, HTMLCanvasElement>;
+  edges?: Map<number, HTMLCanvasElement | null>;
 }
 const foes: Record<string, Sprite> = {};
 const echoes: Record<string, Sprite> = {};
@@ -68,9 +68,14 @@ function available(s: Sprite | undefined): s is Sprite {
  * The light edge round a picture at the size it is drawn: its outer shape only. The sheets' dark inner lines are gaps
  * in the art, so the shape is closed first, or the light would show through the body. Made once per picture and size.
  */
-function edgeOf(s: Sprite, frame: number, size: number): HTMLCanvasElement {
-  const key = frame * 1000 + size, kept = s.edges?.get(key);
-  if (kept) return kept;
+function edgeOf(s: Sprite, frame: number, size: number): HTMLCanvasElement | null {
+  const key = frame * 1000 + size, edges = s.edges ??= new Map<number, HTMLCanvasElement | null>(), kept = edges.get(key);
+  if (kept !== undefined) return kept;
+  // Out of canvas memory: tried once, and the foe goes without its light.
+  edges.set(key, null);
+  try { return makeEdge(s, frame, size, key, edges); } catch { return null; }
+}
+function makeEdge(s: Sprite, frame: number, size: number, key: number, edges: Map<number, HTMLCanvasElement | null>): HTMLCanvasElement {
   const w = size + 2, c = document.createElement('canvas');
   c.width = c.height = w;
   const g = c.getContext('2d', { willReadFrequently: true })!;
@@ -94,7 +99,7 @@ function edgeOf(s: Sprite, frame: number, size: number): HTMLCanvasElement {
     px[i * 4] = 255; px[i * 4 + 1] = 246; px[i * 4 + 2] = 229; px[i * 4 + 3] = lit ? 255 : 0;
   }
   g.putImageData(img, 0, 0);
-  (s.edges ??= new Map()).set(key, c);
+  edges.set(key, c);
   return c;
 }
 
@@ -106,7 +111,8 @@ function paint(ctx: Ctx, s: Sprite, frame: number, height: number, flash: number
   if (stand.rim > 0 && s.flash.width) {
     const alpha = ctx.globalAlpha;
     ctx.globalAlpha = alpha * stand.rim * 0.8;
-    ctx.drawImage(edgeOf(s, frame, size), x - 1, y - 1);
+    const edge = edgeOf(s, frame, size);
+    if (edge) ctx.drawImage(edge, x - 1, y - 1);
     ctx.globalAlpha = alpha;
   }
   ctx.drawImage(s.art, frame * CELL, s.row * CELL, CELL, CELL, x, y, size, size);
@@ -135,7 +141,10 @@ export function drawFoeSprite(ctx: Ctx, e: Enemy): boolean {
   const height = e.body.h * (e.kind === 'drone' ? 1.7 : e.kind === 'vessel' ? 1.5 : 1.08);
   const alive = !e.dying && !e.awaitingPurify, windup = alive && isSpriteWindup(state, frame);
   // How far through its wind-up: to the moment the blow lands, or a short gathering that is then held.
-  const p = !windup ? 0 : isBlow(state) ? clamp(u / Math.max(0.05, hitAt), 0, 1) : clamp(e.st / 0.35, 0, 1);
+  const hold = e.kind === 'hound' || e.kind === 'lion' ? 0.42 : 0, blow = isBlow(state);
+  const p = !windup ? 0 : blow ? clamp(u / Math.max(0.05, hitAt), 0, 1) : clamp(e.st / (hold || 0.35), 0, 1);
+  // Seconds left before it lands, where that is known: the same warning from a quick claw and a slow smash.
+  const left = !windup ? 9 : blow ? (hitAt - u) * (e.st / Math.max(0.01, u)) : hold ? hold - e.st : 9;
   ctx.save();
   ctx.translate(Math.round(e.x), Math.round(e.y));
   ctx.scale(e.face, 1);
@@ -184,7 +193,7 @@ export function drawFoeSprite(ctx: Ctx, e: Enemy): boolean {
   // The glint over a wind-up tells the time: it opens as the blow nears and goes white just before it lands.
   if (windup) {
     const x = Math.round(e.x) + e.face * 9, y = Math.round(e.y - height - 2), n = 1 + Math.round(p * 3);
-    ctx.fillStyle = p > 0.82 && isBlow(state) ? '#ffffff' : '#ffbf77';
+    ctx.fillStyle = left < 0.13 ? '#ffffff' : '#ffbf77';
     ctx.fillRect(x, y - n, 1, n * 2 + 1);
     ctx.fillRect(x - n, y, n * 2 + 1, 1);
   }

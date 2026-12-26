@@ -42,7 +42,7 @@ interface TBtn {
 }
 
 const BTNS: TBtn[] = [
-  { id: 'attack', act: 'attack', icon: 'attack', size: 78, dx: 0, dy: 0, label: 'Attack' },
+  { id: 'attack', act: 'attack', icon: 'attack', size: 78, dx: 0, dy: 0, label: 'Strike' },
   { id: 'jump', act: 'jump', icon: 'jump', size: 64, dx: 92, dy: -26, label: 'Jump' },
   { id: 'parry', act: 'parry', icon: 'parry', size: 54, dx: 80, dy: 56, label: 'Parry' },
   { id: 'dodge', act: 'dodge', icon: 'dodge', size: 54, dx: 6, dy: 94, label: 'Dodge' },

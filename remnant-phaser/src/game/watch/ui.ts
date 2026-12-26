@@ -235,7 +235,7 @@ export class WatchUI {
       this.bar_.push({ id, b });
     }
     const label = el('span', 'sp');
-    if (open && !lo.length) label.appendChild(el('b', '', 'Learn abilities in Skills'));
+    if (open && !lo.length) label.appendChild(el('b', '', 'Learn in Skills'));
     this.skillbar.append(label, this.auto);
   }
 

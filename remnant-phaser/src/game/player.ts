@@ -80,7 +80,9 @@ const swing = (a: AttackDef, speed = 1): Swing => ({ ...a, t: a.dur / speed, for
 // Hit-stop by weight, shortest first: light, combo ender, heavy, crit, parry.
 // Hit-stop by weight. A light blow holds about one 60 Hz frame (12 ms was under one, so it never showed); the
 // heavier tiers climb from there to the parry's tenth of a second.
-const STOP = { light: 0.022, ender: 0.04, heavy: 0.06, crit: 0.075, parry: 0.1 };
+const STOP = { light: 0.022, ender: 0.04, heavy: 0.06, crit: 0.075, parry: 0.1,
+  /** A blow turned on the guard, a blow taken, and one that takes a seventh of his health or more. */
+  guard: 0.03, hurt: 0.045, struck: 0.08 };
 const CHARGE_AT = [0, 0.35, 0.85, 1.4];
 const CHARGE_MULT = [1, 1.35, 1.8, 2.5];
 
@@ -351,7 +353,7 @@ export class Player {
   noteStyle(move:string,air=!this.onGround,pressed=true) {
     const rank=this.styleMeter.rank;this.styleMeter.hit(move,air);if(pressed)this.w.counsel?.blow(move);this.comboT=1.7;
     this.w.save.bestStyle=Math.max(this.w.save.bestStyle??0,this.styleMeter.rank);
-    if(this.styleMeter.rank>rank)this.w.floatText(this.x,this.body.top-14,RANKS[this.styleMeter.rank]+' STYLE','#f6dea0');
+    // (The rank itself is told at the edge of the screen, Hud: over the hero it stood among the blows' own numbers.)
   }
   cycleStyle() {
     if (G.paused || G.inCutscene || this.dead || !['free', 'swim'].includes(this.state)) return false;
@@ -1824,6 +1826,8 @@ export class Player {
       this.hp = Math.max(this.deathless ? 1 : 0, this.hp - dmg); this.sinceHurt = 0; if (this.hp <= 0) this.die();
       this.w.floatText(this.x, this.body.top - 6, String(dmg), '#e8c8a0');
       this.w.spark(this.x + this.face * 8, this.y - 4, 0xffe6a8, 6);
+      this.w.playEffect('block', { x: this.x }); haptic('hit'); input.rumble(0.25, 0.1, 60);
+      this.w.hitstop(STOP.guard);
       this.body.setVelocityX(-this.face * 80);
       return true;
     }
@@ -1839,6 +1843,13 @@ export class Player {
     if (!h.hazard) this.rally.wound(before - this.hp);
     this.sinceHurt = 0;
     this.w.floatText(this.x, this.body.top - 6, String(dmg), '#ff6a6a');
+    if (!h.hazard) {
+      // The blow is felt: the world catches on it for a moment, and he reddens where the foe's steel met him.
+      const from = -(h.dir || -this.face);
+      this.w.hitstop(dmg >= this.maxHp * 0.15 ? STOP.struck : STOP.hurt);
+      this.w.spark(this.x + from * 8, this.y - 4, 0xff9a8a, 8);
+      this.struckT = 0.1;
+    }
     this.invuln = 0.9;
     this.slash.setVisible(false);
     const dir = h.dir || -this.face;
@@ -1907,6 +1918,8 @@ export class Player {
     return [clip];
   }
 
+  /** Seconds he still shows red from a blow. */
+  private struckT = 0;
   /** Which way the last blow threw the hero. */
   private hurtDir = 0;
   private barakPose(clip: string, progress: number) {
@@ -2047,6 +2060,7 @@ export class Player {
     if (this.hero === 'uri') this.flame.dress(this.sprite, clip, uArt);
     // Blink while invulnerable after a blow.
     this.sprite.setAlpha(this.invuln > 0 && this.state !== 'dead' && Math.floor(this.invuln * 20) % 2 === 0 ? 0.35 : 1);
+    if(this.struckT>0){this.struckT-=dt;this.sprite.setAlpha(1);if(this.struckT>0)this.sprite.setTint(settings.reduceFlashes?0xffc4b8:0xff7a68);else this.sprite.clearTint();}
     this.sprite.setAngle(!this.dead&&this.water.swimming&&vx>25?this.face*Math.min(65,vx*.45):this.dead?0:this.leanA);
     this.trailT-=dt;
     const streak=!settings.reduceFlashes&&settings.quality!=='low'&&((this.hero==='barak'&&(clip==='roll'||clip==='airdash'))||(this.hero==='elior'&&((this.state==='attack'&&(this.atk.air||this.atk.heavy))||(this.state==='dodge'&&this.combatStyle==='wraith')))||(this.hero==='uri'&&this.state==='flame'&&(this.flame.cast==='dash'||this.flame.cast==='meteor')));

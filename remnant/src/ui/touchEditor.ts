@@ -11,7 +11,7 @@ import { CONTROL_SPECS, controlSpot, hasTouchPlan, STICK_R } from './touch';
 import { islandKeepOut } from './island';
 
 const NAMES: Record<string, string> = {
-  stick: 'Move stick', attack: 'Attack', jump: 'Jump', parry: 'Parry', dodge: 'Dodge', skill1: 'Skill 1', skill2: 'Skill 2', skill3: 'Skill 3',
+  stick: 'Move stick', attack: 'Strike', jump: 'Jump', parry: 'Parry', dodge: 'Dodge', skill1: 'Skill 1', skill2: 'Skill 2', skill3: 'Skill 3',
   heal: 'Balm', rally: 'Super', echo: 'Echoes', interact: 'Use', switch: 'Switch', mantle: 'Mantle', sub: 'Sub-weapon', menu: 'Menu', map: 'Map', voice: 'Voice', chain: 'Chains', heavy: 'Heavy',
 };
 const S_MIN = 0.6, S_MAX = 1.8;

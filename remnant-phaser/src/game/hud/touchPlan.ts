@@ -9,7 +9,7 @@ import { safe } from '../safe';
 type Spot = [x: number, y: number, r: number];
 const SIDE: Record<string, Spot> = {
   attack: [838, 336, 42], jump: [748, 374, 33], parry: [752, 290, 29], dodge: [840, 244, 29], mantle: [770, 212, 26], rally: [846, 170, 27], heal: [698, 238, 24], chain: [692, 316, 24],
-  skill1: [684, 392, 24], skill2: [630, 392, 24], skill3: [576, 392, 24], sub: [521, 392, 22], switch: [636, 328, 22], heavy: [704, 180, 24], interact: [636, 268, 27], echo: [148, 118, 22], stick: [172, 320, 62],
+  skill1: [684, 392, 24], skill2: [630, 392, 24], skill3: [576, 392, 24], sub: [521, 392, 22], switch: [636, 328, 22], heavy: [704, 180, 24], interact: [636, 246, 27], echo: [148, 118, 22], stick: [172, 320, 62],
 };
 const UP: Record<string, Spot> = {
   attack: [382, 848, 46], jump: [282, 872, 36], parry: [300, 784, 30], dodge: [388, 744, 31], mantle: [332, 656, 26], rally: [394, 660, 27], heal: [274, 662, 23], chain: [326, 718, 22],

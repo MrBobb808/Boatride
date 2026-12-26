@@ -2,7 +2,7 @@
 // cape Elior wears), and the card and chime when a trophy is won.
 
 import { G } from '../game/ctx';
-import { h } from './dom';
+import { h, topLayer } from './dom';
 import { int } from '../core/fmt';
 import { ic, row, kv, gauge, button, primary, details } from './kit';
 import { listPage, dock, filters, type PageCtx } from './page';
@@ -30,6 +30,8 @@ const queue: Trophy[] = [];
 let showing = false;
 
 function next() {
+  // A page is up: the news waits for the game under it.
+  if (queue.length && topLayer()) { showing = true; setTimeout(next, 600); return; }
   const t = queue.shift();
   if (!t) { showing = false; return; }
   showing = true;
@@ -38,7 +40,8 @@ function next() {
     h('img', { src: iconUrl(t.icon, '#f6dea0'), alt: '' }),
     h('div', null, h('div', { class: 'eyebrow' }, 'Trial of Valor won'), h('b', null, t.name), prize ? h('small', null, prize) : null),
   );
-  document.getElementById('ui')?.appendChild(card);
+  // In the lane for news where the host keeps one: over the status or a boss's life it hid what a fight is read by.
+  (document.querySelector('#ui.laned > .toasts') ?? document.getElementById('ui'))?.appendChild(card);
   sfx('trophy', { vol: 0.8 });
   islandNotify(t.name.toUpperCase(), '#f6dea0', 'crown', 2.4);
   setTimeout(() => card.classList.add('out'), 3400);

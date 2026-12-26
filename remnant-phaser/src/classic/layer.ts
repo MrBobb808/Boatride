@@ -938,7 +938,11 @@ export class ClassicLayer {
     this.host.gatherLights(dt);
     for (let i = 0; i < this.ents.length; i++) {
       const e = this.ents[i];
-      try { e.update(dt); } catch (err) { this.fault(e, err); }
+      try {
+        e.update(dt);
+        // The kill the world slows down to watch: the slain falls at a pace the eye can follow, not the clock's.
+        if (e.slice) { e.slice.t += dtRaw; if ((e as Enemy).dying && dt < dtRaw * 0.6) e.update(dtRaw * 0.6 - dt); }
+      } catch (err) { this.fault(e, err); }
     }
     for (let i = this.ents.length - 1; i >= 0; i--) if (this.ents[i].remove) this.ents.splice(i, 1);
     if (this.boss?.remove) this.boss = null;

@@ -1,6 +1,6 @@
 // Bake one illustrated rig for movement AND combat. Frames are tightly packed;
 // Phaser's trim metadata preserves the same foot/grip origin in every pose.
-import type Phaser from 'phaser';
+import Phaser from 'phaser';
 import { Animator, solve, blendPose, BASE_POSE, type Clip, type Pose } from '../../../remnant/src/render/skeleton';
 import { clipsFor, fistClips, MOVESETS, FISTS, type AttackDef, type Moveset } from '../../../remnant/src/game/weapons';
 import type { WeaponFamily } from '../../../remnant/src/game/data';
@@ -220,14 +220,21 @@ function* frames(made:HTMLCanvasElement[],textures:Phaser.Textures.TextureManage
     for(let i=0;i<SETTLE_STEPS;i++){const {p,t}=pose('idle',0);blendPose(from,p,smooth((i+1)/(SETTLE_STEPS+1)),p);shot(`run${q}>idle:${i}`,'idle',p,t,0);yield;}
   }
   // An even height: its normals are kept at half size, row for row.
-  const tex=textures.createCanvas(key,1024,(py+row+3)&~1)!,out=tex.getContext();
-  for(const p of pages){out.drawImage(p.c,0,p.y);releaseCanvas(p.c);}
+  // Put together first and handed to the GPU once, whole, in a frame of its own: made empty and filled, a sheet went up
+  // three times over, and that was the hitch as a form's sheets were ready.
+  const pool=Phaser.Display.Canvas.CanvasPool,sheet=pool.create(textures,1024,(py+row+3)&~1) as HTMLCanvasElement;
+  let tex:Phaser.Textures.CanvasTexture;
+  try{
+    const out=sheet.getContext('2d',{willReadFrequently:true})!;
+    for(const p of pages){out.drawImage(p.c,0,p.y);releaseCanvas(p.c);}
+    yield;
+    tex=textures.addCanvas(key,sheet)!;
+  }catch(e){pool.remove(sheet);throw e;}
   for(const f of packed){
     const {w,h}=f;
     const frame=tex.add(f.name,0,f.x,f.y,w,h)!.setTrim(ACTION_CELL,ACTION_CELL,f.left,f.top,w,h);
     frame.customData={clip:f.clip,phase:f.phase,grounded:f.ground};
   }
-  tex.refresh();
 }
 /** `from`: the clip this one was entered out of, while its link still applies (the player clears it after LINK_T). */
 export function actionFrame(sc:Phaser.Scene,key:string,clip:string,u:number,from=''){

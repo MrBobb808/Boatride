@@ -48,6 +48,8 @@ try {
   console.log('Hurt: Balm appears; charged: Super appears');
 
   // ---- a foe near: parry and the skills come up, and stay a moment after
+  // An empty slot shows no button until there is something to put in it.
+  assert.deepEqual(await E(page, () => { const h = window.__remnant.game.scene.getScene('hud'), s = window.__remnant.world.save, worn = s.equippedSkills, known = s.abilities, relic = s.flags.relic_taken, o = []; s.equippedSkills = [null, null, null]; s.abilities = []; s.flags.relic_taken = false; o.push(h.want('skill1', true, true, true), h.want('skill1', true, false, true)); s.abilities = known.length ? known : ['any']; s.flags.relic_taken = true; o.push(h.want('skill1', true, true, true)); s.equippedSkills = worn; s.abilities = known; s.flags.relic_taken = relic; return o; }), [false, true, true], 'an empty ability button: away, there with Smart buttons off, there once an ability waits for it');
   await go(page, 'ashen_road');
   await E(page, () => { const w = window.__remnant.world, f = w.classic.ents.find((e) => e.isFoe && !e.dying); w.player.placeAt(f.x - 90, f.y, 1); });
   await until(page, () => { const b = window.__remnant.game.scene.getScene('hud').btns; return ['parry', 'skill1', 'skill2', 'skill3'].every((a) => b.find((x) => x.a === a).live); });
