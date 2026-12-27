@@ -20,6 +20,8 @@ try {
     const r = window.__remnant.recorded, out = [];
     for (const id of r.sets) {
       await r.load(id);
+      // One the room has already asked for is on its way: `load` leaves it to that.
+      for (const end = performance.now() + 15000; !r.state.takes[id] && performance.now() < end;) await new Promise((ok) => setTimeout(ok, 30));
       const t = r.state.takes[id] ?? [];
       out.push({ id, n: t.length, late: Math.max(...t.map((x) => { const d = x.buf.getChannelData(0), s = Math.floor(x.at * x.buf.sampleRate); let i = s; while (i < d.length && Math.abs(d[i]) < 0.02) i++; return (i - s) / x.buf.sampleRate; })), secs: Math.min(...t.map((x) => x.buf.duration)) });
     }
@@ -76,19 +78,23 @@ try {
   assert.deepEqual(far, [], 'recorded effects sit at the level of the generated ones');
   assert.deepEqual(loud.filter((e) => e.peak >= 1.4).map((e) => `${e.name} ${e.peak.toFixed(2)}`), [], 'nothing clips');
 
-  // He runs: his feet are heard, on what he runs on.
+  // He runs: his feet are heard, on what he runs on. A second and a half of the game's own time, a sixtieth a frame: by
+  // the frames of a slow machine he was out of the door before the ninetieth.
   const steps = await p.evaluate(async () => {
     const w = window.__remnant.game.scene.keys.world, r = window.__remnant.recorded, heard = {}, was = w.playEffect;
     w.playEffect = function (n, o) { if (n.startsWith('step') || n === 'land') heard[n] = (heard[n] ?? 0) + 1; return was.call(this, n, o); };
-    const f0 = w.game.loop.frame, x0 = w.player.x;
+    const { loop } = w.game, x0 = w.player.x, room = w.room.id; loop.sleep();
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowRight', key: 'ArrowRight', keyCode: 39 }));
-    while (w.game.loop.frame - f0 < 90) await new Promise((ok) => setTimeout(ok, 50));
+    for (let i = 1, t = loop.time; i <= 90; i++) w.game.step(t + i * 1000 / 60, 1000 / 60);
     window.dispatchEvent(new KeyboardEvent('keyup', { code: 'ArrowRight', key: 'ArrowRight', keyCode: 39 }));
     w.playEffect = was;
-    return { heard, ran: w.player.x - x0, biome: w.room.biome, played: { ...r.state.played } };
+    const out = { heard, stayed: w.room.id === room, ran: w.player.x - x0, biome: w.room.biome, played: { ...r.state.played } };
+    // Last: waking plays all the time it slept as one frame.
+    loop.wake();
+    return out;
   });
   const feet = Object.entries(steps.heard).filter(([k]) => k.startsWith('step')).reduce((s, [, n]) => s + n, 0) - (steps.heard.land ?? 0);
-  assert.ok(steps.ran > 60, `he ran (${steps.ran.toFixed(0)} px)`);
+  assert.ok(steps.stayed && steps.ran > 60, `he ran (${steps.ran.toFixed(0)} px)`);
   assert.ok(feet >= Math.floor(steps.ran / 32) - 2 && feet <= Math.ceil(steps.ran / 32) + 2, `a step every 32 px (${feet} over ${steps.ran.toFixed(0)} px)`);
 
   // The village's wind comes up under the room, and goes with the setting.

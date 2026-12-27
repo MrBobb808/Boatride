@@ -28,7 +28,7 @@ try {
   const E = (fn, arg) => page.evaluate(fn, arg);
   await E(() => {
     const R = window.__remnant, { world: w, game, rooms } = R; game.loop.stop();
-    let now = game.loop.time; game.scene.render = () => {}; w.art.render = () => {};
+    let now = game.loop.time; game.scene.render = () => w.cameras.main.preRender(); w.art.render = () => {};
     const c = w.controls, goTo = w.goTo.bind(w);
     w.save.flags.relic_taken = true;
     const T = (window.T = {
